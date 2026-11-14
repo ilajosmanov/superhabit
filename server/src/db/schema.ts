@@ -176,7 +176,7 @@ export const changes = sqliteTable(
 
 /**
  * Traces shared to train the counter (piece 6): one row per file in the R2 bucket `TRACES`, at
- * `traces/<user>/<set>.sht`, so every file has one to find it by. `write_id` changes with each upload:
+ * `traces/<set>.sht`, so every file has one to find it by. `write_id` changes with each upload:
  * a deletion removes only the rows it read, never one an upload stamped after its file landed.
  */
 export const traces = sqliteTable(

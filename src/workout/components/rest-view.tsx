@@ -1,5 +1,8 @@
+import { useSelector } from '@xstate/react';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+
+import { useSession } from './session-state';
 
 import { mss } from '@/lib/duration';
 import { ExerciseFigure } from '@/components/illustrations';
@@ -8,7 +11,7 @@ import { PrimaryButton } from '@/components/primary-button';
 import { EXERCISES } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 import { dark as colors } from '@/theme';
-import type { SessionView } from '@/workout/session/session-view';
+import { heldSeconds, type SessionLayout } from '@/workout/session/session-view';
 
 import { Clock, CloseButton, Frame, GLASS, SecondaryButton, SetLine } from './controls';
 import { spokenGoal } from './goal-line';
@@ -29,17 +32,18 @@ export function RestView({
   onContinue,
   onEnd,
 }: {
-  view: SessionView;
+  view: SessionLayout;
   landscape: boolean;
   onContinue: () => void;
   onEnd: () => void;
 }) {
   // The free area beside or above the card, measured: insets, cutouts and the card all take from it.
   const [area, setArea] = useState({ width: 0, height: 0 });
+  const heldS = useSelector(useSession(), heldSeconds);
   const { restS, restLeftS, nextExercise, nextGoal } = view;
   if (!nextExercise || !nextGoal) return null;
   const timed = restS !== null && restLeftS !== null;
-  const amount = view.unit === 'seconds' ? `${view.heldS}S` : view.reps;
+  const amount = view.unit === 'seconds' ? `${heldS}S` : view.reps;
   // Landscape: the numeral and bar span the area's width less its padding. Portrait: the ring takes what
   // is left under the "done" row, and the numeral fits inside the ring.
   const barWidth = area.width - 56;
@@ -65,7 +69,7 @@ export function RestView({
         <View className="flex-1">
           <View className="flex-row items-center gap-2 self-start">
             <CloseButton onPress={onEnd} label="End workout" />
-            <Clock elapsedS={view.elapsedS} recording={false} waiting={false} />
+            <Clock recording={false} waiting={false} />
           </View>
           <View
             accessible

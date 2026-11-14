@@ -1,4 +1,4 @@
-import type { SnapshotFrom } from 'xstate';
+import type { ActorRefFrom, SnapshotFrom } from 'xstate';
 
 import type { Exercise, Measured } from '@/exercises/exercise';
 import { EXERCISES, type Progress } from '@/exercises/registry';
@@ -11,9 +11,11 @@ const STAGES = ['switching', 'finished', 'resting', 'countdown', 'paused'] as co
 
 /** What the screen renders. Hides the keyed counters and per-exercise report types. */
 export type SessionView = ReturnType<typeof sessionView>;
+export type SessionLayout = ReturnType<typeof sessionLayout>;
+export type SessionActor = ActorRefFrom<typeof workoutSession>;
 
 /** Selector for useSelector(..., shallowEqual). Pure. */
-export function sessionView(snapshot: SnapshotFrom<typeof workoutSession>) {
+export function sessionLayout(snapshot: SnapshotFrom<typeof workoutSession>) {
   const c = snapshot.context;
   const { exercise: id, goal } = lastExercise(c);
   const tally: Progress = c[id];
@@ -35,7 +37,6 @@ export function sessionView(snapshot: SnapshotFrom<typeof workoutSession>) {
     /** Infinity = open-ended. */
     target: goal.type === 'reps' ? goal.n : Infinity,
     unit,
-    heldS: Math.floor(tally.heldMs / 1000),
     goalS: goal.type === 'seconds' ? goal.n : Infinity,
     countdown: stage === 'countdown' ? c.countdown : null,
     /** A timed rest's length in seconds; null outside one, and for an open-ended rest. */
@@ -45,7 +46,7 @@ export function sessionView(snapshot: SnapshotFrom<typeof workoutSession>) {
       stage === 'resting' && rest.type === 'seconds' ? Math.max(0, rest.n - c.stepS) : null,
     samePlacement: samePlacement(c),
     reps: tally.reps,
-    phase: tally.phase,
+    waiting: tally.phase === 'waiting',
     started: started(c),
     /** Finished through the last step rather than `end`, met goals or not. */
     reachedEnd: c.reachedEnd,
@@ -57,8 +58,6 @@ export function sessionView(snapshot: SnapshotFrom<typeof workoutSession>) {
     /** The next set's exercise, for its figure. */
     nextExercise: after?.exercise ?? null,
     nextGoal: after?.goal ?? null,
-    /** Whole seconds; ticks while counting, switching or resting. */
-    elapsedS: c.elapsedS,
     /** Ask after 10 seconds of active tracking, any attempt, or an interruption from tracking/camera failure. */
     askFeedback: c.feedbackEligible || c.trackingS >= 10,
     muted: c.muted,
@@ -97,5 +96,22 @@ export function sessionView(snapshot: SnapshotFrom<typeof workoutSession>) {
     broken: c.broken,
     /** Changes on each camera retry: the camera mounts afresh. */
     cameraTry: c.cameraTry,
+  };
+}
+
+export const elapsedSeconds = (snapshot: SnapshotFrom<typeof workoutSession>) =>
+  snapshot.context.elapsedS;
+
+export function heldSeconds(snapshot: SnapshotFrom<typeof workoutSession>) {
+  const c = snapshot.context;
+  return Math.floor(c[lastExercise(c).exercise].heldMs / 1000);
+}
+
+/** Complete totals for the Done page and other settled snapshots. */
+export function sessionView(snapshot: SnapshotFrom<typeof workoutSession>) {
+  return {
+    ...sessionLayout(snapshot),
+    elapsedS: elapsedSeconds(snapshot),
+    heldS: heldSeconds(snapshot),
   };
 }

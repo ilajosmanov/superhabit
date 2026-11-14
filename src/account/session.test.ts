@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { authClient } from './auth-client';
 import { checkSession, signOut } from './session';
 import { signIn } from './sign-in';
+import { syncTurn } from './sync';
 import { keepAccount, keepSignIn, markSignedOut } from './store';
-import { account } from '@/storage/account';
+import { account, LOCAL } from '@/storage/account';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
@@ -51,6 +52,7 @@ vi.mock('@better-auth/expo/client', () => {
   };
 });
 vi.mock('expo-secure-store', () => ({}));
+vi.mock('expo-linking', () => ({ createURL: () => 'reprepgo://' }));
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 vi.mock('expo-file-system', () => ({ Paths: { document: 'documents' }, Directory: class {} }));
 vi.mock('expo-network', () => ({}));
@@ -58,6 +60,7 @@ vi.mock('react-native-nitro-google-signin', () => ({
   GoogleOneTapSignIn: {
     configure: () => {},
     signIn: async () => ({ type: 'success', data: { idToken: 'google-id-token' } }),
+    signOut: async () => {},
   },
   isNoSavedCredentialFoundResponse: () => false,
   isSuccessResponse: (r: { type: string }) => r.type === 'success',
@@ -152,7 +155,7 @@ describe('the session check at launch', () => {
     const checking = check();
     // League found the session gone; you signed in again as yourself.
     markSignedOut();
-    keepSignIn(ann);
+    await keepSignIn(ann);
     await answer(json(null));
     expect(await checking).toBe('unknown');
     expect(account()).toMatchObject({ id: 'ann', signedOut: false });
@@ -206,17 +209,67 @@ describe('the session check at launch', () => {
     expect(account()).toMatchObject({ name: 'Ann Lee-Smith', image: 'https://photo/ann' });
   });
 
-  it('signing out clears the phone, unless something is still unsent: then it waits for your next sign-in', async () => {
+  it('signing out goes back to the placeholder, unless something is still unsent: then it waits for your next sign-in', async () => {
     database().transaction((tx) =>
       enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'done', data: {} }),
     );
     await toPromise(createActor(signOut).start());
-    // Your own sign-out: the next sign-in screen doesn't say the session ended.
-    expect(account()).toMatchObject({ id: 'ann', signedOut: true, byYou: true });
+    expect(account()).toMatchObject({ id: 'ann', signedOut: true });
     expect(db().select().from(outbox).all()).toHaveLength(1);
 
     db().delete(outbox).run();
     await toPromise(createActor(signOut).start());
-    expect(account()).toBeNull();
+    expect(account()).toMatchObject(LOCAL);
+  });
+
+  it('takes over the session the cookie holds when the app was killed before keeping a sign-in or Share', async () => {
+    // Killed during the first Share: the cookie is an anonymous user's, the phone still local.
+    keepAccount(LOCAL);
+    fake.fetch.mockResolvedValueOnce(json(session({ id: 'anon', name: 'Anonymous', image: null })));
+    expect(await check()).toBe('ok');
+    expect(account()).toMatchObject({ id: 'anon' });
+
+    // Killed during Google sign-in: the cookie is Ann's, the phone still the anonymous user's.
+    keepAccount({ id: 'anon', name: 'Anonymous', image: null, anonymous: true });
+    fake.fetch.mockResolvedValueOnce(json(session(ann)));
+    expect(await check()).toBe('ok');
+    expect(account()).toMatchObject({ id: 'ann', anonymous: false });
+  });
+
+  it('signing out ends the session before the phone goes back to the placeholder', async () => {
+    // Killed in between, a surviving cookie would be taken over at the next launch.
+    let answer = () => {};
+    fake.fetch.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => (answer = () => resolve(json({ success: true }, 200, EXPIRED)))),
+    );
+    const done = toPromise(createActor(signOut).start());
+    await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
+    expect(account()?.id).toBe('ann');
+    answer();
+    await done;
+    expect(account()).toMatchObject(LOCAL);
+    expect(await authClient.getCookie()).toBe('');
+  });
+
+  it("takes over the session in sync's turn, never under a running round", async () => {
+    keepAccount(LOCAL);
+    let roundDone = () => {};
+    void syncTurn(() => new Promise<void>((resolve) => (roundDone = resolve)));
+    fake.fetch.mockResolvedValueOnce(json(session({ id: 'anon', name: 'Anonymous', image: null })));
+    const checking = check();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(account()?.id).toBe('local');
+    roundDone();
+    expect(await checking).toBe('ok');
+    expect(account()?.id).toBe('anon');
+  });
+
+  it('asks nothing for the placeholder: it has no session to lose', async () => {
+    fake.cookies.clear();
+    keepAccount(LOCAL);
+    expect(await check()).toBe('unknown');
+    expect(fake.fetch).not.toHaveBeenCalled();
+    expect(account()).toMatchObject(LOCAL);
   });
 });

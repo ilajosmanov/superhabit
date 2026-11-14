@@ -12,7 +12,8 @@ export const fromAnotherSite = <E extends Route>(c: Context<E>) => {
 };
 
 /**
- * For routes that need a session: 401 without one; otherwise the database and the user's id. A change
+ * For routes that need a session: 401 without one; otherwise the database, the user's id and whether the
+ * user is anonymous (shared without signing in to Google). A change
  * another site's page asks for is refused (403), whatever cookie the browser sends with it.
  */
 export const signedIn = createMiddleware<SignedInRoute>(async (c, next) => {
@@ -29,5 +30,6 @@ export const signedIn = createMiddleware<SignedInRoute>(async (c, next) => {
   if (!session) return c.json({ error: 'signed out' }, 401);
   c.set('db', db);
   c.set('userId', session.user.id);
+  c.set('anonymous', session.user.isAnonymous === true);
   await next();
 });

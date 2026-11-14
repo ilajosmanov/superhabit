@@ -5,8 +5,12 @@ const MAGIC = [0x53, 0x48, 0x54, 0x32];
 const MAX_HEADER = 1024 * 1024;
 const MAX_INFLATED = 256 * 1024 * 1024;
 
-/** What the server reads of a trace's header: whose set it is and the consents in force when it started. */
-export type TraceHeader = { setId: string; consent: string[] };
+/**
+ * What the server reads of a trace's header: whose set it is, the consents in force when it started, and
+ * whether the sharing question had been answered for the current policy then (`asked: false` when not; a
+ * header from before the field reads as asked).
+ */
+export type TraceHeader = { setId: string; consent: string[]; asked: boolean };
 
 /**
  * The header of a `.sht` file, or null when it isn't a whole, valid gzip holding a trace v2. The whole file
@@ -44,7 +48,8 @@ export async function readHeader(file: ArrayBuffer): Promise<TraceHeader | null>
     if (!('setId' in header && 'consent' in header)) return null;
     const { setId, consent } = header;
     if (typeof setId !== 'string' || !Array.isArray(consent)) return null;
-    return { setId, consent: consent.filter((c) => typeof c === 'string') };
+    const asked = !('asked' in header) || header.asked !== false;
+    return { setId, consent: consent.filter((c) => typeof c === 'string'), asked };
   } catch {
     return null;
   }

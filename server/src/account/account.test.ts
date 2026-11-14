@@ -7,6 +7,7 @@ import * as schema from '../db/schema';
 import { create, done, freeze, join, push } from '../__fixtures__/outbox';
 import { trace } from '../__fixtures__/trace';
 import {
+  anonymously,
   ann,
   call,
   carl,
@@ -81,7 +82,7 @@ describe('account', () => {
   });
 
   it('shows the privacy policy the app asks consent for, and nothing can run on it', async () => {
-    const app = readFileSync(new URL('../../../src/account/consent.ts', import.meta.url), 'utf8');
+    const app = readFileSync(new URL('../../../src/storage/consent.ts', import.meta.url), 'utf8');
     const version = /POLICY_VERSION = '([^']+)'/.exec(app)?.[1];
     const page = await call('/privacy');
     expect(page.status).toBe(200);
@@ -135,5 +136,62 @@ describe('account', () => {
     });
     expect(await done.text()).toContain('Your account is deleted');
     expect(await me(browser)).toBe(401);
+  });
+
+  it('deletes an anonymous account by its deletion code, and nothing else', async () => {
+    const anon = await anonymously();
+    const code = await idOf(anon);
+    const google = await signIn(ann);
+    const byCode = (value: string) =>
+      call('/delete/code', {
+        method: 'POST',
+        headers: { origin: env.BETTER_AUTH_URL },
+        body: new URLSearchParams({ code: value }),
+      });
+    expect(await (await call('/delete')).text()).toContain('deletion code');
+
+    expect(await (await byCode(await idOf(google))).text()).toContain('That code doesn');
+    expect(await me(google)).toMatchObject({ name: 'Ann Lee' });
+    expect(await (await byCode(`${code}x`)).text()).toContain('That code doesn');
+    expect(await (await byCode(` ${code} `)).text()).toContain('Your account is deleted');
+    expect(await me(anon)).toBe(401);
+    const deleted = await env.DB.prepare('select 1 as yes from deletions where user_id = ?')
+      .bind(code)
+      .first();
+    expect(deleted).toEqual({ yes: 1 });
+  });
+
+  it('deletes anonymous accounts a year away, through the Cron', async () => {
+    const away = await anonymously();
+    const awayId = await idOf(away);
+    const back = await idOf(await anonymously());
+    const fresh = await idOf(await anonymously());
+    const google = await signIn(dee);
+    const googleId = await idOf(google);
+    await consent(away, { kind: 'traces', policyVersion: '1', granted: true });
+    await push(away, [done('away-w', null, ['away-s'])]);
+    // All made over a year before the run; every session but `back`'s ended. `fresh` was made just now and
+    // Better Auth hasn't written its session yet.
+    await env.DB.prepare('update user set created_at = ? where id in (?, ?, ?)')
+      .bind(Date.parse('2025-01-01T00:00:00Z'), awayId, back, googleId)
+      .run();
+    await env.DB.prepare('update session set expires_at = ? where user_id in (?, ?)')
+      .bind(Date.parse('2026-11-01T00:00:00Z'), awayId, googleId)
+      .run();
+    await env.DB.prepare('delete from session where user_id = ?').bind(fresh).run();
+
+    // One run deletes the account, a later one purges what it left.
+    await midnightCron();
+    expect(await me(away)).toBe(401);
+    await midnightCron();
+    expect(await rowsOf(awayId)).toEqual(Object.fromEntries(accountTables.map((t) => [t, 0])));
+    const left = async (id: string) =>
+      (await env.DB.prepare('select 1 as yes from user where id = ?').bind(id).first()) !== null;
+    expect(await Promise.all([awayId, back, fresh, googleId].map(left))).toEqual([
+      false,
+      true,
+      true,
+      true,
+    ]);
   });
 });

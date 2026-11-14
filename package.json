@@ -7,6 +7,7 @@
     "start": "expo start",
     "android": "adb shell svc power stayon true; expo run:android",
     "ios": "expo run:ios",
+    "prepare": "vp config --no-agent",
     "typecheck": "tsc --noEmit && vp run reprepgo-server#typecheck",
     "lint:kt": "scripts/ktlint.sh",
     "fmt:kt": "scripts/ktlint.sh --format"

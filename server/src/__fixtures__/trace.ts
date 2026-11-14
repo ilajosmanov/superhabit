@@ -1,7 +1,10 @@
 import { encodeTrace, type TraceInfo } from '../../../src/storage/trace-file';
 
-/** A real `.sht` file of one frame, from the phone's own encoder; `consents` as in force at capture. */
-export const trace = (setId: string, consents = ['traces@1']) => {
+/**
+ * A real `.sht` file of one frame, from the phone's own encoder; `consents` as in force at capture, `asked`
+ * false when the sharing question hadn't been answered then.
+ */
+export const trace = (setId: string, consents = ['traces@1'], asked = true) => {
   const info: TraceInfo = {
     exercise: 'squat',
     setId,
@@ -10,6 +13,7 @@ export const trace = (setId: string, consents = ['traces@1']) => {
     camera: null,
     takes: [],
     consent: consents,
+    asked,
     counted: { reps: 1 },
     labels: {},
   };

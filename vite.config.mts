@@ -323,6 +323,24 @@ export default defineConfig({
       ),
     ],
   },
+  run: {
+    tasks: {
+      // Everything CI checks, in CI's order; the pre-push hook runs it. Typecheck first: it generates the
+      // worker types the type-aware lint reads.
+      verify: {
+        command: [
+          'vp run typecheck',
+          'vp check',
+          'vp run lint:kt',
+          // A dev bundle runs the React Compiler on every screen and fails on one it can't compile; lint doesn't.
+          'vp exec expo export --dev --platform android --output-dir dist/verify-bundle',
+          'vp test run',
+        ],
+        // A replayed pass is no check.
+        cache: false,
+      },
+    },
+  },
   fmt: {
     singleQuote: true,
     ignorePatterns: generated,

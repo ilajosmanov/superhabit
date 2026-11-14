@@ -1,4 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { ConsentSheet } from '@/account/components/consent-sheet';
+import { asksAfterSave } from '@/account/consent';
 
 import { useLeftOpen } from '@/bootstrap/left-open';
 import { ChallengeDone } from '@/challenges/components/challenge-done';
@@ -26,14 +31,21 @@ export default function WorkoutScreen() {
 function Session({ id, library, workoutId }: { id: string; library: Library; workoutId: string }) {
   const router = useRouter();
   const { start, challenge, target, run } = useSessionStart(library, id, workoutId);
+  // Saved with a trace that waits for your answer: the one question comes before leaving.
+  const [asking, setAsking] = useState(false);
+  const leave = () => (asksAfterSave() ? setAsking(true) : router.back());
+  const reps = (library.sets.get(workoutId) ?? []).reduce((sum, set) => sum + set.reps, 0);
   return (
-    <SessionScreen
-      workoutId={workoutId}
-      challenge={challenge}
-      target={target}
-      start={start}
-      done={(page) => <ChallengeDone {...page} run={run} />}
-      onLeave={() => router.back()}
-    />
+    <View className="flex-1">
+      <SessionScreen
+        workoutId={workoutId}
+        challenge={challenge}
+        target={target}
+        start={start}
+        done={(page) => <ChallengeDone {...page} run={run} />}
+        onLeave={leave}
+      />
+      {asking && <ConsentSheet reps={reps} onClose={() => router.back()} />}
+    </View>
   );
 }

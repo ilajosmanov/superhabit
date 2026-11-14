@@ -2,7 +2,8 @@
 
 /**
  * The web page for deleting an account without the app (Google Play asks for one; canvas board 24),
- * rendered on the server: signed out, it offers Google; signed in, Delete; then it says it's done. Plain
+ * rendered on the server: signed out, it offers Google, or a deletion code for someone who shared without
+ * signing in; signed in, Delete; then it says it's done. Plain
  * forms, no script: the page's policy allows nothing but its own style.
  */
 export const DELETE_PAGE_POLICY = [
@@ -52,6 +53,17 @@ export function DeletePage({ state }: { state: DeletePageState }) {
             <form method="post" action="/delete/google">
               <button class="google" type="submit">
                 <GoogleMark /> Sign in with Google
+              </button>
+            </form>
+          )}
+          {state.step === 'signedOut' && (
+            <form method="post" action="/delete/code">
+              <label for="code">
+                Never signed in with Google? Enter the deletion code from Profile in the app.
+              </label>
+              <input id="code" name="code" required autocomplete="off" spellcheck={false} />
+              <button class="delete" type="submit">
+                Delete with code
               </button>
             </form>
           )}
@@ -122,5 +134,7 @@ button{font:inherit;cursor:pointer;height:56px;border-radius:9999px;display:flex
 .other{height:48px;border:0;background:none;color:#a3a396;text-decoration:underline;font-size:15px}
 .who{font-size:15px;color:#a3a396}.who strong{color:#f2f0e8;font-weight:500}
 .problem{color:#ff6a55}
+label{font-size:15px;color:#a3a396;margin-bottom:8px}
+input{font:15px ui-monospace,monospace;height:48px;margin-bottom:12px;padding:0 16px;border:1px solid #8e918f;border-radius:12px;background:#131314;color:#f2f0e8}
 ul{margin:8px 0 0;padding:16px 0 0 20px;border-top:1px solid #2e3028;display:flex;flex-direction:column;gap:8px;font-size:14px;color:#a3a396}
 `;

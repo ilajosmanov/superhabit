@@ -20,8 +20,8 @@ are already stored as local dates. Closed league standings remain frozen by the 
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `src/index.ts`      | the Worker: mounts the routes, runs the hourly Cron, reports both to Sentry                                               |
 | `src/env.ts`        | the bindings, vars and secrets the Worker gets; Hono route types                                                          |
-| `src/auth/`         | Better Auth (Google ID tokens, year-long sessions), its routes, `signedIn`, `signInLimit`, `accountLimit`                 |
-| `src/account/`      | `GET /me`, `DELETE /account`, the `/`, `/delete` and `/privacy` web pages, the purge of deleted accounts                  |
+| `src/auth/`         | Better Auth (Google ID tokens, anonymous users, year-long sessions), its routes, `signedIn`, the limits                   |
+| `src/account/`      | `GET /me`, `DELETE /account`, the web pages, the purge; the anonymous-to-Google merge, which `auth/` calls                |
 | `src/sync/`         | `POST /sync`: the phones' outbox rows (`changes.ts` is their shape), kept once by id; the changes log; `GET /sync`: pulls |
 | `src/consents/`     | `PUT /consent`: one consent in force per kind, every grant kept as proof                                                  |
 | `src/traces/`       | `PUT /traces/<set>`: shared traces into R2 (`header.ts` reads a file's header); their deletion and the daily sweep        |
@@ -40,29 +40,38 @@ location, and approximate.
 
 - `GET /health`: up, and the database answers.
 - `/api/auth/*`: Better Auth; every POST under it (sign-in, sign-out) counts toward 30 a minute per IP,
-  with `POST /delete/google`. The phone signs in with
+  with `POST /delete/google` and `POST /delete/code`. The phone signs in with
   `POST /api/auth/sign-in/social` `{ provider: 'google', idToken: { token } }` (audience: our Web client
   ID) and calls `GET /api/auth/get-session` at launch: only that renews the session (once a day).
-- `GET /me`: id, name, image (from Google) and the consents in force.
+  `POST /api/auth/sign-in/anonymous` (also 5 a minute per IP) makes an anonymous user and its session, for
+  a phone that shares training data without signing in. Signing in to Google with that cookie attached
+  moves its rows into the Google account in one batch (`mergeAccount`, `account/store.ts`): a row both
+  have keeps Google's (left-overs are reported to Sentry and purged); every consent moves, and of two in
+  force the newer policy's stays (Google's on a tie), the other stamped replaced; the moved rows go to the
+  end of the pull log so the account's other phones pull them, and the anonymous user is deleted.
+- `GET /me`: id, name, image (from Google), `isAnonymous` and the consents in force.
 - `PUT /consent` `{ kind: 'traces' | 'video', policyVersion, granted }`. Withdrawing traces deletes the
   account's shared traces.
 - `PUT /traces/<set>`: a set's `.sht` file, at most 8 MB, 60 a minute per account, kept in R2
-  (`reprepgo-traces`, eastern North America) at `traces/<user>/<set>.sht` with a `traces` row, written
+  (`reprepgo-traces`, eastern North America) at `traces/<set>.sht` with a `traces` row, written
   first so every file has one. Taken only while the account shares (else 403), for a set it has synced
-  (else 409), from a whole gzip whose header names that set and a `traces@` consent at capture (else 422).
+  (else 409), from a whole gzip whose header names that set and either a `traces@` consent at capture or
+  `asked: false` (recorded before the question; else 422).
   Consent is checked again after the file lands; a withdrawal in between deletes it. A repeat writes the
   same file.
 - `DELETE /account`: signs every phone out at once; the same Google account comes back as a new user.
+  Anonymous users delete the same way.
 - `GET /`: the home page (`account/home-page.tsx`) Google's sign-in branding asks for: what the app does,
   why it signs people in, links to `/privacy`.
 - `GET /privacy`: the privacy policy (`account/privacy-page.tsx`), plain HTML like `/delete`; its version
-  is the app's `POLICY_VERSION` (`src/account/consent.ts`), which consents are given against.
+  is the app's `POLICY_VERSION` (`src/storage/consent.ts`), which consents are given against.
 - `GET /delete`: the same deletion from a browser (Google Play asks for one), rendered on the server
   (`account/delete-page.tsx`, Hono JSX) with plain forms and no script. `POST /delete/google` starts
   Google's redirect sign-in (`/api/auth/callback/google`, registered on the Web client; the same limit),
   `POST /delete` deletes the account the page showed (a form from before switching accounts deletes
-  nothing), `POST /delete/sign-out` is "Not me". The posts take only the page's own origin; the page
-  can't be framed.
+  nothing), `POST /delete/sign-out` is "Not me". `POST /delete/code` `code=<deletion code>` deletes the
+  anonymous user with that id (Profile shows it to someone who shared without signing in); a Google
+  account's id deletes nothing. The posts take only the page's own origin; the page can't be framed.
 - `POST /sync` `{ changes: [{ entity, entityId, op, payload }] }`, at most 50 and 1 MB, 60 calls a minute
   per account: the phone's outbox rows, oldest first, kept in one transaction. Days must be real dates.
   Facts (versions, runs, workouts with their sets, freezes) are kept as first sent, so a repeat changes
@@ -86,7 +95,8 @@ location, and approximate.
   in Bronze. Points count live from synced sets that ended in the week: effort (MET × seconds of work, one
   squat = 1 point) up to each set's goal, plus 5% for each streak day before, up to 50%; a row that can't
   be scored counts 0. Others are named (first name, last initial) only if they chose to be seen. 503 for a
-  newcomer to the week until last week has closed.
+  newcomer to the week until last week has closed. 403 for an anonymous user, who never joins a board
+  (nor sets `PUT /leaderboard/visibility`); their sets count once they sign in and move.
 - `PUT /leaderboard/visibility` `{ visible }`: whether your board sees your name and photo. No choice yet
   means hidden.
 - Cron, hourly: closes last week if it isn't yet (Monday's first run; a failed close is finished an hour
@@ -94,7 +104,8 @@ location, and approximate.
   `min(5, floor(n/3))` move up if they scored, as many at the bottom move down; nobody down from Bronze
   or up from Gold), puts whoever scored on next week's boards, and records the
   week closed in `league_closes`: a workout synced later doesn't reopen it. Then it puts whoever trained
-  this week on a board. At 00:00 UTC also: deletes the traces of accounts that no longer share or no
+  this week (anonymous users aside) on a board, and deletes up to 50 anonymous users over a year old whose
+  sessions have all expired (a year away). At 00:00 UTC also: deletes the traces of accounts that no longer share or no
   longer exist, and what deleted accounts left: consents, every synced row and their leagues (all
   deleted accounts each run, so a sync that raced its deletion is caught).
 

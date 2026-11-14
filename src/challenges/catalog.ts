@@ -21,8 +21,13 @@ export type CatalogEntry = {
   note?: string;
 };
 
+const entries = new WeakMap<Challenge, CatalogEntry>();
+
 /** A challenge as its card shows it: each exercise step once, rounds and rest folded into the note. */
-export function toEntry(id: string, { name, days, session, schedule }: Challenge): CatalogEntry {
+export function toEntry(id: string, challenge: Challenge): CatalogEntry {
+  const kept = entries.get(challenge);
+  if (kept?.id === id) return kept;
+  const { name, days, session, schedule } = challenge;
   const steps: CatalogStep[] = [];
   const note: string[] = [];
   for (const block of session) {
@@ -46,7 +51,7 @@ export function toEntry(id: string, { name, days, session, schedule }: Challenge
           unit: repsOnly ? 'REPS' : sets.length === 1 ? 'SET' : 'SETS',
         }
       : undefined;
-  return {
+  const entry = {
     id,
     name,
     days,
@@ -56,6 +61,8 @@ export function toEntry(id: string, { name, days, session, schedule }: Challenge
     // A ladder rests after every rung; the note says so once.
     ...(note.length > 0 && { note: [...new Set(note)].join(' · ') }),
   };
+  entries.set(challenge, entry);
+  return entry;
 }
 
 /** A filter chip over the catalog: everything, one of our groups, or the ones you made. */

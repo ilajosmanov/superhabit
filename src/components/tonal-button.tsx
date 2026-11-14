@@ -16,18 +16,21 @@ export function TonalButton({
   icon,
   onPress,
   wide = false,
+  disabled = false,
 }: {
   label: string;
   /** A leading Material Symbol. */
   icon?: AndroidSymbol;
   onPress: () => void;
   wide?: boolean;
+  disabled?: boolean;
 }) {
   const colors = useColors();
   return (
     <Host matchContents={wide ? { vertical: true } : true}>
       <FilledTonalButton
         onClick={onPress}
+        enabled={!disabled}
         colors={{ containerColor: colors.line, contentColor: colors.chalk }}
         contentPadding={{ start: icon ? 20 : 24, end: 24 }}
         modifiers={wide ? [height(60), fillMaxWidth()] : [height(60)]}

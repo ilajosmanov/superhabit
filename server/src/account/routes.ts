@@ -9,7 +9,7 @@ import type { Route, SignedInRoute } from '../env';
 import { DELETE_PAGE_POLICY, DeletePage, type DeletePageState } from './delete-page';
 import { HomePage } from './home-page';
 import { PRIVACY_PAGE_POLICY, PrivacyPage } from './privacy-page';
-import { deleteAccount, me } from './store';
+import { deleteAccount, deleteByCode, me } from './store';
 
 /**
  * The web page's forms post only from the page itself: another site's form must not drive them. A browser's
@@ -50,7 +50,10 @@ export const accountRoutes = new Hono<SignedInRoute>()
     return c.body(null, 204);
   });
 
-/** Deleting without the app, in a browser (`delete-page.tsx`): Google's redirect sign-in, then Delete. */
+/**
+ * Deleting without the app, in a browser (`delete-page.tsx`): Google's redirect sign-in, then Delete; or,
+ * for someone who shared without signing in, the deletion code Profile showed them.
+ */
 export const deletePageRoutes = new Hono<Route>()
   .get('/delete', async (c) => {
     const session = await browserSession(c);
@@ -97,6 +100,17 @@ export const deletePageRoutes = new Hono<Route>()
     });
     passCookies(c, headers);
     return page(c, { step: 'deleted' });
+  })
+  // The code is the anonymous user's random id; the limit keeps guessing slower still.
+  .post('/delete/code', sameOrigin, signInLimit, async (c) => {
+    const { code } = await c.req.parseBody();
+    if (typeof code === 'string' && (await deleteByCode(open(c.env), code.trim()))) {
+      return page(c, { step: 'deleted' });
+    }
+    return page(c, {
+      step: 'signedOut',
+      problem: "That code doesn't match. Copy it again from Profile in the app.",
+    });
   })
   .post('/delete/sign-out', sameOrigin, async (c) => {
     const { headers } = await createAuth(c.env, open(c.env)).api.signOut({
