@@ -9,10 +9,11 @@ one caller.
 | `src/gzip-file.nitro.ts`      | the contract: `GzipFile.write(bytes, uri)`                                |
 | `src/gzip-file.ts`            | the package entry: `writeGzip(bytes, uri)`                                |
 | `android/…/HybridGzipFile.kt` | copies the bytes on the JS thread, then `GZIPOutputStream` on a coroutine |
+| `ios/HybridGzipFile.swift`    | copies the bytes on the JS thread, then zlib's `deflate` off it           |
 | `nitrogen/generated/`         | generated from the contract; never edit by hand                           |
 
-The output is plain gzip (the JDK's `java.util.zip`), which fflate's `gunzipSync` reads, so
+The output is plain gzip on both (the JDK's `java.util.zip`, zlib on iOS), which fflate's `gunzipSync` reads, so
 `decodeTrace` works on a pulled file. The caller renames the written file into place.
 
 After changing the contract, regenerate from this folder with the same Nitrogen as
-`react-native-nitro-modules` (0.37.2): `vp dlx nitrogen@0.37.2`. Then rebuild the app (`vp run android`).
+`react-native-nitro-modules` (0.37.2): `vp dlx nitrogen@0.37.2`. Then rebuild the app (`vp run android`, `vp run ios --device`).

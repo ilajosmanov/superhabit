@@ -1,4 +1,6 @@
+import Accelerate
 import CoreMotion
+import CoreVideo
 import Foundation
 import MediaPipeTasksVision
 import NitroModules
@@ -6,8 +8,7 @@ import UIKit
 import VisionCamera
 import os
 
-/// MediaPipe Pose Landmarker on VisionCamera frames: the iOS twin of `HybridPoseLandmarker.kt`, against the
-/// same contract (`src/pose-landmarker.nitro.ts`). See that file for the reasoning behind each field.
+// Keep detection and the result contract at parity with HybridPoseLandmarker.kt.
 class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
   private let lock = NSLock()
   private var landmarker: PoseLandmarker?
@@ -30,6 +31,7 @@ class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
     // VIDEO mode tracks the body between frames (smoother, fewer jumps) and stays synchronous.
     options.runningMode = .video
     options.numPoses = 1
+    // Keep presence at MediaPipe's 0.5: 0.7 drops a deep pike; onItsHead handles a wrong track.
     return try PoseLandmarker(options: options)
   }
 
@@ -43,28 +45,10 @@ class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
 
   // MARK: Orientation
 
-  /// Clockwise degrees the buffer is turned to be upright, as Android's `rotationDegrees`.
-  private static func degrees(_ orientation: CameraOrientation) -> Int {
-    switch orientation {
-    case .up: return 0
-    case .right: return 90
-    case .down: return 180
-    case .left: return 270
-    }
-  }
-
-  private static func imageOrientation(_ degrees: Int, mirrored: Bool) -> UIImage.Orientation {
-    switch degrees {
-    case 90: return mirrored ? .rightMirrored : .right
-    case 180: return mirrored ? .downMirrored : .down
-    case 270: return mirrored ? .leftMirrored : .left
-    default: return mirrored ? .upMirrored : .up
-    }
-  }
-
-  /// Clockwise degrees a camera buffer turns to be upright on the screen. Both sensors are mounted landscape:
-  /// the back one needs 90 in portrait (measured on an iPhone 13), 0 with the interface landscapeRight.
-  /// shortcut: the front camera's values are the mirror of the back's by reasoning, not measured.
+  // The back mount needs 90° in portrait (measured on an iPhone 13), 0° in landscapeRight. Apple's front
+  // table by interface (portrait .leftMirrored, landscapeRight .downMirrored, landscapeLeft .upMirrored)
+  // gives the selfie view; un-flipped, the true scene Android's landmarks use is a plain turn of 90/180/0.
+  // shortcut: the front values come from that table, not a phone; raise your right hand: joint 16 must rise.
   private static func mountRotation(_ interface: UIInterfaceOrientation, front: Bool) -> Int {
     let back: Int
     switch interface {
@@ -73,29 +57,98 @@ class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
     case .landscapeLeft: back = 180
     default: back = 90
     }
-    return front ? (360 - back) % 360 : back
+    return front ? (540 - back) % 360 : back
   }
 
-  /// Rotates a buffer point clockwise by `degrees` into the upright frame; `one` is 1 for normalized points,
-  /// 0 for metres. MediaPipe answers in the buffer's own frame on iOS too (measured: a standing body's nose
-  /// sat beside its hips, not above them), so this is Android's `upright` unchanged.
-  private static func upright(_ x: Double, _ y: Double, degrees: Int, one: Double) -> (Double, Double) {
+  // R⁻¹(degrees) returns an upright point to the unmirrored sensor buffer.
+  private static func inBuffer(_ x: Double, _ y: Double, degrees: Int) -> (Double, Double) {
     switch degrees {
-    case 90: return (one - y, x)
-    case 180: return (one - x, one - y)
-    case 270: return (y, one - x)
+    case 90: return (y, 1 - x)
+    case 180: return (1 - x, 1 - y)
+    case 270: return (1 - y, x)
     default: return (x, y)
     }
+  }
+
+  // MARK: Upright buffer
+
+  private var uprightPixels: CVPixelBuffer?
+
+  // Physical rotation keeps a standing person tracked more reliably than MediaPipe's orientation option.
+  private func uprightBuffer(_ pixels: CVPixelBuffer, rotation: Int) throws -> CVPixelBuffer {
+    let rawWidth = CVPixelBufferGetWidth(pixels)
+    let rawHeight = CVPixelBufferGetHeight(pixels)
+    let sideways = rotation == 90 || rotation == 270
+    let width = sideways ? rawHeight : rawWidth
+    let height = sideways ? rawWidth : rawHeight
+    let output: CVPixelBuffer
+    if let cached = uprightPixels, CVPixelBufferGetWidth(cached) == width,
+      CVPixelBufferGetHeight(cached) == height
+    {
+      output = cached
+    } else {
+      // IOSurface backing lets MediaPipe use the cached buffer with its GPU delegate too.
+      let attributes: [String: Any] = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()]
+      var buffer: CVPixelBuffer?
+      let status = CVPixelBufferCreate(
+        kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA, attributes as CFDictionary, &buffer)
+      guard status == kCVReturnSuccess, let buffer else {
+        throw RuntimeError.error(withMessage: "could not allocate upright pixel buffer: \(status)")
+      }
+      uprightPixels = buffer
+      output = buffer
+    }
+    let sourceStatus = CVPixelBufferLockBaseAddress(pixels, .readOnly)
+    guard sourceStatus == kCVReturnSuccess else {
+      throw RuntimeError.error(withMessage: "could not lock camera pixel buffer: \(sourceStatus)")
+    }
+    defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+    let outputStatus = CVPixelBufferLockBaseAddress(output, [])
+    guard outputStatus == kCVReturnSuccess else {
+      throw RuntimeError.error(withMessage: "could not lock upright pixel buffer: \(outputStatus)")
+    }
+    defer { CVPixelBufferUnlockBaseAddress(output, []) }
+    guard let sourceBase = CVPixelBufferGetBaseAddress(pixels),
+      let outputBase = CVPixelBufferGetBaseAddress(output)
+    else {
+      throw RuntimeError.error(withMessage: "pixel buffer has no base address")
+    }
+    let sourceStride = CVPixelBufferGetBytesPerRow(pixels)
+    let outputStride = CVPixelBufferGetBytesPerRow(output)
+    var source = vImage_Buffer(
+      data: sourceBase, height: vImagePixelCount(rawHeight), width: vImagePixelCount(rawWidth), rowBytes: sourceStride)
+    var destination = vImage_Buffer(
+      data: outputBase, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: outputStride)
+    let turn: UInt8
+    switch rotation {
+    case 90: turn = UInt8(kRotate90DegreesClockwise)
+    case 180: turn = UInt8(kRotate180DegreesClockwise)
+    case 270: turn = UInt8(kRotate270DegreesClockwise)
+    default: turn = UInt8(kRotate0DegreesClockwise)
+    }
+    // A stack pixel avoids allocating a background-color array on every frame.
+    var background: UInt32 = 0
+    let status = withUnsafeBytes(of: &background) { bytes in
+      vImageRotate90_ARGB8888(
+        &source, &destination, turn, bytes.baseAddress!.assumingMemoryBound(to: UInt8.self), vImage_Flags(kvImageNoFlags))
+    }
+    guard status == kvImageNoError else {
+      throw RuntimeError.error(withMessage: "could not rotate camera pixel buffer: \(status)")
+    }
+    return output
   }
 
   // MARK: Gravity
 
   private var motion: CMMotionManager?
   private let motionQueue = OperationQueue()
-  // "Up" in the phone's axes (x right, y up, z out of the screen), as Android's sensor reads it. iOS reports
-  // gravity itself (toward the floor, in g), so it is negated.
+  // Main and CoreMotion only take this small lock, never the detector's inference lock.
+  private let orientationLock = NSLock()
+  // Negate iOS gravity (in g) to read Android's "up" in phone axes: x right, y up, z out of the screen.
   private var up: (Double, Double, Double)?
   private var interface: UIInterfaceOrientation = .portrait
+  private var interfaceRefreshPending = false
+  private var interfaceRefreshedNs: UInt64 = 0
 
   private func startGravity() {
     let manager = CMMotionManager()
@@ -107,27 +160,42 @@ class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
     manager.deviceMotionUpdateInterval = 1.0 / 60
     manager.startDeviceMotionUpdates(to: motionQueue) { [weak self] data, _ in
       guard let self, let g = data?.gravity else { return }
-      self.lock.lock()
+      self.orientationLock.lock()
       self.up = (-g.x, -g.y, -g.z)
-      self.lock.unlock()
+      self.orientationLock.unlock()
     }
     motion = manager
   }
 
   /// Reads the interface orientation on the main thread for the next frames.
   private func refreshInterface() {
+    orientationLock.lock()
+    // A few reads a second follow a turn; one per frame would queue ~30 main-thread jobs a second.
+    let now = DispatchTime.now().uptimeNanoseconds
+    if interfaceRefreshPending || now - interfaceRefreshedNs < 250_000_000 {
+      orientationLock.unlock()
+      return
+    }
+    interfaceRefreshPending = true
+    interfaceRefreshedNs = now
+    orientationLock.unlock()
     DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
       let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-      guard let self, let orientation = scene?.interfaceOrientation else { return }
-      self.lock.lock()
-      self.interface = orientation
-      self.lock.unlock()
+      let orientation = scene?.interfaceOrientation
+      self.orientationLock.lock()
+      if let orientation { self.interface = orientation }
+      self.interfaceRefreshPending = false
+      self.orientationLock.unlock()
     }
   }
 
-  /// Down in the landmarks' frame (x right, y down, z away from the camera), unit length, exactly as Android
-  /// computes it. shortcut: the axes' signs were measured on Android; re-measure them on an iPhone.
-  private func down(front: Bool) -> PoseVector? {
+  // Down is unit length in landmark axes: x right, y down, z away from the camera.
+  // shortcut: the axes' signs were measured on Android; re-measure them on an iPhone in landscape and front.
+  // shortcut: the cached interface can lag a flip; use frame-bound orientation if mid-set flips misread positions.
+  private static func down(
+    front: Bool, up: (Double, Double, Double)?, interface: UIInterfaceOrientation
+  ) -> PoseVector? {
     guard let g = up else { return nil }
     let n = (g.0 * g.0 + g.1 * g.1 + g.2 * g.2).squareRoot()
     if n < 0.1 { return nil }
@@ -183,6 +251,20 @@ class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
 
   // MARK: Detection
 
+  private var headDownFrames = 0
+  private var searchedAfresh = false
+
+  // Gravity puts a wrong track's ankles 0.2 m above its hips and its nose 0.2 m below them.
+  private static func onItsHead(_ world: [PoseLandmark], down: PoseVector?) -> Bool {
+    guard let down, world.count >= 29 else { return false }
+    func drop(_ index: Int) -> Double {
+      let point = world[index]
+      return point.x * down.x + point.y * down.y + point.z * down.z
+    }
+    let hips = (drop(23) + drop(24)) / 2
+    return (drop(27) + drop(28)) / 2 - hips < -0.2 && drop(0) - hips > 0.2
+  }
+
   func detect(frame: any HybridFrameSpec, front: Bool) throws {
     lock.lock()
     defer { lock.unlock() }
@@ -204,75 +286,76 @@ class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
         landmarker = createDetector()
         if landmarker != nil { startGravity() }
       }
-      guard let detector = landmarker, !failed else { return }
+      guard landmarker != nil, !failed else { return }
       refreshInterface()
 
-      // VisionCamera's own orientation for this frame flips between 90 and 270 in a portrait-locked workout
-      // (it follows the device orientation expo-screen-orientation fakes), though the buffer never turns. The
-      // camera's mount and the interface give the real turn, as Android's rotationDegrees does.
-      let reported = Self.degrees(frame.orientation)
+      orientationLock.lock()
+      let interface = self.interface
+      let up = self.up
+      orientationLock.unlock()
+      // The mount and the interface give the turn: VisionCamera's frame.orientation flips 90↔270 in a
+      // portrait-locked workout.
       let rotation = Self.mountRotation(interface, front: front)
-      let mirrored = frame.isMirrored
-      if rotation != lastRotation || mirrored != lastMirrored {
-        Self.log.info("rotation: \(rotation) (VisionCamera says \(reported)), mirrored: \(mirrored)")
+      if rotation != lastRotation || front != lastFront {
+        Self.log.info("rotation: \(rotation), front: \(front)")
         lastRotation = rotation
-        lastMirrored = mirrored
+        lastFront = front
       }
       let brightness = Self.brightness(pixels)
-      let image = try MPImage(
-        sampleBuffer: sample, orientation: Self.imageOrientation(rotation, mirrored: mirrored))
+      let upright = try uprightBuffer(pixels, rotation: rotation)
+      let image = try MPImage(pixelBuffer: upright, orientation: .up)
       let inferenceStart = DispatchTime.now().uptimeNanoseconds
-      let detected = try detector.detect(videoFrame: image, timestampInMilliseconds: ts)
+      guard let detected = try landmarker?.detect(videoFrame: image, timestampInMilliseconds: ts) else { return }
       let inferenceNs = DispatchTime.now().uptimeNanoseconds - inferenceStart
       detectFailures = 0
 
       let pose = detected.landmarks.first ?? []
-      let world = detected.worldLandmarks.first ?? []
-      // MediaPipe returns points in the unrotated buffer; the exercises expect the screen's frame (y down,
-      // x right). The preview gets sensor coordinates below and rotates on its own.
+      let world = detected.worldLandmarks.first
+      // Inference already sees the unmirrored upright picture that the exercises expect.
       let landmarks = pose.map { point -> PoseLandmark in
-        // A mirrored buffer (the front camera, if VisionCamera mirrors it) is unmirrored first, as Android's is.
-        let rawX = mirrored ? 1 - Double(point.x) : Double(point.x)
-        let (x, y) = Self.upright(rawX, Double(point.y), degrees: rotation, one: 1)
         return PoseLandmark(
-          x: x, y: y, z: Double(point.z),
+          x: Double(point.x), y: Double(point.y), z: Double(point.z),
           visibility: point.visibility?.doubleValue ?? 0, presence: point.presence?.doubleValue)
       }
       // The contract keeps presence on image landmarks only.
-      let worldLandmarks = world.map { point -> PoseLandmark in
-        let rawX = mirrored ? -Double(point.x) : Double(point.x)
-        let (x, y) = Self.upright(rawX, Double(point.y), degrees: rotation, one: 0)
+      let worldLandmarks = (world ?? []).map { point -> PoseLandmark in
         return PoseLandmark(
-          x: x, y: y, z: Double(point.z), visibility: point.visibility?.doubleValue ?? 0, presence: nil)
+          x: Double(point.x), y: Double(point.y), z: Double(point.z),
+          visibility: point.visibility?.doubleValue ?? 0, presence: nil)
+      }
+      let gravity = Self.down(front: front, up: up, interface: interface)
+      if world == nil || !Self.onItsHead(worldLandmarks, down: gravity) {
+        headDownFrames = 0
+        // A body seen the right way up ends the episode; no body at all does not.
+        if world != nil { searchedAfresh = false }
+      } else if !searchedAfresh {
+        headDownFrames += 1
+        if headDownFrames >= Self.headDownFrameLimit {
+          // Once per episode: a fresh search that finds the same body is believed.
+          searchedAfresh = true
+          headDownFrames = 0
+          Self.log.info("body on its head, searching afresh")
+          // PoseLandmarker has no public close(); releasing it tears down its task runner.
+          landmarker = nil
+          do {
+            landmarker = try create(delegate)
+          } catch {
+            return reportFailure(error.localizedDescription)
+          }
+        }
       }
       let width = Double(CVPixelBufferGetWidth(pixels))
       let height = Double(CVPixelBufferGetHeight(pixels))
-      // VisionCamera's iOS conversion counter-rotates by its own orientation, so it gets the point turned by
-      // that same orientation (measured on an iPhone 13: the skeleton then lines up with the body).
-      let cameraLandmarks = try pose.map { point -> PoseCameraPoint in
-        let (x, y) = Self.upright(Double(point.x), Double(point.y), degrees: reported, one: 1)
-        let camera = try frame.convertFramePointToCameraPoint(framePoint: Point(x: x * width, y: y * height))
-        return PoseCameraPoint(x: camera.x, y: camera.y)
+      // Camera points are the normalized raw buffer (convertFramePointToCameraPoint is an identity on
+      // R(frame.orientation) of it under mirrorMode auto): undo the turn.
+      let cameraLandmarks = pose.map { point -> PoseCameraPoint in
+        let (x, y) = Self.inBuffer(Double(point.x), Double(point.y), degrees: rotation)
+        return PoseCameraPoint(x: x, y: y)
       }
       let sideways = rotation == 90 || rotation == 270
-      let gravity = down(front: front)
       lastDown = gravity
       lastBrightness = brightness
       lastPresence = landmarks.first?.presence
-      // Nose minus the hips' midpoint, upright: a standing body reads about (0, -0.3), and (0, -0.6) m in the world.
-      if landmarks.count > 24 {
-        let hx = (landmarks[23].x + landmarks[24].x) / 2, hy = (landmarks[23].y + landmarks[24].y) / 2
-        lastNoseToHips = (landmarks[0].x - hx, landmarks[0].y - hy)
-      } else {
-        lastNoseToHips = nil
-      }
-      if worldLandmarks.count > 24 {
-        let hx = (worldLandmarks[23].x + worldLandmarks[24].x) / 2
-        let hy = (worldLandmarks[23].y + worldLandmarks[24].y) / 2
-        lastWorldNoseToHips = (worldLandmarks[0].x - hx, worldLandmarks[0].y - hy)
-      } else {
-        lastWorldNoseToHips = nil
-      }
       inferenceTotalNs += inferenceNs
       logSpeed(DispatchTime.now().uptimeNanoseconds - started)
       onResult?(
@@ -290,7 +373,7 @@ class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
           delegate: delegate == .GPU ? .gpu : .cpu
         ))
     } catch {
-      Self.log.error("detect failed: \(error.localizedDescription)")
+      Self.log.error("detect failed: \(error.localizedDescription, privacy: .public)")
       detectFailures += 1
       if detectFailures < Self.maxDetectFailures { return }
       if delegate == .GPU {
@@ -319,6 +402,7 @@ class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
     motion?.stopDeviceMotionUpdates()
     motion = nil
     landmarker = nil
+    uprightPixels = nil
   }
 
   deinit {
@@ -332,14 +416,14 @@ class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
       do {
         detector = try create(.GPU)
       } catch {
-        Self.log.warning("GPU delegate failed, using CPU: \(error.localizedDescription)")
+        Self.log.warning("GPU delegate failed, using CPU: \(error.localizedDescription, privacy: .public)")
         delegate = .CPU
         detector = try create(.CPU)
       }
       Self.log.info("delegate: \(self.delegate == .GPU ? "GPU" : "CPU")")
       return detector
     } catch {
-      Self.log.error("detector creation failed: \(error.localizedDescription)")
+      Self.log.error("detector creation failed: \(error.localizedDescription, privacy: .public)")
       reportFailure(error.localizedDescription)
       return nil
     }
@@ -349,19 +433,16 @@ class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
 
   private static let log = Logger(subsystem: "app.reprepgo", category: "PoseLandmarker")
   private var lastRotation = -1
-  private var lastMirrored = false
+  private var lastFront: Bool?
   private var lastDown: PoseVector?
   private var lastBrightness = 0.0
   private var lastPresence: Double?
-  private var lastNoseToHips: (Double, Double)?
-  private var lastWorldNoseToHips: (Double, Double)?
   private var windowStart: UInt64 = 0
   private var frames = 0
   private var busyNs: UInt64 = 0
   private var inferenceTotalNs: UInt64 = 0
 
-  // Every 5 s, like Android's logcat line: fps, ms per frame, delegate, inference ms, brightness, the nose's
-  // presence and down (about (0, 1, 0) whenever the screen is upright). Read it in Console.app.
+  // Console.app every 5 s: fps, ms/frame, delegate, inference, brightness, presence, down.
   private func logSpeed(_ ns: UInt64) {
     let now = DispatchTime.now().uptimeNanoseconds
     if frames == 0 { windowStart = now - ns }
@@ -371,12 +452,10 @@ class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
     if elapsed < 5_000_000_000 { return }
     let d = lastDown.map { String(format: "(%.2f, %.2f, %.2f)", $0.x, $0.y, $0.z) } ?? "none"
     let p = lastPresence.map { String(format: "%.2f", $0) } ?? "none"
-    let nose = lastNoseToHips.map { String(format: "(%.2f, %.2f)", $0.0, $0.1) } ?? "none"
-    let worldNose = lastWorldNoseToHips.map { String(format: "(%.2f, %.2f) m", $0.0, $0.1) } ?? "none"
     let line = String(
-      format: "%.1f fps, %.1f ms/frame (%@), inference %.1f ms, brightness %.0f, presence %@, down %@, nose-hips %@, world %@",
+      format: "%.1f fps, %.1f ms/frame (%@), inference %.1f ms, brightness %.0f, presence %@, down %@",
       Double(frames) * 1e9 / Double(elapsed), Double(busyNs) / 1e6 / Double(frames),
-      delegate == .GPU ? "GPU" : "CPU", Double(inferenceTotalNs) / 1e6 / Double(frames), lastBrightness, p, d, nose, worldNose)
+      delegate == .GPU ? "GPU" : "CPU", Double(inferenceTotalNs) / 1e6 / Double(frames), lastBrightness, p, d)
     Self.log.info("\(line, privacy: .public)")
     frames = 0
     busyNs = 0
@@ -392,4 +471,5 @@ class HybridPoseLandmarker: HybridPoseLandmarkerSpec {
 
   private static let grid = 32
   private static let maxDetectFailures = 3
+  private static let headDownFrameLimit = 3
 }

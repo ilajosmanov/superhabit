@@ -40,7 +40,7 @@ export function SurpriseCard({ style }: { style?: ViewStyle }) {
         android_ripple={{ color: colors.line }}
         onPress={surprise.pick}
         // grow, not flex-1: alone the card sizes to its content; in the row it stretches to the tallest card.
-        className="grow gap-5 p-5"
+        className="grow gap-5 p-5 ios:active:opacity-70"
       >
         <View className="flex-row justify-between">
           <Text className="font-mono text-xs tracking-widest text-muted">SURPRISE ME</Text>

@@ -2,6 +2,7 @@ import { Button, Host } from '@expo/ui/swift-ui';
 import {
   buttonStyle,
   controlSize,
+  disabled as off,
   font,
   foregroundStyle,
   frame,
@@ -18,6 +19,7 @@ export function TonalButton({
   icon,
   onPress,
   wide = false,
+  disabled = false,
 }: {
   label: string;
   /** A leading symbol, by its Material name. */
@@ -25,6 +27,7 @@ export function TonalButton({
   onPress: () => void;
   /** Fills the row, for a footer where it is the only action. */
   wide?: boolean;
+  disabled?: boolean;
 }) {
   const colors = useColors();
   return (
@@ -40,6 +43,7 @@ export function TonalButton({
           foregroundStyle(colors.chalk),
           font({ family: 'Geist', size: 17, weight: 'medium' }),
           ...(wide ? [frame({ maxWidth: 10_000 })] : []),
+          off(disabled),
         ]}
       />
     </Host>

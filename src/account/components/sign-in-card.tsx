@@ -78,7 +78,7 @@ function GoogleButton({ busy, onPress }: { busy: boolean; onPress: () => void })
         disabled={busy}
         onPress={onPress}
         android_ripple={{ color: 'rgba(227,227,227,0.12)' }}
-        className="flex-1 flex-row items-center justify-center gap-3"
+        className="flex-1 flex-row items-center justify-center gap-3 ios:active:opacity-70"
         style={{ backgroundColor: '#131314' }}
       >
         {busy ? <ActivityIndicator size="small" color="#E3E3E3" /> : <GoogleMark />}

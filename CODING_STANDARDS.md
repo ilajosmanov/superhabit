@@ -102,12 +102,13 @@ file extension does not.
 
 Use what the platform already ships before drawing or building our own:
 
-- **Icons** are Material Symbols through `components/icon.tsx` (`expo-symbols`). Only pictures no icon set
-  has, the exercise figures and the surprise die, are drawn, in `components/illustrations.tsx`.
-- **Buttons and controls** are Material's, from `@expo/ui` (Compose): `components/icon-button.tsx`,
-  `components/text-button.tsx`, sliders, switches, dialogs, sheets. They bring the 48dp target, ripple and
-  TalkBack roles. Build a custom one only for what Material has no form of (the lit primary key, hold to
-  start).
+- **Icons** are Material Symbols through `components/icon.tsx` (`expo-symbols`), each paired with an SF
+  Symbol for iOS there. Only pictures no icon set has, the exercise figures and the surprise die, are drawn,
+  in `components/illustrations.tsx`.
+- **Buttons and controls** are the platform's, from `@expo/ui`: Material (Compose) in `name.tsx`, SwiftUI
+  in its `name.ios.tsx` twin with the same props (`components/icon-button.tsx`, `components/text-button.tsx`,
+  sliders, switches, dialogs, sheets). They bring the touch target, press feedback and screen-reader roles.
+  Build a custom one only for what the platform has no form of (the lit primary key, hold to start).
 
 ## Naming
 

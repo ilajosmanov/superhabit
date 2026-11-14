@@ -1,8 +1,17 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { userId } from './account';
+import { keepOutOfBackup } from './backup';
 
-const traces = () => new Directory(Paths.document, userId(), 'traces');
+// Only videos and traces live here; the database is elsewhere.
+const accountFolder = () => new Directory(Paths.document, userId());
+const traces = () => new Directory(accountFolder(), 'traces');
+
+/** Makes a folder for the account's videos or traces, keeping the account's folder out of cloud backup. */
+export function makeFolder(folder: Directory) {
+  folder.create({ intermediates: true, idempotent: true });
+  keepOutOfBackup(accountFolder());
+}
 /**
  * Where a set's trace is written, by your answer for the current policy when the set started: `unasked/`
  * waits for one, `pending/` waits to be shared (and moves to `sent/`), `private/` never leaves the phone.
@@ -30,7 +39,7 @@ export async function settleUnasked(answer: boolean | null) {
   const unasked = traceFolder('unasked');
   if (!unasked.exists) return;
   const to = traceFolder(answer ? 'pending' : 'private');
-  to.create({ intermediates: true, idempotent: true });
+  makeFolder(to);
   for (const { name } of unasked.list())
     // A write still in flight (`.sht.tmp`) settles itself once it lands (`writeTrace`).
     if (name.endsWith('.sht')) await new File(unasked, name).move(to, { overwrite: true });
@@ -40,13 +49,16 @@ export function unaskedTraces() {
   const unasked = traceFolder('unasked');
   return unasked.exists && unasked.list().length > 0;
 }
-const videoFolder = () => new Directory(Paths.document, userId(), 'videos');
+const videoFolder = () => new Directory(accountFolder(), 'videos');
 
 /** Under this much free space a set is counted without filming, so the phone stays usable. */
 const LOW_SPACE = 1024 ** 3;
 export const roomToFilm = () => Paths.availableDiskSpace >= LOW_SPACE;
 export const traceTemp = (setId: string, folder: Directory) => new File(folder, `${setId}.sht.tmp`);
-const videoPath = (setId: string, take: number) => new File(videoFolder(), `${setId}-${take}.mp4`);
+// iOS films QuickTime (AVCaptureMovieFileOutput), Android MP4: the name says which, for players and share targets.
+const VIDEO_TYPE = process.env.EXPO_OS === 'ios' ? 'mov' : 'mp4';
+const videoPath = (setId: string, take: number) =>
+  new File(videoFolder(), `${setId}-${take}.${VIDEO_TYPE}`);
 
 // File availability only: the capture owner keeps the native jobs and decides when to release them.
 const writingVideos = new Map<string, Set<object>>();
@@ -69,7 +81,7 @@ function videosChanged() {
 /** Reserves a file until native has finalized it; a set with a reserved file isn't playable yet. */
 export function reserveVideo(setId: string, take: number) {
   const directory = videoFolder();
-  directory.create({ intermediates: true, idempotent: true });
+  makeFolder(directory);
   const file = videoPath(setId, take);
   const token = {};
   const first = !writingVideos.has(setId);
@@ -106,13 +118,13 @@ export function removeVideo(file: File) {
   if (remove(file)) videosChanged();
 }
 
-/** The videos folder's `<setId>-<take>.mp4` files; none when it can't be read. */
+/** The videos folder's `<setId>-<take>.mp4` (`.mov` on iOS) files; none when it can't be read. */
 export function listVideos() {
   const directory = videoFolder();
   try {
     if (!directory.exists) return [];
     return directory.list().flatMap(({ name }) => {
-      const match = /^(.*)-(\d+)\.mp4$/.exec(name);
+      const match = /^(.*)-(\d+)\.(?:mp4|mov)$/.exec(name);
       return match
         ? [{ setId: match[1], take: Number(match[2]), file: new File(directory, name) }]
         : [];

@@ -33,7 +33,7 @@ export function ExerciseRow({
     <View className="overflow-hidden rounded-2xl bg-surface">
       <Pressable
         android_ripple={{ color: colors.line }}
-        className="flex-row items-center gap-4 px-5 py-4"
+        className="flex-row items-center gap-4 px-5 py-4 ios:active:opacity-70"
         {...pressable}
       >
         <View className="flex-1 gap-3">

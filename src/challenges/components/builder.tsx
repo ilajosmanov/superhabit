@@ -28,7 +28,6 @@ const label = 'font-mono text-xs tracking-widest text-muted';
 const amountLabel = (unit: 'reps' | 'seconds') =>
   unit === 'seconds' ? 'Seconds every day' : 'Reps every day';
 
-// shortcut: Jetpack Compose controls, so Android only; add the SwiftUI ones when iOS ships.
 /**
  * Name a one-exercise challenge and set its numbers (design 05b): the title is the name field (React
  * Native's: Compose's BasicTextField takes only a family's regular face, not Geist 200), the

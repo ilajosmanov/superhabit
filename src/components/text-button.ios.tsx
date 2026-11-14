@@ -20,7 +20,6 @@ export function TextButton({
   color: given,
   disabled = false,
   wide = false,
-  edge = false,
   style,
 }: {
   label: string;
@@ -38,7 +37,6 @@ export function TextButton({
 }) {
   const colors = useColors();
   const color = disabled ? colors.muted : (given ?? colors.chalk);
-  void edge;
   return (
     <Host matchContents={wide ? { vertical: true } : true} style={style}>
       <Button

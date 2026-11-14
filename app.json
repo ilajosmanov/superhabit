@@ -12,6 +12,7 @@
       "icon": "./assets/expo.icon",
       "infoPlist": {
         "NSCameraUsageDescription": "RepRepGo uses the camera to count your reps and check your form.",
+        "NSPhotoLibraryAddUsageDescription": "RepRepGo saves the sets you share to your photos.",
         "UISupportedInterfaceOrientations": [
           "UIInterfaceOrientationPortrait",
           "UIInterfaceOrientationLandscapeLeft",

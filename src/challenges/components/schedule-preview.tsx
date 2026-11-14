@@ -60,7 +60,7 @@ export function SchedulePreview({
               tick();
               onFlip(i);
             }}
-            className="h-12 p-0.5"
+            className="h-12 p-0.5 ios:active:opacity-70"
             style={{ width: `${100 / 7}%` }}
           >
             <View

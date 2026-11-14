@@ -16,7 +16,7 @@ shared). A trace still being written when you answer moves once it lands. Upload
 `sent/`, or `unread/` if the server cannot read them. The account feature decides when to ask
 (`asksAfterSave`). The 30-day sweep removes old saved sets' videos; traces are never deleted on the phone
 (they are the counter's training data) until the account is.
-Videos live at `documents/<userId()>/videos/<setId>-<take>.mp4` (720p, silent). Every roll reserves an
+Videos live at `documents/<userId()>/videos/<setId>-<take>.mp4` (`.mov` on iOS; 720p, silent). Every roll reserves an
 index, including failures, so take indices keep gaps. Storage leaves sets with pending files out of
 `videoIndex` until the camcorder releases them.
 

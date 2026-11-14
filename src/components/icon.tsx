@@ -43,12 +43,15 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   schedule: 'clock',
   share: 'square.and.arrow.up',
   smartphone: 'iphone',
+  stay_current_landscape: 'iphone.landscape',
+  stay_current_portrait: 'iphone',
   toggle_off: 'switch.2',
   tune: 'slider.horizontal.3',
   videocam_off: 'video.slash',
   visibility_off: 'eye.slash',
   volume_off: 'speaker.slash',
   volume_up: 'speaker.wave.2',
+  wifi_off: 'wifi.slash',
 };
 
 /** The SF Symbol iOS draws for a Material Symbol (a plain circle for one not paired yet). */
