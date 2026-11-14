@@ -64,7 +64,7 @@ export function ProfileScreen({
                 {account.name}
               </Text>
               <Text className="font-mono text-xs tracking-widest text-muted">
-                SIGNED IN WITH GOOGLE
+                {account.signedOut ? 'SIGNED OUT' : 'SIGNED IN WITH GOOGLE'}
               </Text>
             </View>
           </View>
