@@ -136,6 +136,11 @@ const headerSchema = z.strictObject({
     .optional(),
   /** The consents in force at capture. */
   consent: z.array(z.string()),
+  /**
+   * False when the set started before you answered for the current policy (an `unasked/` trace): a later
+   * yes covers it. Files from before the field read as asked.
+   */
+  asked: z.boolean().default(true),
   /** What the counter said at the end of the set. */
   counted: z.strictObject({
     reps: count.optional(),

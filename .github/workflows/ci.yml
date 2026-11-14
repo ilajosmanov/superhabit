@@ -26,10 +26,4 @@ jobs:
       - run: vp install --frozen-lockfile
       # Expo's global and route types are generated and git-ignored.
       - run: vp exec expo customize tsconfig.json
-      # Generates server/worker-configuration.d.ts, which the type-aware lint reads.
-      - run: vp run typecheck
-      - run: vp check
-      - run: vp run lint:kt
-      # A dev bundle runs the React Compiler on every screen and fails on one it can't compile; lint doesn't.
-      - run: vp exec expo export --dev --platform android --output-dir "$RUNNER_TEMP/bundle"
-      - run: vp test run
+      - run: vp run verify

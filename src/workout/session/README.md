@@ -1,6 +1,7 @@
 # session
 
-Running one workout. UI reads the machine through `sessionView`; per-frame values go to shared values.
+Running one workout. UI reads the machine through `sessionLayout`; clocks select seconds separately, and `sessionView` adds
+the settled totals for Done. Per-frame values go to shared values.
 
 | File                  | Holds                                                                        |
 | --------------------- | ---------------------------------------------------------------------------- |

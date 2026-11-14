@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { forgetAccount, keepAccount, markSignedOut } from './store';
-import { account, userId } from '@/storage/account';
+import { forgetAccount, keepAccount, keepSignIn, markSignedOut } from './store';
+import { account, inAccountFolder, LOCAL, userId } from '@/storage/account';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { subscribeVideos } from '@/storage/set-files';
 import { clearDatabase } from '@/storage/clear';
@@ -26,7 +26,6 @@ vi.mock('expo-file-system', () => ({
 }));
 
 const ann = { id: 'ann', name: 'Ann Lee', image: 'https://photo/ann' };
-const bob = { id: 'bob', name: 'Bob Day', image: null };
 
 /** A row in every table, parents before children: a challenge, its version, a run, a workout and its set. */
 function train() {
@@ -96,47 +95,27 @@ const rowsLeft = () =>
 beforeEach(async () => {
   await migrateDatabase();
   database().transaction((tx) => clearDatabase(tx));
+  folders.deleted.length = 0;
 });
 
 describe('keeping the account that signed in', () => {
   beforeEach(() => keepAccount(ann));
 
-  it('holds one account: the same account keeps its data, another clears every table', () => {
-    train();
-    keepAccount({ ...ann, name: 'Ann Lee-Smith' });
-    expect(account()?.name).toBe('Ann Lee-Smith');
-    expect(db().select().from(schema.sets).all()).toHaveLength(1);
-
-    keepAccount(bob);
-    expect(userId()).toBe('bob');
-    expect(rowsLeft().every((n) => n === 0)).toBe(true);
-    expect(db().select().from(schema.settings).all()).toEqual([{ key: 'account', value: bob }]);
-  });
-
-  it('drops what was kept before the first sign-in', () => {
-    train();
-    db().delete(schema.settings).run();
-    expect(account()).toBeNull();
-    expect(userId).toThrow();
-
-    keepAccount(ann);
-    expect(rowsLeft().every((n) => n === 0)).toBe(true);
-  });
-
-  it('keeps the data when the server ends the session, until the same account signs in again', () => {
+  it('keeps the data and what is unsent when the server ends the session, until the same account signs in again', async () => {
     train();
     markSignedOut();
     expect(account()).toMatchObject({ id: 'ann', signedOut: true });
     expect(userId()).toBe('ann');
 
-    keepAccount(ann);
+    await keepSignIn(ann);
     expect(account()?.signedOut).toBe(false);
     expect(db().select().from(schema.sets).all()).toHaveLength(1);
+    expect(db().select().from(schema.outbox).all()).toHaveLength(1);
   });
 });
 
 describe('deleting the account', () => {
-  it('clears the phone: every table, the kept account, and its folder', () => {
+  it('clears the phone back to the placeholder: every table and its folder', async () => {
     keepAccount(ann);
     train();
     let videosRemoved = false;
@@ -144,13 +123,36 @@ describe('deleting the account', () => {
       videosRemoved = folders.deleted.includes('documents/ann');
     });
     try {
-      forgetAccount();
+      await forgetAccount();
     } finally {
       unsubscribe();
     }
     expect(videosRemoved).toBe(true);
     expect(rowsLeft().every((n) => n === 0)).toBe(true);
-    expect(account()).toBeNull();
+    expect(account()).toMatchObject(LOCAL);
     expect(folders.deleted).toEqual(['documents/ann']);
+  });
+
+  it('waits for the traces being written, so none lands after the folder went or under the placeholder', async () => {
+    keepAccount(ann);
+    const landed: string[] = [];
+    let land = () => {};
+    const landing = new Promise<void>((resolve) => (land = resolve));
+    // One trace being written, another waiting behind it; each lands in the account of its turn.
+    const writes = [
+      inAccountFolder(async () => {
+        await landing;
+        landed.push(`documents/${userId()}/s1`);
+      }),
+      inAccountFolder(async () => {
+        landed.push(`documents/${userId()}/s2`);
+      }),
+    ];
+    const forgetting = forgetAccount();
+    land();
+    await Promise.all([...writes, forgetting]);
+    expect(landed).toEqual(['documents/ann/s1', 'documents/ann/s2']);
+    expect(folders.deleted).toEqual(['documents/ann']);
+    expect(account()).toMatchObject(LOCAL);
   });
 });

@@ -12,10 +12,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useDrizzleStudio } from 'expo-drizzle-studio-plugin';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeOut } from 'react-native-reanimated';
 
-import { ConsentScreen } from '@/account/components/consent-screen';
-import { SignInScreen } from '@/account/components/sign-in-screen';
 import { CrashFeedback } from '@/bootstrap/components/crash-feedback';
 import { startup } from '@/bootstrap/startup';
 import { LeftOpen } from '@/bootstrap/left-open';
@@ -24,6 +22,7 @@ import { Today } from '@/components/today';
 import { StreakProvider } from '@/streak/streak-live';
 import { VideosProvider } from '@/challenges/videos-live';
 import { LibraryProvider } from '@/challenges/library-live';
+import { AccountProvider } from '@/account/account-live';
 import { DroppedBarScene } from '@/components/illustrations';
 import { SnackbarProvider } from '@/components/snackbar';
 import { PrimaryButton } from '@/components/primary-button';
@@ -40,7 +39,6 @@ void SplashScreen.preventAutoHideAsync();
 // A deep link straight to a pushed page still has the tabs under it, so back and dismissAll lead home.
 export const unstable_settings = { anchor: '(tabs)' };
 
-const FADE_IN = FadeIn.duration(300);
 const FADE_OUT = FadeOut.duration(300);
 
 // Wrapped: Sentry's touch and render tracking need the root.
@@ -50,8 +48,6 @@ function RootLayout() {
   const colors = useColors();
   const [state, send] = useMachine(startup);
   const recovery = state.children.recovery;
-  const signIn = state.children.signIn;
-  const consent = state.children.consent;
   // Pushed pages get the platform toolbar: the system back arrow, untitled (the page draws its own title).
   const pushed = {
     headerShown: true,
@@ -76,62 +72,58 @@ function RootLayout() {
             value={{
               signOut: () => send({ type: 'signOut' }),
               deleted: () => send({ type: 'deleted' }),
-              sessionEnded: () => send({ type: 'sessionEnded' }),
+              replace: (next) => send({ type: 'replace', next }),
             }}
           >
             <LeftOpen value={state.context.open?.id ?? null}>
               <Today value={state.context.today}>
-                <LibraryProvider onRead={(error) => send({ type: 'dataReady', error })}>
-                  <StreakProvider>
-                    <VideosProvider>
-                      <DrizzleStudio />
-                      <Stack
-                        screenOptions={{
-                          headerShown: false,
-                          contentStyle: { backgroundColor: colors.ground },
-                          animation: 'ios_from_right',
-                        }}
-                      >
-                        <Stack.Screen name="challenge/[id]" options={pushed} />
-                        <Stack.Screen name="create" options={pushed} />
-                        <Stack.Screen name="build" options={pushed} />
-                        <Stack.Screen name="tune" options={pushed} />
-                        {/* The camera stays dark in either theme; only its Done page wears the theme. */}
-                        <Stack.Screen
-                          name="workout/[id]"
-                          options={{ contentStyle: { backgroundColor: dark.ground } }}
-                        />
-                      </Stack>
-                    </VideosProvider>
-                  </StreakProvider>
-                </LibraryProvider>
+                <AccountProvider onError={(error) => send({ type: 'dataReady', error })}>
+                  <LibraryProvider onRead={(error) => send({ type: 'dataReady', error })}>
+                    <StreakProvider>
+                      <VideosProvider>
+                        <DrizzleStudio />
+                        <Stack
+                          screenOptions={{
+                            headerShown: false,
+                            contentStyle: { backgroundColor: colors.ground },
+                            animation: 'ios_from_right',
+                          }}
+                        >
+                          <Stack.Screen name="challenge/[id]" options={pushed} />
+                          <Stack.Screen name="create" options={pushed} />
+                          <Stack.Screen name="build" options={pushed} />
+                          <Stack.Screen name="tune" options={pushed} />
+                          {/* The camera stays dark in either theme; only its Done page wears the theme. */}
+                          <Stack.Screen
+                            name="workout/[id]"
+                            options={{ contentStyle: { backgroundColor: dark.ground } }}
+                          />
+                        </Stack>
+                      </VideosProvider>
+                    </StreakProvider>
+                  </LibraryProvider>
+                </AccountProvider>
               </Today>
             </LeftOpen>
           </Leave>
         )}
-        {/* After signing in, until Home is laid out (your account may be coming back from the server):
-          under the sign-in and consent screens, so they fade out onto it, and it fades out onto Home. */}
+        {/* After Sign out, a deletion or a replaced account, until Home is laid out again: it fades out onto Home. */}
         {state.context.splashHidden &&
-          (['seeding', 'restoring', 'checking', 'reading'] as const).some((step) =>
-            state.matches(step),
-          ) && (
+          (
+            [
+              'signingOut',
+              'forgetting',
+              'replacing',
+              'identifying',
+              'seeding',
+              'checking',
+              'reading',
+            ] as const
+          ).some((step) => state.matches(step)) && (
             <Animated.View style={StyleSheet.absoluteFill} exiting={FADE_OUT}>
               <Waiting exercise="squat" text="Warming up" />
             </Animated.View>
           )}
-        {/* First launch, or the server ended the session: sign in before anything else. Over the screens, so
-          each fades into the next instead of cutting: the question out over the app appearing below. */}
-        {signIn && (
-          <Animated.View style={StyleSheet.absoluteFill} entering={FADE_IN} exiting={FADE_OUT}>
-            <SignInScreen signIn={signIn} />
-          </Animated.View>
-        )}
-        {/* Then, when this phone has no answer for the current privacy policy: share your traces? */}
-        {consent && (
-          <Animated.View style={StyleSheet.absoluteFill} entering={FADE_IN} exiting={FADE_OUT}>
-            <ConsentScreen consent={consent} onSignIn={() => send({ type: 'sessionEnded' })} />
-          </Animated.View>
-        )}
         {/* After a failure the error stays up, its button off while Retry runs. */}
         {state.context.error !== '' && !state.matches('ready') && !recovery ? (
           // Over the screens a Retry mounts again while they read.

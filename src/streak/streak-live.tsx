@@ -1,6 +1,7 @@
 import { createContext, use, type ReactNode } from 'react';
 
 import { useLibrary } from '@/challenges/library-live';
+import { readVersion } from '@/challenges/library-view';
 import { restDays } from '@/challenges/rest-days';
 import { useToday } from '@/components/today';
 import { aliveDays, streak, type Streak } from './streak';
@@ -15,7 +16,7 @@ export function StreakProvider({ children }: { children: ReactNode }) {
     aliveDays(library.workouts, library.sets),
     today,
     undefined,
-    restDays(library, today),
+    restDays(library, today, readVersion),
   );
   return <Shared value={current}>{children}</Shared>;
 }

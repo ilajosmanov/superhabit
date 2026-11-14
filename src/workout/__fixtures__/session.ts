@@ -82,6 +82,10 @@ const traceFile = (folder: string, name: string) => ({
     files.add(`${folder}/${to}`);
     files.delete(`${folder}/${name}`);
   },
+  move: async (to: { uri: string }) => {
+    files.add(`${to.uri}/${name}`);
+    files.delete(`${folder}/${name}`);
+  },
 });
 
 /** Module fakes, for `vi.mock(name, () => modules[name])` in each test file. */

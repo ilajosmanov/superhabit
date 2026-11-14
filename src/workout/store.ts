@@ -1,7 +1,7 @@
 import { and, eq, inArray, lt, notExists } from 'drizzle-orm';
 import Constants from 'expo-constants';
 
-import { db } from '@/storage/database';
+import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
 import { outbox, sets, workouts } from '@/storage/schema';
 import { deleteTraces, deleteVideos, listVideos, removeVideo } from '@/storage/set-files';
@@ -70,8 +70,20 @@ export function saveWorkout(workoutId: string, endedAt = Date.now()) {
     const workout = tx.query.workouts
       .findFirst({ where: { id: workoutId }, with: { sets: true } })
       .sync();
-    enqueue(tx, { entity: 'workout', entityId: workoutId, op: 'done', data: { workout } });
+    if (workout) queueDone(tx, workout);
   });
+}
+
+/** A saved workout with its sets, as the server keeps it. */
+const queueDone = (tx: Transaction, workout: { id: string }) =>
+  enqueue(tx, { entity: 'workout', entityId: workout.id, op: 'done', data: { workout } });
+
+/** Every saved workout, queued again for an account whose server has none (`bootstrap/start-over`). */
+export function queueAllWorkouts(tx: Transaction) {
+  const saved = tx.query.workouts
+    .findMany({ where: { status: 'done' }, with: { sets: true } })
+    .sync();
+  for (const workout of saved) queueDone(tx, workout);
 }
 
 /** Throws an open workout away with its sets; a saved one is never touched. */

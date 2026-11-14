@@ -1,9 +1,9 @@
 import { and, asc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 
 import { call, Refused } from './call';
-import { tellWithdrawal } from './consent';
-import { oneAtATime } from './one-at-a-time';
-import { account } from '@/storage/account';
+import { hearAnswer, tellWithdrawal } from './consent';
+import { oneAtATime } from '@/lib/one-at-a-time';
+import { account, LOCAL_ID } from '@/storage/account';
 import { db } from '@/storage/database';
 import {
   challengeVersions,
@@ -49,8 +49,8 @@ const waiting = and(isNull(outbox.lastError), ne(outbox.entity, 'consent'));
  */
 async function sendAll() {
   const owner = account()?.id;
-  // Signed out before this turn came: nothing here is anyone's.
-  if (!owner) return;
+  // The `local` placeholder has no session: the outbox waits for Share or sign-in.
+  if (!owner || owner === LOCAL_ID) return;
   await tellWithdrawal();
   let batch = BATCH;
   for (;;) {
@@ -163,7 +163,6 @@ function keepPage({ rows, cursor, more }: Page) {
 /** Pulls the account's rows written since the last pull, page by page; an interrupted pull resumes. */
 async function pullAll() {
   const owner = account()?.id;
-  if (!owner) return;
   for (;;) {
     const after = cursorNow();
     const page = await call<Page>(`/sync?after=${after}`);
@@ -175,17 +174,31 @@ async function pullAll() {
   }
 }
 
-// One round at a time, so a pull never lands between a send reaching the server and the phone hearing it.
-const inTurn = oneAtATime();
+/**
+ * One round at a time, so a pull never lands between a send reaching the server and the phone hearing it.
+ * Sign-in takes a turn too: no round runs between the server merging an anonymous user and the phone adopting it.
+ */
+export const syncTurn = oneAtATime();
 
 /** Sends what's waiting. Throws `SessionGone`, or when the server can't be reached. */
-export const send = () => inTurn(sendAll);
+export const send = () => syncTurn(sendAll);
 
-/** Sends what's waiting, then pulls, so a change made here wins until the server has it. */
-export const sync = () =>
-  inTurn(async () => {
+/**
+ * keepSynced's round, in one turn: sends, then pulls when asked, your answer to sharing too
+ * (`hearAnswer`). Nothing for the `local` placeholder or an
+ * account whose session the server ended (a Google one until it signs in again; an anonymous one goes back
+ * to `local` first, `bootstrap/start-over.ts`).
+ */
+export const syncRound = (pull: boolean) =>
+  syncTurn(async () => {
+    const kept = account();
+    if (!kept || kept.id === LOCAL_ID) return;
+    if (kept.signedOut) return;
     await sendAll();
+    if (!pull) return;
     await pullAll();
+    // The answer to sharing comes down with the rest; a failure here doesn't fail the round.
+    await hearAnswer().catch((error: unknown) => console.warn('[sync] answer not heard', error));
   });
 
 /**

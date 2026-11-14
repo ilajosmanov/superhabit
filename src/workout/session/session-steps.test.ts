@@ -233,7 +233,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     squat();
     expect(view()).toMatchObject({ stage: 'countdown', set: 2, reps: 0 });
     vi.advanceTimersByTime(3000);
-    expect(view()).toMatchObject({ stage: 'counting', set: 2, reps: 0, phase: 'waiting' });
+    expect(view()).toMatchObject({ stage: 'counting', set: 2, reps: 0, waiting: true });
     squat();
     expect(view()).toMatchObject({ stage: 'switching', set: 2, reps: 1 });
     actor.send({ type: 'next' });
@@ -281,7 +281,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       unit: 'reps',
       goalS: Infinity,
       reps: 0,
-      phase: 'waiting',
+      waiting: true,
       set: 2,
       results: [{ exercise: 'squat', reps: 1 }],
     });
@@ -296,7 +296,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     expect(view()).toMatchObject({ stage: 'countdown', countdown: 1 });
     expect(spoken()).toEqual(['Go', '1. Next, 1 squats.', '2', '1']);
     vi.advanceTimersByTime(1000);
-    expect(view()).toMatchObject({ stage: 'counting', countdown: null, phase: 'waiting' });
+    expect(view()).toMatchObject({ stage: 'counting', countdown: null, waiting: true });
     squat();
     expect(view()).toMatchObject({
       stage: 'finished',
@@ -675,7 +675,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       reps: 0,
     });
     actor.send({ type: 'resume' });
-    expect(sessionView(actor.getSnapshot())).toMatchObject({ stage: 'counting', phase: 'waiting' });
+    expect(sessionView(actor.getSnapshot())).toMatchObject({ stage: 'counting', waiting: true });
     expect(actor.getSnapshot().context.stepStartedAt).toBe(NOW + 11_000);
     vi.advanceTimersByTime(3000); // The countdown timer was cancelled by the pause.
     squat();
@@ -862,7 +862,7 @@ it('resets counting idle time when the person returns to the start position', ()
   vi.advanceTimersByTime(600_000);
   expect(sessionView(actor.getSnapshot()).stage).toBe('counting');
   hold(2000, { landmarks: [], worldLandmarks: [] });
-  expect(sessionView(actor.getSnapshot()).phase).toBe('waiting');
+  expect(sessionView(actor.getSnapshot()).waiting).toBe(true);
   vi.advanceTimersByTime(599_999);
   expect(sessionView(actor.getSnapshot()).stage).toBe('counting');
   vi.advanceTimersByTime(1);

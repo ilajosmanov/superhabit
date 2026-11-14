@@ -1,6 +1,6 @@
 import { readSets } from '@/workout/plan/logged-set';
 import { modules } from '@/workout/__fixtures__/session';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { restDays } from './rest-days';
@@ -11,9 +11,10 @@ import {
   dayLog,
   sessionChallenge,
   yourRuns,
+  readVersion,
   type Library,
 } from './library-view';
-import { SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
+import { OURS, SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import * as schema from '@/storage/schema';
 import { weeklySchedule } from '@/workout/plan/schedule';
@@ -29,8 +30,6 @@ vi.mock('expo', () => ({ uuid: { v4: () => crypto.randomUUID() } }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.0.0' } } }));
 
 const library = (): Library => ({
-  account: { id: 'local', name: 'You', image: null },
-  sharing: null,
   challenges: db().select().from(schema.challenges).all(),
   versions: db().select().from(schema.challengeVersions).all(),
   runs: db().select().from(schema.runs).all(),
@@ -44,11 +43,11 @@ const outbox = () =>
     .all()
     .map(({ entity, entityId, op, payload }) => ({ entity, entityId, op, payload }));
 
-/** Someone else's challenge with one version, `<id>-1`, whose plan may be from a newer app. */
+/** Another suggestion with one version, `<id>-1`, whose plan may be from a newer app. */
 function theirs(id: string, plan: unknown) {
   db()
     .insert(schema.challenges)
-    .values({ id, owner: 'friend', visibility: 'public', currentVersionId: `${id}-1` })
+    .values({ id, owner: OURS, visibility: 'public', currentVersionId: `${id}-1` })
     .run();
   addVersion(id, `${id}-1`, plan);
 }
@@ -256,7 +255,7 @@ describe('scheduled recovery', () => {
     expect(page?.joined?.run).toMatchObject({ day: 2, restDays: [1, 3, 5, 6], progress: [0, 0] });
     expect(page?.editable).toBe(false);
     expect(sessionChallenge(library(), run.id, '2026-11-12').challenge).toBeNull();
-    expect(restDays(library(), '2026-11-12')).toEqual(['2026-11-12']);
+    expect(restDays(library(), '2026-11-12', readVersion)).toEqual(['2026-11-12']);
     expect(sessionChallenge(library(), run.id, '2026-11-13').challenge).not.toBeNull();
     expect(sessionChallenge(library(), run.id, '2026-11-18').challenge).toBeNull();
     // Rest days are part of the persisted JSON, including the queued sync payload.
@@ -443,10 +442,36 @@ describe('writes', () => {
     ).toEqual([1, 2]);
   });
 
+  it('keeps a challenge yours after its account id changes without rewriting its owner', () => {
+    const id = create(squats(21)) ?? '';
+    db()
+      .update(schema.challenges)
+      .set({ owner: 'previous-account' })
+      .where(eq(schema.challenges.id, id))
+      .run();
+    const runId = library().runs[0].id;
+    leave(runId);
+    expect(catalog(library(), yourRuns(library(), today())).at(-1)?.id).toBe(id);
+    expect(challengePage(library(), id, today())).toMatchObject({
+      editable: true,
+      archivable: true,
+    });
+    expect(join(id)).not.toBeNull();
+    expect(library().runs.at(-1)?.pinnedVersionId).toBeNull();
+    const versionId = edit(id, squats(30));
+    expect(versionId).not.toBeNull();
+    expect(challengePage(library(), id, today())?.challenge).toMatchObject({
+      id: versionId,
+      days: 30,
+    });
+    expect(archive(id)).toBe(id);
+    expect(challengePage(library(), id, today())?.archived).toBe(true);
+  });
+
   it('lets you edit only a one-exercise challenge you made', () => {
     const id = create(squats(21)) ?? '';
     expect(challengePage(library(), id, today())?.editable).toBe(true);
-    theirs('theirs', squats(21).session); // the same plan, someone else's
+    theirs('theirs', squats(21).session); // the same plan, one of our suggestions
     expect(challengePage(library(), 'theirs', today())?.editable).toBe(false);
     expect(challengePage(library(), floor.id, today())?.editable).toBe(false);
   });

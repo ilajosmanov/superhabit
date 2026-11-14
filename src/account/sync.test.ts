@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { setSharing } from './consent';
 import { SessionGone } from './server';
 import { keepSignIn, markSignedOut } from './store';
-import { refused, restored, send, sync } from './sync';
+import { refused, restored, send, syncRound } from './sync';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
-import { account, writeAccount } from '@/storage/account';
+import { account, LOCAL, writeAccount } from '@/storage/account';
+import { POLICY_VERSION, writeSharing } from '@/storage/consent';
 import { clearDatabase } from '@/storage/clear';
 import { enqueue } from '@/storage/outbox';
 import * as schema from '@/storage/schema';
@@ -19,10 +20,18 @@ type Init = {
 };
 const fake = vi.hoisted(() => ({ fetch: vi.fn<(url: string, init?: Init) => Promise<unknown>>() }));
 vi.mock('./auth-client', () => ({ authClient: { $fetch: fake.fetch } }));
-vi.mock('expo-file-system', () => ({}));
+// No folders: nothing recorded on this phone.
+vi.mock('expo-file-system', () => ({
+  Paths: { document: 'documents' },
+  Directory: class {
+    exists = false;
+  },
+}));
 vi.mock('expo-network', () => ({}));
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 
+/** keepSynced's round with a pull, sharing nothing. */
+const sync = () => syncRound(true);
 const offline = () => Promise.reject(new TypeError('Network request failed'));
 /** The changes each POST carried. */
 const sent = () =>
@@ -46,9 +55,10 @@ const version = {
   plan: [{ steps: [{ exercise: 'squat', goal: { type: 'reps', n: 10 } }], rounds: 3 }],
   createdAt: 1,
 };
+const me = { id: 'me', name: 'Me', image: null };
 const challenge = {
   id: 'c1',
-  owner: 'local',
+  owner: 'me',
   visibility: 'private' as const,
   currentVersionId: 'v1',
 };
@@ -105,11 +115,29 @@ function server(pages: Record<string, object>) {
 
 describe('sync: the outbox goes up, the account comes down', () => {
   beforeEach(async () => {
-    // Empty, signed in as `local`.
+    // Empty, signed in.
     await migrateDatabase();
-    database().transaction((tx) => clearDatabase(tx));
-    await migrateDatabase();
+    database().transaction((tx) => {
+      clearDatabase(tx);
+      writeAccount(tx, me);
+    });
     fake.fetch.mockReset();
+  });
+
+  it('sends nothing for the placeholder: the outbox waits for Share or sign-in', async () => {
+    database().transaction((tx) => writeAccount(tx, LOCAL));
+    queue('streak_event', 'used:2026-11-09');
+    await sync();
+    expect(fake.fetch).not.toHaveBeenCalled();
+    expect(outbox()).toHaveLength(1);
+  });
+
+  it('sends nothing for a Google account whose session ended, until it signs in again', async () => {
+    database().transaction((tx) => writeAccount(tx, { ...me, signedOut: true }));
+    queue('streak_event', 'used:2026-11-09');
+    await sync();
+    expect(fake.fetch).not.toHaveBeenCalled();
+    expect(outbox()).toHaveLength(1);
   });
 
   it("keeps what it couldn't send while offline, and sends it once back online", async () => {
@@ -195,7 +223,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     server({ '3': second });
     await sync();
     expect(db().select().from(schema.challenges).all()).toEqual([
-      expect.objectContaining({ id: 'c1', owner: 'local', currentVersionId: 'v1' }),
+      expect.objectContaining({ id: 'c1', owner: 'me', currentVersionId: 'v1' }),
     ]);
     expect(db().select().from(schema.workouts).all()).toEqual([
       expect.objectContaining({ id: 'w1', status: 'done', runId: 'r1' }),
@@ -247,6 +275,9 @@ describe('sync: the outbox goes up, the account comes down', () => {
   });
 
   it("sends a withdrawal of sharing made offline first, and fails the round while it can't", async () => {
+    database().transaction((tx) =>
+      writeSharing(tx, { traces: true, policyVersion: POLICY_VERSION }),
+    );
     fake.fetch.mockImplementation(offline);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     await setSharing(false);
@@ -271,11 +302,11 @@ describe('sync: the outbox goes up, the account comes down', () => {
     // Another account after a first pull; the same account part way through one.
     for (const [next, cursor] of [
       [{ id: 'bob', name: 'Bob Day', image: null }, null],
-      [{ id: 'local', name: 'You', image: null }, '5'],
+      [me, '5'],
     ] as const) {
       database().transaction((tx) => {
         clearDatabase(tx);
-        writeAccount(tx, { id: 'local', name: 'You', image: null });
+        writeAccount(tx, me);
       });
       if (cursor) db().insert(schema.syncCursors).values({ stream: 'changes', cursor }).run();
       let answer: (value: unknown) => void = () => {};
@@ -314,8 +345,8 @@ describe('sync: the outbox goes up, the account comes down', () => {
     await vi.waitFor(() => expect(calls).toEqual(['POST']));
     answerSend();
     await Promise.all([round, another]);
-    // The queued row went once; the second send found nothing waiting.
-    expect(calls).toEqual(['POST', 'GET']);
+    // The queued row went once (then the pull and your answer to sharing); the second send found nothing.
+    expect(calls).toEqual(['POST', 'GET', 'GET']);
   });
 
   it('a session gone marks its account signed out, but never one that signed in meanwhile', async () => {
@@ -344,7 +375,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     const kept = account();
     if (!kept) throw new Error('no account');
     markSignedOut();
-    keepSignIn(kept);
+    await keepSignIn(kept);
     answer({ data: null, error: { status: 401, message: 'Unauthorized' } });
     await expect(sending).rejects.toBeInstanceOf(SessionGone);
     expect(account()).toMatchObject({ id: kept.id, signedOut: false });

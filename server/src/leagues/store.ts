@@ -260,7 +260,7 @@ async function place(db: Db, week: string, people: { userId: string; league: Lea
       .onConflictDoNothing();
 }
 
-/** Everyone who trained in `week` and has no board yet (deleted accounts aside) gets one. */
+/** Everyone who trained in `week` and has no board yet (deleted and anonymous accounts aside) gets one. */
 export async function placeTrainers(db: Db, week: string) {
   const from = startOf(week);
   const trainers = db
@@ -269,6 +269,7 @@ export async function placeTrainers(db: Db, week: string) {
     .innerJoin(user, eq(user.id, sets.userId))
     .where(
       and(
+        eq(user.isAnonymous, false),
         gte(sets.endedAt, from),
         lt(sets.endedAt, from + WEEK_MS),
         notInArray(

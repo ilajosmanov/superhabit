@@ -73,7 +73,7 @@ describe('workoutSession filming', () => {
     actor.send({ type: 'next' });
     play(plank({ elbow: 170 }));
     await flush();
-    play(plank({ elbow: 95 }), plank({ elbow: 170 }));
+    play(plank({ elbow: 80 }), plank({ elbow: 170 }));
     expect(view()).toMatchObject({ stage: 'finished', final: false }); // files not final yet
     expect([...files].filter((file) => file.endsWith('.mp4')).length).toBe(2);
     await flush();
@@ -107,7 +107,7 @@ describe('workoutSession filming', () => {
     actor.send({ type: 'next' });
     play(plank({ elbow: 170 }));
     await flush();
-    play(plank({ elbow: 95 }), plank({ elbow: 170 }));
+    play(plank({ elbow: 80 }), plank({ elbow: 170 }));
     await flush();
     expect(view().results[1].takes).toHaveLength(1);
     actor.stop();
@@ -231,7 +231,7 @@ describe('workoutSession filming', () => {
     expect(stops()).toEqual([true]);
     actor.send({ type: 'resume' });
     await flush();
-    expect(view()).toMatchObject({ phase: 'waiting', recording: false }); // the waiting screen
+    expect(view()).toMatchObject({ waiting: true, recording: false }); // the waiting screen
     expect(takes).toHaveLength(1);
     play(body({}));
     await flush();

@@ -8,7 +8,7 @@ import { body, detection } from '@/exercises/__fixtures__/body';
 import { plank } from '@/exercises/__fixtures__/plank';
 import { replay, toPose } from '@/exercises/__fixtures__/replay';
 import { COUNTER_VERSIONS, EXERCISES } from '@/exercises/registry';
-import { writeSharing } from '@/storage/consent';
+import { POLICY_VERSION, writeSharing, type Sharing } from '@/storage/consent';
 import { decodeTrace } from '@/storage/trace-file';
 
 import {
@@ -38,6 +38,7 @@ import {
 } from '@/workout/__fixtures__/session';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
+import { inAccountFolder } from '@/storage/account';
 import * as schema from '@/storage/schema';
 
 vi.mock('expo', () => ({ uuid: { v4: () => crypto.randomUUID() } }));
@@ -136,57 +137,101 @@ describe('set traces', () => {
     await flush();
     expect(files).toEqual(
       new Set([
-        `document/local/traces/private/${setId}.sht`,
+        `document/local/traces/unasked/${setId}.sht`,
         `document/local/videos/${setId}-0.mp4`,
         `document/local/videos/${setId}-1.mp4`,
       ]),
     );
   });
 
-  it("lands a set's trace in its account's folder, though you sign out while it's written", async () => {
+  it("lands a set's trace in its account's folder when a sign-out or deletion is asked for while it's written", async () => {
     const actor = createActor(workoutSession, {
       input: { ...LOG, challenge: squatTest },
     }).start();
     const setId = actor.getSnapshot().context.setId;
     play(body({}));
     actor.send({ type: 'end' });
-    // Signed out and another account signed in before the write's first paint.
+    // Clearing the phone takes the folder's turn too (account/store.ts), after the trace already queued.
     const account = eq(schema.settings.key, 'account');
     const [kept] = db().select().from(schema.settings).where(account).all();
-    db()
-      .update(schema.settings)
-      .set({ value: { id: 'bob', name: 'Bob', image: null } })
-      .where(account)
-      .run();
+    const clearing = inAccountFolder(async () => {
+      db()
+        .update(schema.settings)
+        .set({ value: { id: 'bob', name: 'Bob', image: null } })
+        .where(account)
+        .run();
+    });
     try {
+      await clearing;
       await flush();
-      expect(files).toContain(`document/local/traces/private/${setId}.sht`);
+      expect(files).toContain(`document/local/traces/unasked/${setId}.sht`);
     } finally {
       actor.stop();
       db().update(schema.settings).set({ value: kept?.value }).where(account).run();
     }
   });
 
-  it('shares a set only if sharing was on as it started, though turned off before it ends', async () => {
-    const share = (traces: boolean) =>
-      database().transaction((tx) => writeSharing(tx, { traces, policyVersion: '1' }));
-    share(true);
-    const actor = createActor(workoutSession, {
-      input: { ...LOG, challenge: squatTest },
-    }).start();
-    const setId = actor.getSnapshot().context.setId;
-    try {
-      play(body({}));
-      share(false);
-      actor.send({ type: 'end' });
-      await flush();
-      expect(files).toContain(`document/local/traces/pending/${setId}.sht`);
-      expect(decodeTrace(written[0].bytes).header.consent).toEqual(['traces@1']);
-    } finally {
-      actor.stop();
-      db().delete(schema.settings).where(eq(schema.settings.key, 'consent')).run();
-    }
-  });
+  it.each<[string, Sharing | null, string, string[], boolean]>([
+    ['no answer yet', null, 'unasked', [], false],
+    ["an older policy's yes", { traces: true, policyVersion: '2020-01-01' }, 'unasked', [], false],
+    [
+      'yes',
+      { traces: true, policyVersion: POLICY_VERSION },
+      'pending',
+      [`traces@${POLICY_VERSION}`],
+      true,
+    ],
+    ['no', { traces: false, policyVersion: POLICY_VERSION }, 'private', [], true],
+  ])(
+    'files a set by your answer as it started, though it changes before the end (%s)',
+    async (_, answer, folder, consent, asked) => {
+      if (answer) database().transaction((tx) => writeSharing(tx, answer));
+      const actor = createActor(workoutSession, {
+        input: { ...LOG, challenge: squatTest },
+      }).start();
+      const setId = actor.getSnapshot().context.setId;
+      try {
+        play(body({}));
+        // Changed before the set ends: the answer it started under still decides.
+        if (asked)
+          database().transaction((tx) =>
+            writeSharing(tx, { traces: !answer?.traces, policyVersion: POLICY_VERSION }),
+          );
+        actor.send({ type: 'end' });
+        await flush();
+        expect(files).toContain(`document/local/traces/${folder}/${setId}.sht`);
+        expect(decodeTrace(written[0].bytes).header).toMatchObject({ consent, asked });
+      } finally {
+        actor.stop();
+        db().delete(schema.settings).where(eq(schema.settings.key, 'consent')).run();
+      }
+    },
+  );
+
+  it.each([true, false])(
+    'moves an unasked trace answered while it was written where the answer sent the others (yes: %s)',
+    async (yes) => {
+      const actor = createActor(workoutSession, {
+        input: { ...LOG, challenge: squatTest },
+      }).start();
+      const setId = actor.getSnapshot().context.setId;
+      try {
+        play(body({}));
+        actor.send({ type: 'end' });
+        // The sheet's answer, before the write lands.
+        database().transaction((tx) =>
+          writeSharing(tx, { traces: yes, policyVersion: POLICY_VERSION }),
+        );
+        await flush();
+        expect(files).toEqual(
+          new Set([`document/local/traces/${yes ? 'pending' : 'private'}/${setId}.sht`]),
+        );
+      } finally {
+        actor.stop();
+        db().delete(schema.settings).where(eq(schema.settings.key, 'consent')).run();
+      }
+    },
+  );
 
   it.each([false, true])(
     'keeps null anchors with too few samples or a lost camera (lost: %s)',
@@ -303,8 +348,8 @@ describe('set traces', () => {
     }
     expect(files).toEqual(
       new Set([
-        `document/local/traces/private/${firstId}.sht`,
-        `document/local/traces/private/${secondId}.sht`,
+        `document/local/traces/unasked/${firstId}.sht`,
+        `document/local/traces/unasked/${secondId}.sht`,
       ]),
     );
     const trace = decodeTrace(
@@ -366,7 +411,7 @@ describe('set traces', () => {
     actor.send({ type: 'save' });
     actor.stop(); // A kept set's write outlives the session.
     await flush();
-    expect(files).toEqual(new Set([`document/local/traces/private/${setId}.sht`]));
+    expect(files).toEqual(new Set([`document/local/traces/unasked/${setId}.sht`]));
     expect(written).toHaveLength(1);
     expect(written[0].name).toBe(`${setId}.sht.tmp`);
     const trace = decodeTrace(written[0].bytes);
@@ -386,6 +431,7 @@ describe('set traces', () => {
       },
       takes: [],
       consent: [],
+      asked: false,
       labels: {},
       counted: { reps: 0 },
     });
@@ -429,7 +475,7 @@ describe('set traces', () => {
     expect(files.size).toBe(0);
     land();
     await flush();
-    expect(files).toEqual(new Set([`document/local/traces/private/${setId}.sht`]));
+    expect(files).toEqual(new Set([`document/local/traces/unasked/${setId}.sht`]));
     actor.stop();
   });
 
@@ -463,7 +509,7 @@ describe('set traces', () => {
         stage: 'finished',
         results: [{ reps: 1 }, { reps: 1 }],
       });
-      expect(files.has(`document/local/traces/private/${nextId}.sht`)).toBe(true);
+      expect(files.has(`document/local/traces/unasked/${nextId}.sht`)).toBe(true);
       const trace = decodeTrace(written.at(-1)?.bytes ?? new Uint8Array());
       expect(trace.header.exercise).toBe('pushup');
       expect(replay(EXERCISES.pushup, trace).reps).toBe(1);
@@ -492,7 +538,7 @@ describe('set traces', () => {
     expect(setId).not.toBe(oldId);
     expect(files).toEqual(
       new Set([
-        `document/local/traces/private/${setId}.sht`,
+        `document/local/traces/unasked/${setId}.sht`,
         `document/local/videos/${setId}-0.mp4`,
       ]),
     );
@@ -632,7 +678,7 @@ describe('set traces', () => {
   );
 
   it('sweeps temporary files left by a crash while keeping completed traces', () => {
-    const pending = 'document/local/traces/pending/';
+    const pending = 'document/local/traces/unasked/';
     files.add(`${pending}crashed.sht.tmp`);
     files.add(`${pending}kept.sht`);
     files.add(`${pending}notes.txt`);

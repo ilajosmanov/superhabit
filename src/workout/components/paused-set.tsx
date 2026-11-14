@@ -1,5 +1,10 @@
+import { useSelector } from '@xstate/react';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+
+import { useSession } from './session-state';
+
+import { elapsedSeconds, heldSeconds } from '@/workout/session/session-view';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Icon } from '@/components/icon';
@@ -17,6 +22,9 @@ import { RepStrip } from './rep-strip';
  */
 export function PausedSet(props: PlatterProps) {
   const { view, landscape, onResume, onRestart, onEnd } = props;
+  const session = useSession();
+  const elapsedS = useSelector(session, elapsedSeconds);
+  const heldS = useSelector(session, heldSeconds);
   const [asking, setAsking] = useState(false);
   // Landscape compacts so all of it fits a 360dp-tall screen; portrait keeps the full sizes.
   return (
@@ -25,11 +33,11 @@ export function PausedSet(props: PlatterProps) {
         numberOfLines={1}
         className="shrink font-mono text-xs font-medium tracking-widest text-muted"
       >
-        {setLabel(view)} · {mss(view.elapsedS)}
+        {setLabel(view)} · {mss(elapsedS)}
       </Text>
       <View className="flex-row items-end justify-between">
         <RepCount
-          reps={view.unit === 'seconds' ? view.heldS : view.reps}
+          reps={view.unit === 'seconds' ? heldS : view.reps}
           target={view.unit === 'seconds' ? view.goalS : view.target}
           unit={view.unit}
           size={landscape ? 'sm' : 'md'}

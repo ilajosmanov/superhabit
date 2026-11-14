@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import {
+  anonymously,
   ann,
   bob,
   call,
@@ -71,6 +72,26 @@ describe('sign-in', () => {
     expect(passed).toBeGreaterThanOrEqual(30);
     expect(passed).toBeLessThanOrEqual(60);
     expect(await me(await signIn(bob))).toMatchObject({ name: 'Bob Day' });
+  });
+
+  it('signs a phone in anonymously, 5 a minute from one IP', async () => {
+    expect(await me(await anonymously())).toMatchObject({
+      name: 'Anonymous',
+      image: null,
+      isAnonymous: true,
+      consents: [],
+    });
+    expect(await me(await signIn(ann))).toMatchObject({ isAnonymous: false });
+    const post = async () => {
+      const response = await call('/api/auth/sign-in/anonymous', {
+        method: 'POST',
+        headers: { 'expo-origin': 'reprepgo://', 'cf-connecting-ip': '192.0.2.2' },
+      });
+      return response.status;
+    };
+    const passed = await passedBeforeLimit(post, 5);
+    expect(passed).toBeGreaterThanOrEqual(5);
+    expect(passed).toBeLessThanOrEqual(10);
   });
 
   it("refuses a change another site's page asks for, though the browser sends the cookie", async () => {

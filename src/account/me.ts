@@ -3,7 +3,9 @@ import { assign, fromPromise, setup, type SnapshotFrom } from 'xstate';
 import { call, thrown, whyCallFailed, type CallFailure } from './call';
 import { setSharing, shares } from './consent';
 import { SessionGone } from './server';
+import { askSession } from './session';
 import { refused, send, unsentWorkouts } from './sync';
+import { account, LOCAL_ID } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
 
 const sharing = fromPromise<void, boolean>(({ input }) => setSharing(input));
@@ -13,8 +15,22 @@ const sharing = fromPromise<void, boolean>(({ input }) => setSharing(input));
  * the kept answer again within a frame or two of the write, after the call has already returned.
  */
 const SETTLE_MS = 300;
-const deleting = fromPromise(async () => {
-  await call('/account', { method: 'DELETE' });
+const deleting = fromPromise(async (): Promise<'deleted' | 'notYours'> => {
+  const kept = account();
+  // Only on this phone: nothing on the server to delete.
+  if (kept?.id === LOCAL_ID) return 'deleted';
+  // The cookie may be another account's (killed mid-sign-in): that one is taken over, not deleted.
+  const answer = await askSession();
+  // Unsure whose cookie it is: deleting could hit an account this phone never showed.
+  if (!answer) throw new Error('session check: no answer');
+  if (answer.error)
+    throw new Error(`session check: ${answer.error.status} ${answer.error.message ?? ''}`);
+  if (answer.data && answer.data.user.id !== kept?.id) return 'notYours';
+  await call('/account', { method: 'DELETE' }).catch((error: unknown) => {
+    // An anonymous session the server ended has nothing left there: clearing the phone is all.
+    if (!(error instanceof SessionGone && account()?.anonymous)) throw error;
+  });
+  return 'deleted';
 });
 
 // Sign out sends what's waiting first: the database is cleared after. Its answer: how many changes the
@@ -37,8 +53,8 @@ const signingOut = fromPromise<number, boolean>(async ({ input: anyway }) => {
  * nothing runs. Delete account: once the server has deleted it, `deleted` (provided by the screen) hands
  * over to startup, which clears the phone. Sign out first sends what's waiting, so the database can be
  * cleared: offline it waits for the internet, and changes the server refused are named and the next tap
- * signs out anyway; then `signedOut` hands over. A call the server answers with "signed out" ends in
- * `ended`: the screen says so and offers signing in again.
+ * signs out anyway; then `signedOut` hands over. A call the server answers with "signed out" says so
+ * like any failure; the account is marked signed out (`call`) and the screen offers signing in again.
  */
 // Positional generics (no type assertions allowed): context, events, actors, children, actions.
 export const me = setup<
@@ -119,10 +135,7 @@ export const me = setup<
       invoke: {
         src: 'whyCallFailed',
         input: thrown,
-        onDone: [
-          { guard: ({ event }) => event.output === 'signedOut', target: 'ended' },
-          { target: 'idle', actions: assign({ error: ({ event }) => event.output }) },
-        ],
+        onDone: { target: 'idle', actions: assign({ error: ({ event }) => event.output }) },
         onError: { target: 'idle', actions: assign({ error: 'failed' }) },
       },
     },
@@ -172,29 +185,32 @@ export const me = setup<
         sending: {
           invoke: {
             src: 'deleting',
-            onDone: { target: '#me.deleted', actions: 'deleted' },
+            onDone: [
+              {
+                guard: ({ event }) => event.output === 'deleted',
+                target: '#me.deleted',
+                actions: 'deleted',
+              },
+              // The phone now holds the cookie's account: Profile shows it, nothing was deleted.
+              { target: '#me.idle' },
+            ],
             onError: {
               target: 'failing',
               actions: ({ event }) => console.warn('[account] delete failed', event.error),
             },
           },
         },
-        // A retry of a delete whose answer was lost finds the session gone with the account: `ended`.
+        // A retry of a delete whose answer was lost finds the session gone with the account: says so.
         failing: {
           invoke: {
             src: 'whyCallFailed',
             input: thrown,
-            onDone: [
-              { guard: ({ event }) => event.output === 'signedOut', target: '#me.ended' },
-              { target: 'asking', actions: assign({ error: ({ event }) => event.output }) },
-            ],
+            onDone: { target: 'asking', actions: assign({ error: ({ event }) => event.output }) },
             onError: { target: 'asking', actions: assign({ error: 'failed' }) },
           },
         },
       },
     },
-    // The server ended the session: the account is marked signed out (`call`); the screen offers sign-in.
-    ended: {},
     deleted: { type: 'final' },
     left: { type: 'final' },
   },
@@ -203,7 +219,7 @@ export const me = setup<
 /**
  * Where Profile's switch stands: its new place while the call runs and settles, so it doesn't jump back
  * before the shared snapshot has read the answer kept; else the answer this phone keeps (`kept`, the
- * snapshot's), which a change behind the screen updates too (`heardOff`).
+ * snapshot's), which a change behind the screen updates too (`hearAnswer`).
  */
 export const sharingShown = (state: SnapshotFrom<typeof me>, kept: Sharing | null) =>
   state.matches('sharing') || state.matches('settling') ? state.context.sharing : shares(kept);

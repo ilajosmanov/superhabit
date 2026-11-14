@@ -25,6 +25,7 @@ const info: TraceInfo = {
   },
   takes: [{ startMs: 0, endMs: 2000, videoAnchorMs: 412.5 }],
   consent: [],
+  asked: false,
   counted: { reps: 1, noReps: 0 },
   labels: {},
 };
@@ -234,6 +235,11 @@ describe('Trace v2', () => {
 
   it.each(bad)('rejects %s with a clear error', (_, make, message) => {
     expect(() => decodeTrace(make())).toThrow(message);
+  });
+
+  it('reads a file from before the asked field as asked, and keeps an unasked one unasked', () => {
+    expect(decodeTrace(file()).header.asked).toBe(false);
+    expect(decodeTrace(repack(file(), (h) => delete h.asked)).header.asked).toBe(true);
   });
 
   it('keeps a minute of 30 fps movement under 0.6 MB', () => {

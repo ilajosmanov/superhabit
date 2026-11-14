@@ -1,5 +1,5 @@
 import { aliveDays, FREEZES, streak } from './streak';
-import { db } from '@/storage/database';
+import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
 import { streakEvents } from '@/storage/schema';
 import type { Day } from '@/lib/day';
@@ -38,7 +38,14 @@ export function keepFreezes(today: Day, freezes = FREEZES) {
       .onConflictDoNothing({ target: streakEvents.id })
       .returning()
       .all();
-    for (const event of added)
-      enqueue(tx, { entity: 'streak_event', entityId: event.id, op: 'add', data: { event } });
+    for (const event of added) queueEvent(tx, event);
   });
+}
+
+const queueEvent = (tx: Transaction, event: typeof streakEvents.$inferSelect) =>
+  enqueue(tx, { entity: 'streak_event', entityId: event.id, op: 'add', data: { event } });
+
+/** Every freeze kept, queued again for an account whose server has none of them (`bootstrap/start-over`). */
+export function queueAllStreakEvents(tx: Transaction) {
+  for (const event of tx.select().from(streakEvents).all()) queueEvent(tx, event);
 }

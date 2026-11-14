@@ -5,6 +5,7 @@ import { dropTraces } from './store';
 import { done, push } from '../__fixtures__/outbox';
 import { trace } from '../__fixtures__/trace';
 import {
+  anonymously,
   call,
   consent,
   env,
@@ -17,8 +18,11 @@ const upload = (cookie: string, setId: string, file: Uint8Array, bindings = env)
   call(`/traces/${setId}`, { method: 'PUT', headers: { cookie }, body: file }, bindings);
 const share = (cookie: string, granted: boolean) =>
   consent(cookie, { kind: 'traces', policyVersion: '1', granted });
-const stored = async (userId: string) =>
-  (await env.TRACES.list({ prefix: `traces/${userId}/` })).objects.map((o) => o.key);
+/** Which of these sets' files the bucket holds. */
+const stored = async (...setIds: string[]) =>
+  (await env.TRACES.list({ prefix: 'traces/' })).objects
+    .map((o) => o.key)
+    .filter((key) => setIds.some((id) => key === `traces/${id}.sht`));
 const rows = async (userId: string) =>
   (await env.DB.prepare('select set_id from traces where user_id = ?').bind(userId).all()).results;
 const cron = () => midnightCron();
@@ -33,7 +37,7 @@ describe('traces: the phone shares a set', () => {
     await share(phone, true);
     expect((await upload(phone, 's1', trace('s1'))).status).toBe(204);
     expect((await upload(phone, 's1', trace('s1'))).status).toBe(204);
-    expect(await stored(you)).toEqual([`traces/${you}/s1.sht`]);
+    expect(await stored('s1', 's2')).toEqual(['traces/s1.sht']);
     expect(await rows(you)).toEqual([{ set_id: 's1' }]);
 
     // Recorded before you said yes; another set's file; a damaged file; a set not synced yet.
@@ -48,7 +52,27 @@ describe('traces: the phone shares a set', () => {
     const { cookie: bobs } = await someone();
     await share(bobs, true);
     expect((await upload(bobs, 's2', trace('s2'))).status).toBe(409);
-    expect(await stored(you)).toEqual([`traces/${you}/s1.sht`]);
+    expect(await stored('s1', 's2')).toEqual(['traces/s1.sht']);
+  });
+
+  it('takes a file recorded before the question only once sharing is on, and never one after a no', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [done('w8', null, ['s11', 's12'])]);
+    // Not asked yet at capture: waits for a yes.
+    expect((await upload(phone, 's11', trace('s11', [], false))).status).toBe(403);
+    await share(phone, true);
+    expect((await upload(phone, 's11', trace('s11', [], false))).status).toBe(204);
+    // Asked, and no consent at capture: a no, whatever the answer now.
+    expect((await upload(phone, 's12', trace('s12', []))).status).toBe(422);
+    expect(await stored('s11', 's12')).toEqual(['traces/s11.sht']);
+  });
+
+  it('takes a trace from someone who shared without signing in', async () => {
+    const phone = await anonymously();
+    await share(phone, true);
+    await push(phone, [done('w9', null, ['s13'])]);
+    expect((await upload(phone, 's13', trace('s13'))).status).toBe(204);
+    expect(await stored('s13')).toEqual(['traces/s13.sht']);
   });
 
   it('keeps nothing when sharing stops while a file goes up, even if it is given again', async () => {
@@ -78,7 +102,7 @@ describe('traces: the phone shares a set', () => {
       if (again) await share(phone, true);
       land();
       expect((await going).status).toBe(403);
-      expect(await stored(you)).toEqual([]);
+      expect(await stored('s7')).toEqual([]);
       expect(await rows(you)).toEqual([]);
       if (!again) await share(phone, true);
     }
@@ -128,10 +152,10 @@ describe('traces: the phone shares a set', () => {
     expect((await going).status).toBe(204);
     uploaded();
     await dropping;
-    expect(await stored(you)).toEqual([`traces/${you}/s10.sht`]);
+    expect(await stored('s10')).toEqual(['traces/s10.sht']);
     expect(await rows(you)).toEqual([{ set_id: 's10' }]);
     await share(phone, false);
-    expect(await stored(you)).toEqual([]);
+    expect(await stored('s10')).toEqual([]);
   });
 
   it('a file that lands after its account was deleted goes with it', async () => {
@@ -159,7 +183,7 @@ describe('traces: the phone shares a set', () => {
     land();
     expect((await going).status).toBe(403);
     await cron();
-    expect(await stored(you)).toEqual([]);
+    expect(await stored('s9')).toEqual([]);
     expect(await rows(you)).toEqual([]);
   });
 
@@ -182,15 +206,15 @@ describe('traces: the phone shares a set', () => {
     const withdrawFailing = () =>
       call('/consent', { ...body, body: JSON.stringify(withdraw) }, failing);
     expect((await withdrawFailing()).status).toBe(500);
-    expect(await stored(you)).toHaveLength(1);
+    expect(await stored('s8')).toHaveLength(1);
     await cron();
-    expect(await stored(you)).toEqual([]);
+    expect(await stored('s8')).toEqual([]);
 
     await share(phone, true);
     await upload(phone, 's8', trace('s8'));
     expect((await withdrawFailing()).status).toBe(500);
     await share(phone, true);
-    expect(await stored(you)).toEqual([]);
+    expect(await stored('s8')).toEqual([]);
     expect(await rows(you)).toEqual([]);
   });
 
@@ -205,15 +229,15 @@ describe('traces: the phone shares a set', () => {
     await upload(bobs, 's6', trace('s6'));
 
     await share(phone, false);
-    expect(await stored(you)).toEqual([]);
+    expect(await stored('s4', 's5')).toEqual([]);
     expect(await rows(you)).toEqual([]);
     expect((await upload(phone, 's5', trace('s5'))).status).toBe(403);
 
     // A deleted account's traces go with the next daily run; Bob's stay.
     await call('/account', { method: 'DELETE', headers: { cookie: bobs } });
-    expect(await stored(bob1)).toHaveLength(1);
+    expect(await stored('s6')).toHaveLength(1);
     await cron();
-    expect(await stored(bob1)).toEqual([]);
+    expect(await stored('s6')).toEqual([]);
     expect(await rows(bob1)).toEqual([]);
   });
 

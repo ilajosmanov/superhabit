@@ -32,19 +32,17 @@ const PROBLEM: Record<Problem, string> = {
 
 /**
  * This week's league: how last week closed (once), then your place, the board, and whether others see
- * your name. `tab` tells when the tab opens and closes; `onSignIn` hands over to sign-in once the server
- * ended the session; `streak` is the days in a row your next set makes; `onScore` opens a random set, and
+ * your name. `tab` tells when the tab opens and closes (a session the server ended swaps this for the
+ * route's sign-in card); `streak` is the days in a row your next set makes; `onScore` opens a random set, and
  * `children` is where its sheet goes.
  */
 export function LeagueScreen({
   tab,
-  onSignIn,
   streak,
   onScore,
   children,
 }: {
   tab: TabEvents;
-  onSignIn: () => void;
   streak: number;
   onScore: () => void;
   children?: ReactNode;
@@ -54,8 +52,6 @@ export function LeagueScreen({
   const { board, problem, readAt, saveFailed, pending, seen, pulled } = state.context;
   const [explained, setExplained] = useState(false);
   const reading = state.matches('loading') || state.matches('failing');
-  // Signed out, reading again can't help: only signing in can.
-  const signIn = <TextButton label="Sign in again" icon="login" onPress={onSignIn} />;
 
   if (!board) {
     // The first read, and a Try again: later ones keep the last board on screen.
@@ -64,11 +60,7 @@ export function LeagueScreen({
       <Screen label="LEAGUE" title="League">
         <View className="items-start gap-2">
           <Text className="font-sans text-base text-soft">{PROBLEM[problem]}</Text>
-          {problem === 'signedOut' ? (
-            signIn
-          ) : (
-            <TextButton label="Try again" icon="refresh" onPress={() => send({ type: 'retry' })} />
-          )}
+          <TextButton label="Try again" icon="refresh" onPress={() => send({ type: 'retry' })} />
         </View>
       </Screen>
     );
@@ -108,7 +100,6 @@ export function LeagueScreen({
               {PROBLEM[problem]} This board may be out of date.
             </Text>
           </View>
-          {problem === 'signedOut' && signIn}
         </View>
       )}
       <YourPlace board={board} readAt={readAt} bonus={bonus} streak={streak} />

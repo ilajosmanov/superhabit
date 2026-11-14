@@ -22,6 +22,9 @@ goal) is big enough to read from the start position; instructions and buttons ar
 `controls.test.ts` checks the caption’s TalkBack policy.
 Native interaction tests need their own test setup.
 
+`session-state.tsx` shares the session actor so clocks and hold counts subscribe without updating the
+camera or platter every second.
+
 The route keys `SessionGate` by its route id so each session gets a fresh workout id. Permission pages
 and the session leave through callbacks from the route. The machine owns leaving and write failures;
 React keeps only the discard dialog open/closed. Restart uses a Material text button and asks before
