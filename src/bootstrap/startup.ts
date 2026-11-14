@@ -3,14 +3,15 @@ import { assign, enqueueActions, fromPromise, setup, type PromiseActorLogic } fr
 
 import { dayClock, type DayEvent } from './day';
 import { keepSynced } from './keep-synced';
-import { answered, consent } from '@/account/consent';
-import { checkSession, signOut } from '@/account/session';
-import { forgetAccount, markSignedOut } from '@/account/store';
-import { signIn } from '@/account/sign-in';
-import { restored, sync } from '@/account/sync';
+import { finishAdopting } from '@/account/adopt';
+import { checkSession, endSession, signOut } from '@/account/session';
+import { forgetAccount, keepAccount, replaceAccount } from '@/account/store';
+import { restored } from '@/account/sync';
 import { seed } from '@/challenges/library';
-import { account } from '@/storage/account';
+import { account, LOCAL, type Account } from '@/storage/account';
+import { answerNow } from '@/storage/consent';
 import { migrateDatabase } from '@/storage/database';
+import { settleUnasked } from '@/storage/set-files';
 import { keepFreezes } from '@/streak/store';
 import { today, type Day } from '@/lib/day';
 import { recovery } from '@/workout/recovery';
@@ -24,36 +25,26 @@ type Context = {
   open: { id: string } | null;
   /** A failure/retry or recovery must never hide the native splash a second time. */
   splashHidden: boolean;
-  /** Sign-in follows Me's Sign out or Delete account: the old session ends first. */
-  leaving: boolean;
-  /** Sign-in follows the server ending the session: the sign-in screen says so. */
-  ended: boolean;
 };
 
-/** How long "Warming up" waits for a first pull before Home opens anyway; the pull goes on behind it. */
-const RESTORE_MS = 30_000;
-
 /**
- * Gets the phone ready before any screen reads it: opens the database, brings its tables up to date, has
- * you signed in (once; the account is kept, so later launches go on offline), adds our challenges, and
- * offers back a workout left open. Right after sign-in, or at launch while this phone has no answer for
- * the current privacy policy, it asks whether you share your traces (`consent`). Once ready it checks the session with the server (`checkSession`); one the server
- * ended is asked for again at the next launch, never mid-use, where it would drop a workout. Sign out (on
- * Me) goes back to signing in; so does Delete account, once the phone is cleared. The splash stays up
- * until there is something to show; `error` stays set while a Retry runs. Each step lives with its owner; this only orders them.
- * It also keeps today for the screens (`dayClock`), from launch on, and once ready writes the freezes of
- * days that are over and deletes videos past 30 days, at launch and at each new day. Until a pull has brought back what the server holds
- * (a new phone, or signed in again), `restoring` tries it once before Home, for 30 s at most; once ready,
- * `keepSynced` sends and pulls. A call from Profile or League that finds the session gone marks the account
- * signed out (`account/call.ts`); their Sign in sends `sessionEnded`, which goes to signing in. So does the
- * consent screen's, when its Yes found the session gone.
+ * Gets the phone ready before any screen reads it: opens the database, brings its tables up to date, keeps
+ * an account (the `local` placeholder on a first launch, so everything works offline without signing in;
+ * an adopt or a move of unasked traces the app was killed in is finished first), adds our challenges, and offers back a workout left
+ * open. Once ready it checks the session with the server (`checkSession`) and keeps syncing
+ * (`keepSynced`), which also notices when Profile or League signs you in. Sign out (on Me) clears the
+ * phone back to the placeholder and starts again from there; so does a deletion. The splash stays up until
+ * there is something to show; `error` stays set while a Retry runs. Each step lives with its owner; this
+ * only orders them. It also keeps today for the screens (`dayClock`), from launch on, and once ready
+ * writes the freezes of days that are over and deletes videos past 30 days, at launch and at each new day.
+ * Home never waits on the network: what the server holds comes down with `keepSynced`'s first pull.
  *
- *   migrating --> identifying --> (consenting) --> seeding --> restoring --> checking --> reading --> ready
- *       ^    \           \--> signingIn --> consenting --^       \--> recovering (Save / Discard) --> ready
- *       |     \--------------\----------\----------\--> failed (shows the error) --retry
- *   ready --signOut--> signingOut --> signingIn
- *   ready, consenting --sessionEnded--> signingIn
- *   ready --deleted--> forgetting --> signingIn
+ *   migrating --> identifying --> seeding --> checking --> reading --> ready
+ *       ^    \           \              \--> recovering (Save / Discard) --> ready
+ *       |     \-----------\--------------\--> failed (shows the error) --retry
+ *   ready --signOut--> signingOut --> identifying
+ *   ready --deleted--> forgetting --> identifying
+ *   ready --replace--> replacing --> identifying
  */
 // Positional generics (no type assertions allowed): context, events, actors, children, actions.
 export const startup = setup<
@@ -62,49 +53,44 @@ export const startup = setup<
   | { type: 'dataReady'; error?: string }
   | { type: 'signOut' }
   | { type: 'deleted' }
-  | { type: 'sessionEnded' }
+  | { type: 'replace'; next: Account }
   | DayEvent,
   {
     migrate: PromiseActorLogic<void>;
-    identify: PromiseActorLogic<'signIn' | 'ended' | 'ask' | 'go'>;
-    signIn: typeof signIn;
-    consent: typeof consent;
+    identify: PromiseActorLogic<void>;
     session: typeof checkSession;
     signOut: typeof signOut;
     forget: PromiseActorLogic<void>;
+    replace: PromiseActorLogic<void, Account>;
     seed: PromiseActorLogic<void>;
-    restore: PromiseActorLogic<void>;
     check: PromiseActorLogic<{ id: string } | null>;
     recovery: typeof recovery;
     dayClock: typeof dayClock;
     keepSynced: typeof keepSynced;
   },
-  { recovery: 'recovery'; signIn: 'signIn'; consent: 'consent' },
+  { recovery: 'recovery' },
   { hideSplash: undefined; fail: undefined; newDay: undefined }
 >({
   actors: {
     migrate: fromPromise(() => migrateDatabase()),
-    // Signed in: an account is kept and its session wasn't ended. Then: is there a question?
     identify: fromPromise(async () => {
-      const kept = account();
-      if (!kept) return 'signIn';
-      // Only the server ending it is news; your own Sign out isn't.
-      if (kept.signedOut) return kept.byYou ? 'signIn' : 'ended';
-      return answered() ? 'go' : 'ask';
+      await finishAdopting();
+      if (!account()) keepAccount(LOCAL);
+      // A move of unasked traces the app was killed in, or that failed, finishes under the answer kept.
+      await settleUnasked(answerNow());
     }),
-    signIn,
-    consent,
     session: checkSession,
     signOut,
-    forget: fromPromise(async () => forgetAccount()),
-    seed: fromPromise(async () => seed()),
-    // Offline, the app opens anyway: keepSynced pulls later, and the next launch tries here again.
-    restore: fromPromise(async () => {
-      if (restored()) return;
-      await sync().catch((error: unknown) => console.warn('[sync] restore failed', error));
+    // The cookie first, as for Sign out: one left behind would be taken over at the next launch.
+    forget: fromPromise(async () => {
+      await endSession();
+      await forgetAccount();
     }),
+    replace: fromPromise(({ input }) => replaceAccount(input)),
+    seed: fromPromise(async () => seed()),
     check: fromPromise(async () => {
       // Until then a video without a set may be one whose set a pull is still bringing back.
+      // A phone that never signs in never pulls, so only the 30-day sweep (`newDay`) clears its videos.
       if (restored()) deleteOrphanVideos();
       return findOpenWorkout();
     }),
@@ -140,8 +126,6 @@ export const startup = setup<
     today: today(),
     open: null,
     splashHidden: false,
-    leaving: false,
-    ended: false,
   },
   invoke: { src: 'dayClock' },
   on: { day: { actions: assign({ today: ({ event }) => event.day }) } },
@@ -157,45 +141,12 @@ export const startup = setup<
     identifying: {
       invoke: {
         src: 'identify',
-        onDone: [
-          { guard: ({ event }) => event.output === 'go', target: 'seeding' },
-          { guard: ({ event }) => event.output === 'ask', target: 'consenting' },
-          {
-            guard: ({ event }) => event.output === 'ended',
-            target: 'signingIn',
-            actions: assign({ ended: true }),
-          },
-          { target: 'signingIn' },
-        ],
+        onDone: 'seeding',
         onError: { target: 'failed', actions: 'fail' },
       },
     },
-    // The root shows the sign-in screen over nothing else; the account is kept when it's done.
-    signingIn: {
-      // A Retry that got here leaves no error over the screen.
-      entry: ['hideSplash', assign({ error: '' })],
-      invoke: {
-        src: 'signIn',
-        id: 'signIn',
-        input: ({ context }) => ({ leaving: context.leaving, ended: context.ended }),
-        onDone: { target: 'consenting', actions: assign({ leaving: false, ended: false }) },
-      },
-    },
-    // The root shows the consent screen with the machine's child, when there is a question to ask.
-    consenting: {
-      entry: 'hideSplash',
-      invoke: { src: 'consent', id: 'consent', onDone: 'seeding' },
-      // Its Yes found the session gone (the account is marked signed out, its data kept): sign in again.
-      on: { sessionEnded: { target: 'signingIn', actions: assign({ ended: true }) } },
-    },
     seeding: {
-      invoke: { src: 'seed', onDone: 'restoring', onError: { target: 'failed', actions: 'fail' } },
-    },
-    // The root shows the waiting screen from here to Home once the splash is gone (after signing in).
-    // A stalled network can't hold it: each call gives up after 20 s, but a pull may be many calls.
-    restoring: {
-      after: { [RESTORE_MS]: 'checking' },
-      invoke: { src: 'restore', onDone: 'checking', onError: 'checking' },
+      invoke: { src: 'seed', onDone: 'checking', onError: { target: 'failed', actions: 'fail' } },
     },
     checking: {
       invoke: {
@@ -227,30 +178,29 @@ export const startup = setup<
     },
     ready: {
       entry: ['hideSplash', 'newDay'],
-      // Nothing the check meets may take the app down: offline, it just didn't happen.
+      // Offline the check answers `unknown`; it throws only when taking over a session failed on the
+      // phone, and Retry finishes that adopt (`finishAdopting`) before anything syncs.
       invoke: [
-        {
-          src: 'session',
-          onError: {
-            actions: ({ event }) => console.warn('[account] session check failed', event.error),
-          },
-        },
+        { src: 'session', onError: { target: 'failed', actions: 'fail' } },
         { src: 'keepSynced' },
       ],
       on: {
-        day: { actions: [assign({ today: ({ event }) => event.day }), 'newDay'] },
+        // The clock tells the day again at each return to the front: only a new one cleans up.
+        day: {
+          guard: ({ context, event }) => event.day !== context.today,
+          actions: [assign({ today: ({ event }) => event.day }), 'newDay'],
+        },
         signOut: 'signingOut',
         deleted: 'forgetting',
-        // Profile or League found the session gone (the account is marked signed out): sign in again.
-        sessionEnded: { target: 'signingIn', actions: assign({ ended: true }) },
+        replace: 'replacing',
       },
     },
-    // Profile's Sign out, once it sent what was waiting: the screens go, the database is cleared, the sign-in
-    // screen comes.
+    // Profile's Sign out, once it sent what was waiting: the screens go, the database is cleared back to
+    // the placeholder, and the app starts again from there.
     signingOut: {
       invoke: {
         src: 'signOut',
-        onDone: { target: 'signingIn', actions: assign({ leaving: true }) },
+        onDone: 'identifying',
         // The account row couldn't be written: you stay signed in.
         onError: {
           target: 'ready',
@@ -258,29 +208,23 @@ export const startup = setup<
         },
       },
     },
-    // The server deleted the account (Me): the screens go, then the phone is cleared and the sign-in screen
-    // ends the session with Google (`leaving`). Data left behind is asked about at the next sign-in.
+    // Delete account or Delete my data (Me), once the server has deleted it: the screens go, then the phone
+    // is cleared back to the placeholder and the session ends.
     forgetting: {
       invoke: {
         src: 'forget',
-        onDone: { target: 'signingIn', actions: assign({ leaving: true }) },
-        // Never back in as the deleted account: it's marked signed out, if even that can be written.
-        // shortcut: a folder that couldn't be deleted stays once another account signs in; sweep folders of
-        // deleted accounts if this is ever seen in logs.
-        onError: {
-          target: 'signingIn',
-          actions: [
-            assign({ leaving: true }),
-            ({ event }) => {
-              console.warn('[account] could not clear the phone', event.error);
-              try {
-                markSignedOut();
-              } catch (error) {
-                console.warn('[account] could not mark it signed out', error);
-              }
-            },
-          ],
-        },
+        onDone: 'identifying',
+        onError: { target: 'failed', actions: 'fail' },
+      },
+    },
+    // Sign in over another Google account's data (the card asked): theirs goes, the new account is kept,
+    // and the app starts again from there, our challenges added back.
+    replacing: {
+      invoke: {
+        src: 'replace',
+        input: ({ event }) => (event.type === 'replace' ? event.next : LOCAL),
+        onDone: 'identifying',
+        onError: { target: 'failed', actions: 'fail' },
       },
     },
     failed: { entry: 'hideSplash', on: { retry: 'migrating' } },

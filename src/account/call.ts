@@ -16,9 +16,9 @@ export class Refused extends Error {
 
 /**
  * A call to our server, with the session cookie and the client's 20 s timeout: its answer's body, null when
- * it has none. A 401 marks the account signed out, as the session check at launch does (the next launch
- * asks you to sign in), and throws `SessionGone`; any other error status throws `Refused`. Throws the
- * client's own error when the server can't be reached.
+ * it has none. A 401 marks the account signed out, as the session check at launch does, and throws
+ * `SessionGone`; any other error status throws `Refused`. Throws the client's own error when the server
+ * can't be reached.
  */
 export async function call<T>(
   path: string,
@@ -33,7 +33,7 @@ export async function call<T>(
 
 /**
  * The server answered 401 to a call made in `session` (`sessionNow`, read before it): the kept account is
- * marked signed out, so the next launch asks you to sign in. The error to throw.
+ * marked signed out (Profile and League then offer signing in again). The error to throw.
  */
 export function sessionEnded(session: string) {
   // Signed in again meanwhile, as this account or another: the new session is fine.

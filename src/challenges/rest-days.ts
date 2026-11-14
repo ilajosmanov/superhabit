@@ -53,7 +53,22 @@ function dateInWorkoutZone(workouts: RestLibrary['workouts']) {
  * Scheduled runs are pinned. Legacy own runs follow edits, so their historical duration uses only
  * versions already published on that date, never a later shortened plan.
  */
-export function restDays(library: RestLibrary, today: Day): Day[] {
+export function restDays<Row extends RestLibrary['versions'][number]>(
+  library: Omit<RestLibrary, 'versions'> & { versions: readonly Row[] },
+  today: Day,
+  readVersion: (row: Row) => Version | null = (row) => {
+    const plan = readChallengePlan(row.plan, row.days);
+    return (
+      plan && {
+        id: row.id,
+        days: row.days,
+        dailyTotal: row.dailyTotal,
+        restartOnMiss: row.restartOnMiss,
+        ...plan,
+      }
+    );
+  },
+): Day[] {
   if (library.runs.length === 0) return [];
   const dayOf = dateInWorkoutZone(library.workouts);
   const challengeIds = new Set(library.runs.map((run) => run.challengeId));
@@ -69,19 +84,7 @@ export function restDays(library: RestLibrary, today: Day): Day[] {
   const sets = library.sets;
   const storedVersions = library.versions
     .filter((row) => challengeIds.has(row.challengeId))
-    .map((row) => {
-      const plan = readChallengePlan(row.plan, row.days);
-      const version: Version | null = plan
-        ? {
-            id: row.id,
-            days: row.days,
-            dailyTotal: row.dailyTotal,
-            restartOnMiss: row.restartOnMiss,
-            ...plan,
-          }
-        : null;
-      return { row, version, publishedOn: dayOf(row.createdAt) };
-    });
+    .map((row) => ({ row, version: readVersion(row), publishedOn: dayOf(row.createdAt) }));
   const obligations = new Map<Day, boolean>();
   for (const run of library.runs) {
     const challenge = library.challenges.find((c) => c.id === run.challengeId);

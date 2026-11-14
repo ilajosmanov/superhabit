@@ -7,7 +7,8 @@ import { Joint, SIDE } from 'reprepgo-pose/joints';
  * joint is really in view), `worldLandmarks` in metres (for angles). Index both with `Joint`.
  * `down` is gravity in the world axes, when the phone gave it; recorded clips mostly lack it.
  */
-export type Pose = Pick<PoseDetection, 'landmarks' | 'worldLandmarks' | 'down'>;
+export type Pose = Pick<PoseDetection, 'landmarks' | 'worldLandmarks' | 'down'> &
+  Partial<Pick<PoseDetection, 'frameWidth' | 'frameHeight'>>;
 
 /** MediaPipe indices [a, vertex, c] of a measured angle. */
 export type Joints = readonly [number, number, number];
@@ -43,6 +44,17 @@ const DOWN: Vec = { x: 0, y: 1, z: 0 };
 /** How far a downward vector (a hip minus a shoulder) tilts from vertical, degrees. */
 export const tilt = (v: Vec) => between(v, DOWN);
 
+/**
+ * Joint `i` as the camera saw it, in frame heights on both axes, so a shape keeps its proportions.
+ * A bend read here is the one drawn on the skeleton: the detector's world guess of the same bend
+ * shifts from clip to clip with how the body is turned. Null without the frame's size.
+ */
+export const pictured = (pose: Pose, i: number): Vec | null => {
+  const point = pose.landmarks[i];
+  if (!point || !pose.frameWidth || !pose.frameHeight) return null;
+  return { x: (point.x * pose.frameWidth) / pose.frameHeight, y: point.y, z: 0 };
+};
+
 /** The phone's gravity, unit length, or null when it gave none or a broken one. */
 export const gravity = ({ down }: Pose): Vec | null =>
   down && [down.x, down.y, down.z].every(Number.isFinite) && Math.abs(length(down) - 1) < 0.01
@@ -63,6 +75,27 @@ export const rise = (pose: Pose, from: Vec, to: Vec) => {
   const up = lift(pose, from, to);
   return up === null ? null : Math.abs(up);
 };
+
+// The shortest trunk a body has, in the detector's metres. A real one reads 0.40–0.55 on 38 device
+// clips and never under 0.28 on a replayed set, close to the lens and at the bottom of a squat included.
+// Shoulders are no test: side-on they read near zero.
+// shortcut: measured on one adult; lower it if a child's or a small adult's clips fall under.
+const MIN_TRUNK = 0.25;
+
+/**
+ * Whether the dots can be a body at all. While it searches for someone the detector also reports
+ * collapsed skeletons, with joints it calls well visible: only their size gives them away.
+ */
+export function credible({ worldLandmarks: world }: Pose) {
+  const [ls, rs, lh, rh] = [
+    Joint.LEFT_SHOULDER,
+    Joint.RIGHT_SHOULDER,
+    Joint.LEFT_HIP,
+    Joint.RIGHT_HIP,
+  ].map((i) => world[i]);
+  if (!ls || !rs || !lh || !rh) return false;
+  return distance(mid(ls, rs), mid(lh, rh)) >= MIN_TRUNK;
+}
 
 // Joints outside the frame are extrapolated by the model; don't trust them.
 export const inFrameWithVisibility = (p: PoseLandmark | undefined, minVisibility: number) =>

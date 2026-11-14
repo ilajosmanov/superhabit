@@ -1,29 +1,35 @@
+import { getNetworkStateAsync } from 'expo-network';
 import { assign, fromPromise, setup } from 'xstate';
 
+import { becomeAnonymous } from './anonymous';
 import { call, thrown, whyCallFailed, type CallFailure } from './call';
-import { oneAtATime } from './one-at-a-time';
-import { dropWithdrawal, keepGrant, keepSharing, keepWithdrawal, withdrawalQueued } from './store';
-import { account } from '@/storage/account';
-import { sharing, type Sharing } from '@/storage/consent';
-
-/** The privacy policy the consent was given under; a new one is asked again. */
-export const POLICY_VERSION = '2026-11-13';
-
-/** This phone has your answer for the current policy. */
-export const answered = () => sharing()?.policyVersion === POLICY_VERSION;
+import {
+  dropWithdrawal,
+  keepGrant,
+  keepSharing,
+  keepWithdrawal,
+  queueWithdrawal,
+  withdrawalQueued,
+} from './store';
+import { account, inAccountFolder, LOCAL_ID } from '@/storage/account';
+import { answerNow, answerOf, POLICY_VERSION, type Sharing } from '@/storage/consent';
+import { settleUnasked, unaskedTraces } from '@/storage/set-files';
+import { oneAtATime } from '@/lib/one-at-a-time';
 
 /** Whether this answer (as kept, or the shared snapshot's) shares now: a yes under an older policy doesn't. */
-export const shares = (answer: Sharing | null) =>
-  answer?.policyVersion === POLICY_VERSION && answer.traces;
+export const shares = (answer: Sharing | null) => answerOf(answer) === true;
 
 /** Whether you share now. */
-export const sharingNow = () => shares(sharing());
+export const sharingNow = () => answerNow() === true;
+
+/** The sheet asks after a saved workout while a trace waits for an answer under this policy. */
+export const asksAfterSave = () => answerNow() === null && unaskedTraces();
 
 const keep = (traces: boolean) => keepSharing({ traces, policyVersion: POLICY_VERSION });
 
 /** Whether the account shares its traces, as the server has it (any phone it was given on). */
 async function givenBefore() {
-  // Asked before the consent screen shows: 5 s, not the client's 20.
+  // Asked after a pull or a refused upload, never while you wait: 5 s, not the client's 20.
   const data = await call<{ consents: { kind: string; policyVersion: string }[] }>('/me', {
     timeout: 5_000,
   });
@@ -40,88 +46,136 @@ const tell = (granted: boolean) =>
 // One consent call at a time: a withdrawal sent again while a yes is on its way would undo the yes.
 const inTurn = oneAtATime();
 
+/** Decisions asked for so far: each runs in turn, and one finds out whether a newer one waits behind it. */
+let decisions = 0;
+
+/** Your decisions (Share, Not now, Profile's switch) in the order you made them: the newest wins. */
+function inOrder(job: (newer: () => boolean) => Promise<void>) {
+  const mine = ++decisions;
+  return inTurn(() => job(() => decisions !== mine));
+}
+
+/** The unasked traces go where the kept answer says, once a trace write in flight has landed. */
+const settle = () => inAccountFolder(() => settleUnasked(answerNow()));
+
 /**
- * Gives sharing on the server, which keeps the proof, then keeps the yes here; throws when the server
- * didn't take it. Withdrawing stops at once on this phone, online or not: a server that can't be told is
- * told later (`tellWithdrawal`).
+ * Gives sharing on the server, which keeps the proof (as a new anonymous user while the account is
+ * `local`), then keeps the yes here and shares the traces recorded before any answer. A no you gave before
+ * finishes its moves first, so what you declined never becomes shareable. Throws when the server didn't
+ * take it; the traces stay where they were.
  */
-export const setSharing = (granted: boolean) =>
-  inTurn(async () => {
-    if (granted) {
-      const owner = account()?.id;
-      await tell(true);
-      // Another account signed in meanwhile: this yes isn't theirs.
-      if (account()?.id !== owner) return;
-      keepGrant(POLICY_VERSION);
-      return;
-    }
-    // Told now if the server answers.
-    keepWithdrawal(POLICY_VERSION);
+const grant = () =>
+  inOrder(async (newer) => {
+    // Nobody on the server yet: the yes needs someone to keep it for.
+    await becomeAnonymous();
+    if (answerNow() === false) await settle();
+    const owner = account()?.id;
+    await tell(true);
+    // Another account signed in meanwhile: this yes isn't theirs.
+    if (account()?.id !== owner) return;
+    // You decided again while it was on its way: that decision keeps the answer. The server has this yes,
+    // so a withdrawal waits: a newer no sends it, a newer yes drops it (`keepGrant`).
+    if (newer()) return queueWithdrawal(POLICY_VERSION);
+    keepGrant(POLICY_VERSION);
+    // Moves cut short finish at launch.
+    await settle().catch((error: unknown) =>
+      console.warn('[consent] shared traces not moved yet', error),
+    );
+  });
+
+/**
+ * A no: kept at once, so uploads stop the moment you ask, with a withdrawal queued even when this phone
+ * never shared: the account may have a yes from another phone, or from before a sign-out. Then, in turn,
+ * the unasked traces go to `private/` and the server hears the withdrawal; both are finished later if they
+ * fail (moves at launch, the withdrawal at the next sync, which for `local` is the first after Share or
+ * sign-in).
+ */
+function decline() {
+  keepWithdrawal(POLICY_VERSION);
+  return inOrder(async () => {
+    await settle().catch((error: unknown) =>
+      console.warn('[consent] declined traces not moved yet', error),
+    );
     await withdraw().catch((error: unknown) => console.warn('[consent] withdrawal queued', error));
   });
+}
+
+/** Profile's switch: a yes needs the server; a no stops sharing here at once, online or not. */
+export const setSharing = (granted: boolean) => (granted ? grant() : decline());
 
 /** Tells the server a withdrawal it hasn't heard yet, if there is one; throws when it can't. */
 async function withdraw() {
-  const owner = account()?.id;
-  if (!withdrawalQueued()) return;
+  const kept = account();
+  const owner = kept?.id;
+  // No session to send it with: it waits for Share or sign-in (sync sends it first then).
+  if (!withdrawalQueued() || owner === LOCAL_ID || kept?.signedOut) return;
   await tell(false);
   if (account()?.id === owner) dropWithdrawal();
 }
 
 /**
- * The server answered that sharing is off (withdrawn on another phone): this phone stops too, once `/me`
- * agrees, in turn with `setSharing`, so a yes on its way isn't undone. Nothing is queued: the server has it.
+ * The account's answer as the server has it (given or withdrawn on another phone, or before a sign-out
+ * cleared this one's), kept here after each pull and when an upload is refused, unless a no of this phone's
+ * is still on its way. In turn with `setSharing`, so a yes on its way isn't undone. A yes shares the traces
+ * waiting for an answer; none in force stops sharing. With none, a phone that never answered still asks.
+ * Throws when the server can't be asked.
  */
-export const heardOff = () =>
+export const hearAnswer = () =>
   inTurn(async () => {
     const owner = account()?.id;
-    if (await givenBefore()) return;
-    if (account()?.id === owner && sharingNow()) keep(false);
+    const given = await givenBefore();
+    if (account()?.id !== owner || withdrawalQueued()) return;
+    if (given && !sharingNow()) {
+      keepGrant(POLICY_VERSION);
+      await settle();
+    } else if (!given && sharingNow()) keep(false);
   });
 
 /** Sync's turn: a withdrawal made offline reaches the server; throws when it can't. */
 export const tellWithdrawal = () => inTurn(withdraw);
 
-const reading = fromPromise(async (): Promise<'answered' | 'ask'> => {
-  if (answered()) return 'answered';
-  // Unreadable is asked: a yes the server already has changes nothing there.
-  if (!(await givenBefore().catch(() => false))) return 'ask';
-  keep(true);
-  return 'answered';
-});
-const saving = fromPromise(async () => setSharing(true));
+const online = fromPromise(
+  async () => (await getNetworkStateAsync()).isInternetReachable !== false,
+);
+const saving = fromPromise(() => grant());
 // shortcut: after a new policy, a yes under the old one stays on the server with the traces it shared
 // (nothing new goes up: uploads need the current policy's yes). Decide whether Not now withdraws it before
 // `POLICY_VERSION` first changes for real users.
-const notNow = fromPromise(async () => keep(false));
+const notNow = fromPromise(() => decline());
+// A no kept at once; its moves and withdrawal go on behind a sheet that is gone.
+const declineBehind = () =>
+  void Promise.resolve()
+    .then(decline)
+    .catch((error: unknown) => console.warn('[consent] Not now not kept', error));
 
 /**
- * The one question: share your traces to train the counter? Asked right after sign-in, or at launch on a
- * phone without an answer for the current policy (a new policy asks again). Not when this phone has the
- * answer (the same account signing in again), nor when the server says it was given, on any phone. Yes needs the server; Not now only keeps the answer here. Profile changes it later.
+ * The one question: share your traces to train the counter? Asked in a sheet after the first saved workout
+ * that recorded one (`asksAfterSave`), once per policy. Share needs the server (and makes you its anonymous
+ * user first); Not now, or swiping the sheet away, keeps a no, and a no is never asked again. So it isn't
+ * asked offline, where Share can't work and Not now would be the only answer: the next workout asks. Either way the traces recorded before it
+ * follow the answer. Swiped away while Share runs, it is Not now too; after a failed Share it answers
+ * nothing, so the traces stay unasked and the next saved workout asks again.
+ * Profile's switch changes it later.
  */
 // Positional generics (no type assertions allowed): context, events, actors.
 export const consent = setup<
   { error: CallFailure | null },
-  { type: 'agree' } | { type: 'notNow' },
+  { type: 'agree' } | { type: 'notNow' } | { type: 'dismiss' },
   {
-    reading: typeof reading;
+    online: typeof online;
     saving: typeof saving;
     notNow: typeof notNow;
     whyCallFailed: typeof whyCallFailed;
   }
->({ actors: { reading, saving, notNow, whyCallFailed } }).createMachine({
+>({ actors: { online, saving, notNow, whyCallFailed } }).createMachine({
   context: { error: null },
-  initial: 'reading',
+  initial: 'checking',
   states: {
-    reading: {
+    // Offline (or unknown to fail): done, nothing answered.
+    checking: {
       invoke: {
-        src: 'reading',
-        onDone: [
-          { guard: ({ event }) => event.output === 'answered', target: 'done' },
-          { target: 'asking' },
-        ],
-        // The phone's database failed: not asked now, the switch in Profile still works.
+        src: 'online',
+        onDone: [{ guard: ({ event }) => event.output, target: 'asking' }, { target: 'done' }],
         onError: 'done',
       },
     },
@@ -129,9 +183,15 @@ export const consent = setup<
       on: {
         agree: { target: 'saving', actions: assign({ error: null }) },
         notNow: 'declining',
+        dismiss: [
+          { guard: ({ context }) => context.error !== null, target: 'done' },
+          { target: 'done', actions: declineBehind },
+        ],
       },
     },
     saving: {
+      // Swiped away: Not now, newer than the Share on its way, which the server then withdraws.
+      on: { dismiss: { target: 'done', actions: declineBehind } },
       invoke: {
         src: 'saving',
         onDone: 'done',
@@ -142,6 +202,7 @@ export const consent = setup<
       },
     },
     failing: {
+      on: { dismiss: 'done' },
       invoke: {
         src: 'whyCallFailed',
         input: thrown,
@@ -149,8 +210,18 @@ export const consent = setup<
         onError: { target: 'asking', actions: assign({ error: 'failed' }) },
       },
     },
-    // Not kept (the database failed): Me's switch still shows off.
-    declining: { invoke: { src: 'notNow', onDone: 'done', onError: 'done' } },
+    // The no is kept before anything else runs; only the database refusing it fails, and then the next
+    // saved workout asks again.
+    declining: {
+      invoke: {
+        src: 'notNow',
+        onDone: 'done',
+        onError: {
+          target: 'done',
+          actions: ({ event }) => console.warn('[consent] Not now not kept', event.error),
+        },
+      },
+    },
     done: { type: 'final' },
   },
 });

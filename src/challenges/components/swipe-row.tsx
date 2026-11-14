@@ -1,5 +1,6 @@
-import { useRef, type ReactNode } from 'react';
-import { ScrollView } from 'react-native';
+import type { ReactNode } from 'react';
+import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { tick } from '@/components/tick';
 
@@ -10,25 +11,24 @@ const GAP = 12;
  * each time the next card takes the slot, mid-swipe, like a picker. Children set their own `itemWidth`.
  */
 export function SwipeRow({ itemWidth, children }: { itemWidth: number; children: ReactNode }) {
-  // The card the row last ticked on.
-  const page = useRef(0);
+  const onScroll = useAnimatedScrollHandler<{ page?: number }>((event, context) => {
+    const page = Math.round(event.contentOffset.x / (itemWidth + GAP));
+    if (page === (context.page ?? 0)) return;
+    context.page = page;
+    scheduleOnRN(tick);
+  });
   return (
-    <ScrollView
+    <Animated.ScrollView
       horizontal
       snapToInterval={itemWidth + GAP}
       decelerationRate="fast"
       scrollEventThrottle={16}
-      onScroll={(event) => {
-        const i = Math.round(event.nativeEvent.contentOffset.x / (itemWidth + GAP));
-        if (i === page.current) return;
-        page.current = i;
-        tick();
-      }}
+      onScroll={onScroll}
       showsHorizontalScrollIndicator={false}
       className="-mx-6"
       contentContainerClassName="gap-3 px-6"
     >
       {children}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }

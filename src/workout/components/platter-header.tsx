@@ -2,12 +2,12 @@ import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
-import type { SessionView } from '@/workout/session/session-view';
+import type { SessionLayout } from '@/workout/session/session-view';
 
 import { Chip } from './controls';
 
 export type PlatterProps = {
-  view: SessionView;
+  view: SessionLayout;
   landscape: boolean;
   angle: SharedValue<number | null>;
   lowest: SharedValue<number | null>;
@@ -21,7 +21,7 @@ export type PlatterProps = {
   onFlipCamera: () => void;
 };
 
-export const setLabel = ({ name, set, sets }: SessionView) =>
+export const setLabel = ({ name, set, sets }: SessionLayout) =>
   `${name.toUpperCase()}${sets > 1 ? ` · ${set} OF ${sets}` : ''}`;
 
 /** Label row with `children` chips; the mute chip lives here in landscape, in the top bar in portrait. */

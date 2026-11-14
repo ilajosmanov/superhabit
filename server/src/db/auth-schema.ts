@@ -14,6 +14,8 @@ export const user = sqliteTable('user', {
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
+  // Not null by hand (the plugin says optional): leagues filter on `false`. Keep it when regenerating.
+  isAnonymous: integer('is_anonymous', { mode: 'boolean' }).default(false).notNull(),
 });
 
 export const session = sqliteTable(

@@ -1,9 +1,12 @@
+import { useSelector } from '@xstate/react';
 import { Text, View } from 'react-native';
+
+import { useSession } from './session-state';
 
 import { Icon } from '@/components/icon';
 import { PhoneSetup } from './phone-setup';
 import { dark as colors } from '@/theme';
-import type { SessionView } from '@/workout/session/session-view';
+import { heldSeconds, type SessionLayout } from '@/workout/session/session-view';
 
 import { Clock, CloseButton, Frame, GLASS } from './controls';
 import { PrimaryButton } from '@/components/primary-button';
@@ -19,24 +22,18 @@ export function BetweenSets({
   onContinue,
   onEnd,
 }: {
-  view: SessionView;
+  view: SessionLayout;
   landscape: boolean;
   onContinue: () => void;
   onEnd: () => void;
 }) {
+  const heldS = useSelector(useSession(), heldSeconds);
   const { next, unit } = view;
   if (!next) return null;
-  const amount = unit === 'seconds' ? view.heldS : view.reps;
+  const amount = unit === 'seconds' ? heldS : view.reps;
   const target = unit === 'seconds' ? view.goalS : view.target;
   const close = <CloseButton onPress={onEnd} label="End workout" />;
-  const clock = (
-    <Clock
-      elapsedS={view.elapsedS}
-      recording={view.recording}
-      waiting={false}
-      lowSpace={view.lowSpace}
-    />
-  );
+  const clock = <Clock recording={view.recording} waiting={false} lowSpace={view.lowSpace} />;
   return (
     <>
       <View className="absolute inset-0 bg-ground/70" />

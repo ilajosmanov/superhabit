@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+
+import { startOver } from './start-over';
+import { db, migrateDatabase } from '@/storage/__fixtures__/database';
+import { db as database } from '@/storage/database';
+import { account, writeAccount } from '@/storage/account';
+import { POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
+import { clearDatabase } from '@/storage/clear';
+import * as schema from '@/storage/schema';
+
+// No folders: nothing recorded on this phone.
+vi.mock('expo-file-system', () => ({
+  Paths: { document: 'documents' },
+  Directory: class {
+    exists = false;
+  },
+}));
+vi.mock('expo', () => ({ uuid: { v4: () => crypto.randomUUID() } }));
+vi.mock('expo-network', () => ({}));
+vi.mock('@/account/auth-client', () => ({}));
+vi.mock('reprepgo-gzip-file', () => ({}));
+vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.0.0' } } }));
+vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
+
+const version = (id: string, number: number) => ({
+  id,
+  challengeId: 'c1',
+  number,
+  name: 'Morning squats',
+  days: 30,
+  dailyTotal: false,
+  restartOnMiss: true,
+  plan: [{ steps: [{ exercise: 'squat', goal: { type: 'reps', n: 10 } }], rounds: 3 }],
+  createdAt: number,
+});
+const set = {
+  id: 's1',
+  workoutId: 'w1',
+  planStep: 0,
+  exercise: 'squat',
+  goal: { type: 'reps', n: 10 },
+  reps: 10,
+  noReps: 0,
+  heldMs: 0,
+  startedAt: 1,
+  endedAt: 2,
+  counterVersion: '1.0.0',
+  attempts: [],
+  metrics: null,
+};
+const outbox = () => db().select().from(schema.outbox).all();
+
+describe('an anonymous user the server no longer has', () => {
+  beforeEach(async () => {
+    await migrateDatabase();
+    database().transaction((tx) => {
+      clearDatabase(tx);
+      writeAccount(tx, { id: 'anon', name: '', image: null, anonymous: true, signedOut: true });
+      // A challenge you made, edited and archived; ours beside it; a run you left; a workout; a freeze.
+      tx.insert(schema.challenges)
+        .values([
+          { id: 'c1', owner: 'local', visibility: 'private', currentVersionId: 'v2', retiredAt: 9 },
+          { id: 'ours', owner: 'reprepgo', visibility: 'public', currentVersionId: 'o1' },
+        ])
+        .run();
+      tx.insert(schema.challengeVersions)
+        .values([version('v2', 2), version('v1', 1), { ...version('o1', 1), challengeId: 'ours' }])
+        .run();
+      tx.insert(schema.runs)
+        .values({
+          id: 'r1',
+          challengeId: 'c1',
+          pinnedVersionId: null,
+          groupChallengeId: null,
+          startedOn: '2026-11-10',
+          endedOn: '2026-11-12',
+          endReason: 'left',
+        })
+        .run();
+      tx.insert(schema.workouts)
+        .values({
+          id: 'w1',
+          runId: 'r1',
+          versionId: 'v1',
+          day: '2026-11-11',
+          status: 'done',
+          startedAt: 1,
+          endedAt: 2,
+          tzOffsetMin: 120,
+          tz: 'Europe/Tallinn',
+          appVersion: '1.0.0',
+        })
+        .run();
+      tx.insert(schema.sets).values(set).run();
+      tx.insert(schema.streakEvents)
+        .values({ id: 'earned:2026-11-11', day: '2026-11-11', kind: 'earned', createdAt: 1 })
+        .run();
+      writeSharing(tx, { traces: true, policyVersion: POLICY_VERSION });
+    });
+  });
+
+  it('goes back to local with the whole history queued as it was made, for a later Share or sign-in', async () => {
+    await startOver();
+    expect(account()).toMatchObject({ id: 'local', anonymous: true });
+    // The answer was given as the old user.
+    expect(sharing()).toBeNull();
+    expect(outbox().map(({ entity, op, payload }) => [entity, op, payload])).toEqual([
+      [
+        'challenge',
+        'create',
+        {
+          id: 'c1',
+          owner: 'local',
+          visibility: 'private',
+          currentVersionId: 'v1',
+          version: version('v1', 1),
+        },
+      ],
+      ['challenge', 'edit', { version: version('v2', 2) }],
+      ['challenge', 'archive', { retiredAt: 9 }],
+      ['run', 'join', expect.objectContaining({ id: 'r1', endedOn: null, endReason: null })],
+      ['run', 'leave', { endedOn: '2026-11-12', endReason: 'left' }],
+      ['workout', 'done', { workout: expect.objectContaining({ id: 'w1', sets: [set] }) }],
+      ['streak_event', 'add', { event: expect.objectContaining({ id: 'earned:2026-11-11' }) }],
+    ]);
+
+    // Done once: the next round finds nothing to start over.
+    await startOver();
+    expect(outbox()).toHaveLength(7);
+  });
+});

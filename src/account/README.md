@@ -1,65 +1,95 @@
 # Account
 
-Signing in with Google, once, before anything else; the session with our server (`server/`).
+Who the phone's data belongs to, signing in with Google (optional), and the session with our server
+(`server/`).
 
 | File                              | Holds                                                                                                    |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `server.ts`                       | the server's address (`EXPO_PUBLIC_SERVER_URL`), our Google Web client ID, `SessionGone`                 |
 | `call.ts`                         | `call`: every call to our server; `sessionEnded` (a 401); `whyCallFailed`, its words                     |
-| `auth-client.ts`                  | Better Auth's client: the session cookie in secure storage, sent with each call                          |
-| `sign-in.ts`                      | `signIn`: the button's machine. Google's sheet, the server's session, the account kept                   |
-| `session.ts`                      | `checkSession` at launch (renews; name and photo); `signOut`, from Profile                               |
-| `consent.ts`                      | `consent`: the question while this phone has no answer; `setSharing`, `shares` (in force)                |
-| `me.ts`                           | `me`: Profile's sharing switch (`sharingShown`), Sign out and Delete account                             |
-| `sync.ts`                         | `send` the outbox, `sync` (send, then pull), `restored`; what sign-out would lose                        |
-| `one-at-a-time.ts`                | `oneAtATime()`: async jobs run in turn; sync rounds and consent calls each queue on one                  |
-| `share-traces.ts`                 | `shareTraces`: traces recorded while sharing was on go up once their workout has synced                  |
-| `store.ts`                        | its tables: the kept account, marked signed out or forgotten, its session; the sharing answer; old files |
-| `components/sign-in-screen.tsx`   | the first launch (canvas board 21a): why the app, Google's dark button                                   |
-| `components/consent-screen.tsx`   | the consent question (board 22b): what you share, what stays, how to stop                                |
-| `components/profile-screen.tsx`   | Profile (board 23): your name and photo, the sharing switch, Sign out, Delete account                    |
+| `auth-client.ts`                  | Better Auth's client (cookie in secure storage, anonymous plugin); `cookieTurn`                          |
+| `adopt.ts`                        | `adopt(from, to)`: the phone's files and data become another account's; `finishAdopting`                 |
+| `anonymous.ts`                    | `becomeAnonymous`: Share before signing in makes (or takes) the anonymous user                           |
+| `sign-in.ts`                      | `signIn`: the Google button's machine. Google's sheet, the server's session, the ask, adopt              |
+| `session.ts`                      | `checkSession` at launch (renews; name and photo); `signOut`, from Profile; `endSession`                 |
+| `consent.ts`                      | `consent`: the sheet's question; `asksAfterSave`, `setSharing`, `shares` (in force)                      |
+| `me.ts`                           | `me`: Profile's sharing switch (`sharingShown`), Sign out and Delete account / Delete my data            |
+| `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored`, `syncTurn`; what sign-out would lose       |
+| `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                         |
+| `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer     |
+| `account-live.tsx`                | `AccountProvider`: the kept account and sharing answer for the screens, apart from the library           |
+| `components/sign-in-card.tsx`     | the sign-in card at the top of Profile and in place of League's board: why, Google's dark button         |
+| `components/consent-sheet.tsx`    | the question after the first saved workout that recorded a trace                                         |
+| `components/sharing-facts.tsx`    | what you share, what stays, how to stop (`SHARING_FACTS`); the privacy policy link                       |
+| `components/profile-screen.tsx`   | Profile (board 23): the card or your name and photo, the sharing switch, deletion code, Sign out, Delete |
 | `components/profile-feedback.tsx` | Profile's Share feedback: its button and the shared feedback form                                        |
 
-Google's sheet (Credential Manager, `react-native-nitro-google-signin`) gives an ID token for our Web
-client; the server checks it and starts a year-long session. The account (id, name, photo) is kept in the
-phone's database (`storage/account.ts`), so later launches go on offline. Only the server answering that
-the session is gone (signed out, expired, the account deleted) brings the sign-in screen back, at the next
-launch, never mid-use; offline or a failed call leaves you signed in. Calls give up after 20 s (the
-client's timeout); the read of your consent before the question, after 5 s. A trace upload has no timeout
-of ours: Android's own gives up after 60 s without progress. The
-database holds one account's data: another account signing in clears it first, after asking when the phone
-holds that account's workouts, runs or challenges (what wasn't sent yet would be lost).
+There is always a kept account (`storage/account.ts`). A first launch keeps the `local` placeholder
+(`anonymous: true`), so the app opens straight to Home and works offline; nothing reaches the server and
+the outbox keeps filling. Share (the consent sheet or Profile's switch) first makes an anonymous user on
+the server (`becomeAnonymous`); Google sign-in, from Profile's or League's card, makes or links a Google
+account. Each step runs `adopt(from, to)`: `documents/<from>/` (videos, traces) is renamed to, or merged
+file by file into, `documents/<to>/` (`moveAccountFiles`), then one transaction keeps the new account and
+resets the pull cursor (a challenge is yours unless it is ours, so challenges need nothing), so the next sync sends the queue under the new session and pulls what the
+account holds from other phones. A row in `settings` marks an adopt under way: one the app was killed in
+is run again at launch (`finishAdopting`). Adopt, trace writes, and clearing or deleting the phone take
+turns in one queue (`inAccountFolder` in `storage/account.ts`): each waits for a write in flight, and a
+write queued after resolves its folder once they are done. Each sign-in and
+Share keeps the server's answer and adopts it in the cookie's turn (`cookieTurn`), and skips when the kept
+account changed while it waited. If the app is killed after the server answered but before the adopt, the
+cookie holds a session the phone doesn't know: the launch's session check, the next Share, or Delete my
+data (which then deletes nothing) takes it over when the kept account is the placeholder or anonymous,
+in `syncTurn`, then `cookieTurn`, then the folder's queue, the order every path takes them in. `keepSynced` notices the account change and syncs;
+its round, trace uploads included, holds `syncTurn`, so a sign-in never merges mid-upload.
 
-`bootstrap/startup.ts` runs both: `identifying` → `signingIn` (the root shows the screen with the
-machine's child) before seeding, and `checkSession` once `ready` (it only ever updates the account kept when it asked).
-Better Auth's Expo plugin writes the cookie an answer sets before the call returns, and the server answers
-an expired session with a cookie that removes it. So when startup leaves `ready` the check's request is
-aborted (the actor's `signal`), and a sign-in's call waits its turn behind the check's (`cookieTurn` in
-`session.ts`): an answer already being read when the check stopped writes first, and the new sign-in's
+Google's sheet (Credential Manager, `react-native-nitro-google-signin`) gives an ID token for our Web
+client; the server checks it and starts a year-long session. The anonymous user's cookie goes with the
+token (the Expo plugin sends none with an ID token, so `signIn` adds it with the `expo-origin` the
+server's origin check needs alongside a cookie), and the server merges the
+anonymous user's rows into the Google account. Sign-in takes a sync turn (`syncTurn`), so no round runs
+between the server's merge and the phone's adopt. Whatever the phone holds becomes the account's, except
+another Google account's data (its session ended with something unsent): then the card asks first
+(`replacing`). Sign in clears their data from the phone (their folder stays, for their next sign-in);
+Keep them ends the new session. Calls give up after 20 s (the client's timeout); the read of your
+consent, after 5 s. A trace upload has no timeout of ours: Android's own gives up after 60 s without progress.
+
+`bootstrap/startup.ts` keeps the placeholder at `identifying` and runs `checkSession` once `ready` (for
+`local` only when a cookie is kept; it only ever updates the account kept when it asked). Better Auth's
+Expo plugin writes the cookie an answer sets before the call returns, and the server answers an expired
+session with a cookie that removes it. So when startup leaves `ready` the check's request is aborted (the
+actor's `signal`), and every call that writes the cookie waits its turn (`cookieTurn` in
+`auth-client.ts`): an answer already being read when the check stopped writes first, and a new sign-in's
 cookie is written over it.
 
-Right after sign-in, `consent` asks whether you share your traces (the points the camera tracks,
-never video) to train the counter. It isn't asked when this phone has the answer (`storage/consent.ts`)
-or the server has a yes for this policy version from any phone, so it comes again after each sign-out
-(which clears the phone), on each new phone, and for each new policy version. Yes needs the server, which keeps the
-proof; Not now is kept on the phone only. Profile's switch changes it later; turning it on shows the
-same facts first, and Cancel turns nothing on. The switch shows the answer from the shared snapshot
-(`challenges/library-live.tsx`), so a change behind the screen (`heardOff`) shows too; only while its
-call runs, and for 300 ms after it went through (`settling`: the snapshot's live query reads the kept
-answer a frame or two after the call returns, and the switch mustn't jump back meanwhile), does it show
-the new place the machine holds. The switch is off meanwhile. A trace records the answer in force when its set started,
-which decides its folder: `pending/` to be shared, `private/` never.
+The consent sheet asks once, after the first saved workout that recorded a trace, whether you share your
+traces (the points the camera tracks, never video) to train the counter; a new policy version asks again.
+It isn't shown offline: Not now is never asked again, so it waits for a workout saved online. Going offline
+while it is open, Share says it needs the internet and the traces stay unasked.
+Yes needs the server, which keeps the proof; Not now is kept on the phone at once, and a withdrawal is
+queued even if this phone never shared: the account may hold a yes from another phone or from before a
+sign-out. For `local` it waits, and goes to the account Share or sign-in brings. The server holds one answer
+per account: after each pull the phone keeps it (`hearAnswer`), unless a no of its own still waits to be
+sent, so signing in again, or another phone, shows what is in force. Traces wait in `unasked/` until then, and the answer moves them to
+`pending/` or `private/` (`settleUnasked`); a move that failed or was cut short finishes at launch, and a
+later yes finishes a no's moves before it asks the server. Decisions run in the order you made them; a yes
+the server took after a newer one was asked for queues its own withdrawal. While Share runs both buttons
+wait; swiping the sheet away then is Not now, and the Share the server took is withdrawn. Profile's switch
+changes it later; turning it on shows the same facts first, and Cancel turns nothing on. The switch shows
+the answer from the shared snapshot (`account-live.tsx`), so a change behind the screen
+(`hearAnswer`) shows too; only while its call runs, and for 300 ms after it went through (`settling`), does it
+show the new place the machine holds. The switch is off meanwhile.
 
 After each sync round, `shareTraces` sends the traces in `pending/` whose workout the server has (the
 workout feature's `setIsSynced`, handed in by `bootstrap/keep-synced.ts`), one at a time, while sharing is still on, and moves each to `sent/`. One the server can't read moves to `unread/`.
 Turning sharing off stops them; the server deletes what was shared when it hears the withdrawal.
 
-Delete account (Profile) needs the server: once it has deleted the account, startup clears the
-database and the account's folder (`forgetAccount`, through `storage/set-files.ts`) and shows the sign-in screen, which ends the old
-session first. A retry whose answer is a 401 (the first try's answer was lost, and the session went with
-the account) says you've been signed out instead of "Couldn't reach", and offers Sign in again. The same
-deletion runs from a browser at the server's `/delete` page. Profile and the consent screen link to the
-privacy policy at the server's `/privacy`.
+Delete account (Profile; Delete my data while anonymous) needs the server, except for the `local`
+placeholder, which has nothing there: once the server has deleted it, startup clears the database and the
+account's folder (`forgetAccount`) back to the placeholder and ends the session. A retry whose answer is a
+401 (the first try's answer was lost, and the session went with the account) says you've been signed out
+instead of "Couldn't reach". An anonymous user who shared sees their id as a deletion code, for the
+server's `/delete` page. Profile and the consent sheet link to the privacy policy at the server's
+`/privacy`.
 
 Your account on the server (`sync.ts`) holds your challenges, runs, workouts and freezes. The phone sends
 its outbox oldest first, 10 rows a call (the server takes up to 50), and one at a time after the server
@@ -70,35 +100,36 @@ here wins until it's sent. Rows come in the order the server last wrote them (an
 runs), so foreign keys are off while a page is kept and hold once the pull is whole. The pull writes each
 feature's tables itself: the rows are the server's copies of what the features wrote, with no rule left to
 apply. A page answered after a sign-out is dropped, even when the same account signed in again (its
-cursor is gone). A send and a pull never run at once. `restored` says a pull
+cursor is gone). A send and a pull never run at once. Nothing is sent or pulled for the placeholder. `restored` says a pull
 reached the end since the database was last cleared. A withdrawal of sharing made offline is sent by
 `consent.ts` itself (`tellWithdrawal`), in turn with `setSharing`. `bootstrap/keep-synced.ts` decides
 when.
 
-Sign out (Profile) sends what's waiting first. Offline with something unsent it waits and says how many
-workouts haven't reached your account; a change the server refused (our bug, never the network) is named,
-and only then does Sign out anyway appear. Each time the dialog opens it starts afresh (`me` states
-`signingOut` and `deleting`, each `asking` until you tap); while a call runs its buttons are off.
-Then the database is cleared, or, when something is still unsent (the server had ended the session), kept
-and marked signed out by you (`byYou`) for the same account's next sign-in, whose screen then doesn't say
-the session ended. Files stay in the account's folder. The
-sign-in screen ends the session with the server and Google (`endSession`), so a late answer can't clear a
-new sign-in's cookie; a tap meanwhile shows the button busy and signs in once it's done. Signing in again
-tries one pull before Home (`bootstrap/startup.ts`, 30 s at most); if it fails, Home opens anyway and
-`keepSynced` pulls later.
+Sign out (Profile, Google accounts only) sends what's waiting first. Offline with something unsent it
+waits and says how many workouts haven't reached your account; a change the server refused (our bug, never
+the network) is named, and only then does Sign out anyway appear. Each time the dialog opens it starts
+afresh (`me` states `signingOut` and `deleting`, each `asking` until you tap); while a call runs its
+buttons are off. Then the database is cleared back to the `local` placeholder and startup goes on to Home;
+or, when something is still unsent (the server had ended the session), everything is kept, marked signed
+out, for the same account to send once it signs in again. Files stay in the account's folder. The session
+ends with the server and Google first (`endSession`, in the cookie's turn; the Expo plugin clears the
+stored cookie even offline): a cookie left by a kill before the clear would be taken over at launch.
 
 Every call to our server goes through `call` (`call.ts`): a 401 throws `SessionGone` and marks the kept
 account signed out, if it is still the session that called (`sessionNow`: the same account, and no
-sign-in since, so an old answer can't sign out a new sign-in of the same account), so the next launch
-shows the sign-in screen, which says the session ended. The trace upload (a file, which `call` can't send)
-answers a 401 the same way, with `sessionEnded`. Profile, League and the consent question say you've been
-signed out and offer Sign in again, which goes there at once (startup's `sessionEnded`); what isn't sent
-yet stays, and the consent question's Not now still works. Any other error status throws
-`Refused` with its status (sync reads 413, League 503). `whyCallFailed` turns an error into `offline`,
-`failed` or `signedOut`, and `FAILURE_TEXT` says each.
+sign-in since). The trace upload answers a 401 the same way, with `sessionEnded`. A Google account then
+keeps working on the phone: Profile and League show the card's "Signed out — sign in again", and the outbox
+waits until you do. An anonymous user (deleted with its code on the web, or a year away) goes back to
+`local` at the next sync round (`startOver` in `bootstrap/start-over.ts`, which has each feature queue its
+whole history again: `queueAllLibrary`, `queueAllWorkouts`, `queueAllStreakEvents`) and the sharing answer
+is dropped, so a later Share or sign-in sends everything. Traces already sent stay in `sent/`.
+Delete my data for such a user just clears the phone.
+Any other error status throws `Refused` with its status (sync reads 413, League 503). `whyCallFailed`
+turns an error into `offline`, `failed` or `signedOut`, and `FAILURE_TEXT` says each.
 
 Only `store.ts` writes or queries this feature's tables (the sharing answer, the outbox's withdrawal, the
-kept account), with one exception: `sync.ts`'s pull writes every feature's tables itself, and reads the
+kept account), with two exceptions: `adopt.ts` keeps the new account with its journal row and resets the
+pull cursor in one transaction, and `sync.ts`'s pull writes every feature's tables itself, and reads the
 outbox to send it. Other files read the kept account (`storage/account.ts`) and the sharing answer
 (`storage/consent.ts`) through storage's readers.
 

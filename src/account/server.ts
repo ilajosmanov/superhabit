@@ -12,5 +12,8 @@ export const GOOGLE_WEB_CLIENT_ID =
 export const GOOGLE_IOS_CLIENT_ID =
   '408762936395-7elgs938chpm5fiurtm07j87jdaq2r3c.apps.googleusercontent.com';
 
-/** The server answered that the session is gone: nothing goes up or down until you sign in again. */
+/**
+ * The server answered that the session is gone: a Google account sends nothing until you sign in again;
+ * an anonymous one goes back to `local`.
+ */
 export class SessionGone extends Error {}

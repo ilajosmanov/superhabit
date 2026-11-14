@@ -1,19 +1,29 @@
 import { createActor, waitFor } from 'xstate';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { heardOff, POLICY_VERSION } from './consent';
+import { hearAnswer } from './consent';
 import { me, notSent, refusedText, sharingShown } from './me';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
-import { consentsGiven, sharing, writeSharing } from '@/storage/consent';
-import { account, writeAccount } from '@/storage/account';
+import { consentsGiven, POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
+import { account, LOCAL, writeAccount } from '@/storage/account';
 import { enqueue } from '@/storage/outbox';
 import { outbox, settings } from '@/storage/schema';
 
 // Our server and the network are faked; the machines and what the phone keeps are real.
-const fake = vi.hoisted(() => ({ fetch: vi.fn(), reachable: vi.fn(() => true) }));
-vi.mock('./auth-client', () => ({ authClient: { $fetch: fake.fetch } }));
-vi.mock('expo-file-system', () => ({}));
+const fake = vi.hoisted(() => ({ fetch: vi.fn(), session: vi.fn(), reachable: vi.fn(() => true) }));
+vi.mock('./auth-client', () => ({
+  authClient: { $fetch: fake.fetch, getSession: fake.session },
+  cookieTurn: <T>(job: () => Promise<T>) => job(),
+}));
+vi.mock('react-native-nitro-google-signin', () => ({}));
+// No folders: nothing recorded on this phone.
+vi.mock('expo-file-system', () => ({
+  Paths: { document: 'documents' },
+  Directory: class {
+    exists = false;
+  },
+}));
 vi.mock('expo-network', () => ({
   getNetworkStateAsync: async () => ({ isInternetReachable: fake.reachable() }),
 }));
@@ -38,8 +48,12 @@ describe('the profile page', () => {
     await migrateDatabase();
     db().delete(settings).run();
     db().delete(outbox).run();
+    // A server account, as after Share or sign-in.
+    database().transaction((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
     fake.fetch.mockReset();
     fake.reachable.mockReturnValue(true);
+    // The cookie's session, as the server answers it: none unless a test says so.
+    fake.session.mockResolvedValue({ data: null, error: null });
   });
 
   it('turns sharing off on the server; turning it on goes back when the server says no', async () => {
@@ -84,7 +98,7 @@ describe('the profile page', () => {
 
     // The server says it was turned off on another phone: the switch follows, though nothing ran here.
     server();
-    await heardOff();
+    await hearAnswer();
     expect(shown(actor)).toBe(false);
   });
 
@@ -113,7 +127,7 @@ describe('the profile page', () => {
     expect(shown(actor)).toBe(true);
 
     // Withdrawn on another phone: the server has no yes, and this phone hears it.
-    await heardOff();
+    await hearAnswer();
     expect(sharing()?.traces).toBe(false);
     expect(shown(actor)).toBe(false);
   });
@@ -156,6 +170,67 @@ describe('the profile page', () => {
     await waitFor(actor, (s) => s.status === 'done');
     expect(sent().at(-1)).toEqual([expect.stringMatching(/\/account$/), { method: 'DELETE' }]);
     expect(deleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('Delete my data on a phone-only account clears the phone without asking the server', async () => {
+    const deleted = vi.fn();
+    database().transaction((tx) => writeAccount(tx, LOCAL));
+    const actor = createActor(me.provide({ actions: { deleted } })).start();
+    actor.send({ type: 'askDelete' });
+    actor.send({ type: 'delete' });
+    await waitFor(actor, (s) => s.status === 'done');
+    expect(fake.fetch).not.toHaveBeenCalled();
+    expect(deleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('Delete my data for an anonymous user the server already deleted just clears the phone', async () => {
+    const deleted = vi.fn();
+    database().transaction((tx) =>
+      writeAccount(tx, { id: 'anon', name: 'Anonymous', image: null, anonymous: true }),
+    );
+    fake.fetch.mockResolvedValue({ data: null, error: { status: 401, message: 'Unauthorized' } });
+    const actor = createActor(me.provide({ actions: { deleted } })).start();
+    actor.send({ type: 'askDelete' });
+    actor.send({ type: 'delete' });
+    await waitFor(actor, (s) => s.status === 'done');
+    expect(deleted).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes nothing when the cookie is another account's: killed mid-sign-in, that account is taken over", async () => {
+    const deleted = vi.fn();
+    database().transaction((tx) =>
+      writeAccount(tx, { id: 'anon', name: 'Anonymous', image: null, anonymous: true }),
+    );
+    fake.session.mockResolvedValue({
+      data: { user: { id: 'ann', name: 'Ann Lee', image: null, isAnonymous: false } },
+      error: null,
+    });
+    const actor = createActor(me.provide({ actions: { deleted } })).start();
+    actor.send({ type: 'askDelete' });
+    actor.send({ type: 'delete' });
+    await waitFor(actor, (s) => s.matches('idle'));
+    expect(sent()).toEqual([]);
+    expect(deleted).not.toHaveBeenCalled();
+    expect(account()).toMatchObject({ id: 'ann', anonymous: false });
+  });
+
+  it("deletes nothing when it can't tell whose the cookie is", async () => {
+    const deleted = vi.fn();
+    database().transaction((tx) =>
+      writeAccount(tx, { id: 'anon', name: 'Anonymous', image: null, anonymous: true }),
+    );
+    fake.session.mockResolvedValue({
+      data: null,
+      error: { status: 500, statusText: 'Internal Server Error', message: 'down' },
+    });
+    const actor = createActor(me.provide({ actions: { deleted } })).start();
+    actor.send({ type: 'askDelete' });
+    actor.send({ type: 'delete' });
+    // Back in the dialog, saying why.
+    await waitFor(actor, (s) => s.matches({ deleting: 'asking' }) && s.context.error !== null);
+    expect(sent()).toEqual([]);
+    expect(deleted).not.toHaveBeenCalled();
+    expect(account()).toMatchObject({ id: 'anon' });
   });
 
   it('signs out once nothing would be lost: offline it waits, and refused changes need Sign out anyway', async () => {
@@ -228,18 +303,22 @@ describe('the profile page', () => {
 
     fake.fetch.mockResolvedValue({ data: null, error: { status: 401, message: 'Unauthorized' } });
     actor.send({ type: 'delete' });
-    await waitFor(actor, (s) => s.matches('ended'));
-    // The next launch asks you to sign in; nothing here is cleared.
+    await waitFor(
+      actor,
+      (s) => s.matches({ deleting: 'asking' }) && s.context.error === 'signedOut',
+    );
+    // Profile offers signing in again; nothing here is cleared.
     expect(account()).toMatchObject({ id: 'ann', signedOut: true });
     expect(deleted).not.toHaveBeenCalled();
   });
 
   it('turning sharing on when the session is gone says so instead of "try again"', async () => {
+    database().transaction((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
     fake.fetch.mockResolvedValue({ data: null, error: { status: 401, message: 'Unauthorized' } });
     const actor = createActor(me).start();
     actor.send({ type: 'share', on: true });
     actor.send({ type: 'agree' });
-    await waitFor(actor, (s) => s.matches('ended'));
+    await waitFor(actor, (s) => s.matches('idle') && s.context.error === 'signedOut');
     expect(shown(actor)).toBe(false);
   });
 });

@@ -10,9 +10,9 @@ Imports only go down:
 ```
 src/app/            routes: read params, compose a screen, navigate
   ↓
-src/bootstrap/      the app's start: the splash, database, sign-in, seeding, recovery, and today
+src/bootstrap/      the app's start: the splash, database, the kept account, seeding, recovery, sync, and today
   ↓
-src/account/        signing in with Google and the session with our server; the sign-in screen in components/
+src/account/        whose data it is, optional Google sign-in, sharing consent, the session with our server; its card and sheet in components/
 src/leaderboard/    the weekly leagues: your board, and whether others see your name
 src/challenges/     the challenge catalog: definitions, catalog entries, your library (challenges and runs
                     kept on the phone), run progress, the reel of a session's sets

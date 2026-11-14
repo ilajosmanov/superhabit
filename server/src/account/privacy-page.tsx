@@ -3,9 +3,9 @@
 /**
  * The privacy policy (`GET /privacy`; Google Play asks for its URL), rendered on the server like the delete
  * page: plain HTML, no script. The app records consent against this version (`POLICY_VERSION` in
- * src/account/consent.ts): a new version there needs one here.
+ * src/storage/consent.ts): a new version there needs one here.
  */
-export const PRIVACY_POLICY_VERSION = '2026-11-13';
+export const PRIVACY_POLICY_VERSION = '2026-11-14';
 
 export const PRIVACY_PAGE_POLICY = [
   "default-src 'none'",
@@ -57,8 +57,20 @@ export function PrivacyPage() {
           <section>
             <h2>Information we collect</h2>
             <p>
+              You can use RepRepGo without signing in. Until you sign in with Google or choose to
+              share movement data, your workouts stay on your phone and nothing about you reaches us
+              apart from crash and error reports.
+            </p>
+            <p>
               <strong>Your account.</strong> When you sign in with Google, we receive your name,
               email address, profile photo and a number that identifies your Google account.
+            </p>
+            <p>
+              <strong>Anonymous accounts.</strong> If you share movement data without signing in, we
+              create an anonymous account for your phone: a random number, with no name, email or
+              photo. From then on it holds what the app syncs (your activity, below) and the
+              movement data you agreed to share. If you later sign in with Google, everything in it
+              moves to your Google account and the anonymous account is deleted.
             </p>
             <p>
               <strong>Your sign-ins.</strong> Each time you sign in, we record when it happened,
@@ -72,8 +84,8 @@ export function PrivacyPage() {
               such as its timing, its depth and the tip the app gave you.
             </p>
             <p>
-              <strong>Your league.</strong> Your points and your place each week, and whether you
-              chose to show your name to others.
+              <strong>Your league.</strong> If you signed in with Google: your points and your place
+              each week, and whether you chose to show your name to others.
             </p>
             <p>
               <strong>Your choices.</strong> Whether you agreed to share movement data, when, and
@@ -117,9 +129,10 @@ export function PrivacyPage() {
             <ul>
               <li>To sign you in and keep your account safe.</li>
               <li>
-                To save your workouts and bring them back when you change or reset your phone.
+                If you signed in with Google, to keep your workouts on all your phones and bring
+                them back when you change or reset your phone.
               </li>
-              <li>To run the weekly leagues.</li>
+              <li>To run the weekly leagues, for people signed in with Google.</li>
               <li>
                 To make rep counting more accurate, using movement data from people who agreed to
                 share it.
@@ -175,9 +188,10 @@ export function PrivacyPage() {
           <section>
             <h2>How long we keep it</h2>
             <p>
-              We keep your information for as long as you have an account. Movement data is kept
-              until you stop sharing or delete your account. Crash and error reports are deleted
-              after at most 90 days.
+              We keep your information for as long as you have an account. An anonymous account is
+              deleted, with everything in it, once the app hasn’t used it for a year. Movement data
+              is kept until you stop sharing or delete your account. Crash and error reports are
+              deleted after at most 90 days.
             </p>
           </section>
 
@@ -195,8 +209,9 @@ export function PrivacyPage() {
             </p>
             <p>
               <strong>Delete your account.</strong> Open your profile in the app and choose “Delete
-              account”. If you no longer have the app, use our{' '}
-              <a href="/delete">account deletion page</a>.
+              account”, or “Delete my data” if you never signed in. You can also use our{' '}
+              <a href="/delete">account deletion page</a>: sign in with Google, or, for an anonymous
+              account, enter the deletion code shown in your profile in the app.
             </p>
           </section>
 

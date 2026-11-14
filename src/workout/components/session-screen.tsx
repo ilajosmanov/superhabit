@@ -14,6 +14,7 @@ import {
 import { BetweenSets } from './between-sets';
 import { CameraPermission } from './camera-permission';
 import { LiveView } from './live-view';
+import { SessionState } from './session-state';
 import { RecoverOpenWorkout } from './recover-prompt';
 import { RestView } from './rest-view';
 import { useSlidIn } from './slid-in';
@@ -25,7 +26,8 @@ import type { Challenge } from '@/workout/plan/plan';
 import { usePoseOverlay } from '@/workout/pose/overlay';
 import { PoseCamera } from '@/workout/pose/pose-camera';
 import { workoutSession } from '@/workout/session/session';
-import { sessionView, type SessionView } from '@/workout/session/session-view';
+import type { ActorRefFrom } from 'xstate';
+import { sessionLayout, sessionView, type SessionView } from '@/workout/session/session-view';
 
 function Centered({ text }: { text: string }) {
   return (
@@ -136,7 +138,7 @@ function Session({
   });
   const landmarker = useSelector(session, (s) => s.context.landmarker);
   // Only discrete counter changes re-render; per-frame data stays out of React state.
-  const view = useSelector(session, sessionView, shallowEqual);
+  const view = useSelector(session, sessionLayout, shallowEqual);
   const leaving = view.left;
   // The orientation lock lands asynchronously; lay out from the real window.
   const { width, height } = useWindowDimensions();
@@ -179,80 +181,100 @@ function Session({
     ) =>
     () =>
       session.send({ type });
-  const tone = view.phase === 'waiting' ? 'idle' : view.flash === 'noRep' ? 'noRep' : 'live';
+  const tone = view.waiting ? 'idle' : view.flash === 'noRep' ? 'noRep' : 'live';
 
   return (
-    <View className="flex-1">
-      <StatusBar hidden />
-      {/* The camera and all over it stay dark in either theme: light chrome would glare over the picture. */}
-      <Night>
-        <View className="absolute inset-0 bg-ground">
-          {/* Gone once every file is final (stopped, not unmounted, until then, so no take is cut short):
+    <SessionState value={session}>
+      <View className="flex-1">
+        <StatusBar hidden />
+        {/* The camera and all over it stay dark in either theme: light chrome would glare over the picture. */}
+        <Night>
+          <View className="absolute inset-0 bg-ground">
+            {/* Gone once every file is final (stopped, not unmounted, until then, so no take is cut short):
           a stopped camera's last frame showed through the Done page's video. */}
-          {!(view.stage === 'finished' && view.final) && (
-            <PoseCamera
-              // A camera retry mounts it afresh.
-              key={view.cameraTry}
-              cameraRef={camera}
-              landmarker={landmarker}
-              isActive={view.stage !== 'finished'}
-              joints={joints}
-              highlight={highlight}
-              tone={tone}
-              video={view.filming ? video : undefined}
-              camera={view.camera}
-              showSkeleton={view.skeleton}
-              onReady={send('cameraReady')}
-              onVideoLost={send('videoLost')}
-              onCameraFailed={send('cameraFailed')}
-            />
-          )}
-          {view.stage === 'finished' ? null : view.stage === 'resting' ? (
-            <RestView
-              view={view}
-              landscape={landscape}
-              onContinue={send('next')}
-              onEnd={send('end')}
-            />
-          ) : view.stage === 'switching' ? (
-            <BetweenSets
-              view={view}
-              landscape={landscape}
-              onContinue={send('next')}
-              onEnd={send('end')}
-            />
-          ) : (
-            <LiveView
-              view={view}
-              landscape={landscape}
-              angle={angle}
-              lowest={lowest}
-              onPause={send('pause')}
-              onEndSet={send('next')}
-              onResume={send('resume')}
-              onRestart={send('restart')}
-              onEnd={send('end')}
-              onToggleVoice={send('toggleVoice')}
-              onToggleSkeleton={send('toggleSkeleton')}
-              onFlipCamera={send('flipCamera')}
-            />
-          )}
-          {asking && (
-            <ConfirmDialog
-              title="Discard this workout?"
-              text="What you counted in it isn't kept."
-              action="Discard"
-              onConfirm={() => {
-                setAsking(null);
-                session.send({ type: 'discard', onLeave: asking });
-              }}
-              onCancel={() => setAsking(null)}
-            />
-          )}
-        </View>
-      </Night>
-      {/* The Done page is a page again: it wears the theme. */}
-      {view.stage === 'finished' && done({ view, challenge, onClose: onDone })}
-    </View>
+            {!(view.stage === 'finished' && view.final) && (
+              <PoseCamera
+                // A camera retry mounts it afresh.
+                key={view.cameraTry}
+                cameraRef={camera}
+                landmarker={landmarker}
+                isActive={view.stage !== 'finished'}
+                joints={joints}
+                highlight={highlight}
+                tone={tone}
+                video={view.filming ? video : undefined}
+                camera={view.camera}
+                showSkeleton={view.skeleton}
+                onReady={send('cameraReady')}
+                onVideoLost={send('videoLost')}
+                onCameraFailed={send('cameraFailed')}
+              />
+            )}
+            {view.stage === 'finished' ? null : view.stage === 'resting' ? (
+              <RestView
+                view={view}
+                landscape={landscape}
+                onContinue={send('next')}
+                onEnd={send('end')}
+              />
+            ) : view.stage === 'switching' ? (
+              <BetweenSets
+                view={view}
+                landscape={landscape}
+                onContinue={send('next')}
+                onEnd={send('end')}
+              />
+            ) : (
+              <LiveView
+                view={view}
+                landscape={landscape}
+                angle={angle}
+                lowest={lowest}
+                onPause={send('pause')}
+                onEndSet={send('next')}
+                onResume={send('resume')}
+                onRestart={send('restart')}
+                onEnd={send('end')}
+                onToggleVoice={send('toggleVoice')}
+                onToggleSkeleton={send('toggleSkeleton')}
+                onFlipCamera={send('flipCamera')}
+              />
+            )}
+            {asking && (
+              <ConfirmDialog
+                title="Discard this workout?"
+                text="What you counted in it isn't kept."
+                action="Discard"
+                onConfirm={() => {
+                  setAsking(null);
+                  session.send({ type: 'discard', onLeave: asking });
+                }}
+                onCancel={() => setAsking(null)}
+              />
+            )}
+          </View>
+        </Night>
+        {/* The Done page is a page again: it wears the theme. */}
+        {view.stage === 'finished' && (
+          <Finished session={session} challenge={challenge} onDone={onDone} done={done} />
+        )}
+      </View>
+    </SessionState>
   );
+}
+
+/** The Done page, on the whole view: totals and the reel follow finalization that lands after it shows. */
+function Finished({
+  session,
+  challenge,
+  onDone,
+  done,
+}: {
+  session: ActorRefFrom<typeof workoutSession>;
+  challenge: Challenge;
+  onDone: () => void;
+  done: Props['done'];
+}) {
+  const view = useSelector(session, sessionView, shallowEqual);
+  return done({ view, challenge, onClose: onDone });
 }

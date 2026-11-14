@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { ExerciseFigure } from '@/components/illustrations';
 import { capitalise } from '@/lib/text';
 import { COUNTDOWN_S } from '@/workout/session/session';
-import type { SessionView } from '@/workout/session/session-view';
+import type { SessionLayout } from '@/workout/session/session-view';
 
 import { Clock, CloseButton, Frame, GLASS, SetLine } from './controls';
 import { GoalLine, spokenGoal } from './goal-line';
@@ -19,7 +19,7 @@ export function Countdown({
   landscape,
   onPause,
 }: {
-  view: SessionView & { countdown: number };
+  view: SessionLayout & { countdown: number };
   landscape: boolean;
   onPause: () => void;
 }) {
@@ -36,12 +36,7 @@ export function Countdown({
         <View className="flex-1">
           <View className="flex-row items-center gap-2 self-start">
             <CloseButton onPress={onPause} label="Pause" />
-            <Clock
-              elapsedS={view.elapsedS}
-              recording={view.recording}
-              waiting={false}
-              lowSpace={view.lowSpace}
-            />
+            <Clock recording={view.recording} waiting={false} lowSpace={view.lowSpace} />
           </View>
           <Text
             importantForAccessibility="no"

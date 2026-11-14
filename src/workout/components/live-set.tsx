@@ -1,4 +1,9 @@
+import { useSelector } from '@xstate/react';
 import { Text, View } from 'react-native';
+
+import { useSession } from './session-state';
+
+import { heldSeconds } from '@/workout/session/session-view';
 
 import { EXERCISES, type BodyPart } from '@/exercises/registry';
 
@@ -94,26 +99,11 @@ function LostCard({ ready, missing }: { ready: string; missing: readonly BodyPar
  */
 export function LiveSet(props: PlatterProps) {
   const { view, landscape, angle, lowest, onPause, onEndSet } = props;
-  const { reps, target, heldS, goalS, unit, call, flash, gauge } = view;
-  const lost = view.phase === 'waiting';
+  const { reps, target, unit, call, flash, gauge } = view;
+  const lost = view.waiting;
   const noRep = call && !call.counted ? call : null;
-  const amount = unit === 'seconds' ? heldS : reps;
-  const goal = unit === 'seconds' ? goalS : target;
-  // The landscape platter has 216 px, 152 beside the depth gauge: three digits step down to 96 ("100/100"
-  // at 128 is ~260), and beside the gauge the "/target" moves to the end of the segments ("20/20" at 128
-  // is ~207).
-  const wide = Math.max(amount, Number.isFinite(goal) ? goal : 0) >= 100;
   const bare = landscape && gauge !== null && !lost;
-  const count = (
-    <RepCount
-      reps={amount}
-      target={goal}
-      unit={unit}
-      size={landscape && wide ? 'md' : 'lg'}
-      bare={bare}
-      flash={flash === 'rep'}
-    />
-  );
+  const count = <LiveCount view={view} landscape={landscape} bare={bare} />;
   // Segments stay readable (≥ 6 px) up to 15 in the narrow landscape column, 10 when "OF n" shares it, 30 in portrait.
   const segments = unit === 'reps' && (
     <Segments
@@ -123,7 +113,6 @@ export function LiveSet(props: PlatterProps) {
       showTarget={bare}
     />
   );
-  const endLabel = unit === 'seconds' ? `End set · ${heldS}s` : 'End set';
   const depth = !lost && gauge && (
     <DepthGauge
       angle={angle}
@@ -167,16 +156,51 @@ export function LiveSet(props: PlatterProps) {
       )}
       <View className={`flex-row gap-2 ${landscape ? '' : 'mt-1'}`}>
         <IconButton icon="pause" label="Pause" fill={CHIP_FILL} onPress={onPause} />
-        {lost ? (
-          <PrimaryButton
-            onPress={onEndSet}
-            label={unit === 'seconds' ? endLabel : `End set · ${reps}`}
-            className={`flex-1 ${height}`}
-          />
-        ) : (
-          <SecondaryButton onPress={onEndSet} label={endLabel} className={`flex-1 ${height}`} />
-        )}
+        <EndSetButton view={view} onPress={onEndSet} className={`flex-1 ${height}`} />
       </View>
     </>
+  );
+}
+
+function LiveCount({
+  view,
+  landscape,
+  bare,
+}: Pick<PlatterProps, 'view' | 'landscape'> & { bare: boolean }) {
+  const heldS = useSelector(useSession(), heldSeconds);
+  const amount = view.unit === 'seconds' ? heldS : view.reps;
+  const goal = view.unit === 'seconds' ? view.goalS : view.target;
+  const wide = Math.max(amount, Number.isFinite(goal) ? goal : 0) >= 100;
+  return (
+    <RepCount
+      reps={amount}
+      target={goal}
+      unit={view.unit}
+      size={landscape && wide ? 'md' : 'lg'}
+      bare={bare}
+      flash={view.flash === 'rep'}
+    />
+  );
+}
+
+function EndSetButton({
+  view,
+  onPress,
+  className,
+}: Pick<PlatterProps, 'view'> & {
+  onPress: () => void;
+  className: string;
+}) {
+  const heldS = useSelector(useSession(), heldSeconds);
+  const label =
+    view.unit === 'seconds'
+      ? `End set · ${heldS}s`
+      : view.waiting
+        ? `End set · ${view.reps}`
+        : 'End set';
+  return view.waiting ? (
+    <PrimaryButton onPress={onPress} label={label} className={className} />
+  ) : (
+    <SecondaryButton onPress={onPress} label={label} className={className} />
   );
 }

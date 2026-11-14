@@ -1,54 +1,63 @@
 import { and, eq } from 'drizzle-orm';
 
-import { account, writeAccount, type Account } from '@/storage/account';
+import { adopt } from './adopt';
+import {
+  account,
+  inAccountFolder,
+  LOCAL,
+  LOCAL_ID,
+  writeAccount,
+  type Account,
+} from '@/storage/account';
 import { deleteAccountFiles } from '@/storage/set-files';
 import { clearDatabase } from '@/storage/clear';
 import { writeSharing, type Sharing } from '@/storage/consent';
-import { db } from '@/storage/database';
+import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
-import { challenges, outbox, runs, workouts } from '@/storage/schema';
+import { outbox, runs, workouts } from '@/storage/schema';
+
+/** The kept account's name and photo as the server has them now (the session check), same id. */
+export const keepAccount = (next: Account) => db().transaction((tx) => writeAccount(tx, next));
+
+/** The account a server user is kept as. */
+export const accountOf = (user: {
+  id: string;
+  name: string;
+  image?: string | null;
+  isAnonymous?: boolean | null;
+}): Account => ({
+  id: user.id,
+  name: user.name,
+  image: user.image ?? null,
+  anonymous: user.isAnonymous === true,
+});
 
 /**
- * Whose data keeping `next` would clear (their name): null when another account's workouts, runs or own
- * challenges aren't here. Asked about first: until sync, this phone has the only copy.
+ * Whose data signing in as `next` would remove (their name): null unless another Google account's
+ * workouts or runs are here (a challenge you made is always joined). Asked about first: until sync, this
+ * phone has the only copy.
  */
 export function replacing(next: Account): string | null {
   const kept = account();
-  if (!kept || kept.id === next.id) return null;
+  if (!kept || kept.anonymous || kept.id === next.id) return null;
   const d = db();
   const theirs =
     d.select({ id: workouts.id }).from(workouts).limit(1).all().length > 0 ||
-    d.select({ id: runs.id }).from(runs).limit(1).all().length > 0 ||
-    d
-      .select({ id: challenges.id })
-      .from(challenges)
-      .where(eq(challenges.owner, kept.id))
-      .limit(1)
-      .all().length > 0;
+    d.select({ id: runs.id }).from(runs).limit(1).all().length > 0;
   return theirs ? kept.name : null;
-}
-
-/**
- * Keeps the account that just signed in. The database holds one account's data: another account's is
- * cleared first, in the same transaction. Files stay in their account's folder, named by its id, for when
- * it signs in again.
- */
-export function keepAccount(next: Account) {
-  const before = account();
-  db().transaction((tx) => {
-    // shortcut: unsent outbox rows go too (the session ended before they were sent); the ask before
-    // replacing names whose data goes. Send them first if that is ever seen.
-    if (before?.id !== next.id) clearDatabase(tx);
-    writeAccount(tx, { id: next.id, name: next.name, image: next.image });
-  });
 }
 
 /** Sign-ins kept since launch. Calls don't outlive the app, so memory is enough. */
 let signIns = 0;
 
-/** You signed in: the account is kept, and calls made before it no longer speak for its session. */
-export function keepSignIn(next: Account) {
-  keepAccount(next);
+/**
+ * Signed in (Google, or Share's anonymous user): the phone's data (the placeholder's, an anonymous user's,
+ * or the same account's signed out) becomes the account's (`adopt`), and calls made before no longer speak
+ * for its session. Another Google account's data is never handed over: sign-in asks first (`replacing`)
+ * and clears it (`clearToLocal`).
+ */
+export async function keepSignIn(next: Account) {
+  await adopt(account()?.id ?? LOCAL_ID, next);
   signIns += 1;
 }
 
@@ -58,36 +67,54 @@ export function keepSignIn(next: Account) {
  */
 export const sessionNow = () => `${account()?.id}:${signIns}`;
 
-/**
- * Signed out: the server ended the session, or you did with changes still unsent (`byYou`, so the next
- * sign-in screen doesn't say the session ended). The account stays, so its data does too.
- */
-export function markSignedOut(byYou = false) {
+/** The server ended the session. The account stays, so its data does too, and what's unsent waits. */
+export function markSignedOut() {
   const kept = account();
   if (!kept) return;
-  db().transaction((tx) =>
-    writeAccount(tx, { ...kept, signedOut: true, byYou: byYou || kept.byYou }),
-  );
+  db().transaction((tx) => writeAccount(tx, { ...kept, signedOut: true }));
+}
+
+const clear = () =>
+  db().transaction((tx) => {
+    clearDatabase(tx);
+    writeAccount(tx, LOCAL);
+  });
+
+/**
+ * You signed out (Profile sent what was waiting first), or another Google account replaces this one: the
+ * database is cleared back to the `local` placeholder, so the app goes on as on a first launch. Files stay
+ * in the account's folder. In the folder's turn: a trace still being written lands there first.
+ */
+export const clearToLocal = () => inAccountFolder(async () => clear());
+
+/**
+ * Another Google account signed in over this one's data, and you chose Sign in: their data goes from the
+ * phone (their folder stays, for their next sign-in), then the new account is kept. Startup runs it, then
+ * starts again from `identifying`, so our challenges are added back.
+ */
+export async function replaceAccount(next: Account) {
+  await clearToLocal();
+  await keepSignIn(next);
 }
 
 /**
- * You signed out (Profile sent what was waiting first): the database is cleared, the account with it, so the
- * next sign-in starts empty and pulls what the server holds. Files stay in the account's folder for then.
+ * The account was deleted on the server, or you deleted a phone-only one: everything of it goes from this
+ * phone, its folder of videos and traces and the database, back to the `local` placeholder. In the folder's
+ * turn, so a trace still being written lands before the folder goes, not after.
  */
-export function clearSignedOut() {
-  db().transaction((tx) => clearDatabase(tx));
-}
-
-/**
- * The account was deleted on the server: everything of it goes from this phone too, the database (the kept
- * account with it, so the next sign-in is a first one) and its folder of videos and traces.
- */
-export function forgetAccount() {
-  const kept = account();
-  // The folder first: once the account row is gone, nothing would know whose folder it was.
-  if (kept) deleteAccountFiles(kept.id);
-  db().transaction((tx) => clearDatabase(tx));
-}
+export const forgetAccount = () =>
+  inAccountFolder(async () => {
+    const kept = account();
+    // The folder first: once the account row is gone, nothing would know whose folder it was.
+    try {
+      if (kept) deleteAccountFiles(kept.id);
+    } catch (error) {
+      // shortcut: a folder that couldn't be deleted stays; sweep folders of deleted accounts if this is
+      // ever seen in logs. The database still goes: kept, a deleted account's data would sync up again.
+      console.warn('[account] could not delete the files', error);
+    }
+    clear();
+  });
 
 /** A withdrawal of sharing the server hasn't heard yet. */
 const queuedWithdrawal = and(eq(outbox.entity, 'consent'), eq(outbox.entityId, 'traces'));
@@ -103,13 +130,20 @@ export function keepGrant(policyVersion: string) {
   });
 }
 
+const withdrawal = (tx: Transaction, policyVersion: string) =>
+  enqueue(tx, { entity: 'consent', entityId: 'traces', op: 'withdraw', data: { policyVersion } });
+
 /** A no, and its withdrawal queued for the server: kept or lost together. */
 export function keepWithdrawal(policyVersion: string) {
   db().transaction((tx) => {
     writeSharing(tx, { traces: false, policyVersion });
-    enqueue(tx, { entity: 'consent', entityId: 'traces', op: 'withdraw', data: { policyVersion } });
+    withdrawal(tx, policyVersion);
   });
 }
+
+/** Only the withdrawal: a yes the server took after a newer decision; that one keeps the answer. */
+export const queueWithdrawal = (policyVersion: string) =>
+  db().transaction((tx) => withdrawal(tx, policyVersion));
 
 /** Whether a withdrawal waits for the server. */
 export const withdrawalQueued = () =>

@@ -235,6 +235,7 @@ it('cancels every trace write and deletes later sets even if the first trace can
     camera: null,
     takes: [],
     consent: [],
+    asked: true,
     counted: { reps: 10 },
     labels: {},
   });
@@ -249,10 +250,12 @@ it('cancels every trace write and deletes later sets even if the first trace can
   logSet(workoutStart('w', FREE), set('w', 1));
   const writing = writeTrace(info('w-1'), traceBuilder());
   await flush();
-  const first = `${traceFolder(false).uri}/w-0.sht`;
+  const first = `${traceFolder('private').uri}/w-0.sht`;
   files.add(first);
   stuck.add(first);
-  for (const folder of [traceFolder(true), traceFolder(false), sentFolder(), unreadFolder()]) {
+  for (const name of ['unasked', 'pending', 'private'] as const)
+    files.add(`${traceFolder(name).uri}/w-1.sht`);
+  for (const folder of [sentFolder(), unreadFolder()]) {
     files.add(`${folder.uri}/w-1.sht`);
   }
   discardWorkout('w');

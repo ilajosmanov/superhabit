@@ -1,6 +1,8 @@
 package com.margelo.nitro.reprepgopose
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.PixelFormat
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -14,12 +16,10 @@ import androidx.annotation.Keep
 import androidx.camera.core.ImageProxy
 import com.facebook.proguard.annotations.DoNotStrip
 import com.google.mediapipe.framework.image.BitmapImageBuilder
-import com.google.mediapipe.framework.image.ByteBufferImageBuilder
-import com.google.mediapipe.framework.image.MPImage
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
-import com.google.mediapipe.tasks.vision.core.ImageProcessingOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
+import com.google.mediapipe.tasks.components.containers.Landmark
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import com.margelo.nitro.NitroModules
 import com.margelo.nitro.camera.HybridFrameSpec
@@ -52,23 +52,46 @@ class HybridPoseLandmarker : HybridPoseLandmarkerSpec() {
       // VIDEO mode tracks the body between frames (smoother, fewer jumps) and stays synchronous.
       .setRunningMode(RunningMode.VIDEO)
       .setNumPoses(1)
+      // The presence limit stays at MediaPipe's 0.5: at 0.7 the phone dropped a deep pike (hips high,
+      // head down) for 5 s of a set, searching again on every frame. `onItsHead` handles the track
+      // that 0.7 was for.
       .build()
     return PoseLandmarker.createFromOptions(context, options)
   }
 
   private var lastRotation = -1
 
-  /** Rotates a buffer point clockwise by `degrees` into the upright frame; `one` is 1 for normalized points, 0 for metres. */
-  private fun upright(
+  /**
+   * By gravity, the ankles 0.2 m over the hips and the nose 0.2 m under them: a body standing on its
+   * head. No exercise does, but a track that went wrong does (an arm over the lens, then a step
+   * back), and MediaPipe follows it for seconds. Replaying a device video, restarting the search
+   * after three such frames cut the wrong frames from 149 to 32 and never fired on push-ups, planks
+   * or pikes.
+   */
+  private fun onItsHead(
+    world: List<Landmark>,
+    down: PoseVector?
+  ): Boolean {
+    if (down == null || world.size < 29) return false
+
+    fun drop(i: Int) = world[i].x() * down.x + world[i].y() * down.y + world[i].z() * down.z
+    val hips = (drop(23) + drop(24)) / 2
+    return (drop(27) + drop(28)) / 2 - hips < -0.2 && drop(0) - hips > 0.2
+  }
+
+  private var headDownFrames = 0
+  private var searchedAfresh = false
+
+  /** A normalized point of the upright picture, back in the sensor's buffer that needs `degrees` clockwise to be upright. */
+  private fun inBuffer(
     x: Float,
     y: Float,
-    degrees: Int,
-    one: Float
+    degrees: Int
   ): Pair<Float, Float> =
     when (degrees) {
-      90 -> Pair(one - y, x)
-      180 -> Pair(one - x, one - y)
-      270 -> Pair(y, one - x)
+      90 -> Pair(y, 1f - x)
+      180 -> Pair(1f - x, 1f - y)
+      270 -> Pair(1f - y, x)
       else -> Pair(x, y)
     }
 
@@ -149,14 +172,18 @@ class HybridPoseLandmarker : HybridPoseLandmarkerSpec() {
     return ts
   }
 
-  private fun buildImage(proxy: ImageProxy): MPImage {
-    val plane = proxy.planes[0]
-    if (plane.rowStride != proxy.width * 4) {
-      return BitmapImageBuilder(proxy.toBitmap()).build()
-    }
-    val buffer = plane.buffer.duplicate()
-    buffer.rewind()
-    return ByteBufferImageBuilder(buffer, proxy.width, proxy.height, MPImage.IMAGE_FORMAT_RGBA).build()
+  /**
+   * The frame as a bitmap turned upright. MediaPipe also takes the sensor's sideways frame with a
+   * rotation option, but then it keeps losing a standing person and takes seconds to find them again.
+   * Replaying a device video, 2101 frames: upright it found them in 1618, sideways in 1149 at 270°
+   * (front camera) and 660 at 90° (back camera).
+   */
+  private fun uprightBitmap(proxy: ImageProxy): Bitmap {
+    val raw = proxy.toBitmap()
+    val rotation = proxy.imageInfo.rotationDegrees
+    if (rotation == 0) return raw
+    val turn = Matrix().apply { postRotate(rotation.toFloat()) }
+    return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, turn, false).also { raw.recycle() }
   }
 
   /** Mean luma (BT.601), 0..255, of a GRID×GRID grid of pixels: 1024 reads instead of every pixel. */
@@ -208,14 +235,36 @@ class HybridPoseLandmarker : HybridPoseLandmarkerSpec() {
       if (failed) return
       val brightness = brightness(proxy)
       var inferenceNs = 0L
-      val detected = buildImage(proxy).use { image ->
-        val options = ImageProcessingOptions.builder().setRotationDegrees(proxy.imageInfo.rotationDegrees).build()
-        val inferenceStart = System.nanoTime()
-        detector.detectForVideo(image, options, ts).also { inferenceNs = System.nanoTime() - inferenceStart }
+      val bitmap = uprightBitmap(proxy)
+      val detected = try {
+        BitmapImageBuilder(bitmap).build().use { image ->
+          val inferenceStart = System.nanoTime()
+          detector.detectForVideo(image, ts).also { inferenceNs = System.nanoTime() - inferenceStart }
+        }
+      } finally {
+        bitmap.recycle()
       }
       detectFailures = 0
       val pose = detected.landmarks().firstOrNull()
       val world = detected.worldLandmarks().firstOrNull()
+      val down = down(front)
+      if (world == null || !onItsHead(world, down)) {
+        headDownFrames = 0
+        // A body seen the right way up ends the episode; no body at all does not.
+        if (world != null) searchedAfresh = false
+      } else if (!searchedAfresh && ++headDownFrames >= HEAD_DOWN_FRAMES) {
+        // Once per episode: a fresh search that finds the same body is believed.
+        searchedAfresh = true
+        headDownFrames = 0
+        Log.i(TAG, "body on its head, searching afresh")
+        landmarker = null
+        try {
+          detector.close()
+          landmarker = create(delegate)
+        } catch (e: Exception) {
+          return reportFailure(e.message ?: e.javaClass.simpleName)
+        }
+      }
 
       // NormalizedLandmark and Landmark share no supertype, so both map through their fields.
       fun landmark(
@@ -232,29 +281,25 @@ class HybridPoseLandmarker : HybridPoseLandmarkerSpec() {
         if (presence.isPresent) presence.get().toDouble() else null
       )
 
-      // MediaPipe returns points in the unrotated buffer; the exercises expect the screen's frame
-      // (y down, x right). The preview gets sensor coordinates below and rotates on its own.
+      // The points come in the upright picture, the screen's frame the exercises expect (y down,
+      // x right). The preview gets sensor coordinates below and rotates on its own.
       val rotation = proxy.imageInfo.rotationDegrees
       if (rotation != lastRotation) {
         Log.i(TAG, "rotation: $rotation")
         lastRotation = rotation
       }
       val landmarks = pose
-        ?.map {
-          val (x, y) = upright(it.x(), it.y(), rotation, 1f)
-          landmark(x, y, it.z(), it.visibility(), it.presence())
-        }?.toTypedArray() ?: emptyArray()
+        ?.map { landmark(it.x(), it.y(), it.z(), it.visibility(), it.presence()) }
+        ?.toTypedArray() ?: emptyArray()
+      // The contract keeps presence on image landmarks only.
       val worldLandmarks = world
-        ?.map {
-          val (x, y) = upright(it.x(), it.y(), rotation, 0f)
-          // The contract keeps presence on image landmarks only.
-          landmark(x, y, it.z(), it.visibility(), Optional.empty())
-        }?.toTypedArray() ?: emptyArray()
-      // Rotation options affect inference, but MediaPipe projects results back to the raw image.
+        ?.map { landmark(it.x(), it.y(), it.z(), it.visibility(), Optional.empty()) }
+        ?.toTypedArray() ?: emptyArray()
       // Sensor coordinates let the preview apply its own rotation, mirroring, crop and letterboxing.
       val cameraLandmarks = (pose ?: emptyList())
         .map {
-          val point = frame.convertFramePointToCameraPoint(Point(it.x().toDouble() * proxy.width, it.y().toDouble() * proxy.height))
+          val (x, y) = inBuffer(it.x(), it.y(), rotation)
+          val point = frame.convertFramePointToCameraPoint(Point(x.toDouble() * proxy.width, y.toDouble() * proxy.height))
           PoseCameraPoint(point.x, point.y)
         }.toTypedArray()
       val sideways = rotation == 90 || rotation == 270
@@ -267,7 +312,7 @@ class HybridPoseLandmarker : HybridPoseLandmarkerSpec() {
           timestampMs = ts.toDouble(),
           landmarks = landmarks,
           worldLandmarks = worldLandmarks,
-          down = down(front).also { lastDown = it },
+          down = down.also { lastDown = it },
           cameraLandmarks = cameraLandmarks,
           brightness = brightness,
           inferenceMs = inferenceNs / 1e6,
@@ -391,5 +436,6 @@ class HybridPoseLandmarker : HybridPoseLandmarkerSpec() {
     private const val TAG = "PoseLandmarker"
     private const val GRID = 32
     private const val MAX_DETECT_FAILURES = 3
+    private const val HEAD_DOWN_FRAMES = 3
   }
 }

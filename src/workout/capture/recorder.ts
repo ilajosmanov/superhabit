@@ -3,7 +3,7 @@ import type { PoseDetection, PoseLandmark } from 'reprepgo-pose';
 import { fromCallback } from 'xstate';
 
 import { COUNTER_VERSIONS, type ExerciseId } from '@/exercises/registry';
-import { consentsGiven } from '@/storage/consent';
+import { answerNow, consentsGiven } from '@/storage/consent';
 import {
   traceBuilder,
   type RecordedFrame,
@@ -63,8 +63,9 @@ export const recorder = fromCallback<RecorderEvent>(({ receive }) => {
   let t0: number | null = null;
   /** The window keeps no trace: it ran too long, or a frame couldn't be kept. */
   let lost = false;
-  /** The consents in force when the set started: they decide whether its trace may be shared. */
+  /** The consents in force when the set started, and whether you had answered: they decide its folder. */
   let consent: string[] = [];
+  let asked = true;
   const drop = () => {
     window = null;
     trace = traceBuilder();
@@ -77,6 +78,7 @@ export const recorder = fromCallback<RecorderEvent>(({ receive }) => {
     t0 = null;
     lost = false;
     consent = [];
+    asked = true;
   };
   const lose = () => {
     lost = true;
@@ -95,6 +97,7 @@ export const recorder = fromCallback<RecorderEvent>(({ receive }) => {
       if (window?.setId !== event.setId) {
         drop();
         consent = consentsGiven();
+        asked = answerNow() !== null;
       }
       window = event;
       mark(event.kind);
@@ -170,6 +173,7 @@ export const recorder = fromCallback<RecorderEvent>(({ receive }) => {
             stretches,
             takes,
             consent,
+            asked,
             counted: event.counted,
             labels: {},
           },
