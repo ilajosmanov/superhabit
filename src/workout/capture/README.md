@@ -10,9 +10,12 @@ cleanup rules. Native jobs keep their cancellation and finalization here.
 | `camcorder.ts`     | the camera's takes, explicit take stages, pending native starts and finalization     |
 
 Traces live at `documents/<userId()>/traces/<folder>/<setId>.sht`; gzip writes `.sht.tmp` before rename.
-Consent at set start chooses `pending/` (waiting to be shared) or `private/` (never shared). Uploads move
-pending traces to `sent/`, or `unread/` if the server cannot read them. The 30-day recording sweep removes
-old saved sets' videos and traces in `private/`, `sent/` and `unread/`, keeping `pending/` uploads.
+Your answer for the current policy at set start chooses the folder: `unasked/` (no answer yet: the header
+says `asked: false`, and the answer moves it), `pending/` (waiting to be shared) or `private/` (never
+shared). A trace still being written when you answer moves once it lands. Uploads move pending traces to
+`sent/`, or `unread/` if the server cannot read them. The account feature decides when to ask
+(`asksAfterSave`). The 30-day sweep removes old saved sets' videos; traces are never deleted on the phone
+(they are the counter's training data) until the account is.
 Videos live at `documents/<userId()>/videos/<setId>-<take>.mp4` (720p, silent). Every roll reserves an
 index, including failures, so take indices keep gaps. Storage leaves sets with pending files out of
 `videoIndex` until the camcorder releases them.

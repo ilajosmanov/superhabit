@@ -9,7 +9,7 @@ vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 describe('the kept account', () => {
   beforeEach(() => migrateDatabase());
 
-  it('is nobody before the first sign-in, and then nothing can be stamped', () => {
+  it('is nobody before startup keeps the placeholder, and then nothing can be stamped', () => {
     db().delete(settings).run();
     expect(account()).toBeNull();
     expect(userId).toThrow();

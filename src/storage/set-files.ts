@@ -4,14 +4,42 @@ import { userId } from './account';
 
 const traces = () => new Directory(Paths.document, userId(), 'traces');
 /**
- * Where a set's trace is written, by the sharing in force when the set started: `pending/` waits to be
- * shared (and moves to `sent/`), `private/` never leaves the phone.
+ * Where a set's trace is written, by your answer for the current policy when the set started: `unasked/`
+ * waits for one, `pending/` waits to be shared (and moves to `sent/`), `private/` never leaves the phone.
  */
-export const traceFolder = (shared: boolean) =>
-  new Directory(traces(), shared ? 'pending' : 'private');
+export const traceFolder = (answer: 'unasked' | 'pending' | 'private') =>
+  new Directory(traces(), answer);
 export const sentFolder = () => new Directory(traces(), 'sent');
 /** Files the server couldn't read: kept here, never offered again. */
 export const unreadFolder = () => new Directory(traces(), 'unread');
+/** The folders the recorder writes into. */
+const recordedFolders = () => [
+  traceFolder('unasked'),
+  traceFolder('pending'),
+  traceFolder('private'),
+];
+
+/**
+ * Once you answer for the current policy (`answerNow`), the traces recorded before it go where the answer
+ * says: a yes covers them (`pending/`), a no keeps them here (`private/`). `private/` itself never moves.
+ * Nothing to do without an answer, so it is safe at launch, finishing moves a kill cut short. Throws on
+ * the first move that fails; what moved stays moved.
+ */
+export async function settleUnasked(answer: boolean | null) {
+  if (answer === null) return;
+  const unasked = traceFolder('unasked');
+  if (!unasked.exists) return;
+  const to = traceFolder(answer ? 'pending' : 'private');
+  to.create({ intermediates: true, idempotent: true });
+  for (const { name } of unasked.list())
+    // A write still in flight (`.sht.tmp`) settles itself once it lands (`writeTrace`).
+    if (name.endsWith('.sht')) await new File(unasked, name).move(to, { overwrite: true });
+}
+/** Whether a trace waits in `unasked/` (one still being written counts: it lands there). */
+export function unaskedTraces() {
+  const unasked = traceFolder('unasked');
+  return unasked.exists && unasked.list().length > 0;
+}
 const videoFolder = () => new Directory(Paths.document, userId(), 'videos');
 
 /** Under this much free space a set is counted without filming, so the phone stays usable. */
@@ -129,6 +157,29 @@ export function sharedVideos(accountId: string) {
   return listed.videos;
 }
 
+/** Moves the files in `from` into `to`, folder by folder, then drops `from`. */
+async function mergeFolder(from: Directory, to: Directory) {
+  to.create({ intermediates: true, idempotent: true });
+  for (const entry of from.list()) {
+    if (entry instanceof Directory) await mergeFolder(entry, new Directory(to, entry.name));
+    // Ids are UUIDs: the same name is the same set's file.
+    else await entry.move(to, { overwrite: true });
+  }
+  from.delete();
+}
+
+/**
+ * An account's videos and traces become another's: `documents/<from>/` is renamed to `documents/<to>/`, or
+ * merged into it when it is there already (the account signing in again). Safe to run again after a kill.
+ */
+export async function moveAccountFiles(from: string, to: string) {
+  const [source, target] = [new Directory(Paths.document, from), new Directory(Paths.document, to)];
+  if (!source.exists) return;
+  if (target.exists) await mergeFolder(source, target);
+  else source.rename(to);
+  videosChanged();
+}
+
 /** Delete an account's videos and traces together, before its database identity is cleared. */
 export function deleteAccountFiles(accountId: string) {
   const folder = new Directory(Paths.document, accountId);
@@ -141,7 +192,7 @@ export function deleteAccountFiles(accountId: string) {
 /** Discard removes every final and temporary copy, including pending uploads. */
 export function deleteTraces(setIds: readonly string[]) {
   for (const setId of setIds) {
-    for (const folder of [traceFolder(false), sentFolder(), unreadFolder(), traceFolder(true)]) {
+    for (const folder of [...recordedFolders(), sentFolder(), unreadFolder()]) {
       const file = new File(folder, `${setId}.sht`);
       if (file.exists) file.delete();
       const temp = traceTemp(setId, folder);
@@ -153,7 +204,7 @@ export function deleteTraces(setIds: readonly string[]) {
 /** Sweep temporary files, leaving the caller's in-flight writes alone. */
 export function sweepTraceTemps(writing: ReadonlyMap<string, unknown>) {
   try {
-    for (const folder of [traceFolder(true), traceFolder(false)]) {
+    for (const folder of recordedFolders()) {
       if (!folder.exists) continue;
       // A crash between write and rename leaves a temporary file with no reader.
       // shortcut: lists the whole folder at every recorder start; move to app start if it grows large.

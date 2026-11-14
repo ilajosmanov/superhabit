@@ -1,28 +1,34 @@
 import { useMachine } from '@xstate/react';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Share, Text, View } from 'react-native';
 
 import { FAILURE_TEXT } from '@/account/call';
-import { openPrivacyPolicy, SHARING_FACTS } from '@/account/components/consent-screen';
+import { openPrivacyPolicy, SHARING_FACTS } from '@/account/components/sharing-facts';
 import { me, notSent, refusedText, sharingShown } from '@/account/me';
 import { Avatar } from '@/components/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ProfileFeedback } from './profile-feedback';
+import { SignInCard } from './sign-in-card';
+import { SERVER_URL } from '@/account/server';
 import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
 import { Segments } from '@/components/segments';
 import { SwitchRow } from '@/components/switch-row';
 import { TextButton } from '@/components/text-button';
-import type { Account } from '@/storage/account';
+import { LOCAL_ID, type Account } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
 import { THEME_CHOICES, themeChoice, type ThemeChoice } from '@/storage/theme-choice';
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
 
+/** Where the web deletion page is, as people would type it. */
+const DELETE_PAGE = `${SERVER_URL.replace(/^https?:\/\//, '')}/delete`;
+
 /**
- * Your profile (board 23): your Google name and photo, sharing your reps, the theme, Sign out, Delete account. The
- * route hands over to startup: `leave` signs out, after a deletion, or signs in again once the server
- * ended the session.
+ * Your profile (board 23): your Google name and photo, sharing your reps, the theme, Sign out, Delete
+ * account. Not signed in with Google, its top is the sign-in card instead, Sign out is hidden, and Delete
+ * my data clears the phone (and the server, once Share made an anonymous user there, whose id is the code
+ * for the web deletion page). The route hands over to startup: `leave` signs out, after a deletion, or to replace another account's data.
  */
 export function ProfileScreen({
   account,
@@ -33,7 +39,7 @@ export function ProfileScreen({
   account: Account;
   /** Your answer to sharing, as this phone keeps it (the shared snapshot's). */
   sharing: Sharing | null;
-  leave: { signOut: () => void; deleted: () => void; sessionEnded: () => void };
+  leave: { signOut: () => void; deleted: () => void; replace: (next: Account) => void };
   /** Wears and keeps the theme picked here. */
   onTheme: (choice: ThemeChoice) => void;
 }) {
@@ -43,25 +49,26 @@ export function ProfileScreen({
   );
   const { error, refused, unsent } = state.context;
   const sharing = sharingShown(state, kept);
-  const ended = state.matches('ended');
+  const { anonymous } = account;
   const [theme, setTheme] = useState(themeChoice);
   return (
     <Screen label="REPREPGO" title="Profile">
-      <View className="flex-row items-center gap-4">
-        <Avatar name={account.name} image={account.image} />
-        <View className="flex-1 gap-1">
-          <Text numberOfLines={1} className="font-sans text-2xl font-light text-chalk">
-            {account.name}
-          </Text>
-          <Text className="font-mono text-xs tracking-widest text-muted">
-            SIGNED IN WITH GOOGLE
-          </Text>
-        </View>
-      </View>
-      {ended && (
-        <View className="items-start gap-2">
-          <Problem text={FAILURE_TEXT.signedOut} />
-          <TextButton label="Sign in again" icon="login" onPress={leave.sessionEnded} />
+      {anonymous ? (
+        <SignInCard signedOut={false} onReplace={leave.replace} />
+      ) : (
+        <View className="gap-4">
+          <View className="flex-row items-center gap-4">
+            <Avatar name={account.name} image={account.image} />
+            <View className="flex-1 gap-1">
+              <Text numberOfLines={1} className="font-sans text-2xl font-light text-chalk">
+                {account.name}
+              </Text>
+              <Text className="font-mono text-xs tracking-widest text-muted">
+                SIGNED IN WITH GOOGLE
+              </Text>
+            </View>
+          </View>
+          {account.signedOut && <SignInCard signedOut onReplace={leave.replace} />}
         </View>
       )}
       <View className="gap-3 border-t border-line pt-4">
@@ -78,6 +85,22 @@ export function ProfileScreen({
         />
         {state.matches('idle') && error && <Problem text={FAILURE_TEXT[error]} />}
       </View>
+      {anonymous && account.id !== LOCAL_ID && (
+        <View className="items-start gap-2 border-t border-line pt-4">
+          <Text className="font-sans text-base text-chalk">Your deletion code</Text>
+          <Text selectable className="font-mono text-sm text-chalk">
+            {account.id}
+          </Text>
+          <Text className="font-sans text-sm text-muted">
+            Use this code at {DELETE_PAGE} to delete your shared data from the web.
+          </Text>
+          <TextButton
+            label="Share code"
+            icon="share"
+            onPress={() => void Share.share({ message: account.id })}
+          />
+        </View>
+      )}
       <View className="gap-3 border-t border-line pt-4">
         <View className="gap-1">
           <Text className="font-sans text-base text-chalk">Theme</Text>
@@ -99,14 +122,16 @@ export function ProfileScreen({
         <ProfileFeedback />
         <TextButton label="Privacy policy" icon="policy" onPress={openPrivacyPolicy} />
         {/* One call at a time: while the switch's call runs, these wait too. */}
+        {!anonymous && (
+          <TextButton
+            label="Sign out"
+            icon="logout"
+            disabled={!state.matches('idle')}
+            onPress={() => send({ type: 'askSignOut' })}
+          />
+        )}
         <TextButton
-          label="Sign out"
-          icon="logout"
-          disabled={!state.matches('idle')}
-          onPress={() => send({ type: 'askSignOut' })}
-        />
-        <TextButton
-          label="Delete account"
+          label={anonymous ? 'Delete my data' : 'Delete account'}
           icon="delete"
           color={colors.warn}
           disabled={!state.matches('idle')}
@@ -149,9 +174,11 @@ export function ProfileScreen({
       )}
       {state.matches('deleting') && (
         <ConfirmDialog
-          title="Delete your account?"
+          title={anonymous ? 'Delete your data?' : 'Delete your account?'}
           text={[
-            "Your workouts, challenges and videos go from this phone, and everything we hold about you goes from our server. It can't be undone.",
+            account.id === LOCAL_ID
+              ? "Your workouts, challenges and videos go from this phone. It can't be undone."
+              : "Your workouts, challenges and videos go from this phone, and everything we hold about you goes from our server. It can't be undone.",
             error && FAILURE_TEXT[error],
           ]
             .filter(Boolean)

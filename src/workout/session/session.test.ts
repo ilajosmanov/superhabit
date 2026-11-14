@@ -40,7 +40,7 @@ vi.mock('expo-constants', () => modules['expo-constants']);
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 
 const { workoutSession } = await import('./session');
-const { sessionView } = await import('./session-view');
+const { sessionView, sessionLayout, elapsedSeconds, heldSeconds } = await import('./session-view');
 
 const sets = () => db().select().from(schema.sets).all();
 
@@ -163,6 +163,23 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
     actor.stop();
   });
 
+  it('advances a live hold and its clock without changing the camera and platter snapshot', () => {
+    vi.useFakeTimers({ now: NOW });
+    const actor = createActor(workoutSession, {
+      input: { ...LOG, challenge: plan({ exercise: 'plank', goal: MAX }) },
+    }).start();
+    hold(12000, plank({}));
+    vi.advanceTimersByTime(4000);
+    const before = sessionLayout(actor.getSnapshot());
+    expect(heldSeconds(actor.getSnapshot())).toBe(11);
+    hold(1000, plank({}));
+    vi.advanceTimersByTime(1000);
+    expect(heldSeconds(actor.getSnapshot())).toBe(13);
+    expect(elapsedSeconds(actor.getSnapshot())).toBe(5);
+    expect(sessionLayout(actor.getSnapshot())).toEqual(before);
+    actor.stop();
+  });
+
   it('starts a fresh row timestamp when flipping inside counting', () => {
     vi.useFakeTimers({ now: NOW });
     const actor = createActor(workoutSession, { input: { ...LOG, challenge: squatTest } }).start();
@@ -200,12 +217,12 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
     vi.advanceTimersByTime(5000);
     hold(1500, plank({ sag: 40 })); // Paused frames neither break nor add held time.
     actor.send({ type: 'resume' });
-    expect(view()).toMatchObject({ stage: 'counting', phase: 'waiting', results: [] });
+    expect(view()).toMatchObject({ stage: 'counting', waiting: true, results: [] });
     expect(actor.getSnapshot().context.plank.heldMs).toBe(heldMs);
     hold(500, plank({}));
-    expect(view()).toMatchObject({ stage: 'counting', phase: 'active', results: [] });
+    expect(view()).toMatchObject({ stage: 'counting', waiting: false, results: [] });
     hold(1500, plank({ sag: 40 })); // Sagging says the cue and pauses the clock; MAX goes on.
-    expect(view()).toMatchObject({ stage: 'counting', phase: 'active', results: [] });
+    expect(view()).toMatchObject({ stage: 'counting', waiting: false, results: [] });
     hold(1500, plank({ kneeling: true })); // Leaving the plank ends it.
     expect(view()).toMatchObject({
       stage: 'finished',

@@ -8,5 +8,8 @@ export const SERVER_URL = process.env.EXPO_PUBLIC_SERVER_URL ?? 'https://reprepg
 export const GOOGLE_WEB_CLIENT_ID =
   '408762936395-b66qcgf9a751gcv04p1jiorrier10amd.apps.googleusercontent.com';
 
-/** The server answered that the session is gone: nothing goes up or down until you sign in again. */
+/**
+ * The server answered that the session is gone: a Google account sends nothing until you sign in again;
+ * an anonymous one goes back to `local`.
+ */
 export class SessionGone extends Error {}

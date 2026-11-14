@@ -20,9 +20,8 @@ export function LiveView(props: PlatterProps) {
   const close = <CloseButton onPress={onPause} label="Pause. Pauses first; then resume or end" />;
   const clock = (
     <Clock
-      elapsedS={view.elapsedS}
       recording={view.recording}
-      waiting={view.phase === 'waiting' && !view.started}
+      waiting={view.waiting && !view.started}
       lowSpace={view.lowSpace}
     />
   );

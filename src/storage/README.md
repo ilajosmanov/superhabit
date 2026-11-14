@@ -8,12 +8,12 @@ What is kept on the phone and how. No UI and no feature rules: a feature says wh
 | `relations.ts`    | how the tables join, for `db.query.<table>.findMany({ with })`                                            |
 | `database.ts`     | the one database (`reprepgo.db`, foreign keys on): `migrateDatabase()`, `db()`                            |
 | `outbox.ts`       | `enqueue`: a change for the server, written in the caller's transaction                                   |
-| `account.ts`      | the kept account: read, write, `userId()` (whose data it is); its rules: `account/`                       |
-| `consent.ts`      | your answer to sharing traces, as kept here (`null` before it's asked)                                    |
+| `account.ts`      | the kept account (`local` placeholder until Share or sign-in): read, write, `userId()`; rules: `account/` |
+| `consent.ts`      | your answer to sharing traces, as kept here, and `POLICY_VERSION`, the policy it must be under to count   |
 | `clear.ts`        | `clearDatabase`: every table emptied in the caller's transaction                                          |
 | `theme-choice.ts` | light, dark or the phone's theme: in `expo-sqlite/kv-store`, not the database, so it outlives signing out |
 | `trace-file.ts`   | a set's recorded trace (`.sht`): the format, packed as the set runs, read back                            |
-| `set-files.ts`    | per-set trace/video paths, listing, deletion, temp sweeping and file availability                         |
+| `set-files.ts`    | per-set trace/video paths, listing, deletion, temp sweeping, file availability, moving an account's files |
 
 After changing `schema.ts`, run `vp exec drizzle-kit generate` and commit `migrations/`. Until the first
 release there is one `init` migration: delete it and generate again rather than adding one.
@@ -22,9 +22,11 @@ The startup machine (`bootstrap/startup.ts`) opens the database and applies the 
 failure shows Retry instead of crashing; `db()` throws if anything reads before that.
 
 Writes are synchronous `db.transaction(...)` calls with no `await` inside. Each feature's store builds
-its queries. Screens never subscribe themselves: one `LibraryProvider` (`challenges/library-live.tsx`)
-keeps seven reads live with `useLiveQuery` (challenges, challenge versions, runs, workouts, sets, the
-account row and your sharing answer) and shares the snapshot (see "Reading data on screens" in CODING_STANDARDS.md).
+its queries. Screens never subscribe themselves: `AccountProvider` (`account/account-live.tsx`) keeps the
+account row and your sharing answer live with `useLiveQuery`, and `LibraryProvider`
+(`challenges/library-live.tsx`) under it keeps five (challenges, challenge versions, runs, workouts,
+sets); each shares its snapshot, so a settings write doesn't rebuild the library (see "Reading data on
+screens" in CODING_STANDARDS.md).
 `streak_events`, `outbox`, `sync_cursors` and the rest of `settings` aren't live: their features read
 them when they need them.
 
@@ -55,17 +57,19 @@ file back; it throws on anything but a whole, valid file.
   camera (null for clips recorded before they were noted; `camera.fps` is measured over the set's
   frames, null when it can't be), optional `device.delegate` (`gpu`/`cpu`),
   takes (in order; take i is filmed to
-  `<setId>-<i>.mp4`, with its video clock anchor in file time), consent, what the counter `counted`,
+  `<setId>-<i>.mp4`, with its video clock anchor in file time), consent and `asked` (false: recorded
+  before you answered; missing reads as true), what the counter `counted`,
   hand-checked `labels` kept apart, the phase and waiting-reason lists, the frame count and the columns.
 
 Videos: `documents/<userId()>/videos/<setId>-<i>.mp4`; `video_t_ms = t − videoAnchorMs`.
 
 `set-files.ts` owns these paths and the traces: `documents/<userId()>/traces/<folder>/<setId>.sht` (plus
-`.sht.tmp` while written). The folder is the upload queue: `pending/` (recorded while sharing was on, not
-sent yet), `sent/`, `unread/` (the server couldn't read it) and `private/` (never leaves the phone).
+`.sht.tmp` while written). The folder is the upload queue: `unasked/` (recorded before you answered;
+`settleUnasked` moves them where your answer says), `pending/` (recorded while sharing was on, not sent
+yet), `sent/`, `unread/` (the server couldn't read it) and `private/` (never leaves the phone).
 `roomToFilm` is false under 1 GB free: sets are then counted without filming.
 It knows no workout rules: callers choose which set ids to delete. `deleteTraces` removes final and
-temporary files from all four trace folders on discard. A saved set's trace is never deleted: the
+temporary files from all five trace folders on discard. A saved set's trace is never deleted: the
 workout's 30-day sweep removes videos only, and traces go when the account does. `videoIndex` groups
 all existing files once in numeric take order, preserving gaps, and excludes sets whose files are
 still reserved for writing. `sharedVideos` keeps one listing per account for `VideosProvider`: storage

@@ -10,5 +10,5 @@ export type Bindings = Env & {
 /** A route's Hono environment. */
 export type Route = { Bindings: Bindings };
 
-/** Behind `signedIn`: the database and the signed-in user's id. */
-export type SignedInRoute = Route & { Variables: { db: Db; userId: string } };
+/** Behind `signedIn`: the database, the signed-in user's id, and whether that user is anonymous. */
+export type SignedInRoute = Route & { Variables: { db: Db; userId: string; anonymous: boolean } };

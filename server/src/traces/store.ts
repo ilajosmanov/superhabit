@@ -4,8 +4,13 @@ import type { Db } from '../db/db';
 import { consents, sets, traces, user } from '../db/schema';
 import { readHeader } from './header';
 
-/** Where a trace lives in the bucket. */
-const keyOf = (userId: string, setId: string) => `traces/${userId}/${setId}.sht`;
+/**
+ * Where a trace lives in the bucket: by set alone, so a row moving to another account (`mergeAccount`) moves
+ * nothing in R2.
+ */
+// shortcut: accounts holding the same set id share one file; only one phone's next account resends its sets
+// (`startOver`), and a file both uploaded goes with the deleted one's sweep. Key by a server-made id if that bites.
+const keyOf = (setId: string) => `traces/${setId}.sht`;
 
 /** D1 takes 100 values a statement (each row deleted takes two); R2 deletes 1000 keys a call. */
 const CHUNK = 45;
@@ -40,8 +45,9 @@ type TraceOutcome = 'kept' | 'sharingOff' | 'notSynced' | 'notATrace';
 
 /**
  * Takes a set's trace file only while the account shares, for a set it has synced, from a whole file whose
- * header names that set and a `traces@` consent at capture. The file (`read`) is read only once the
- * account and the set allow it.
+ * header names that set and either a `traces@` consent at capture or that sharing hadn't been asked yet
+ * (`asked: false`: the yes given since covers it). A file recorded after a no (asked, no consent) is
+ * refused. The file (`read`) is read only once the account and the set allow it.
  */
 export async function offerTrace(
   db: Db,
@@ -54,9 +60,9 @@ export async function offerTrace(
   if (!synced) return 'notSynced';
   const file = await read();
   const header = await readHeader(file);
-  if (header?.setId !== setId || !header.consent.some((given) => given.startsWith('traces@'))) {
-    return 'notATrace';
-  }
+  if (header?.setId !== setId) return 'notATrace';
+  const sharedAtCapture = header.consent.some((given) => given.startsWith('traces@'));
+  if (!sharedAtCapture && header.asked) return 'notATrace';
   return (await keepTrace(db, bucket, { userId, setId, consentId }, file)) ? 'kept' : 'sharingOff';
 }
 
@@ -79,7 +85,7 @@ async function keepTrace(
     return { stamp, write: db.insert(traces).values({ userId, setId, ...stamp }) };
   };
   await row().write.onConflictDoNothing();
-  await bucket.put(keyOf(userId, setId), file);
+  await bucket.put(keyOf(setId), file);
   const landed = row();
   const [, [inForce]] = await db.batch([
     landed.write.onConflictDoUpdate({ target: [traces.userId, traces.setId], set: landed.stamp }),
@@ -87,7 +93,7 @@ async function keepTrace(
   ]);
   if (inForce?.id === consentId) return true;
   // A withdrawal came in while the file went up, and may have missed it.
-  await bucket.delete(keyOf(userId, setId));
+  await bucket.delete(keyOf(setId));
   await db.delete(traces).where(of(userId, [{ setId, writeId: landed.stamp.writeId }]));
   return false;
 }
@@ -110,7 +116,7 @@ export async function dropTraces(db: Db, bucket: R2Bucket, userId: string) {
     .where(eq(traces.userId, userId));
   for (let i = 0; i < kept.length; i += CHUNK) {
     const rows = kept.slice(i, i + CHUNK);
-    await bucket.delete(rows.map((row) => keyOf(userId, row.setId)));
+    await bucket.delete(rows.map((row) => keyOf(row.setId)));
     await db.delete(traces).where(of(userId, rows));
   }
 }

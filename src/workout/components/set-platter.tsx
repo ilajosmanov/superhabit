@@ -13,7 +13,7 @@ export function SetPlatter(props: PlatterProps) {
     <View className={`gap-3 rounded-4xl ${GLASS} ${landscape ? 'w-62 p-4' : 'p-5'}`}>
       {view.stage === 'paused' ? (
         <PausedSet {...props} />
-      ) : view.phase === 'waiting' && !view.started ? (
+      ) : view.waiting && !view.started ? (
         <PositionCheck {...props} />
       ) : (
         <LiveSet {...props} />

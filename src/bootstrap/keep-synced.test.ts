@@ -2,20 +2,31 @@ import { createActor, fromCallback, fromPromise, SimulatedClock } from 'xstate';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { keepSynced } from './keep-synced';
-import { SessionGone } from '@/account/server';
+import type { Account } from '@/storage/account';
 
 // The phone's listeners and the rounds themselves are faked; the timing is the machine's, on a simulated clock.
 vi.mock('expo-network', () => ({}));
 vi.mock('expo-sqlite', () => ({}));
 vi.mock('react-native', () => ({}));
-vi.mock('@/account/sync', () => ({}));
-vi.mock('@/account/share-traces', () => ({}));
+const stages = vi.hoisted(() => ({
+  startOver: vi.fn(async () => {}),
+  syncRound: vi.fn(async () => {}),
+  shareTraces: vi.fn(async () => {}),
+}));
+vi.mock('@/account/sync', () => ({ syncRound: stages.syncRound }));
+vi.mock('@/account/share-traces', () => ({ shareTraces: stages.shareTraces }));
+vi.mock('@/account/consent', () => ({}));
+vi.mock('./start-over', () => ({ startOver: stages.startOver }));
 vi.mock('@/workout/store', () => ({}));
+const fake = vi.hoisted(() => {
+  const kept: Account = { id: 'ann', name: 'Ann', image: null, signedOut: false };
+  return { kept };
+});
+vi.mock('@/storage/account', () => ({ account: () => fake.kept }));
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
 /** Starts it; each round takes the next outcome (by default it works). `rounds`: whether each pulled. */
-function start(...outcomes: ('ok' | 'offline' | 'gone' | 'held' | 'heldOffline')[]) {
+function start(...outcomes: ('ok' | 'offline' | 'held' | 'heldOffline')[]) {
   const clock = new SimulatedClock();
   const rounds: boolean[] = [];
   const held: (() => void)[] = [];
@@ -30,7 +41,6 @@ function start(...outcomes: ('ok' | 'offline' | 'gone' | 'held' | 'heldOffline')
           rounds.push(input);
           const outcome = outcomes.shift() ?? 'ok';
           if (outcome === 'offline') throw new TypeError('Network request failed');
-          if (outcome === 'gone') throw new SessionGone();
           if (outcome === 'held' || outcome === 'heldOffline')
             await new Promise<void>((resolve) => held.push(resolve));
           if (outcome === 'heldOffline') throw new TypeError('Network request failed');
@@ -103,12 +113,17 @@ describe('keeping the account synced', () => {
     expect(rounds).toEqual([true, true]);
   });
 
-  it('stops when the server ended the session, until the next sign-in starts it', async () => {
-    const { actor, rounds, wait, kick } = start('gone');
+  it('a round stopped while it waits its turn (startup went to Retry) starts nothing more', async () => {
+    let turn = () => {};
+    stages.startOver.mockImplementationOnce(() => new Promise<void>((resolve) => (turn = resolve)));
+    const actor = createActor(
+      keepSynced.provide({ actors: { listen: fromCallback(() => {}) } }),
+    ).start();
+    await vi.waitFor(() => expect(stages.startOver).toHaveBeenCalled());
+    actor.stop();
+    turn();
     await settle();
-    expect(actor.getSnapshot().status).toBe('done');
-    kick(true);
-    await wait(10 * 60_000);
-    expect(rounds).toHaveLength(1);
+    expect(stages.syncRound).not.toHaveBeenCalled();
+    expect(stages.shareTraces).not.toHaveBeenCalled();
   });
 });

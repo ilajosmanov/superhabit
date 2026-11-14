@@ -7,8 +7,6 @@ import { doneToday, restingToday, type RunView } from './run-view';
 import { OURS, SUGGESTED_CHALLENGES } from './suggested';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
-import type { Account } from '@/storage/account';
-import type { Sharing } from '@/storage/consent';
 import type * as schema from '@/storage/schema';
 import type { Day } from '@/lib/day';
 import { isRestDay } from '@/workout/plan/schedule';
@@ -19,10 +17,6 @@ import { countedWorkouts, setAmounts, workoutResults } from '@/workout/plan/resu
 
 /** The library's rows as the screens read them. */
 export type Library = {
-  /** Who is signed in: what you own, and your name and photo. */
-  account: Account;
-  /** Your answer to sharing traces, as kept here; whether it is in force is the account's rule (`shares`). */
-  sharing: Sharing | null;
   challenges: readonly (typeof schema.challenges.$inferSelect)[];
   versions: readonly (typeof schema.challengeVersions.$inferSelect)[];
   runs: readonly (typeof schema.runs.$inferSelect)[];
@@ -51,7 +45,7 @@ export type Unavailable = { challengeId: string; runId: string; name: string; ch
 export type Yours = Joined | Unavailable;
 
 /** Null for a plan from a newer app (an exercise or shape this one doesn't know). */
-function readVersion(row: Library['versions'][number]): Readable | null {
+export function readVersion(row: Library['versions'][number]): Readable | null {
   // Parsed once per row: a snapshot's rows live until their table changes, and every screen reads them.
   const kept = parsed.get(row);
   if (kept !== undefined) return kept;
@@ -186,7 +180,7 @@ const current = (library: Library, challenge: Library['challenges'][number]) => 
  * or finish your own, this is where it stays.
  */
 export function catalog(library: Library, running: readonly Yours[]): CatalogEntry[] {
-  const made = library.challenges.filter(({ owner }) => owner === library.account.id);
+  const made = library.challenges.filter(({ owner }) => owner !== OURS);
   return [...SUGGESTED_CHALLENGES, ...made].flatMap(({ id }) => {
     const row = library.challenges.find((c) => c.id === id);
     const version = row && row.retiredAt === null && current(library, row);
@@ -224,12 +218,8 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
     joined: mine?.challenge ? mine : null,
     ranBefore: runs.length > 0,
     archived,
-    archivable: row.owner === library.account.id && !archived,
-    editable:
-      row.owner === library.account.id &&
-      !archived &&
-      challenge !== null &&
-      draftOf(challenge) !== null,
+    archivable: row.owner !== OURS && !archived,
+    editable: row.owner !== OURS && !archived && challenge !== null && draftOf(challenge) !== null,
     /** Ours: its numbers can change before you join (Your numbers). */
     suggested: row.owner === OURS,
     /** The line under the title before you join. */

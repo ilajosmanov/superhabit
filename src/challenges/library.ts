@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, ne } from 'drizzle-orm';
 import { uuid } from 'expo';
 
 import { OURS, SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
@@ -74,7 +74,7 @@ function write(change: (tx: Transaction) => string): string | null {
 }
 
 /**
- * A run from today. Someone else's challenge (ours too) is pinned to its version now; yours follows edits.
+ * A run from today. Our challenge is pinned to its version now; yours follows edits.
  * A version this app can't run (from a newer app) can't be joined.
  */
 function joinIn(tx: Transaction, challengeId: string) {
@@ -88,16 +88,60 @@ function joinIn(tx: Transaction, challengeId: string) {
   const run = {
     id: uuid.v4(),
     challengeId,
-    pinnedVersionId:
-      challenge.owner === userId() && !plan.schedule ? null : challenge.currentVersionId,
+    pinnedVersionId: challenge.owner !== OURS && !plan.schedule ? null : challenge.currentVersionId,
     groupChallengeId: null,
     startedOn: today(),
     endedOn: null,
     endReason: null,
   };
   tx.insert(runs).values(run).run();
-  enqueue(tx, { entity: 'run', entityId: run.id, op: 'join', data: run });
+  queue.join(tx, run);
   return run.id;
+}
+
+type Run = typeof runs.$inferSelect;
+type Version = typeof challengeVersions.$inferInsert;
+type NewChallenge = Pick<
+  typeof challenges.$inferSelect,
+  'id' | 'owner' | 'visibility' | 'currentVersionId'
+>;
+
+/** The library's changes as the server keeps them: each written here and queued again (`queueAllLibrary`). */
+const queue = {
+  join: (tx: Transaction, run: Run) =>
+    enqueue(tx, { entity: 'run', entityId: run.id, op: 'join', data: run }),
+  leave: (
+    tx: Transaction,
+    runId: string,
+    { endedOn, endReason }: Pick<Run, 'endedOn' | 'endReason'>,
+  ) => enqueue(tx, { entity: 'run', entityId: runId, op: 'leave', data: { endedOn, endReason } }),
+  create: (tx: Transaction, row: NewChallenge, version: Version) => {
+    const { id, owner, visibility, currentVersionId } = row;
+    const data = { id, owner, visibility, currentVersionId, version };
+    enqueue(tx, { entity: 'challenge', entityId: id, op: 'create', data });
+  },
+  edit: (tx: Transaction, challengeId: string, version: Version) =>
+    enqueue(tx, { entity: 'challenge', entityId: challengeId, op: 'edit', data: { version } }),
+  archive: (tx: Transaction, challengeId: string, retiredAt: number) =>
+    enqueue(tx, { entity: 'challenge', entityId: challengeId, op: 'archive', data: { retiredAt } }),
+};
+
+/**
+ * Your challenges and every run, queued again as they were made (create, edits, archive; join, leave) for
+ * an account whose server has none of them (`bootstrap/start-over`).
+ */
+export function queueAllLibrary(tx: Transaction) {
+  for (const challenge of tx.select().from(challenges).where(ne(challenges.owner, OURS)).all()) {
+    const [first, ...later] = versionsOf(tx, challenge.id).sort((a, b) => a.number - b.number);
+    if (!first) continue;
+    queue.create(tx, { ...challenge, currentVersionId: first.id }, first);
+    for (const version of later) queue.edit(tx, challenge.id, version);
+    if (challenge.retiredAt !== null) queue.archive(tx, challenge.id, challenge.retiredAt);
+  }
+  for (const run of tx.select().from(runs).all()) {
+    queue.join(tx, { ...run, endedOn: null, endReason: null });
+    if (run.endedOn !== null) queue.leave(tx, run.id, run);
+  }
 }
 
 /** Join from today; joining again starts another run beside the first. The new run's id. */
@@ -108,7 +152,7 @@ export const leave = (runId: string) =>
   write((tx) => {
     const end = { endedOn: today(), endReason: 'left' as const };
     tx.update(runs).set(end).where(eq(runs.id, runId)).run();
-    enqueue(tx, { entity: 'run', entityId: runId, op: 'leave', data: end });
+    queue.leave(tx, runId, end);
     return runId;
   });
 
@@ -125,19 +169,19 @@ export const create = (challenge: Challenge) =>
     };
     tx.insert(challenges).values(row).run();
     tx.insert(challengeVersions).values(version).run();
-    enqueue(tx, { entity: 'challenge', entityId: id, op: 'create', data: { ...row, version } });
+    queue.create(tx, row, version);
     joinIn(tx, id);
     return id;
   });
 
 /**
  * New content for a challenge you made: a new version, current from now; runs that follow it see it next
- * workout. Anyone else's (ours too) can't be edited.
+ * workout. Ours can't be edited.
  */
 export const edit = (challengeId: string, challenge: Challenge) =>
   write((tx) => {
     const row = tx.query.challenges.findFirst({ where: { id: challengeId } }).sync();
-    if (row?.owner !== userId()) throw new Error(`${challengeId} isn't yours to edit`);
+    if (!row || row.owner === OURS) throw new Error(`${challengeId} isn't yours to edit`);
     if (row.retiredAt !== null) throw new Error(`${challengeId} is archived`);
     const versions = versionsOf(tx, challengeId);
     if (challenge.schedule && versions.some((v) => !readChallengePlan(v.plan, v.days)?.schedule)) {
@@ -150,7 +194,7 @@ export const edit = (challengeId: string, challenge: Challenge) =>
       .set({ currentVersionId: version.id })
       .where(eq(challenges.id, challengeId))
       .run();
-    enqueue(tx, { entity: 'challenge', entityId: challengeId, op: 'edit', data: { version } });
+    queue.edit(tx, challengeId, version);
     return version.id;
   });
 
@@ -158,10 +202,10 @@ export const edit = (challengeId: string, challenge: Challenge) =>
 export const archive = (challengeId: string) =>
   write((tx) => {
     const row = tx.query.challenges.findFirst({ where: { id: challengeId } }).sync();
-    if (row?.owner !== userId()) throw new Error(`${challengeId} isn't yours to archive`);
+    if (!row || row.owner === OURS) throw new Error(`${challengeId} isn't yours to archive`);
     if (row.retiredAt !== null) return challengeId;
     const retiredAt = Date.now();
     tx.update(challenges).set({ retiredAt }).where(eq(challenges.id, challengeId)).run();
-    enqueue(tx, { entity: 'challenge', entityId: challengeId, op: 'archive', data: { retiredAt } });
+    queue.archive(tx, challengeId, retiredAt);
     return challengeId;
   });

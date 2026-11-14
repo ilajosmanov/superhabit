@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { open } from '../db/db';
 import { push, create, join } from '../__fixtures__/outbox';
 import { SUGGESTED_CHALLENGES } from '@/challenges/suggested';
-import { call, env, passedBeforeLimit, someone } from '../__fixtures__/worker';
+import { anonymously, call, env, idOf, passedBeforeLimit, someone } from '../__fixtures__/worker';
 import { board, closeWeek, weekOf } from './store';
 
 const db = open(env);
@@ -314,6 +314,23 @@ describe('leagues', () => {
     await squats(late.cookie, [10], Date.parse('2026-05-06T08:00:00Z'), '2026-05-06');
     await closeWeek(db, empty);
     expect(await places(empty, [late])).toEqual([]);
+  });
+
+  it('never puts someone who shared without signing in on a board', async () => {
+    const week = '2026-03-02';
+    const peer = await someone();
+    const cookie = await anonymously();
+    const anon = { cookie, id: await idOf(cookie) };
+    await squats(peer.cookie, [10], Date.parse('2026-03-04T10:00:00Z'), '2026-03-04');
+    await squats(anon.cookie, [10, 10], Date.parse('2026-03-04T10:00:00Z'), '2026-03-04');
+    await closeWeek(db, week);
+    expect(await places(week, [peer, anon])).toEqual([[0, 'bronze', 10, 'stay']]);
+    expect((await call('/leaderboard', { headers: { cookie } })).status).toBe(403);
+    expect((await show(cookie, true)).status).toBe(403);
+    const boards = await env.DB.prepare('select count(*) as n from league_weeks where user_id = ?')
+      .bind(anon.id)
+      .first();
+    expect(boards).toEqual({ n: 0 });
   });
 
   it("scores a row it can't read as 0: the board still answers and the week still closes", async () => {

@@ -104,10 +104,7 @@ export async function trySignIn(token: string, ip: string) {
     body: JSON.stringify({ provider: 'google', idToken: { token } }),
   });
   if (!response.ok) return null;
-  return response.headers
-    .getSetCookie()
-    .map((c) => c.split(';')[0])
-    .join('; ');
+  return cookiesOf(response);
 }
 
 export async function signIn(who: Person) {
@@ -116,7 +113,40 @@ export async function signIn(who: Person) {
   return cookie;
 }
 
-type Me = { id: string; name: string; image: string; consents: object[] };
+const cookiesOf = (response: Response) =>
+  response.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ');
+
+let anonymousIps = 0;
+/** Signs in anonymously as the phone does when it first shares without an account; the session cookie. */
+export async function anonymously(ip = `10.1.0.${++anonymousIps}`) {
+  const response = await call('/api/auth/sign-in/anonymous', {
+    method: 'POST',
+    headers: { 'expo-origin': 'reprepgo://', 'cf-connecting-ip': ip },
+  });
+  if (!response.ok) throw new Error(`anonymous sign-in answered ${response.status}`);
+  return cookiesOf(response);
+}
+
+/** Signs in to Google with the anonymous session's cookie still attached, as the phone links; the new cookie. */
+export async function link(who: Person, anonymousCookie: string) {
+  const response = await call('/api/auth/sign-in/social', {
+    method: 'POST',
+    headers: {
+      cookie: anonymousCookie,
+      'content-type': 'application/json',
+      'expo-origin': 'reprepgo://',
+      'cf-connecting-ip': ipOf(who),
+    },
+    body: JSON.stringify({ provider: 'google', idToken: { token: await googleToken(who) } }),
+  });
+  if (!response.ok) throw new Error(`linking ${who.name} answered ${response.status}`);
+  return cookiesOf(response);
+}
+
+type Me = { id: string; name: string; image: string; isAnonymous: boolean; consents: object[] };
 
 /** `GET /me`: you, or the status when refused. */
 export async function me(cookie: string): Promise<Me | number> {

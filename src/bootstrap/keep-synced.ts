@@ -3,9 +3,11 @@ import { addDatabaseChangeListener } from 'expo-sqlite';
 import { AppState } from 'react-native';
 import { assign, fromCallback, fromPromise, setup } from 'xstate';
 
-import { SessionGone } from '@/account/server';
+import { sharingNow } from '@/account/consent';
 import { shareTraces } from '@/account/share-traces';
-import { send, sync } from '@/account/sync';
+import { syncRound } from '@/account/sync';
+import { startOver } from './start-over';
+import { account } from '@/storage/account';
 import { setIsSynced } from '@/workout/store';
 
 const FIRST_RETRY_MS = 5_000;
@@ -14,8 +16,16 @@ const LAST_RETRY_MS = 5 * 60_000;
 /** Something may need sending; `pull` when what the server holds may have changed too. */
 type Kick = { type: 'kick'; pull: boolean };
 
-// When to look again: the app comes back to the front, the network comes back, or a change is queued.
+/** Who the kept account is, whether its session is gone, and whether it shares: a change kicks a round. */
+const who = () => {
+  const kept = account();
+  return `${kept?.id}:${kept?.signedOut}:${sharingNow()}`;
+};
+
+// When to look again: the app comes back to the front, the network comes back, a change is queued, or the
+// kept account changed (signed in, Share made an anonymous user, sharing turned on).
 const listen = fromCallback(({ sendBack }) => {
+  let was = who();
   const foreground = AppState.addEventListener('change', (state) => {
     if (state === 'active') sendBack({ type: 'kick', pull: true });
   });
@@ -25,6 +35,9 @@ const listen = fromCallback(({ sendBack }) => {
   // Our own sends change the outbox too: the send that follows finds nothing and stops.
   const queued = addDatabaseChangeListener(({ tableName }) => {
     if (tableName === 'outbox') sendBack({ type: 'kick', pull: false });
+    if (tableName !== 'settings' || who() === was) return;
+    was = who();
+    sendBack({ type: 'kick', pull: true });
   });
   return () => {
     foreground.remove();
@@ -33,22 +46,29 @@ const listen = fromCallback(({ sendBack }) => {
   };
 });
 
-// Then the traces whose workouts the server now has.
-const round = fromPromise<void, boolean>(async ({ input: pull }) => {
-  await (pull ? sync() : send());
+// An anonymous user the server ended goes back to `local` first; then the traces whose workouts the server
+// now has, a turn each (`shareTraces`).
+// Stopped (startup left `ready`, for Retry): a stage waiting its turn doesn't start.
+const round = fromPromise<void, boolean>(async ({ input: pull, signal }) => {
+  await startOver();
+  if (signal.aborted) return;
+  await syncRound(pull);
+  if (signal.aborted) return;
   await shareTraces(setIsSynced);
 });
 
 /**
- * Keeps your account on the server up to date while you're signed in: sends and pulls at the start, when
- * the app comes back to the front and when the network does; sends a second after a change is queued (Done,
- * a join, a freeze). Each round then shares the traces waiting to go. A failure tries again later, slower each time, up to 5 minutes apart, or at once on the
- * next kick; a session the server ended stops it until the next sign-in starts it again.
+ * Keeps your account on the server up to date: sends and pulls at the start, when the app comes back to the
+ * front and when the network does, and once the kept account changes (signed in, Share made an anonymous
+ * user, sharing turned on); sends a second after a change is queued (Done, a join, a freeze). Each round then
+ * shares the traces waiting to go. A failure tries again later, slower each time, up to 5 minutes apart, or
+ * at once on the next kick. Nothing goes while the account is the `local` placeholder or a Google session
+ * the server ended (until you sign in again); an anonymous one goes back to `local` next round
+ * (`syncRound`).
  *
  *   running --done--> idle --kick--> soon --1 s--> running
  *      |  \--done or failed, kicked meanwhile--> soon
  *      \--failed--> backingOff --5 s, 10 s … 5 min--> running   (a kick: --> soon)
- *       \--session gone--> over
  */
 // Positional generics (no type assertions allowed): context, events, actors, children, actions, guards,
 // delays.
@@ -101,7 +121,6 @@ export const keepSynced = setup<
           { target: 'idle', actions: assign({ wait: 0 }) },
         ],
         onError: [
-          { guard: ({ event }) => event.error instanceof SessionGone, target: 'over' },
           {
             // You did something meanwhile: try again in a second, not after the backoff.
             guard: ({ context }) => context.again,
@@ -125,6 +144,5 @@ export const keepSynced = setup<
       // You did something, or the network came back: no need to wait out the backoff.
       on: { kick: { target: 'soon', actions: 'want' } },
     },
-    over: { type: 'final' },
   },
 });

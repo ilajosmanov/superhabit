@@ -2,7 +2,7 @@ import * as Sentry from '@sentry/cloudflare';
 import { Hono } from 'hono';
 
 import { accountRoutes, deletePageRoutes, privacyRoutes } from './account/routes';
-import { purgeDeleted } from './account/store';
+import { deleteExpiredAnonymous, purgeDeleted } from './account/store';
 import { authRoutes } from './auth/routes';
 import { consentRoutes } from './consents/routes';
 import { open } from './db/db';
@@ -36,8 +36,9 @@ const app = new Hono<Route>()
 
 /**
  * The hourly Cron (wrangler.jsonc). Each hour, the leagues: last week closed if it isn't yet (Monday's first
- * run; a failed close is finished an hour later), then whoever trained this week put on a board. At midnight
- * UTC also traces no longer shared and what deleted accounts left. The context is only for Sentry's wrapper,
+ * run; a failed close is finished an hour later), then whoever trained this week put on a board; and
+ * anonymous users a year away (every session expired) deleted. At midnight UTC also traces no longer shared
+ * and what deleted accounts left. The context is only for Sentry's wrapper,
  * which waits on it to send; tests hand it wrangler's.
  */
 const scheduled = async (
@@ -56,7 +57,7 @@ const scheduled = async (
   const daily =
     new Date(due).getUTCHours() === 0 ? [sweepTraces(db, env.TRACES), purgeDeleted(db)] : [];
   // Each runs though another fails (an R2 outage mustn't hold up the purge); the Cron still fails.
-  const runs = await Promise.allSettled([leagues(), ...daily]);
+  const runs = await Promise.allSettled([leagues(), deleteExpiredAnonymous(db, due), ...daily]);
   for (const run of runs) if (run.status === 'rejected') throw run.reason;
 };
 

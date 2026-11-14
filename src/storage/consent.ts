@@ -34,11 +34,23 @@ export function writeSharing(tx: Transaction, value: Sharing) {
     .run();
 }
 
-/** The consents in force, as a trace file records them at capture: `traces@<policy version>`. */
-export function consentsGiven(): string[] {
-  const answer = sharing();
-  return answer?.traces ? [`traces@${answer.policyVersion}`] : [];
+/** Forgets the answer, in the caller's transaction: the next workout with a trace asks again. */
+export function forgetSharing(tx: Transaction) {
+  tx.delete(settings).where(eq(settings.key, KEY)).run();
 }
+
+/** The privacy policy the consent is asked under; a new one is asked again. */
+export const POLICY_VERSION = '2026-11-14';
+
+/** An answer under the current policy: null when there is none (an older policy's is none). */
+export const answerOf = (answer: Sharing | null) =>
+  answer?.policyVersion === POLICY_VERSION ? answer.traces : null;
+
+/** Your answer for the current policy, as this phone keeps it. */
+export const answerNow = () => answerOf(sharing());
+
+/** The consents in force, as a trace file records them at capture: `traces@<policy version>`. */
+export const consentsGiven = (): string[] => (answerNow() ? [`traces@${POLICY_VERSION}`] : []);
 
 /** Whether a trace recorded under these consents may be shared. */
 export const coversTraces = (consent: readonly string[]) =>

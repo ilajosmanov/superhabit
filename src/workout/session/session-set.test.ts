@@ -44,7 +44,7 @@ vi.mock('expo-constants', () => modules['expo-constants']);
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 
 const { workoutSession } = await import('./session');
-const { sessionView } = await import('./session-view');
+const { sessionView, sessionLayout } = await import('./session-view');
 
 vi.stubGlobal('requestAnimationFrame', (callback: (time: number) => void) => callback(0));
 beforeAll(migrateDatabase);
@@ -72,7 +72,7 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     expect(stats()).toMatch(/^\d+° · .*↓ .*↑$/);
     actor.send({ type: 'pause' });
     actor.send({ type: 'restart' });
-    expect(sessionView(actor.getSnapshot())).toMatchObject({ reps: 0, phase: 'waiting' });
+    expect(sessionView(actor.getSnapshot())).toMatchObject({ reps: 0, waiting: true });
     expect(stats()).toBeNull();
     actor.stop();
   });
@@ -131,10 +131,13 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
 
   it('drops the rep in progress on pause, so resuming needs the start position again', () => {
     const actor = createActor(workoutSession, { input: { ...LOG, challenge: squatTest } }).start();
-    play(body({}), body({ thigh: 70, shin: 25 })); // down, mid rep
+    play(body({}));
+    const before = sessionLayout(actor.getSnapshot());
+    play(body({ thigh: 70, shin: 25 })); // down, mid rep
+    expect(sessionLayout(actor.getSnapshot())).toEqual(before);
     actor.send({ type: 'pause' });
     actor.send({ type: 'resume' }); // well inside the tracking timeout
-    expect(sessionView(actor.getSnapshot()).phase).toBe('waiting');
+    expect(sessionView(actor.getSnapshot()).waiting).toBe(true);
     play(body({}));
     expect(actor.getSnapshot().context.squat).toMatchObject({ reps: 0, noReps: 0, phase: 'up' });
     expect(spoken()).toEqual(['Go', 'Go']);
@@ -305,7 +308,7 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     expect(view().missing).toBe(missing); // same reference: no re-render per frame
     expect(spoken()).toEqual(['Your feet are out of frame']);
     play(body({}));
-    expect(view()).toMatchObject({ phase: 'up', missing: [] });
+    expect(view()).toMatchObject({ waiting: false, missing: [] });
     expect(spoken()).toEqual(['Your feet are out of frame', 'Go']);
     actor.stop();
   });
@@ -316,10 +319,10 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     expect(view().started).toBe(false);
     squat();
     hold(2500, feetOut(body({ thigh: 70, shin: 25 }))); // walked up to the phone, crouched
-    expect(view()).toMatchObject({ phase: 'waiting', started: true, reps: 1, missing: ['feet'] });
+    expect(view()).toMatchObject({ waiting: true, started: true, reps: 1, missing: ['feet'] });
     play(body({}));
     squat();
-    expect(view()).toMatchObject({ phase: 'up', started: true, reps: 2 });
+    expect(view()).toMatchObject({ waiting: false, started: true, reps: 2 });
     expect(spoken()).toEqual(['Go', '1', 'Your feet are out of frame', '2']);
     actor.stop();
   });
@@ -333,7 +336,7 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     play(standing, plank({}), standing);
     hold(1500, { ...standing, down: undefined }); // no gravity: nothing reads
     play(standing);
-    expect(view()).toMatchObject({ phase: 'up', started: true, reps: 1 });
+    expect(view()).toMatchObject({ waiting: false, started: true, reps: 1 });
     expect(spoken()).toEqual(['Go', '1']);
     actor.stop();
   });
@@ -366,7 +369,7 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     actor.send({ type: 'flipCamera' });
     squat(); // the old camera's frames, still in flight
     await flush();
-    expect(view()).toMatchObject({ reps: 0, phase: 'waiting', started: false, recording: false });
+    expect(view()).toMatchObject({ reps: 0, waiting: true, started: false, recording: false });
     expect(takes).toHaveLength(0);
     expect(onPose.mock.lastCall?.[1]).toEqual({ angle: null, lowest: null, joints: null }); // dots still drawn
     actor.send({ type: 'cameraReady' });

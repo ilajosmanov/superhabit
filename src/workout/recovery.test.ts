@@ -94,7 +94,7 @@ describe('a workout left open', () => {
       workoutId: 'old',
     });
     saveOpenWorkout('old');
-    const traces = ['private', 'sent', 'unread', 'pending'].map(
+    const traces = ['unasked', 'private', 'sent', 'unread', 'pending'].map(
       (folder) => `document/local/traces/${folder}/old-set.sht`,
     );
     for (const path of [...traces, 'document/local/videos/old-set-0.mp4']) files.add(path);
@@ -106,7 +106,7 @@ describe('a workout left open', () => {
 
   it('discards every final and temporary trace copy, including pending uploads', () => {
     logSet(workoutStart('left', { runId: null, versionId: null }), set(0, 1));
-    for (const folder of ['private', 'sent', 'unread', 'pending'])
+    for (const folder of ['unasked', 'private', 'sent', 'unread', 'pending'])
       for (const suffix of ['sht', 'sht.tmp'])
         files.add(`document/local/traces/${folder}/s0.${suffix}`);
     files.add('document/local/traces/private/other.sht');

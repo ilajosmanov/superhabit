@@ -1,9 +1,12 @@
+import { useSelector } from '@xstate/react';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AndroidSymbol } from 'expo-symbols';
 
+import { useSession } from './session-state';
+import { elapsedSeconds } from '@/workout/session/session-view';
 import { mss } from '@/lib/duration';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
@@ -86,16 +89,15 @@ export function Chip({
  * "LOW STORAGE" when the session counts without filming.
  */
 export function Clock({
-  elapsedS,
   recording,
   waiting,
   lowSpace = false,
 }: {
-  elapsedS: number;
   recording: boolean;
   waiting: boolean;
   lowSpace?: boolean;
 }) {
+  const elapsedS = useSelector(useSession(), elapsedSeconds);
   const time = mss(elapsedS);
   const text = recording
     ? `REC ${time}`

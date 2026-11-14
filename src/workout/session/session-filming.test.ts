@@ -231,7 +231,7 @@ describe('workoutSession filming', () => {
     expect(stops()).toEqual([true]);
     actor.send({ type: 'resume' });
     await flush();
-    expect(view()).toMatchObject({ phase: 'waiting', recording: false }); // the waiting screen
+    expect(view()).toMatchObject({ waiting: true, recording: false }); // the waiting screen
     expect(takes).toHaveLength(1);
     play(body({}));
     await flush();
