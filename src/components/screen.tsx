@@ -78,7 +78,7 @@ export function Screen({
         ref={scroll}
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        // iOS: let UIKit inset the content by the floating tab bar (and nothing on screens without one).
+        // iOS: let UIKit inset the content by the floating tab bar, or the home indicator on pushed screens.
         contentInsetAdjustmentBehavior="automatic"
         // The title, when there is one, is the scroll's first child.
         stickyHeaderIndices={pin === undefined ? undefined : [(title ? 1 : 0) + pin]}

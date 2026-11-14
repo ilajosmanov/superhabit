@@ -52,7 +52,8 @@ their history. Archiving syncs through the outbox like other library changes.
 | `workout-feedback.tsx` (`workout-feedback.ts`)                   | Done's check-in: how well it tracked you, whether it counted right (which answers apply and combine) |
 | `session-reel.tsx`, `session-viewer.tsx`, `reel-player.tsx`      | the reel on a loop, full screen like stories, and the players under both                             |
 | `exercise-picker.tsx`, `builder.tsx`                             | making a challenge: pick the exercise, then name it and set its numbers                              |
-| `amount-input.tsx`                                               | the shared editable numeral, dashed underline and M3 slider; optional Max stop                       |
+| `amount-input.tsx`                                               | the shared editable numeral, dashed underline and `AmountSlider`; optional Max stop                  |
+| `amount-slider.tsx`                                              | its slider: M3 on Android, SwiftUI's in `amount-slider.ios.tsx`                                      |
 | `tune-numbers.tsx`                                               | Your numbers: a suggested challenge's numbers, changed before you join                               |
 | `swipe-row.tsx`                                                  | a row of cards that snaps card by card                                                               |
 

@@ -125,7 +125,7 @@ export function PoseCamera({
   const relayout = interfaceOrientation === 'left' || interfaceOrientation === 'down';
   const frameOutput = useFrameOutput({
     targetResolution: CommonResolutions.VGA_4_3,
-    pixelFormat: 'rgb', // CameraX converts to RGBA; the native detector copies it to a Bitmap.
+    pixelFormat: 'rgb', // RGBA on Android (CameraX converts), BGRA on iOS: the detector turns it upright.
     onFrame(frame) {
       'worklet';
       // runAsync returns false while the runner is busy; then this frame is dropped here.

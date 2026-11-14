@@ -72,7 +72,7 @@ export function JoinedCard({
       accessibilityRole="link"
       accessibilityLabel={`${entry.name}, day ${run.day} of ${run.days}, ${status.toLowerCase()}`}
       android_ripple={{ color: colors.line }}
-      className="gap-5 p-5"
+      className="gap-5 p-5 ios:active:opacity-70"
     >
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-2">

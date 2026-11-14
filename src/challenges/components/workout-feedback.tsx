@@ -90,7 +90,7 @@ export function WorkoutFeedback({
                     tick();
                     setReaction(choice);
                   }}
-                  className="h-34 items-center justify-between pt-4 pb-3.5"
+                  className="h-34 items-center justify-between pt-4 pb-3.5 ios:active:opacity-70"
                 >
                   <TrackedFigure fit={LOOKS[choice].fit} />
                   <Text

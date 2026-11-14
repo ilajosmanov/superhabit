@@ -1,0 +1,16 @@
+{
+  "name": "reprepgo-backup-exclusion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Keeps a file or folder out of iCloud backup on iOS (Expo module).",
+  "license": "UNLICENSED",
+  "main": "src/backup-exclusion.ts",
+  "types": "src/backup-exclusion.ts",
+  "exports": {
+    ".": "./src/backup-exclusion.ts",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "expo": "*"
+  }
+}

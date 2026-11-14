@@ -7,10 +7,10 @@ import { SERVER_URL } from './server';
 import { sessionNow } from './store';
 import { syncTurn } from './sync';
 import { account } from '@/storage/account';
-import { sentFolder, traceFolder, unreadFolder } from '@/storage/set-files';
+import { makeFolder, sentFolder, traceFolder, unreadFolder } from '@/storage/set-files';
 
 async function move(file: File, to: Directory) {
-  to.create({ intermediates: true, idempotent: true });
+  makeFolder(to);
   // A copy left there by a move cut short is the same file.
   await file.move(to, { overwrite: true });
 }
