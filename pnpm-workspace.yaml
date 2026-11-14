@@ -13,6 +13,9 @@ allowBuilds:
   workerd: false
   # Sentry's SDK brings its CLI in (source map and symbol uploads); same: pnpm installs the platform binary.
   '@sentry/cli': false
+  # eas-cli brings these in: dtrace-provider is optional DTrace logging (macOS/Solaris only), protobufjs's script only checks its version.
+  dtrace-provider: false
+  protobufjs: false
 
 packages:
   - server

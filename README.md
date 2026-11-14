@@ -106,10 +106,29 @@ Expo loads `.env` automatically but inlines only `EXPO_PUBLIC_` variables into t
 
 ## Publishing to Google Play
 
+The EAS CLI is a pinned dev dependency (`vp exec eas`). Once per machine, sign in to the Expo account that owns the project: it keeps the upload key and the current `versionCode` (`"appVersionSource": "remote"` in `eas.json`).
+
 ```bash
-EAS_LOCAL_BUILD_WORKINGDIR=~/.cache/eas-build bash -ac '. ./.env && eas build --platform android --profile production --local --output dist/reprepgo.aab'
+vp exec eas login
 ```
 
-EAS Build (`eas.json`) builds the store app's `.aab` from a clean prebuild, signs it with the upload key it keeps on Expo's servers (`eas credentials` to back it up) and raises `versionCode` itself. Raise `version` in `app.json` for a release people should tell apart: every workout is stamped with it.
+### 1. Build the `.aab`
 
-`--local` builds on this machine (Expo's free cloud queue can take half an hour) with the same key. The working directory is on disk rather than in `/tmp`, which is RAM here and too small for Skia's native libraries. `.env` supplies `SENTRY_AUTH_TOKEN`; cloud builds read it from the EAS environment instead.
+From a clean `main`, after `vp run verify`. If the release needs server changes, deploy the Worker first (`server/README.md`): store builds talk to production.
+
+```bash
+vp run android:store   # writes dist/reprepgo.aab
+```
+
+EAS Build (`eas.json`) builds the store app's `.aab` from a clean prebuild, signs it with the upload key it keeps on Expo's servers (`vp exec eas credentials` to back it up) and raises `versionCode` itself. Raise `version` in `app.json` for a release people should tell apart: every workout is stamped with it.
+
+The script (`package.json`) builds with `--local`: on this machine (Expo's free cloud queue can take half an hour), with the same key. Its working directory is `~/.cache/eas-build` rather than `/tmp`, which is RAM here and too small for Skia's native libraries. `.env` supplies `SENTRY_AUTH_TOKEN`; cloud builds read it from the EAS environment instead.
+
+### 2. Release it in Play Console
+
+1. **Internal testing → Create new release**, upload `dist/reprepgo.aab`, write release notes, then **Next → Save and publish**. Internal testing skips review: testers get it within minutes from the join link on the track's Testers tab.
+2. Install it from Google Play on a real phone and run a workout.
+3. When it holds up, **Promote release** on the internal track to **Open testing** (or **Production**). The bundle is the same; nothing is rebuilt.
+4. **Publishing overview → Send changes for review.** Open testing and production are reviewed, which can take a few days. Managed publishing holds approved changes until you press **Publish**.
+
+A tester enrolled in several tracks gets the build with the highest `versionCode`, so internal testers always run the newest build ahead of the public.
