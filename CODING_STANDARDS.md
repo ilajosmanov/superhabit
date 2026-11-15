@@ -109,6 +109,10 @@ Use what the platform already ships before drawing or building our own:
   in its `name.ios.tsx` twin with the same props (`components/icon-button.tsx`, `components/text-button.tsx`,
   sliders, switches, dialogs, sheets). They bring the touch target, press feedback and screen-reader roles.
   Build a custom one only for what the platform has no form of (the lit primary key, hold to start).
+- **Haptics** come from the control when it has its own: iOS's switches, sliders and pickers play theirs, so
+  we add none. Our own controls, and the Material ones (which play none), call `haptic(intent)` from
+  `components/haptics.ts`, the one file that maps an intent to each platform's kind; lint bans `expo-haptics`
+  everywhere else. A kind the phone lacks (most Android kinds below 14) is skipped silently.
 
 ## Naming
 

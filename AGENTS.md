@@ -7,6 +7,12 @@
 - Put plain TypeScript tests beside their source as `src/**/*.test.ts`; import test APIs from `vite-plus/test`. Native component tests need a separate setup.
 - Recorded pose traces (`src/exercises/__fixtures__/traces/`) are git-ignored, and the clip tests skip silently without them. Right after creating a worktree (Claude or Codex), copy them in from the main checkout: `cp -r --reflink=auto /home/io/Work/superhabit/src/exercises/__fixtures__/traces <worktree>/src/exercises/__fixtures__/` (btrfs, so the copy is free).
 
+## Fixing and building
+
+- Fix the cause, not the symptom: find whether our code, a library or a missing test is at fault, and fix it there.
+- Patch only when no other option exists, and discuss it with the owner first. A patch is a `pnpm patch` of a dependency, or a catch, retry or fallback that hides a failure.
+- Refactors, fixes and features are systematic: name the problem, then find the established pattern for it (https://refactoring.guru/ catalogues design patterns, refactorings and code smells) instead of a one-off solution.
+
 ## React rules
 
 Each kind of state has one owner. Lint enforces most of this; do not disable it.

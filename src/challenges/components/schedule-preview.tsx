@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 
 import { useColors } from '@/components/colors';
-import { tick } from '@/components/tick';
+import { haptic } from '@/components/haptics';
 import type { Challenge } from '@/workout/plan/plan';
 import { scheduleLabel } from '@/workout/plan/schedule';
 
@@ -57,7 +57,7 @@ export function SchedulePreview({
             accessibilityState={{ checked: day === 'training' }}
             android_ripple={{ color: colors.line }}
             onPress={() => {
-              tick();
+              haptic(day === 'training' ? 'toggle-off' : 'toggle-on');
               onFlip(i);
             }}
             className="h-12 p-0.5 ios:active:opacity-70"
