@@ -1,6 +1,6 @@
 import { useActorRef, useSelector } from '@xstate/react';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Easing, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useState } from 'react';
@@ -51,7 +51,10 @@ export function useReel(clips: readonly Clip[], start: Spot, onUnavailable: (at:
   return { clips: source.clips, players, front, shown: players[front], spot, go, progress };
 }
 
-/** Both players' views, stacked; only the one playing shows. */
+/**
+ * Both players' views, stacked; only the one playing shows. They only show: on Android expo-video's view
+ * takes every touch and re-sends it as its own, so a Pressable around it would never see a press.
+ */
 export function Screens({
   players,
   front,
@@ -61,16 +64,20 @@ export function Screens({
   front: number;
   fit: 'contain' | 'cover';
 }) {
-  return players.map((player, i) => (
-    // TextureView: a SurfaceView ignores the parent's opacity and the viewer's drag transform.
-    <VideoView
-      // The two players never swap places.
-      key={i}
-      player={player}
-      style={[StyleSheet.absoluteFill, { opacity: i === front ? 1 : 0 }]}
-      contentFit={fit}
-      nativeControls={false}
-      surfaceType="textureView"
-    />
-  ));
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {players.map((player, i) => (
+        // TextureView: a SurfaceView ignores the parent's opacity and the viewer's drag transform.
+        <VideoView
+          // The two players never swap places.
+          key={i}
+          player={player}
+          style={[StyleSheet.absoluteFill, { opacity: i === front ? 1 : 0 }]}
+          contentFit={fit}
+          nativeControls={false}
+          surfaceType="textureView"
+        />
+      ))}
+    </View>
+  );
 }

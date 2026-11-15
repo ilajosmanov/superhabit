@@ -33,6 +33,25 @@ const NO_EFFECTS = {
   message: 'Use an XState actor for lifecycles; see AGENTS.md.',
 };
 
+// One file maps what a haptic means to each platform; native controls play their own.
+const NO_HAPTICS = {
+  name: 'expo-haptics',
+  message: "Use haptic() from '@/components/haptics'; see CODING_STANDARDS.md.",
+};
+
+/** Shared UI: below every feature. */
+const COMPONENTS_BANS = [
+  '@/app/**',
+  '@/bootstrap/**',
+  '@/account/**',
+  '@/leaderboard/**',
+  '@/challenges/**',
+  '@/streak/**',
+  '@/workout/**',
+  '@/exercises/**',
+  '@/storage/**',
+];
+
 /** Exercises are pure rep logic: no framework, feature, UI or storage. */
 const EXERCISES_BANS = [
   ...FRAMEWORKS,
@@ -68,18 +87,22 @@ const serverLayer = (
   },
 });
 
-/** `files` may import neither `banned` nor `paths`; no file climbs out of its folder with `../`, so bans hold. */
+/**
+ * `files` may import neither `banned` nor `paths`, nor expo-haptics unless `haptics`; no file climbs out of its
+ * folder with `../`, so bans hold.
+ */
 const layer = (
   files: string[],
   banned: string[],
   paths: object[] = [],
+  haptics = false,
 ): { files: string[]; rules: Record<string, ['error', unknown]> } => ({
   files,
   rules: {
     'no-restricted-imports': [
       'error',
       {
-        paths,
+        paths: haptics ? paths : [...paths, NO_HAPTICS],
         patterns: [
           { regex: '^\\.\\./', message: "Import across folders with '@/'." },
           ...(banned.length
@@ -254,21 +277,8 @@ export default defineConfig({
         [...EXERCISES_BANS, '!@/storage/trace-file'],
         [POSE_TYPES_ONLY],
       ),
-      layer(
-        ['src/components/**', 'src/theme.ts'],
-        [
-          '@/app/**',
-          '@/bootstrap/**',
-          '@/account/**',
-          '@/leaderboard/**',
-          '@/challenges/**',
-          '@/streak/**',
-          '@/workout/**',
-          '@/exercises/**',
-          '@/storage/**',
-        ],
-        [NO_EFFECTS],
-      ),
+      layer(['src/components/**', 'src/theme.ts'], COMPONENTS_BANS, [NO_EFFECTS]),
+      layer(['src/components/haptics.ts'], COMPONENTS_BANS, [NO_EFFECTS], true),
       // Small focused libraries under every layer: plain TypeScript that imports nothing of ours.
       layer(
         ['src/lib/**'],

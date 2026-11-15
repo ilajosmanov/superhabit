@@ -2,12 +2,12 @@ import type { ReactNode } from 'react';
 import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { tick } from '@/components/tick';
+import { haptic } from '@/components/haptics';
 
 const GAP = 12;
 
 /**
- * Cards of one width in a row that runs to the screen edges and snaps card by card, with a detent tick
+ * Cards of one width in a row that runs to the screen edges and snaps card by card, with a tick
  * each time the next card takes the slot, mid-swipe, like a picker. Children set their own `itemWidth`.
  */
 export function SwipeRow({ itemWidth, children }: { itemWidth: number; children: ReactNode }) {
@@ -15,7 +15,7 @@ export function SwipeRow({ itemWidth, children }: { itemWidth: number; children:
     const page = Math.round(event.contentOffset.x / (itemWidth + GAP));
     if (page === (context.page ?? 0)) return;
     context.page = page;
-    scheduleOnRN(tick);
+    scheduleOnRN(haptic, 'select');
   });
   return (
     <Animated.ScrollView

@@ -1,9 +1,7 @@
-import { AndroidHaptics } from 'expo-haptics';
 import { useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import type { Amount } from '@/challenges/draft';
-import { tick } from '@/components/tick';
 import { useColors } from '@/components/colors';
 
 import { AmountSlider } from './amount-slider';
@@ -47,15 +45,16 @@ export function AmountInput({
     setTyping({ text: shown, amount: value });
   }
 
+  /** True when the stop changed the amount. */
   function selectStop(next: number) {
     const n = min + Math.round((next - min) / step) * step;
     const amount = n > max ? 'max' : n;
     setTyping((current) =>
       current === null ? null : { text: amount === 'max' ? 'Max' : String(amount), amount },
     );
-    if (amount === value) return;
-    tick(AndroidHaptics.Segment_Frequent_Tick);
+    if (amount === value) return false;
     onChange(amount);
+    return true;
   }
 
   return (
@@ -120,12 +119,13 @@ export function AmountInput({
         step={step}
         onValueChange={(next) => {
           sliding.current = next;
-          selectStop(next);
+          return selectStop(next);
         }}
         onValueChangeFinished={() => {
           // Tapping the already-clamped endpoint may finish without a value-change event.
-          selectStop(sliding.current ?? at);
+          const changed = selectStop(sliding.current ?? at);
           sliding.current = null;
+          return changed;
         }}
       />
     </View>

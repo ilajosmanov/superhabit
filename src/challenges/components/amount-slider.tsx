@@ -2,8 +2,12 @@ import { Host, Slider } from '@expo/ui/jetpack-compose';
 import { semantics } from '@expo/ui/jetpack-compose/modifiers';
 
 import { useColors } from '@/components/colors';
+import { haptic } from '@/components/haptics';
 
-/** The M3 slider on `step` stops from `min` to `max`, under the builder's numeral; the iOS file holds iOS's. */
+/**
+ * The M3 slider on `step` stops from `min` to `max`, under the builder's numeral, with a detent haptic each
+ * time it changes the amount: Material's slider plays none. The iOS file holds iOS's, which plays its own.
+ */
 export function AmountSlider({
   name,
   value,
@@ -19,8 +23,9 @@ export function AmountSlider({
   min: number;
   max: number;
   step: number;
-  onValueChange: (next: number) => void;
-  onValueChangeFinished: () => void;
+  /** True when the move changed the amount. */
+  onValueChange: (next: number) => boolean;
+  onValueChangeFinished: () => boolean;
 }) {
   const colors = useColors();
   return (
@@ -39,8 +44,12 @@ export function AmountSlider({
           activeTickColor: 'transparent',
           inactiveTickColor: 'transparent',
         }}
-        onValueChange={onValueChange}
-        onValueChangeFinished={onValueChangeFinished}
+        onValueChange={(next) => {
+          if (onValueChange(next)) haptic('detent');
+        }}
+        onValueChangeFinished={() => {
+          if (onValueChangeFinished()) haptic('detent');
+        }}
       />
     </Host>
   );

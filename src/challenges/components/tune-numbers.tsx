@@ -23,7 +23,7 @@ import { ExerciseFigure } from '@/components/illustrations';
 import { PrimaryButton } from '@/components/primary-button';
 import { Screen } from '@/components/screen';
 import { TextButton } from '@/components/text-button';
-import { tick } from '@/components/tick';
+import { haptic } from '@/components/haptics';
 import { EXERCISES } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
@@ -181,7 +181,7 @@ export function TuneNumbers({
                 moved ? `, suggested ${k.ours}` : ''
               }`}
               onPress={() => {
-                if (!on) tick();
+                if (!on) haptic('select');
                 setPicked(i);
               }}
               className="w-15 items-center gap-2"
