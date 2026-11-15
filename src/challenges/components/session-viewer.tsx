@@ -18,7 +18,7 @@ import { useRef } from 'react';
 
 import { OVER_VIDEO, Screens, useReel } from './reel-player';
 import { IconButton } from '@/components/icon-button';
-import { tick } from '@/components/tick';
+import { haptic } from '@/components/haptics';
 import { EXERCISES } from '@/exercises/registry';
 import { Night } from '@/components/colors';
 import { dark as colors } from '@/theme';
@@ -28,9 +28,9 @@ import { setShare } from '@/workout/plan/results';
 
 /**
  * Full screen, like stories: the sets back to back from `start`, which set is on and what it got, and the
- * session as one bar, a segment per set. Tap the right of the picture for the next set, the left for the
- * one before; hold to pause; tap or drag the bar to move through the whole session. Swipe down (or back,
- * or ✕) closes it, handing back where it was.
+ * session as one bar, a segment per set. Tap the right of the picture for the next set (on the last, it
+ * closes), the left for the one before; hold to pause; tap or drag the bar to move through the whole
+ * session. Swipe down (or back, or ✕) closes it, handing back where it was.
  */
 export function SessionViewer({
   clips: available,
@@ -47,14 +47,16 @@ export function SessionViewer({
   const { width, height } = useWindowDimensions();
   const { clips, players, front, shown, spot, go, progress } = useReel(available, start, onClose);
   const close = () => onClose(spot);
+  const last = spot.clip === clips.length - 1;
   // Stories: the next set, or the one before; on the first set, back to its start.
   const step = (by: 1 | -1) => {
-    const clip = (spot.clip + by + clips.length) % clips.length;
-    go(by === -1 && spot.clip === 0 ? { clip: 0, part: 0 } : { clip, part: 0 });
+    const clip = Math.max(0, spot.clip + by);
+    if (clip !== spot.clip) haptic('select');
+    go({ clip, part: 0 });
   };
   const scrub = (x: number) => {
     const to = pointAt(clips, x);
-    if (to.clip !== spot.clip) tick();
+    if (to.clip !== spot.clip) haptic('select');
     go(to, to.into);
   };
 
@@ -110,10 +112,17 @@ export function SessionViewer({
                 accessibilityValue={{ text: `set ${spot.clip + 1} of ${clips.length} filmed` }}
                 accessibilityHint="Tap the right side for the next set, the left for the one before"
                 accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-                onAccessibilityAction={({ nativeEvent }) =>
-                  step(nativeEvent.actionName === 'increment' ? 1 : -1)
-                }
-                onPress={({ nativeEvent }) => step(nativeEvent.locationX < width / 3 ? -1 : 1)}
+                onAccessibilityAction={({ nativeEvent }) => {
+                  const by = nativeEvent.actionName === 'increment' ? 1 : -1;
+                  // A screen reader stays on the last set: ✕ closes.
+                  if (by === -1 || !last) step(by);
+                }}
+                // Past the last set, like stories, it closes.
+                onPress={({ nativeEvent }) => {
+                  const by = nativeEvent.locationX < width / 3 ? -1 : 1;
+                  if (by === 1 && last) close();
+                  else step(by);
+                }}
                 // Paused for as long as the finger stays down.
                 onLongPress={() => shown.pause()}
                 onPressOut={() => shown.play()}

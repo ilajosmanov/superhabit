@@ -82,7 +82,7 @@ function Loop({
   return (
     // Tap anywhere for sight; TalkBack gets the button below and still reads the text over the video.
     <Pressable onPress={() => onWatch(spot)} accessible={false} className={className}>
-      <View className="absolute inset-0 opacity-75" pointerEvents="none">
+      <View className="absolute inset-0 opacity-75">
         <Screens players={players} front={front} fit="cover" />
       </View>
       {children(clips[spot.clip])}

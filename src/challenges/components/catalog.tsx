@@ -7,7 +7,7 @@ import { ActionChip, Chip, ChipDivider, ChipRow } from '@/components/chip';
 import { Icon } from '@/components/icon';
 import { useColors } from '@/components/colors';
 import { GUTTER } from '@/components/screen';
-import { tick } from '@/components/tick';
+import { haptic } from '@/components/haptics';
 import { filterCatalog, type CatalogEntry, type Kind } from '@/challenges/catalog';
 
 /**
@@ -94,7 +94,7 @@ export function useCatalogFilter(entries: readonly CatalogEntry[]) {
     },
     pick: (next: Kind) => {
       if (next === kind) return;
-      tick();
+      haptic('select');
       setKind(next);
       // Where the chips pin, with the first card under them.
       const start = at.current.list - at.current.chips - UNDER_CHIPS;

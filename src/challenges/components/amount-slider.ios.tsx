@@ -19,8 +19,9 @@ export function AmountSlider({
   min: number;
   max: number;
   step: number;
-  onValueChange: (next: number) => void;
-  onValueChangeFinished: () => void;
+  /** True when the move changed the amount. */
+  onValueChange: (next: number) => boolean;
+  onValueChangeFinished: () => boolean;
 }) {
   const colors = useColors();
   return (

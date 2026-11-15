@@ -5,7 +5,7 @@ import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Icon } from '@/components/icon';
-import { tick } from '@/components/tick';
+import { haptic } from '@/components/haptics';
 import { dayAt, dayWords, weeks } from './streak-grid';
 import { EARN_EVERY, FREEZES, HOLD, type DayKind, type Streak } from '@/streak/streak';
 import { useColors } from '@/components/colors';
@@ -80,7 +80,7 @@ function Grid({
   const size = useRef({ width: 1, height: 1 });
   const pick = (day: Day | null) => {
     if (!day || day === picked) return;
-    tick();
+    haptic('select');
     onPick(day);
   };
   // A tap, not a touch down: a scroll that starts on the grid picks nothing.

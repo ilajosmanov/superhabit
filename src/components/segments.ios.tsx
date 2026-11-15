@@ -1,11 +1,9 @@
 import { Host, Picker, Text } from '@expo/ui/swift-ui';
 import { pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 
-import { tick } from './tick';
-
 /**
  * iOS's segmented control, one choice of a few, as wide as its parent. `value` may be none of them (a number
- * typed by hand): then no segment is selected. A tick on each change.
+ * typed by hand): then no segment is selected. The picker plays its own haptic.
  */
 export function Segments<T extends string | number>({
   choices,
@@ -25,7 +23,6 @@ export function Segments<T extends string | number>({
         selection={selected}
         onSelectionChange={(choice) => {
           if (choice === null || choice === value) return;
-          tick();
           onChange(choice);
         }}
         modifiers={[pickerStyle('segmented')]}
