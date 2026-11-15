@@ -21,7 +21,7 @@ export function ProfileFeedback() {
         onClose={() => setOpen(false)}
         words={WORDS}
         note="Your app version and phone model go with it."
-        draft={(message) => ({ source: 'profile', message, reaction: null, accuracy: null })}
+        draft={(message) => ({ source: 'profile', message })}
       />
     </>
   );

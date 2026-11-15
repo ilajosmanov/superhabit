@@ -1,11 +1,12 @@
 import { Link, useRouter } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
-import { Text, View, type ScrollViewInstance, type ViewStyle } from 'react-native';
+import { Pressable, Text, View, type ScrollViewInstance, type ViewStyle } from 'react-native';
 
 import { ExerciseRow } from './exercise-row';
 import { ActionChip, Chip, ChipDivider, ChipRow } from '@/components/chip';
 import { Icon } from '@/components/icon';
 import { useColors } from '@/components/colors';
+import { FeedbackSheet } from '@/components/feedback-sheet';
 import { GUTTER } from '@/components/screen';
 import { haptic } from '@/components/haptics';
 import { filterCatalog, type CatalogEntry, type Kind } from '@/challenges/catalog';
@@ -38,25 +39,49 @@ function ChallengeCard({ entry }: { entry: CatalogEntry }) {
   );
 }
 
-/** Bar work we don't count yet: a dashed card, not a link. */
-function ComingSoon() {
+const SUGGEST_WORDS = {
+  kicker: 'SUGGEST AN EXERCISE',
+  title: 'Missing an exercise?',
+  lede: 'Tell us what to build next, or anything else you’d like to see.',
+  placeholder: 'I’d love…',
+};
+
+/** A dashed card, not a challenge: it asks what to build next and opens the feedback form. */
+function SuggestExercise() {
   const colors = useColors();
+  const [open, setOpen] = useState(false);
   return (
-    <View
-      accessible
-      accessibilityLabel="Pull-ups and dips: coming soon, needs a bar"
-      className="flex-row items-center gap-4 rounded-2xl border border-dashed border-line py-4 pl-4 pr-5"
-    >
-      <View className="size-11 items-center justify-center rounded-xl border border-line">
-        <Icon name="schedule" size={24} color={colors.muted} />
+    <>
+      {/* The wrapper clips the ripple to the card's corners. */}
+      <View className="overflow-hidden rounded-2xl border border-dashed border-line">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Missing an exercise? Tell us what to build"
+          android_ripple={{ color: colors.line }}
+          onPress={() => setOpen(true)}
+          className="flex-row items-center gap-4 py-4 pl-4 pr-5 ios:active:opacity-70"
+        >
+          <View className="size-11 items-center justify-center rounded-xl border border-line">
+            <Icon name="chat_bubble" size={24} color={colors.muted} />
+          </View>
+          <View className="flex-1 gap-1">
+            <Text className="font-sans text-lg tracking-tight text-chalk">
+              Missing an exercise?
+            </Text>
+            <Text className="font-mono text-xs tracking-wide text-muted">
+              TELL US WHAT TO BUILD
+            </Text>
+          </View>
+        </Pressable>
       </View>
-      <View className="flex-1 gap-1">
-        <Text className="font-sans text-lg tracking-tight text-muted">Pull-ups and dips</Text>
-        <Text className="font-mono text-xs tracking-wide text-muted">
-          COMING SOON · NEEDS A BAR
-        </Text>
-      </View>
-    </View>
+      <FeedbackSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        words={SUGGEST_WORDS}
+        note="Your app version and phone model go with it."
+        draft={(message) => ({ source: 'catalog', message })}
+      />
+    </>
   );
 }
 
@@ -177,7 +202,7 @@ function Shown({ on, children }: { on: boolean; children: ReactNode }) {
   );
 }
 
-/** Every card, the picked chip's shown; All ends with the bar work we don't count yet. */
+/** Every card, the picked chip's shown; All ends with a card asking what to build next. */
 export function Catalog({ filter }: { filter: Filter }) {
   return (
     <View
@@ -192,7 +217,7 @@ export function Catalog({ filter }: { filter: Filter }) {
         </Shown>
       ))}
       <Shown on={filter.view.shown === 'all'}>
-        <ComingSoon />
+        <SuggestExercise />
       </Shown>
     </View>
   );

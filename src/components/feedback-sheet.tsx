@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Text, TextInput, View } from 'react-native';
 
 import { useColors } from './colors';
-import { canSendFeedback, sendFeedback, type FeedbackDraft } from './feedback';
+import { sendFeedback, type Feedback } from './feedback';
 import { Icon } from './icon';
 import { PrimaryButton } from './primary-button';
 import { useSnackbar } from './snackbar';
@@ -31,8 +31,8 @@ export function FeedbackSheet({
   optional?: boolean;
   /** Under the field: what goes with the message. */
   note?: string;
-  /** What Send sends, from what was typed. */
-  draft: (message: string) => FeedbackDraft;
+  /** What Send sends, from what was typed (trimmed); null while the caller's questions are unanswered. */
+  draft: (message: string) => Feedback | null;
   /** Sent: clear the caller's own answers. The sheet has closed and thanked already. */
   onSent?: () => void;
   children?: ReactNode;
@@ -43,14 +43,17 @@ export function FeedbackSheet({
   const [focused, setFocused] = useState(false);
   // The last send failed: the draft stays and Send reads Try again.
   const [failed, setFailed] = useState(false);
-  const current = draft(message);
+  const current = draft(message.trim());
+  const couldNotSend = `Couldn’t send. ${optional ? 'Your answers are' : 'What you wrote is'} still here.`;
   // Closing unmounts the field before its blur arrives, so focus is cleared here.
   const close = () => {
     setFocused(false);
     onClose();
   };
   const send = () => {
-    if (!sendFeedback(current)) {
+    if (!current || !sendFeedback(current)) {
+      // Announced, not a live region: iOS has none. Queued, so VoiceOver reading the tapped button can't cut it.
+      AccessibilityInfo.announceForAccessibilityWithOptions(couldNotSend, { queue: true });
       setFailed(true);
       return;
     }
@@ -73,7 +76,7 @@ export function FeedbackSheet({
             <PrimaryButton
               label={failed ? 'Try again' : 'Send'}
               accessibilityLabel={failed ? 'Try sending again' : 'Send feedback'}
-              disabled={!canSendFeedback(current)}
+              disabled={!current?.message}
               onPress={send}
             />
           </View>
@@ -135,11 +138,9 @@ export function FeedbackSheet({
       </View>
 
       {failed && (
-        <View accessibilityLiveRegion="polite" className="flex-row items-center gap-2.5">
+        <View className="flex-row items-center gap-2.5">
           <Icon name="error" size={20} color={colors.warn} />
-          <Text className="flex-1 font-sans text-sm text-chalk">
-            Couldn’t send. {optional ? 'Your answers are' : 'What you wrote is'} still here.
-          </Text>
+          <Text className="flex-1 font-sans text-sm text-chalk">{couldNotSend}</Text>
         </View>
       )}
     </Sheet>
