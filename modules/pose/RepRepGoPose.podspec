@@ -8,7 +8,7 @@ Pod::Spec.new do |s|
   s.summary      = package["description"]
   s.homepage     = "https://github.com/ilajosmanov/superhabit"
   s.license      = package["license"]
-  s.authors      = "Superhabit"
+  s.authors      = "RepRepGo"
   s.platforms    = { :ios => min_ios_version_supported }
   s.source       = { :git => "https://github.com/ilajosmanov/superhabit.git" }
 
