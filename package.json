@@ -6,6 +6,7 @@
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
+    "android:preprod": "SENTRY_DISABLE_AUTO_UPLOAD=true ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a expo run:android --variant release --no-bundler --device",
     "android:store": "bash -ac '. ./.env && EAS_LOCAL_BUILD_WORKINGDIR=$HOME/.cache/eas-build eas build --platform android --profile production --local --output dist/reprepgo.aab'",
     "ios": "expo run:ios --device",
     "prepare": "vp config --no-agent",
