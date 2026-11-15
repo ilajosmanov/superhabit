@@ -16,7 +16,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...base,
     name: 'RepRepGo Dev',
     icon: './assets/images/dev/icon.png',
-    ios: { ...base.ios, bundleIdentifier: 'app.reprepgo.dev' },
+    ios: {
+      ...base.ios,
+      bundleIdentifier: 'app.reprepgo.dev',
+      icon: './assets/images/dev/icon.png',
+    },
     android: {
       ...base.android,
       package: 'app.reprepgo.dev',

@@ -65,7 +65,7 @@ dependencies {
   implementation "com.facebook.react:react-android"
   implementation project(":react-native-nitro-modules")
   implementation project(":react-native-vision-camera")
-  implementation "com.google.mediapipe:tasks-vision:1.2.2"
+  implementation "com.google.mediapipe:tasks-vision:1.2.3"
   // ImageProxy type only; VisionCamera ships CameraX at runtime.
   compileOnly "androidx.camera:camera-core:1.7.0-alpha03"
 }

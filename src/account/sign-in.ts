@@ -8,7 +8,7 @@ import { assign, fromPromise, setup } from 'xstate';
 
 import { appOrigin, authClient, cookieTurn } from './auth-client';
 import { endSession } from './session';
-import { GOOGLE_WEB_CLIENT_ID } from './server';
+import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from './server';
 import { accountOf, keepSignIn, markSignedOut, replacing } from './store';
 import { syncTurn } from './sync';
 import { account, LOCAL_ID, type Account } from '@/storage/account';
@@ -59,7 +59,10 @@ function gone(): never {
  * closed the sheet.
  */
 async function signInWithGoogle(): Promise<'kept' | 'cancelled' | Asking> {
-  GoogleOneTapSignIn.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
+  GoogleOneTapSignIn.configure({
+    webClientId: GOOGLE_WEB_CLIENT_ID,
+    iosClientId: GOOGLE_IOS_CLIENT_ID,
+  });
   let picked = await GoogleOneTapSignIn.signIn();
   if (isNoSavedCredentialFoundResponse(picked)) picked = await GoogleOneTapSignIn.createAccount();
   if (isNoSavedCredentialFoundResponse(picked)) {

@@ -75,7 +75,7 @@ type CamcorderInput = {
 };
 
 /**
- * Films directly into documents/<user>/videos/<setId>-<index>.mp4. Each roll reserves an index,
+ * Films directly into documents/<user>/videos/<setId>-<index>.mp4 (.mov on iOS). Each roll reserves an index,
  * including failed starts. Takes serialize on CameraX finalization, but their clocks close at cut.
  * `rolling` lists a started or successfully finalized take; `taken` means final; `wrapped` means all are.
  */

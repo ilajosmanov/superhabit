@@ -254,7 +254,10 @@ function Segment({
 async function shareTake(uri: string) {
   try {
     if (await Sharing.isAvailableAsync())
-      await Sharing.shareAsync(uri, { mimeType: 'video/mp4', dialogTitle: 'Send this set' });
+      await Sharing.shareAsync(uri, {
+        mimeType: uri.endsWith('.mov') ? 'video/quicktime' : 'video/mp4',
+        dialogTitle: 'Send this set',
+      });
   } catch (error) {
     console.warn('[share] could not share a set', error);
   }

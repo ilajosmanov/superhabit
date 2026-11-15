@@ -47,7 +47,7 @@ export type StepResult = {
   attempts: readonly Attempt[];
   /**
    * The set's video files, in order (a pause starts a new one); none when it wasn't filmed.
-   * Stable URIs in documents/<user>/videos/<setId>-<take>.mp4. Failed files are omitted here, but
+   * Stable URIs in documents/<user>/videos/<setId>-<take>.mp4 (.mov on iOS). Failed files are omitted here, but
    * keep their indices in the trace header; Discard deletes these alongside the trace.
    */
   takes: readonly string[];

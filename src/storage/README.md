@@ -2,18 +2,19 @@
 
 What is kept on the phone and how. No UI and no feature rules: a feature says what it keeps.
 
-| File              | Holds                                                                                                     |
-| ----------------- | --------------------------------------------------------------------------------------------------------- |
-| `schema.ts`       | the SQLite tables (Drizzle)                                                                               |
-| `relations.ts`    | how the tables join, for `db.query.<table>.findMany({ with })`                                            |
-| `database.ts`     | the one database (`reprepgo.db`, foreign keys on): `migrateDatabase()`, `db()`                            |
-| `outbox.ts`       | `enqueue`: a change for the server, written in the caller's transaction                                   |
-| `account.ts`      | the kept account (`local` placeholder until Share or sign-in): read, write, `userId()`; rules: `account/` |
-| `consent.ts`      | your answer to sharing traces, as kept here, and `POLICY_VERSION`, the policy it must be under to count   |
-| `clear.ts`        | `clearDatabase`: every table emptied in the caller's transaction                                          |
-| `theme-choice.ts` | light, dark or the phone's theme: in `expo-sqlite/kv-store`, not the database, so it outlives signing out |
-| `trace-file.ts`   | a set's recorded trace (`.sht`): the format, packed as the set runs, read back                            |
-| `set-files.ts`    | per-set trace/video paths, listing, deletion, temp sweeping, file availability, moving an account's files |
+| File              | Holds                                                                                                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema.ts`       | the SQLite tables (Drizzle)                                                                                                                                            |
+| `relations.ts`    | how the tables join, for `db.query.<table>.findMany({ with })`                                                                                                         |
+| `database.ts`     | the one database (`reprepgo.db`, foreign keys on): `migrateDatabase()`, `db()`                                                                                         |
+| `outbox.ts`       | `enqueue`: a change for the server, written in the caller's transaction                                                                                                |
+| `account.ts`      | the kept account (`local` placeholder until Share or sign-in): read, write, `userId()`; rules: `account/`                                                              |
+| `consent.ts`      | your answer to sharing traces, as kept here, and `POLICY_VERSION`, the policy it must be under to count                                                                |
+| `clear.ts`        | `clearDatabase`: every table emptied in the caller's transaction                                                                                                       |
+| `theme-choice.ts` | light, dark or the phone's theme: in `expo-sqlite/kv-store`, not the database, so it outlives signing out                                                              |
+| `trace-file.ts`   | a set's recorded trace (`.sht`): the format, packed as the set runs, read back                                                                                         |
+| `set-files.ts`    | per-set trace/video paths, listing, deletion, temp sweeping, file availability, moving an account's files; `makeFolder` keeps the account's folder out of cloud backup |
+| `backup.ts`       | `keepOutOfBackup`: nothing on Android (its backup rules do it); `backup.ios.ts` marks the folder for iCloud                                                            |
 
 After changing `schema.ts`, run `vp exec drizzle-kit generate` and commit `migrations/`. Until the first
 release there is one `init` migration: delete it and generate again rather than adding one.
@@ -57,11 +58,11 @@ file back; it throws on anything but a whole, valid file.
   camera (null for clips recorded before they were noted; `camera.fps` is measured over the set's
   frames, null when it can't be), optional `device.delegate` (`gpu`/`cpu`),
   takes (in order; take i is filmed to
-  `<setId>-<i>.mp4`, with its video clock anchor in file time), consent and `asked` (false: recorded
+  `<setId>-<i>.mp4` (`.mov` on iOS), with its video clock anchor in file time), consent and `asked` (false: recorded
   before you answered; missing reads as true), what the counter `counted`,
   hand-checked `labels` kept apart, the phase and waiting-reason lists, the frame count and the columns.
 
-Videos: `documents/<userId()>/videos/<setId>-<i>.mp4`; `video_t_ms = t − videoAnchorMs`.
+Videos: `documents/<userId()>/videos/<setId>-<i>.mp4` (`.mov` on iOS); `video_t_ms = t − videoAnchorMs`.
 
 `set-files.ts` owns these paths and the traces: `documents/<userId()>/traces/<folder>/<setId>.sht` (plus
 `.sht.tmp` while written). The folder is the upload queue: `unasked/` (recorded before you answered;
