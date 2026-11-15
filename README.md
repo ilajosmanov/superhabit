@@ -1,12 +1,12 @@
 # RepRepGo
 
-A sports challenge and habit-tracking app built with Expo and React Native: the phone's camera counts your reps. Android only for now: the pose detector has no iOS code yet.
+A sports challenge and habit-tracking app built with Expo and React Native: the phone's camera counts your reps. Android first; iOS runs too (see `modules/pose/README.md` for what is still unmeasured there).
 
 | Folder     | Holds                                                                                                                                                                                    |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`     | The app. `CODING_STANDARDS.md` says how it is laid out (layers, where a file goes, what a useful test is); `AGENTS.md` holds the tooling and React rules. Each folder has a `README.md`. |
 | `server/`  | The Cloudflare Worker the app signs in to and syncs with. See [`server/README.md`](server/README.md).                                                                                    |
-| `modules/` | Native modules: `pose` (pose detector) and `gzip-file` (Nitro, Android only), `display-corners` (Expo module, Android and iOS).                                                          |
+| `modules/` | Native modules: `pose` (pose detector) and `gzip-file` (Nitro), `display-corners` (Expo module), on Android and iOS; `backup-exclusion` (Expo module, iOS only).                         |
 | `plugins/` | Our Expo config plugins.                                                                                                                                                                 |
 | `patches/` | pnpm patches for installed packages.                                                                                                                                                     |
 
@@ -26,8 +26,6 @@ adb devices
 vp run android                     # or: vp run android --device <serial>
 ```
 
-`vp run android` also turns on Developer options → Stay awake, so the phone doesn't lock mid-test while it charges (a laptop's fast-charging USB-C port counts). It stays on across reboots; turn it off with `adb shell svc power stayon false`.
-
 ### Reaching Metro
 
 The phone reaches Metro at `localhost:8081` through the USB cable, so changing networks doesn't break it. `vp run android` sets up that forward, but it's lost when adb restarts or the cable reconnects. If the app can't reach Metro or the JS debugger finds nothing:
@@ -44,6 +42,18 @@ adb shell "run-as app.reprepgo.dev sed -i 's/<old-ip>:8081/localhost:8081/' shar
 
 If USB keeps dropping, use Wi-Fi: in the dev menu (shake the phone) set Settings → Debug server host to `<laptop-ip>:8081` (`ip -br addr`). Phone and laptop must share a network that lets clients reach each other, with port 8081 open in the firewall. Update the host when the laptop's IP changes.
 
+## iOS setup
+
+Needs a Mac with Xcode (and its command-line tools) and CocoaPods. A free Apple ID signs the dev app: add it in Xcode → Settings → Accounts, connect the iPhone, trust the Mac, and turn on Developer Mode on the phone (Settings → Privacy & Security). Then:
+
+```bash
+vp install
+vp exec expo prebuild --platform ios --clean   # first time, and after app.json, app.config.ts, plugins/ or native module changes
+vp run ios --device                            # pick the iPhone from the list
+```
+
+The first build asks Xcode to pick a team for signing: choose your Apple ID's personal team. The phone reaches Metro over Wi-Fi, so iPhone and Mac must share a network that lets clients reach each other. The pose detector logs to Console.app under category `PoseLandmarker` (see `modules/pose/README.md`).
+
 ## Development
 
 Expo and Metro run the app; Vite+ handles packages, checks, and logic tests:
@@ -53,7 +63,7 @@ vp run start           # development server
 vp run verify          # everything CI checks (below); the pre-push hook runs it too
 vp check               # formatting, lint, and type checks
 vp check --fix         # apply formatting and safe lint fixes
-vp run typecheck       # TypeScript, app and server
+vp run typecheck       # TypeScript: the app as Android and as iOS resolves it (`.ios.tsx` twins), and the server
 vp run lint:kt         # ktlint on the native modules (fmt:kt to fix)
 vp exec expo export --dev --platform android --output-dir /tmp/bundle   # fails on a screen the React Compiler can't compile (vp check doesn't)
 vp test run            # logic tests (vp test watch to watch)

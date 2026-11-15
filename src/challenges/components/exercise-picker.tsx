@@ -25,7 +25,7 @@ export function ExercisePicker() {
                 accessibilityRole="link"
                 accessibilityLabel={`${name}, ${detail.toLowerCase()}`}
                 android_ripple={{ color: colors.surface }}
-                className="flex-row items-center gap-4 border-b border-line py-3"
+                className="flex-row items-center gap-4 border-b border-line py-3 ios:active:opacity-70"
               >
                 <View className="size-11 items-center justify-center rounded-xl border border-line">
                   <ExerciseFigure exercise={id} size={24} />

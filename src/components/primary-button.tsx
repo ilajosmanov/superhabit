@@ -33,7 +33,7 @@ export function PrimaryButton({
         onPress={onPress}
         disabled={disabled}
         accessibilityState={{ disabled }}
-        className="flex-1 items-center justify-center bg-accent px-4"
+        className="flex-1 items-center justify-center bg-accent px-4 ios:active:opacity-70"
         style={lit}
       >
         <Text numberOfLines={1} className="font-sans text-lg font-semibold tracking-tight text-ink">

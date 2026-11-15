@@ -2,7 +2,13 @@ import { writeGzip } from 'reprepgo-gzip-file';
 
 import { inAccountFolder } from '@/storage/account';
 import { answerNow, coversTraces } from '@/storage/consent';
-import { settleUnasked, sweepTraceTemps, traceFolder, traceTemp } from '@/storage/set-files';
+import {
+  makeFolder,
+  settleUnasked,
+  sweepTraceTemps,
+  traceFolder,
+  traceTemp,
+} from '@/storage/set-files';
 import type { TraceBuilder, TraceInfo } from '@/storage/trace-file';
 
 const jobs = new Map<string, { discarded: boolean }>();
@@ -49,7 +55,7 @@ async function write(info: TraceInfo, trace: TraceBuilder, job: { discarded: boo
   const folder = traceFolder(
     !info.asked ? 'unasked' : coversTraces(info.consent) ? 'pending' : 'private',
   );
-  folder.create({ intermediates: true, idempotent: true });
+  makeFolder(folder);
   const temp = traceTemp(info.setId, folder);
   await writeGzip(bytes.buffer, temp.uri);
   if (job.discarded) {

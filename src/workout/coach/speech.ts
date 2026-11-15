@@ -8,7 +8,8 @@ export const speech = fromCallback<SayEvent>(({ receive }) => {
   receive(({ text }) => {
     // stop() first so speech never queues behind fast reps.
     void Speech.stop();
-    Speech.speak(text, { language: 'en-US', rate: 1.1 });
+    // iOS: the system's own speech session, which ducks music instead of stopping it, as Android's TTS does.
+    Speech.speak(text, { language: 'en-US', rate: 1.1, useApplicationAudioSession: false });
   });
   return () => void Speech.stop();
 });

@@ -19,7 +19,7 @@ export function UnavailableCard({ entry, style }: { entry: Unavailable; style?: 
           accessibilityRole="link"
           accessibilityLabel={`${entry.name}, update the app to do it`}
           android_ripple={{ color: colors.line }}
-          className="grow gap-5 p-5"
+          className="grow gap-5 p-5 ios:active:opacity-70"
         >
           <View className="flex-row items-center justify-between">
             <Text className="font-mono text-xs tracking-widest text-muted">UPDATE THE APP</Text>
