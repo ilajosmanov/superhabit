@@ -1,4 +1,4 @@
-import { Button, Host } from '@expo/ui/swift-ui';
+import { Button, HStack, Host, Image, Text } from '@expo/ui/swift-ui';
 import {
   buttonStyle,
   disabled as off,
@@ -17,6 +17,7 @@ export function TextButton({
   label,
   onPress,
   icon,
+  trailing,
   color: given,
   disabled = false,
   wide = false,
@@ -26,12 +27,16 @@ export function TextButton({
   onPress: () => void;
   /** A leading symbol, by its Material name. */
   icon?: AndroidSymbol;
+  /** A symbol after the label, by its Material name: where it leads ("Find a challenge →"). */
+  trailing?: AndroidSymbol;
   color?: string;
   disabled?: boolean;
   /** As wide as its parent, like the primary above it. */
   wide?: boolean;
   /** At the end of a row: no overhang on iOS, whose borderless button has no padding to hide. */
   edge?: boolean;
+  /** At the start of a column of text: no overhang on iOS either. */
+  start?: boolean;
   /** Places the SwiftUI host. */
   style?: ViewStyle;
 }) {
@@ -46,8 +51,9 @@ export function TextButton({
       style={[{ minHeight: wide ? 48 : 44 }, style]}
     >
       <Button
-        label={label}
-        systemImage={icon && sfSymbol(icon)}
+        // A label's symbol always leads, so a trailing one is laid out by hand.
+        label={trailing ? undefined : label}
+        systemImage={trailing ? undefined : icon && sfSymbol(icon)}
         onPress={onPress}
         modifiers={[
           buttonStyle('borderless'),
@@ -56,7 +62,15 @@ export function TextButton({
           off(disabled),
           ...(wide ? [frame({ maxWidth: 10_000, minHeight: 48 })] : [frame({ minHeight: 44 })]),
         ]}
-      />
+      >
+        {trailing && (
+          <HStack spacing={6}>
+            {icon && <Image systemName={sfSymbol(icon)} size={14} color={color} />}
+            <Text>{label}</Text>
+            <Image systemName={sfSymbol(trailing)} size={14} color={color} />
+          </HStack>
+        )}
+      </Button>
     </Host>
   );
 }

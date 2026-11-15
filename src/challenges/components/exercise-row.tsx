@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, Text, View, type PressableProps } from 'react-native';
 
 import { ExerciseStack } from './exercise-stack';
@@ -8,7 +8,8 @@ import { useColors } from '@/components/colors';
 /**
  * The softly filled row of the catalog and of a day on Home (no outline: the joined card has that): a name and one mono line, the exercises under
  * them (never beside: a long circuit can't squeeze the name), and one big number with its unit. The rest
- * of the props go to the pressable, so a `Link asChild` can wrap it.
+ * of the props go to the pressable, so a `Link asChild` can wrap it. `children` sit under the exercises
+ * (Home's today rows put their set bars there).
  */
 export function ExerciseRow({
   name,
@@ -17,6 +18,7 @@ export function ExerciseRow({
   steps,
   amount,
   unit,
+  children,
   ...pressable
 }: {
   name: string;
@@ -26,7 +28,8 @@ export function ExerciseRow({
   steps: ComponentProps<typeof ExerciseStack>['steps'];
   amount: string | number;
   unit: string;
-} & PressableProps) {
+  children?: ReactNode;
+} & Omit<PressableProps, 'children'>) {
   const colors = useColors();
   return (
     // The wrapper clips the ripple to the card's corners.
@@ -45,6 +48,7 @@ export function ExerciseRow({
             </View>
           </View>
           <ExerciseStack steps={steps} />
+          {children}
         </View>
         <View className="items-end gap-1">
           <Text className="font-sans text-5xl font-extralight leading-none tracking-tighter text-chalk">

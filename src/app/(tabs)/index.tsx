@@ -4,8 +4,10 @@ import { useToday } from '@/components/today';
 import { DayLog } from '@/challenges/components/day-log';
 import { SurpriseButton } from '@/challenges/components/surprise-button';
 import { useSurprise } from '@/challenges/components/surprise-sheet';
-import { useLibrary } from '@/challenges/library-live';
+import { useLibrary, useYourRuns } from '@/challenges/library-live';
 import { dayLog } from '@/challenges/library-view';
+import { AllDone, NothingPlanned, TodayList } from '@/challenges/components/today-plan';
+import { todayPlan } from '@/challenges/today-plan';
 import { Screen } from '@/components/screen';
 import { StreakPanel } from '@/streak/components/streak-panel';
 import { dayWords, emptyDayWords, weeks } from '@/streak/components/streak-grid';
@@ -14,8 +16,9 @@ import { useVideos } from '@/challenges/videos-live';
 import type { Day } from '@/lib/day';
 
 /**
- * Home: your streak, the grid to pick a day on and what you did that day, and a random set any time (the
- * die in the top row); the first time it also says how it works.
+ * Home: what's left today (or, once nothing is, a rest and what tomorrow holds), your streak, the grid to
+ * pick a day on and what you did that day, and a random set any time (the die in the top row); the first
+ * time it also says how it works.
  */
 export default function HomeScreen() {
   const library = useLibrary();
@@ -30,6 +33,15 @@ export default function HomeScreen() {
   const shown = picked !== null && picked >= first && picked <= today ? picked : today;
   const kind = streak.kind(shown);
   const rows = dayLog(library, shown, today);
+  const plan = todayPlan(useYourRuns());
+  // Every run is done or resting today: the day's picture takes the title's place. A run from a newer app
+  // asks something unknown today, so it keeps the day open.
+  const over = plan.rows.length > 0 && plan.left === 0 && plan.outdated.length === 0;
+  // No run at all: the empty day's picture takes it instead.
+  const none = plan.rows.length === 0 && plan.outdated.length === 0;
+  const intro = !streak.trained
+    ? "Do any set, and that day's square turns amber. Days in a row are your streak."
+    : undefined;
   const random = () => {
     // Back from the set, the list shows today, where it landed.
     setPicked(null);
@@ -38,15 +50,18 @@ export default function HomeScreen() {
   return (
     <Screen
       label="REPREPGO"
-      title="Home"
-      intro={
-        !streak.trained
-          ? "Do any set, and that day's square turns amber. Days in a row are your streak."
-          : undefined
-      }
+      title={over || none ? undefined : 'Home'}
+      intro={intro}
       // A random set is always a tap away, the first time too.
       action={<SurpriseButton onPress={random} edge />}
     >
+      {over ? (
+        <AllDone plan={plan} intro={intro} />
+      ) : none ? (
+        <NothingPlanned />
+      ) : (
+        <TodayList plan={plan} />
+      )}
       <StreakPanel
         streak={streak}
         today={today}
