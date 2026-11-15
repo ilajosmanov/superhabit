@@ -6,6 +6,7 @@ import {
   useClock,
   type SkPath,
 } from '@shopify/react-native-skia';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { useDerivedValue, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -260,6 +261,171 @@ export function DroppedBarScene({ width }: { width: number }) {
           {plate(320)}
         </Svg>
       </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * Every challenge for today is done, drawn wide like `CameraScene`: someone lying on a mat, hands behind the
+ * head, under a setting sun or, at `night`, a crescent moon.
+ */
+export function RestingScene({ width, night = false }: { width: number; night?: boolean }) {
+  const colors = useColors();
+  return (
+    <Floor width={width} night={night} sky="sets">
+      <Rect
+        x={30}
+        y={204}
+        width={146}
+        height={6}
+        rx={3}
+        fill={colors.surface}
+        stroke={colors.edge}
+        strokeWidth={1}
+      />
+      <Path
+        d={`${ring(5, 23.2, HEAD)}M7.6 24.6L17 24.8M8.2 24.4L6.8 19.4L2.6 21.6M17 24.8L22 19.4L26.4 25.6M17 24.8L20.6 21.2L24.6 19`}
+        transform="translate(26 101) scale(4.2)"
+        fill="none"
+        stroke={colors.chalk}
+        strokeWidth={0.48}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Bottle />
+    </Floor>
+  );
+}
+
+/**
+ * Nothing planned yet, `RestingScene`'s morning: someone standing with arms up, stretching, beside a
+ * rolled-up mat, as the sun rises (or the moon, at `night`).
+ */
+export function ReadyScene({ width, night = false }: { width: number; night?: boolean }) {
+  const colors = useColors();
+  return (
+    <Floor width={width} night={night} sky="rises">
+      <Path
+        d={`${ring(16, 4, HEAD)}M16 7L16 17M16 17L13.6 26M16 17L18.4 26M16 9.4L11 3M16 9.4L21 3`}
+        transform="translate(48 101) scale(4.2)"
+        fill="none"
+        stroke={colors.chalk}
+        strokeWidth={0.48}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* The mat rolled up: its roll and the turn inside. */}
+      <Circle cx={160} cy={198} r={12} fill={colors.surface} stroke={colors.edge} strokeWidth={1} />
+      <Path
+        d={`${ring(160, 198, 5)}M160 210H176`}
+        fill="none"
+        stroke={colors.edge}
+        strokeWidth={1}
+      />
+      <Bottle />
+    </Floor>
+  );
+}
+
+const Bottle = () => {
+  const colors = useColors();
+  return (
+    <>
+      <Rect
+        x={198}
+        y={174}
+        width={18}
+        height={36}
+        rx={5}
+        fill="none"
+        stroke={colors.faint}
+        strokeWidth={1.5}
+      />
+      <Path
+        d="M202 174v-6h10v6"
+        fill="none"
+        stroke={colors.faint}
+        strokeWidth={1.5}
+        strokeLinejoin="round"
+      />
+    </>
+  );
+};
+
+/**
+ * The floor the scenes stand on, 358 × 230, and the sky over it: the sun, or at `night` a crescent moon
+ * among stars. Once on mount the sun sinks or rises into place (the moon always rises), unless the phone
+ * asks for less motion. `children` draw on top, before the floor line.
+ */
+function Floor({
+  width,
+  night,
+  sky,
+  children,
+}: {
+  width: number;
+  night: boolean;
+  sky: 'sets' | 'rises';
+  children: ReactNode;
+}) {
+  const colors = useColors();
+  const still = useReducedMotion();
+  const scale = width / 358;
+  const height = 230 * scale;
+  return (
+    <View style={{ width, height }} pointerEvents="none">
+      {/* The sky above the floor clips the sun, and stays put while the sun moves inside it. */}
+      <View className="absolute overflow-hidden" style={{ width, height: 210 * scale }}>
+        <Animated.View
+          style={
+            !still && {
+              animationName: night
+                ? {
+                    from: { opacity: 0, transform: [{ translateY: 24 * scale }] },
+                    to: { opacity: 1, transform: [{ translateY: 0 }] },
+                  }
+                : {
+                    from: { transform: [{ translateY: (sky === 'sets' ? -36 : 36) * scale }] },
+                    to: { transform: [{ translateY: 0 }] },
+                  },
+              animationDuration: '1.8s',
+              animationDelay: '0.2s',
+              animationFillMode: 'both',
+              animationTimingFunction: 'ease-out',
+            }
+          }
+        >
+          <Svg width={width} height={height} viewBox="0 0 358 230">
+            {night ? (
+              <>
+                <Circle cx={290} cy={64} r={24} fill={colors.accent} />
+                <Circle cx={301} cy={56} r={21} fill={colors.ground} />
+              </>
+            ) : (
+              <>
+                <Circle cx={284} cy={210} r={54} fill={colors.accent} />
+                <Path
+                  d="M226 200H342M226 188H342M226 177H342"
+                  stroke={colors.ground}
+                  strokeWidth={3}
+                  strokeLinecap="butt"
+                />
+              </>
+            )}
+          </Svg>
+        </Animated.View>
+      </View>
+      <Svg width={width} height={height} viewBox="0 0 358 230">
+        {night && (
+          <>
+            <Circle cx={232} cy={40} r={1.6} fill={colors.soft} />
+            <Circle cx={330} cy={112} r={1.6} fill={colors.soft} />
+            <Circle cx={196} cy={84} r={1.2} fill={colors.soft} />
+          </>
+        )}
+        {children}
+        <Path d="M10 210H348" stroke={colors.line} strokeWidth={2} strokeLinecap="round" />
+      </Svg>
     </View>
   );
 }

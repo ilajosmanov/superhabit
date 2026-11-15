@@ -5,7 +5,7 @@ import { ExerciseStack, StepsButton } from './exercise-stack';
 import { Icon } from '@/components/icon';
 import { useColors } from '@/components/colors';
 import type { CatalogEntry } from '@/challenges/catalog';
-import { doneToday, restingToday, percent, type RunView } from '@/challenges/run-view';
+import { doneToday, restingToday, todayWord, type RunView } from '@/challenges/run-view';
 
 /**
  * One square per day: amber = done, filled from the bottom by the share of a partial try, amber outline =
@@ -59,14 +59,7 @@ export function JoinedCard({
   const colors = useColors();
   const done = doneToday(run);
   const resting = restingToday(run);
-  const share = run.progress[run.day - 1];
-  const status = resting
-    ? 'REST DAY'
-    : done
-      ? 'DONE TODAY'
-      : share > 0
-        ? `TODAY ${percent(share)}`
-        : 'DUE TODAY';
+  const status = todayWord(run);
   const body = (
     <Pressable
       accessibilityRole="link"
