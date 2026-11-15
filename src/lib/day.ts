@@ -31,3 +31,7 @@ export function dayLabel(day: Day) {
 /** The next local midnight after `now`, when today turns into tomorrow (a DST night included). */
 export const nextMidnight = (now = new Date()) =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+
+/** Whole minutes from `now` until the next local midnight, rounded up: 23:59:30 is 1. */
+export const minutesToMidnight = (now: Date) =>
+  Math.ceil((nextMidnight(now).getTime() - now.getTime()) / 60_000);

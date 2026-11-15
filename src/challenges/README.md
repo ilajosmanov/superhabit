@@ -10,6 +10,7 @@ The challenge catalog, the challenges and runs kept on the phone, progress rules
 | `library-live.tsx`     | `LibraryProvider` (in the root layout) reads the tables once; `useLibrary()` shares them                                   |
 | `library-view.ts`      | what screens show from those rows: your runs, the catalog, a challenge's page, a day's log                                 |
 | `run-view.ts`          | a run in words: DONE, 64%, MISSED, IN 3 DAYS                                                                               |
+| `today-plan.ts`        | Home's plan across your runs: today's rows, what's left and tomorrow's exercises and sets                                  |
 | `session-start.ts`     | `useSessionStart`: what a workout runs, fixed as it starts, and its run for the Done page                                  |
 | `progress.ts`          | day results and run calendars from plain inputs, with no database                                                          |
 | `rest-days.ts`         | historical dates when all active runs prescribe rest; shared with the leaderboard server                                   |
@@ -34,10 +35,11 @@ their history. Archiving syncs through the outbox like other library changes.
 | File                                                             | What it is                                                                                                                                    |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `catalog.tsx`                                                    | the catalog: Create and a filter chip per kind (pinned), then a card each, and last a card asking which exercise to build (the feedback form) |
-| `your-challenges.tsx`, `joined-card.tsx`, `unavailable-card.tsx` | the swipe row of your runs and their cards                                                                                                    |
+| `your-challenges.tsx`, `joined-card.tsx`, `unavailable-card.tsx` | the swipe row of your runs and their cards (Home's today shows the unavailable card too)                                                      |
 | `surprise-card.tsx`, `surprise-button.tsx`, `surprise-sheet.tsx` | a random one go: the card, Home's die, the sheet before the camera                                                                            |
 | `challenge-preview.tsx`                                          | a challenge's page before you join: its plan and how it counts                                                                                |
 | `joined-challenge.tsx`                                           | a challenge's page while you are in: today, the day strip, the day's plan and videos                                                          |
+| `today-plan.tsx`                                                 | Home's today: what's left with set bars (`TodayList`), the day done (`AllDone`), `NothingPlanned`                                             |
 | `session-plan.tsx`, `numeral.tsx`                                | what a day asks for and got; a one-exercise day as the giant numeral                                                                          |
 | `day-strip.tsx`                                                  | every day of a run as a bar to pick a day on                                                                                                  |
 | `watch-day.tsx`                                                  | a picked day's sets as frames: a tap opens the set, the disc plays its video                                                                  |
@@ -46,7 +48,7 @@ their history. Archiving syncs through the outbox like other library changes.
 | `rolling-lines.tsx`                                              | lines that take turns, for the day log's empty state                                                                                          |
 | `how-it-counts.tsx`                                              | a card per exercise: the figure doing a rep, and the rep in steps                                                                             |
 | `exercise-stack.tsx`                                             | a challenge's exercise figures in a row, and (i) for all its steps                                                                            |
-| `exercise-row.tsx`                                               | the outlined row of the catalog and the day log: name, exercises under it, a number                                                           |
+| `exercise-row.tsx`                                               | the filled row of the catalog, the day log and Home's today: name, exercises under it, a number                                               |
 | `hold-to-start.tsx`, `leave-button.tsx`                          | the footer: hold to start today's session; leave the run, after asking                                                                        |
 | `challenge-done.tsx`                                             | the Done page after a session: its reel, the numbers, the run                                                                                 |
 | `workout-feedback.tsx` (`workout-feedback.ts`)                   | Done's check-in: how well it tracked you, whether it counted right (which answers apply and combine), and the feedback it sends               |

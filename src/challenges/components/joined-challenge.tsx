@@ -7,7 +7,7 @@ import { SessionPlan } from './session-plan';
 import { WatchDay } from './watch-day';
 import { planView, trackedSets } from '@/challenges/plan-view';
 import type { Joined } from '@/challenges/library-view';
-import { doneToday, restingToday, percent } from '@/challenges/run-view';
+import { doneToday, restingToday, todayWord } from '@/challenges/run-view';
 import { expand } from '@/workout/plan/plan';
 import { useVideos } from '@/challenges/videos-live';
 import { setShare } from '@/workout/plan/results';
@@ -33,14 +33,7 @@ export function JoinedChallenge({ joined: { challenge, run, amounts } }: { joine
 
   const resting = restingToday(run);
   const selectedRest = run.restDays?.includes(selected) ?? false;
-  const todayShare = run.progress[today];
-  const status = resting
-    ? 'REST DAY'
-    : doneToday(run)
-      ? 'DONE TODAY'
-      : todayShare > 0
-        ? `TODAY ${percent(todayShare)}`
-        : 'DUE TODAY';
+  const status = todayWord(run);
   return (
     <>
       <View className="-mt-5 flex-row items-center gap-2">
