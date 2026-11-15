@@ -5,8 +5,8 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
-    "android": "adb shell svc power stayon true; expo run:android",
-    "ios": "expo run:ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios --device",
     "prepare": "vp config --no-agent",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.ios.json && vp run reprepgo-server#typecheck",
     "lint:kt": "scripts/ktlint.sh",

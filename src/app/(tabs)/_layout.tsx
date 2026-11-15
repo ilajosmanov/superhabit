@@ -1,11 +1,13 @@
 import { AndroidHaptics } from 'expo-haptics';
-import type { SFSymbol } from 'expo-symbols';
 import { MaterialIcon, NativeTabs } from 'expo-router/native-tabs';
+import type { SFSymbol } from 'expo-symbols';
+import { Platform } from 'react-native';
 
-import { tick } from '@/components/tick';
 import { useColors } from '@/components/colors';
+import { tick } from '@/components/tick';
 
-const label = { fontFamily: 'Geist', fontSize: 12 } as const;
+// iOS at the system's tab label size: its glass bar sizes each tab to its label, and 12 crowded the capsule.
+const label = { fontFamily: 'Geist', fontSize: 10 } as const;
 
 // Android's own on-screen-key tick.
 const tap = () => tick(AndroidHaptics.Virtual_Key);
@@ -47,7 +49,13 @@ export default function TabsLayout() {
       iconColor={{ default: colors.muted, selected: colors.chalk }}
       labelStyle={{
         default: { ...label, color: colors.muted },
-        selected: { ...label, fontWeight: '500', color: colors.chalk },
+        // iOS keeps the weight: its glass bar sizes each tab to its label, so a bolder selected label widened
+        // its tab (and its pill) further; iOS's own bars mark the selected tab by colour alone.
+        selected: {
+          ...label,
+          ...(Platform.OS === 'ios' ? {} : { fontWeight: '500' }),
+          color: colors.chalk,
+        },
       }}
       // iOS tints the selected icon and label with this.
       tintColor={colors.chalk}

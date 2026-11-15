@@ -26,8 +26,6 @@ adb devices
 vp run android                     # or: vp run android --device <serial>
 ```
 
-`vp run android` also turns on Developer options → Stay awake, so the phone doesn't lock mid-test while it charges (a laptop's fast-charging USB-C port counts). It stays on across reboots; turn it off with `adb shell svc power stayon false`.
-
 ### Reaching Metro
 
 The phone reaches Metro at `localhost:8081` through the USB cable, so changing networks doesn't break it. `vp run android` sets up that forward, but it's lost when adb restarts or the cable reconnects. If the app can't reach Metro or the JS debugger finds nothing:

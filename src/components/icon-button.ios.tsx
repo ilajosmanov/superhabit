@@ -3,15 +3,13 @@ import {
   accessibilityAddTraits,
   accessibilityLabel,
   accessibilityValue,
-  buttonBorderShape,
   buttonStyle,
   disabled as off,
   frame,
-  tint,
 } from '@expo/ui/swift-ui/modifiers';
 import type { AndroidSymbol } from 'expo-symbols';
 import type { ReactElement } from 'react';
-import type { ViewStyle } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 
 import { useColors } from './colors';
 
@@ -58,12 +56,19 @@ export function IconButton({
   const color = given ?? colors.chalk;
   const side = diameter ?? 44;
   return (
-    <Host matchContents style={edge ? { marginRight: -10, ...style } : style}>
+    // Its size is known from the first frame (the button's own minimum), not only once SwiftUI reports it a
+    // frame or two later: a row sharing space with it (Done beside the feedback disc) otherwise shifts.
+    <Host
+      matchContents
+      style={[{ minWidth: side, minHeight: side }, edge ? { marginRight: -10 } : null, style]}
+    >
       <Button
         onPress={onPress}
         modifiers={[
-          fill ? buttonStyle('borderedProminent') : buttonStyle('borderless'),
-          ...(fill ? [buttonBorderShape('circle'), tint(fill)] : []),
+          // A filled one draws its disc below, at the full `diameter`: SwiftUI's prominent circle sizes
+          // itself to the label plus its own padding, so it came out smaller than the diameter and sat
+          // low in its frame beside a 60pt button.
+          buttonStyle(fill ? 'plain' : 'borderless'),
           frame({ minWidth: side, minHeight: side }),
           accessibilityLabel(label),
           ...(checked === undefined
@@ -73,7 +78,22 @@ export function IconButton({
         ]}
       >
         <RNHostView matchContents>
-          {figure ?? (icon ? <Icon name={icon} size={size} color={color} /> : <></>)}
+          {fill ? (
+            <View
+              style={{
+                width: side,
+                height: side,
+                borderRadius: side / 2,
+                backgroundColor: fill,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {figure ?? (icon && <Icon name={icon} size={size} color={color} />)}
+            </View>
+          ) : (
+            (figure ?? (icon ? <Icon name={icon} size={size} color={color} /> : <></>))
+          )}
         </RNHostView>
       </Button>
     </Host>

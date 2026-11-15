@@ -19,7 +19,8 @@
           "UIInterfaceOrientationLandscapeRight"
         ]
       },
-      "bundleIdentifier": "app.reprepgo"
+      "bundleIdentifier": "app.reprepgo",
+      "requireFullScreen": true
     },
     "android": {
       "adaptiveIcon": {
