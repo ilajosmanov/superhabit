@@ -5,6 +5,11 @@
  * page: plain HTML, no script. The app records consent against this version (`POLICY_VERSION` in
  * src/storage/consent.ts): a new version there needs one here.
  */
+import { raw } from 'hono/html';
+
+/** Without it browsers draw our pages in quirks mode. */
+export const DOCTYPE = raw('<!doctype html>');
+
 export const PRIVACY_POLICY_VERSION = '2026-11-14';
 
 export const PRIVACY_PAGE_POLICY = [
@@ -25,243 +30,248 @@ const LAST_UPDATED = new Date(`${PRIVACY_POLICY_VERSION}T00:00:00Z`).toLocaleDat
 
 export function PrivacyPage() {
   return (
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="version" content={PRIVACY_POLICY_VERSION} />
-        <title>RepRepGo privacy policy</title>
-        <style>{STYLE}</style>
-      </head>
-      <body>
-        <main>
-          <span class="mono">REPREPGO</span>
-          <h1>Privacy policy</h1>
-          <p class="version">Last updated {LAST_UPDATED}</p>
-          <p>
-            RepRepGo counts your exercise reps using your phone’s camera. This policy explains what
-            information we collect, why we collect it, and the choices you have. We do not sell your
-            information and we do not use it for advertising.
-          </p>
+    <>
+      {DOCTYPE}
+      <html lang="en">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <meta name="version" content={PRIVACY_POLICY_VERSION} />
+          <title>RepRepGo privacy policy</title>
+          <style>{STYLE}</style>
+        </head>
+        <body>
+          <main>
+            <span class="mono">REPREPGO</span>
+            <h1>Privacy policy</h1>
+            <p class="version">Last updated {LAST_UPDATED}</p>
+            <p>
+              RepRepGo counts your exercise reps using your phone’s camera. This policy explains
+              what information we collect, why we collect it, and the choices you have. We do not
+              sell your information and we do not use it for advertising.
+            </p>
 
-          <section>
-            <h2>Who we are</h2>
-            <p>
-              RepRepGo is made by Superfeedback OÜ (registry code 17386133), Telliskivi tn 60a/5,
-              10412 Tallinn, Estonia. We are responsible for the information described here. For any
-              question about your privacy, write to{' '}
-              <a href="mailto:ceo@superfeedback.ai">ceo@superfeedback.ai</a>.
-            </p>
-          </section>
+            <section>
+              <h2>Who we are</h2>
+              <p>
+                RepRepGo is made by Superfeedback OÜ (registry code 17386133), Telliskivi tn 60a/5,
+                10412 Tallinn, Estonia. We are responsible for the information described here. For
+                any question about your privacy, write to{' '}
+                <a href="mailto:ceo@superfeedback.ai">ceo@superfeedback.ai</a>.
+              </p>
+            </section>
 
-          <section>
-            <h2>Information we collect</h2>
-            <p>
-              You can use RepRepGo without signing in. Until you sign in with Google or choose to
-              share movement data, your workouts stay on your phone and nothing about you reaches us
-              apart from crash and error reports and any feedback you choose to send.
-            </p>
-            <p>
-              <strong>Your account.</strong> When you sign in with Google, we receive your name,
-              email address, profile photo and a number that identifies your Google account.
-            </p>
-            <p>
-              <strong>Anonymous accounts.</strong> If you share movement data without signing in, we
-              create an anonymous account for your phone: a random number, with no name, email or
-              photo. From then on it holds what the app syncs (your activity, below) and the
-              movement data you agreed to share. If you later sign in with Google, everything in it
-              moves to your Google account and the anonymous account is deleted.
-            </p>
-            <p>
-              <strong>Your sign-ins.</strong> Each time you sign in, we record when it happened,
-              your IP address and the type of app or browser you used. This keeps you signed in and
-              protects your account.
-            </p>
-            <p>
-              <strong>Your activity in the app.</strong> The challenges you create and join, your
-              streak, and your workouts: the date and time, your time zone, the app version, and for
-              each set the exercise, your goal, the reps or seconds counted, and details of each rep
-              such as its timing, its depth and the tip the app gave you.
-            </p>
-            <p>
-              <strong>Your league.</strong> If you signed in with Google: your points and your place
-              each week, and whether you chose to show your name to others.
-            </p>
-            <p>
-              <strong>Your choices.</strong> Whether you agreed to share movement data, when, and
-              under which version of this policy.
-            </p>
-            <p>
-              <strong>Movement data, only if you agree.</strong> While you exercise, the app follows
-              points on your body, such as your shoulders, hips and knees. If you choose to share,
-              we receive the positions of those points during each set. These are positions, not
-              pictures. Along with them we receive the exercise, what the app counted, the lighting
-              level, your phone’s model and Android version, and basic details of the camera used.
-            </p>
-            <p>
-              <strong>Crash and error reports.</strong> When the app or our server runs into an
-              error, we receive a report of where in our code it happened, your phone’s model,
-              Android version and app version, and a random number that identifies this install of
-              the app. Reports are not linked to your account and never include movement data,
-              videos or your workouts. If you send feedback from the app’s error screen, we receive
-              what you write with the report.
-            </p>
-            <p>
-              <strong>Feedback you choose to send.</strong> From Profile, the challenge list or
-              after a workout, we receive your message and any ratings you select through Sentry.
-              Workout feedback also includes the challenge name, exercise names and whether you
-              finished or ended early, so we can understand it. It includes no videos or body
-              movement points, and we do not attach your account name or email.
-            </p>
-          </section>
+            <section>
+              <h2>Information we collect</h2>
+              <p>
+                You can use RepRepGo without signing in. Until you sign in with Google or choose to
+                share movement data, your workouts stay on your phone and nothing about you reaches
+                us apart from crash and error reports and any feedback you choose to send.
+              </p>
+              <p>
+                <strong>Your account.</strong> When you sign in with Google, we receive your name,
+                email address, profile photo and a number that identifies your Google account.
+              </p>
+              <p>
+                <strong>Anonymous accounts.</strong> If you share movement data without signing in,
+                we create an anonymous account for your phone: a random number, with no name, email
+                or photo. From then on it holds what the app syncs (your activity, below) and the
+                movement data you agreed to share. If you later sign in with Google, everything in
+                it moves to your Google account and the anonymous account is deleted.
+              </p>
+              <p>
+                <strong>Your sign-ins.</strong> Each time you sign in, we record when it happened,
+                your IP address and the type of app or browser you used. This keeps you signed in
+                and protects your account.
+              </p>
+              <p>
+                <strong>Your activity in the app.</strong> The challenges you create and join, your
+                streak, and your workouts: the date and time, your time zone, the app version, and
+                for each set the exercise, your goal, the reps or seconds counted, and details of
+                each rep such as its timing, its depth and the tip the app gave you.
+              </p>
+              <p>
+                <strong>Your league.</strong> If you signed in with Google: your points and your
+                place each week, and whether you chose to show your name to others.
+              </p>
+              <p>
+                <strong>Your choices.</strong> Whether you agreed to share movement data, when, and
+                under which version of this policy.
+              </p>
+              <p>
+                <strong>Movement data, only if you agree.</strong> While you exercise, the app
+                follows points on your body, such as your shoulders, hips and knees. If you choose
+                to share, we receive the positions of those points during each set. These are
+                positions, not pictures. Along with them we receive the exercise, what the app
+                counted, the lighting level, your phone’s model and Android version, and basic
+                details of the camera used.
+              </p>
+              <p>
+                <strong>Crash and error reports.</strong> When the app or our server runs into an
+                error, we receive a report of where in our code it happened, your phone’s model,
+                Android version and app version, and a random number that identifies this install of
+                the app. Reports are not linked to your account and never include movement data,
+                videos or your workouts. If you send feedback from the app’s error screen, we
+                receive what you write with the report.
+              </p>
+              <p>
+                <strong>Feedback you choose to send.</strong> From Profile, the challenge list or
+                after a workout, we receive your message and any ratings you select through Sentry.
+                Workout feedback also includes the challenge name, exercise names and whether you
+                finished or ended early, so we can understand it. It includes no videos or body
+                movement points, and we do not attach your account name or email.
+              </p>
+            </section>
 
-          <section>
-            <h2>What stays on your phone</h2>
-            <p>
-              Videos of your workouts are never sent to us. They are stored only on your phone. The
-              app removes each video after 30 days, and all of them are removed if you delete your
-              account in the app or uninstall the app.
-            </p>
-          </section>
+            <section>
+              <h2>What stays on your phone</h2>
+              <p>
+                Videos of your workouts are never sent to us. They are stored only on your phone.
+                The app removes each video after 30 days, and all of them are removed if you delete
+                your account in the app or uninstall the app.
+              </p>
+            </section>
 
-          <section>
-            <h2>How we use your information</h2>
-            <ul>
-              <li>To sign you in and keep your account safe.</li>
-              <li>
-                If you signed in with Google, to keep your workouts on all your phones and bring
-                them back when you change or reset your phone.
-              </li>
-              <li>To run the weekly leagues, for people signed in with Google.</li>
-              <li>
-                To make rep counting more accurate, using movement data from people who agreed to
-                share it.
-              </li>
-              <li>To find and fix crashes and errors.</li>
-            </ul>
-          </section>
+            <section>
+              <h2>How we use your information</h2>
+              <ul>
+                <li>To sign you in and keep your account safe.</li>
+                <li>
+                  If you signed in with Google, to keep your workouts on all your phones and bring
+                  them back when you change or reset your phone.
+                </li>
+                <li>To run the weekly leagues, for people signed in with Google.</li>
+                <li>
+                  To make rep counting more accurate, using movement data from people who agreed to
+                  share it.
+                </li>
+                <li>To find and fix crashes and errors.</li>
+              </ul>
+            </section>
 
-          <section>
-            <h2>Our legal grounds</h2>
-            <p>European data protection law (the GDPR) asks us to say what allows each use.</p>
-            <ul>
-              <li>
-                <strong>Our agreement with you.</strong> Your account, your workouts, challenges and
-                streak, saving them and bringing them back, and the weekly leagues: we need this
-                information to provide the app you signed up for.
-              </li>
-              <li>
-                <strong>Your consent.</strong> Movement data is shared only if you agree, and you
-                can take that back at any time.
-              </li>
-              <li>
-                <strong>Our legitimate interests.</strong> Sign-in records that keep accounts safe,
-                crash and error reports that let us fix the app, and reading the feedback you send.
-              </li>
-            </ul>
-          </section>
+            <section>
+              <h2>Our legal grounds</h2>
+              <p>European data protection law (the GDPR) asks us to say what allows each use.</p>
+              <ul>
+                <li>
+                  <strong>Our agreement with you.</strong> Your account, your workouts, challenges
+                  and streak, saving them and bringing them back, and the weekly leagues: we need
+                  this information to provide the app you signed up for.
+                </li>
+                <li>
+                  <strong>Your consent.</strong> Movement data is shared only if you agree, and you
+                  can take that back at any time.
+                </li>
+                <li>
+                  <strong>Our legitimate interests.</strong> Sign-in records that keep accounts
+                  safe, crash and error reports that let us fix the app, and reading the feedback
+                  you send.
+                </li>
+              </ul>
+            </section>
 
-          <section>
-            <h2>Who can see your information</h2>
-            <p>
-              <strong>Other people in your league.</strong> Each week you are placed on a board with
-              up to 30 people. They can see your points. They see your first name, the first letter
-              of your last name and your photo only if you turn on “Show my name”. Otherwise you
-              appear without a name.
-            </p>
-            <p>
-              <strong>Companies that help us run the app.</strong> Google provides sign-in. A
-              hosting provider runs our servers and stores our data in data centres in North
-              America. Sentry receives our crash and error reports and keeps them in the United
-              States; it is set not to keep your IP address. So your information may be kept outside
-              your own country.
-            </p>
-            <p>
-              <strong>Outside Europe.</strong> When these companies keep your information outside
-              the European Economic Area, it is protected by safeguards approved by the European
-              Commission: the EU–US Data Privacy Framework or standard contractual clauses. Write to
-              us if you would like to know more about them.
-            </p>
-            <p>We do not share your information with anyone else.</p>
-          </section>
+            <section>
+              <h2>Who can see your information</h2>
+              <p>
+                <strong>Other people in your league.</strong> Each week you are placed on a board
+                with up to 30 people. They can see your points. They see your first name, the first
+                letter of your last name and your photo only if you turn on “Show my name”.
+                Otherwise you appear without a name.
+              </p>
+              <p>
+                <strong>Companies that help us run the app.</strong> Google provides sign-in. A
+                hosting provider runs our servers and stores our data in data centres in North
+                America. Sentry receives our crash and error reports and keeps them in the United
+                States; it is set not to keep your IP address. So your information may be kept
+                outside your own country.
+              </p>
+              <p>
+                <strong>Outside Europe.</strong> When these companies keep your information outside
+                the European Economic Area, it is protected by safeguards approved by the European
+                Commission: the EU–US Data Privacy Framework or standard contractual clauses. Write
+                to us if you would like to know more about them.
+              </p>
+              <p>We do not share your information with anyone else.</p>
+            </section>
 
-          <section>
-            <h2>How long we keep it</h2>
-            <p>
-              We keep your information for as long as you have an account. An anonymous account is
-              deleted, with everything in it, once the app hasn’t used it for a year. Movement data
-              is kept until you stop sharing or delete your account. Crash and error reports are
-              deleted after at most 90 days.
-            </p>
-          </section>
+            <section>
+              <h2>How long we keep it</h2>
+              <p>
+                We keep your information for as long as you have an account. An anonymous account is
+                deleted, with everything in it, once the app hasn’t used it for a year. Movement
+                data is kept until you stop sharing or delete your account. Crash and error reports
+                are deleted after at most 90 days.
+              </p>
+            </section>
 
-          <section>
-            <h2>Your choices</h2>
-            <p>
-              <strong>Stop sharing movement data.</strong> Open your profile in the app and turn off
-              “Train the coach”. Your phone stops sharing straight away. The movement data you
-              already shared is deleted from our servers as soon as your phone is next connected to
-              the internet.
-            </p>
-            <p>
-              <strong>Hide your name in the league.</strong> Turn off “Show my name” on the League
-              tab.
-            </p>
-            <p>
-              <strong>Delete your account.</strong> Open your profile in the app and choose “Delete
-              account”, or “Delete my data” if you never signed in. You can also use our{' '}
-              <a href="/delete">account deletion page</a>: sign in with Google, or, for an anonymous
-              account, enter the deletion code shown in your profile in the app.
-            </p>
-          </section>
+            <section>
+              <h2>Your choices</h2>
+              <p>
+                <strong>Stop sharing movement data.</strong> Open your profile in the app and turn
+                off “Train the coach”. Your phone stops sharing straight away. The movement data you
+                already shared is deleted from our servers as soon as your phone is next connected
+                to the internet.
+              </p>
+              <p>
+                <strong>Hide your name in the league.</strong> Turn off “Show my name” on the League
+                tab.
+              </p>
+              <p>
+                <strong>Delete your account.</strong> Open your profile in the app and choose
+                “Delete account”, or “Delete my data” if you never signed in. You can also use our{' '}
+                <a href="/delete">account deletion page</a>: sign in with Google, or, for an
+                anonymous account, enter the deletion code shown in your profile in the app.
+              </p>
+            </section>
 
-          <section>
-            <h2>Your rights</h2>
-            <p>
-              You can ask us for a copy of the information we hold about you, in a form you can take
-              elsewhere. You can ask us to correct it, to delete it, or to stop or limit a use you
-              object to. You can take back your consent to share movement data at any time; that
-              does not affect what was done before.
-            </p>
-            <p>
-              To use any of these rights, write to{' '}
-              <a href="mailto:ceo@superfeedback.ai">ceo@superfeedback.ai</a>. We answer within one
-              month and it costs nothing.
-            </p>
-            <p>
-              If you think we have handled your information wrongly, you can complain to the
-              Estonian Data Protection Inspectorate (Andmekaitse Inspektsioon, www.aki.ee) or to the
-              data protection authority where you live.
-            </p>
-          </section>
+            <section>
+              <h2>Your rights</h2>
+              <p>
+                You can ask us for a copy of the information we hold about you, in a form you can
+                take elsewhere. You can ask us to correct it, to delete it, or to stop or limit a
+                use you object to. You can take back your consent to share movement data at any
+                time; that does not affect what was done before.
+              </p>
+              <p>
+                To use any of these rights, write to{' '}
+                <a href="mailto:ceo@superfeedback.ai">ceo@superfeedback.ai</a>. We answer within one
+                month and it costs nothing.
+              </p>
+              <p>
+                If you think we have handled your information wrongly, you can complain to the
+                Estonian Data Protection Inspectorate (Andmekaitse Inspektsioon, www.aki.ee) or to
+                the data protection authority where you live.
+              </p>
+            </section>
 
-          <section>
-            <h2>What happens when you delete your account</h2>
-            <p>
-              You are signed out on every phone straight away, and your sign-in details are deleted
-              immediately. Everything else we hold about you, including any movement data you
-              shared, is deleted within 24 hours. We keep only a note that an account was deleted
-              and when, so that the deletion can be completed. Backups kept by our hosting provider
-              may hold deleted information for up to 30 more days before it is removed for good.
-              Crash and error reports are not linked to your account, so they are not part of this;
-              they are deleted after at most 90 days.
-            </p>
-          </section>
+            <section>
+              <h2>What happens when you delete your account</h2>
+              <p>
+                You are signed out on every phone straight away, and your sign-in details are
+                deleted immediately. Everything else we hold about you, including any movement data
+                you shared, is deleted within 24 hours. We keep only a note that an account was
+                deleted and when, so that the deletion can be completed. Backups kept by our hosting
+                provider may hold deleted information for up to 30 more days before it is removed
+                for good. Crash and error reports are not linked to your account, so they are not
+                part of this; they are deleted after at most 90 days.
+              </p>
+            </section>
 
-          <section>
-            <h2>Changes to this policy</h2>
-            <p>
-              If we change this policy, we will update the date at the top of this page. The app
-              will ask you again before any movement data is shared under a new version.
-            </p>
-          </section>
-        </main>
-      </body>
-    </html>
+            <section>
+              <h2>Changes to this policy</h2>
+              <p>
+                If we change this policy, we will update the date at the top of this page. The app
+                will ask you again before any movement data is shared under a new version.
+              </p>
+            </section>
+          </main>
+        </body>
+      </html>
+    </>
   );
 }
 
-export const STYLE = `
+const STYLE = `
 :root{color-scheme:dark}
 body{margin:0;background:#0d0e0b;color:#f2f0e8;font:17px/1.45 system-ui,sans-serif}
 main{max-width:560px;margin:0 auto;padding:48px 24px;display:flex;flex-direction:column;gap:24px}

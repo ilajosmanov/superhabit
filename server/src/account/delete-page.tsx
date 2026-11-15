@@ -1,5 +1,7 @@
 /** @jsxImportSource hono/jsx */
 
+import { DOCTYPE } from './privacy-page';
+
 /**
  * The web page for deleting an account without the app (Google Play asks for one; canvas board 24),
  * rendered on the server: signed out, it offers Google, or a deletion code for someone who shared without
@@ -31,68 +33,71 @@ const TEXT = {
 
 export function DeletePage({ state }: { state: DeletePageState }) {
   return (
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="robots" content="noindex" />
-        <title>Delete your RepRepGo account</title>
-        <style>{STYLE}</style>
-      </head>
-      <body>
-        <main>
-          <span class="mono">REPREPGO</span>
-          <h1>{state.step === 'deleted' ? 'Your account is deleted' : 'Delete your account'}</h1>
-          <p>{TEXT[state.step]}</p>
-          {state.step !== 'deleted' && state.problem && (
-            <p class="problem" role="alert">
-              {state.problem}
-            </p>
-          )}
-          {state.step === 'signedOut' && (
-            <form method="post" action="/delete/google">
-              <button class="google" type="submit">
-                <GoogleMark /> Sign in with Google
-              </button>
-            </form>
-          )}
-          {state.step === 'signedOut' && (
-            <form method="post" action="/delete/code">
-              <label for="code">
-                Never signed in with Google? Enter the deletion code from Profile in the app.
-              </label>
-              <input id="code" name="code" required autocomplete="off" spellcheck={false} />
-              <button class="delete" type="submit">
-                Delete with code
-              </button>
-            </form>
-          )}
-          {state.step === 'signedIn' && (
-            <>
-              <p class="who">
-                Signed in as <strong>{state.name}</strong>
+    <>
+      {DOCTYPE}
+      <html lang="en">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <meta name="robots" content="noindex" />
+          <title>Delete your RepRepGo account</title>
+          <style>{STYLE}</style>
+        </head>
+        <body>
+          <main>
+            <span class="mono">REPREPGO</span>
+            <h1>{state.step === 'deleted' ? 'Your account is deleted' : 'Delete your account'}</h1>
+            <p>{TEXT[state.step]}</p>
+            {state.step !== 'deleted' && state.problem && (
+              <p class="problem" role="alert">
+                {state.problem}
               </p>
-              <form method="post" action="/delete">
-                <input type="hidden" name="account" value={state.account} />
+            )}
+            {state.step === 'signedOut' && (
+              <form method="post" action="/delete/google">
+                <button class="google" type="submit">
+                  <GoogleMark /> Sign in with Google
+                </button>
+              </form>
+            )}
+            {state.step === 'signedOut' && (
+              <form method="post" action="/delete/code">
+                <label for="code">
+                  Never signed in with Google? Enter the deletion code from Profile in the app.
+                </label>
+                <input id="code" name="code" required autocomplete="off" spellcheck={false} />
                 <button class="delete" type="submit">
-                  Delete my account
+                  Delete with code
                 </button>
               </form>
-              <form method="post" action="/delete/sign-out">
-                <button class="other" type="submit">
-                  Not me, sign out
-                </button>
-              </form>
-            </>
-          )}
-          <ul>
-            <li>Your sign-in goes at once, and every phone is signed out.</li>
-            <li>Everything else we hold about you is deleted within 30 days.</li>
-            <li>Workouts and videos on your phone stay there until you delete the app.</li>
-          </ul>
-        </main>
-      </body>
-    </html>
+            )}
+            {state.step === 'signedIn' && (
+              <>
+                <p class="who">
+                  Signed in as <strong>{state.name}</strong>
+                </p>
+                <form method="post" action="/delete">
+                  <input type="hidden" name="account" value={state.account} />
+                  <button class="delete" type="submit">
+                    Delete my account
+                  </button>
+                </form>
+                <form method="post" action="/delete/sign-out">
+                  <button class="other" type="submit">
+                    Not me, sign out
+                  </button>
+                </form>
+              </>
+            )}
+            <ul>
+              <li>Your sign-in goes at once, and every phone is signed out.</li>
+              <li>Everything else we hold about you is deleted within 30 days.</li>
+              <li>Workouts and videos on your phone stay there until you delete the app.</li>
+            </ul>
+          </main>
+        </body>
+      </html>
+    </>
   );
 }
 

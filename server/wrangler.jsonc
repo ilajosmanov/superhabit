@@ -34,6 +34,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "reprepgo.app", "custom_domain": true }],
+  // The website's files (fonts, icons, the share card): served as they are, before the Worker runs.
+  "assets": { "directory": "./public" },
   "observability": { "enabled": true },
   // The deployed version's id: Sentry tags each error with it as the release.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },

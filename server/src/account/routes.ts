@@ -7,7 +7,7 @@ import { fromAnotherSite, signedIn } from '../auth/signed-in';
 import { open } from '../db/db';
 import type { Route, SignedInRoute } from '../env';
 import { DELETE_PAGE_POLICY, DeletePage, type DeletePageState } from './delete-page';
-import { HomePage } from './home-page';
+import { HOME_PAGE_POLICY, HomePage } from './home-page';
 import { PRIVACY_PAGE_POLICY, PrivacyPage } from './privacy-page';
 import { deleteAccount, deleteByCode, me } from './store';
 
@@ -128,6 +128,6 @@ export const privacyRoutes = new Hono<Route>()
     return c.html(PrivacyPage());
   })
   .get('/', (c) => {
-    c.header('content-security-policy', PRIVACY_PAGE_POLICY);
+    c.header('content-security-policy', HOME_PAGE_POLICY);
     return c.html(HomePage());
   });
