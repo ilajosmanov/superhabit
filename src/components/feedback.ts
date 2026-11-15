@@ -1,51 +1,36 @@
 import * as Sentry from '@sentry/react-native';
 
-export const REACTIONS = ['Bad', 'Okay', 'Good'] as const;
-export type Reaction = (typeof REACTIONS)[number];
-export type FeedbackSource = 'workout' | 'profile' | 'crash';
+/** Every way in, sent as the `feedback.source` tag. */
+export type FeedbackSource = 'workout' | 'profile' | 'catalog' | 'crash';
 
-export type FeedbackDraft = {
+/** What Send sends: built by the caller, which knows its own questions. */
+export type Feedback = {
   source: FeedbackSource;
   message: string;
-  reaction: Reaction | null;
-  accuracy: string | null;
+  /** More tags, searchable in Sentry. */
+  tags?: Record<string, string>;
+  /** Shown on the event, not searchable. */
   details?: Record<string, string>;
+  /** Linked to the last error report: what you were doing when it broke. */
+  afterError?: boolean;
 };
 
-export function canSendFeedback(draft: FeedbackDraft): boolean {
-  return draft.source === 'workout' ? draft.reaction !== null : draft.message.trim() !== '';
-}
-
 /** Only an explicit Send reaches here. Native Sentry queues delivery; JS can only detect capture failures. */
-export function sendFeedback(draft: FeedbackDraft): boolean {
-  if (!canSendFeedback(draft) || !Sentry.getClient()) return false;
-  const message = [
-    draft.source === 'workout' && `Tracking: ${draft.reaction}`,
-    draft.source === 'workout' && draft.accuracy && `Accuracy: ${draft.accuracy}`,
-    draft.message.trim(),
-  ]
-    .filter(Boolean)
-    .join('\n\n');
+export function sendFeedback(feedback: Feedback): boolean {
+  // Dev builds init Sentry disabled: the client exists and drops every event without a word.
+  const client = Sentry.getClient();
+  if (!client || client.getOptions().enabled === false) return false;
   try {
     Sentry.captureFeedback(
       {
-        message,
-        ...(draft.source === 'crash' ? { associatedEventId: Sentry.lastEventId() } : {}),
+        message: feedback.message,
+        tags: { 'feedback.source': feedback.source, ...feedback.tags },
+        // shortcut: an error captured while the crash form is open takes the link; upgrade when
+        // wrapExpoRouterErrorBoundary hands us its event id, or misfiled crash feedback shows up.
+        ...(feedback.afterError ? { associatedEventId: Sentry.lastEventId() } : {}),
       },
-      {
-        captureContext: {
-          tags: {
-            'feedback.source': draft.source,
-            ...(draft.source === 'workout' && draft.reaction
-              ? {
-                  'feedback.tracking': draft.reaction,
-                  'feedback.accuracy': draft.accuracy ?? 'Unanswered',
-                }
-              : {}),
-          },
-          ...(draft.details ? { contexts: { feedback: draft.details } } : {}),
-        },
-      },
+      // Not `contexts.feedback`: Sentry writes its own there, and its own wins.
+      feedback.details ? { captureContext: { contexts: { details: feedback.details } } } : {},
     );
     return true;
   } catch {
