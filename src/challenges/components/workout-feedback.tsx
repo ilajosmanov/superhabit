@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { countAnswers, pickAccuracy } from '@/challenges/workout-feedback';
+import {
+  countAnswers,
+  pickAccuracy,
+  REACTIONS,
+  workoutFeedback,
+  type Reaction,
+} from '@/challenges/workout-feedback';
 import { Chip, ChipRow } from '@/components/chip';
 import { useColors } from '@/components/colors';
-import { REACTIONS, type Reaction } from '@/components/feedback';
 import { FeedbackSheet } from '@/components/feedback-sheet';
 import { IconButton } from '@/components/icon-button';
 import { TrackedFigure, type Fit } from '@/components/illustrations';
@@ -59,13 +64,8 @@ export function WorkoutFeedback({
         onClose={() => setOpen(false)}
         words={WORDS}
         optional
-        draft={(message) => ({
-          source: 'workout',
-          message,
-          reaction,
-          accuracy: accuracy.join(', ') || null,
-          details,
-        })}
+        note="The challenge, its exercises, your app version and phone model go with it."
+        draft={(comment) => workoutFeedback({ reaction, accuracy, comment, details })}
         onSent={() => {
           setReaction(null);
           setAccuracy([]);

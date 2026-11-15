@@ -59,7 +59,7 @@ export function PrivacyPage() {
             <p>
               You can use RepRepGo without signing in. Until you sign in with Google or choose to
               share movement data, your workouts stay on your phone and nothing about you reaches us
-              apart from crash and error reports.
+              apart from crash and error reports and any feedback you choose to send.
             </p>
             <p>
               <strong>Your account.</strong> When you sign in with Google, we receive your name,
@@ -107,11 +107,11 @@ export function PrivacyPage() {
               what you write with the report.
             </p>
             <p>
-              <strong>Feedback you choose to send.</strong> From Profile or after a workout, we
-              receive your message and any ratings you select through Sentry. Workout feedback also
-              includes the challenge name, exercise names and whether you finished or ended early,
-              so we can understand it. It includes no videos or body movement points, and we do not
-              attach your account name or email.
+              <strong>Feedback you choose to send.</strong> From Profile, the challenge list or
+              after a workout, we receive your message and any ratings you select through Sentry.
+              Workout feedback also includes the challenge name, exercise names and whether you
+              finished or ended early, so we can understand it. It includes no videos or body
+              movement points, and we do not attach your account name or email.
             </p>
           </section>
 
