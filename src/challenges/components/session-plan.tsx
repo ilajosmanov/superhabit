@@ -100,7 +100,7 @@ export function numeralLabels(row: PlanRow, got: number, days: number, scheduled
 }
 
 /** A track filled from the left by `share`. */
-function Fill({ share, height }: { share: number; height: number }) {
+export function Fill({ share, height }: { share: number; height: number }) {
   return (
     <View className="overflow-hidden bg-line" style={{ height, borderRadius: height / 2 }}>
       <View className="h-full bg-accent" style={{ width: `${share * 100}%` }} />

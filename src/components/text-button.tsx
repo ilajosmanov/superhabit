@@ -19,22 +19,28 @@ export function TextButton({
   label,
   onPress,
   icon,
+  trailing,
   color: given,
   disabled = false,
   wide = false,
   edge = false,
+  start = false,
   style,
 }: {
   label: string;
   onPress: () => void;
   /** A leading Material Symbol. */
   icon?: AndroidSymbol;
+  /** A Material Symbol after the label: where it leads ("Find a challenge →"). */
+  trailing?: AndroidSymbol;
   color?: string;
   disabled?: boolean;
   /** As wide as its parent, like the primary above it, so the press ripple matches. */
   wide?: boolean;
   /** At the end of a row: its 12dp of padding overhang, so what it shows lines up with the row's end. */
   edge?: boolean;
+  /** At the start of a column of text: its padding overhangs left, so the label lines up with the text. */
+  start?: boolean;
   /** Places the Compose host. */
   style?: ViewStyle;
 }) {
@@ -43,7 +49,7 @@ export function TextButton({
   return (
     <Host
       matchContents={wide ? { vertical: true } : true}
-      style={edge ? { marginRight: -12, ...style } : style}
+      style={{ marginRight: edge ? -12 : undefined, marginLeft: start ? -12 : undefined, ...style }}
     >
       <ComposeTextButton
         onClick={onPress}
@@ -59,6 +65,12 @@ export function TextButton({
         <Text color={disabled ? colors.muted : color} style={{ fontFamily: 'Geist', fontSize: 16 }}>
           {label}
         </Text>
+        {trailing && <Spacer modifiers={[width(BUTTON_ICON_GAP)]} />}
+        {trailing && (
+          <RNHostView matchContents>
+            <Icon name={trailing} size={16} color={disabled ? colors.muted : color} />
+          </RNHostView>
+        )}
       </ComposeTextButton>
     </Host>
   );
