@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { useColors } from '@/components/colors';
-import { tick } from '@/components/tick';
+import { haptic } from '@/components/haptics';
 import { depthText, past, type Gauge } from '@/lib/depth';
 import type { Attempt } from '@/workout/plan/results';
 
@@ -80,7 +80,7 @@ export function RepChart({
                 accessibilityLabel={`Rep ${i + 1}, ${depth === null ? '' : `${depthText(depth)}, `}${counted ? 'counted' : `not counted${cue ? `: ${cue}` : ''}`}`}
                 accessibilityState={{ selected: selected === i }}
                 onPress={() => {
-                  tick();
+                  if (selected !== i) haptic('select');
                   onSelect(i);
                 }}
                 className="items-center justify-end"

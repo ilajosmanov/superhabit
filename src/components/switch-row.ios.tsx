@@ -4,9 +4,7 @@ import { Text, View } from 'react-native';
 
 import { useColors } from './colors';
 
-import { tick } from './tick';
-
-/** A setting: its label and what the current value means, then iOS's switch with a selection tick. */
+/** A setting: its label and what the current value means, then iOS's switch, which plays its own haptic. */
 export function SwitchRow({
   label,
   note,
@@ -33,10 +31,7 @@ export function SwitchRow({
         <Toggle
           label={label}
           isOn={value}
-          onIsOnChange={(on) => {
-            tick();
-            onChange(on);
-          }}
+          onIsOnChange={onChange}
           modifiers={[labelsHidden(), tint(colors.accent), off(disabled)]}
         />
       </Host>

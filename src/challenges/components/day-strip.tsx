@@ -4,7 +4,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { dayWord, type RunView } from '@/challenges/run-view';
 import { addDays, dayLabel } from '@/lib/day';
-import { tick } from '@/components/tick';
+import { haptic } from '@/components/haptics';
 import { useColors } from '@/components/colors';
 
 /**
@@ -28,7 +28,7 @@ export function DayStrip({
     const clamped = Math.min(run.days - 1, Math.max(0, day));
     if (clamped === last.current) return;
     last.current = clamped;
-    tick();
+    haptic('select');
     onSelect(clamped);
   };
   const pick = (x: number) => select(Math.floor((x / width.current) * run.days));

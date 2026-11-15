@@ -8,7 +8,7 @@ import { REACTIONS, type Reaction } from '@/components/feedback';
 import { FeedbackSheet } from '@/components/feedback-sheet';
 import { IconButton } from '@/components/icon-button';
 import { TrackedFigure, type Fit } from '@/components/illustrations';
-import { tick } from '@/components/tick';
+import { haptic } from '@/components/haptics';
 
 /** Each answer as the camera's dots landing on a body. What's sent stays Bad / Okay / Good. */
 const LOOKS: Record<Reaction, { label: string; fit: Fit }> = {
@@ -87,7 +87,7 @@ export function WorkoutFeedback({
                   accessibilityState={{ checked: on }}
                   android_ripple={{ color: colors.line }}
                   onPress={() => {
-                    tick();
+                    if (!on) haptic('select');
                     setReaction(choice);
                   }}
                   className="h-34 items-center justify-between pt-4 pb-3.5 ios:active:opacity-70"
@@ -117,7 +117,7 @@ export function WorkoutFeedback({
                   label={answer}
                   selected={accuracy.includes(answer)}
                   onPress={() => {
-                    tick();
+                    haptic('select');
                     setAccuracy(pickAccuracy(answers, accuracy, answer));
                   }}
                 />

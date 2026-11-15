@@ -1,5 +1,4 @@
-import * as Haptics from 'expo-haptics';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -9,6 +8,7 @@ import Animated, {
 
 import { lit } from '@/theme';
 import { useColors } from '@/components/colors';
+import { haptic } from '@/components/haptics';
 
 const HOLD_MS = 700;
 
@@ -28,9 +28,7 @@ export function HoldToStart({
   const progress = useSharedValue(0);
   const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
   const start = () => {
-    void (Platform.OS === 'android'
-      ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm)
-      : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
+    haptic('confirm');
     onStart();
   };
 

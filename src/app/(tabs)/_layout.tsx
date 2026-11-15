@@ -1,16 +1,15 @@
-import { AndroidHaptics } from 'expo-haptics';
 import { MaterialIcon, NativeTabs } from 'expo-router/native-tabs';
 import type { SFSymbol } from 'expo-symbols';
 import { Platform } from 'react-native';
 
 import { useColors } from '@/components/colors';
-import { tick } from '@/components/tick';
+import { haptic } from '@/components/haptics';
 
 // iOS at the system's tab label size: its glass bar sizes each tab to its label, and 12 crowded the capsule.
 const label = { fontFamily: 'Geist', fontSize: 10 } as const;
 
-// Android's own on-screen-key tick.
-const tap = () => tick(AndroidHaptics.Virtual_Key);
+// Neither platform's tab bar plays a haptic of its own.
+const tap = () => haptic('key');
 
 // `sf` is iOS's: the outline, filled when its tab is selected, as the system's own tab bars do.
 const items: {

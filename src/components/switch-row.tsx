@@ -1,11 +1,10 @@
 import { Host, Switch } from '@expo/ui/jetpack-compose';
 import { semantics } from '@expo/ui/jetpack-compose/modifiers';
-import { AndroidHaptics } from 'expo-haptics';
 import { Text, View } from 'react-native';
 
 import { useColors } from './colors';
 
-import { tick } from './tick';
+import { haptic } from './haptics';
 
 /** A setting: its label and what the current value means, then Material's switch with a toggle tick. */
 export function SwitchRow({
@@ -36,7 +35,7 @@ export function SwitchRow({
           value={value}
           enabled={!disabled}
           onCheckedChange={(on) => {
-            tick(on ? AndroidHaptics.Toggle_On : AndroidHaptics.Toggle_Off);
+            haptic(on ? 'toggle-on' : 'toggle-off');
             onChange(on);
           }}
           colors={{
