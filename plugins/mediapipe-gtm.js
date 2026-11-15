@@ -4,7 +4,7 @@ const { withPodfile } = require('expo/config-plugins');
 // which GoogleSignIn also pulls in as a pod: the app then links two copies and fails on duplicate symbols.
 // Drop the pod's copy from the app's link so GoogleSignIn uses MediaPipe's. Remove when MediaPipe stops
 // bundling it (check `nm` on libMediaPipeTasksCommon_device_graph.a after an upgrade).
-const MARK = '# superhabit: mediapipe-gtm';
+const MARK = '# reprepgo: mediapipe-gtm';
 const HOOK = `
     ${MARK}
     Dir.glob(File.join(installer.sandbox.root, 'Target Support Files', 'Pods-*', '*.xcconfig')).each do |path|
