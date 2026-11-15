@@ -171,6 +171,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@sentry/core':
+        specifier: 10.77.1
+        version: 10.77.1
       '@tailwindcss/postcss':
         specifier: 4.1.12
         version: 4.1.12
