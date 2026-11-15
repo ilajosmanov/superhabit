@@ -1,9 +1,9 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 
 import { ChallengePreview } from '@/challenges/components/challenge-preview';
-import { ArchiveButton } from '@/challenges/components/archive-button';
+import { ArchiveButton, useArchive } from '@/challenges/components/archive-button';
 import { HoldToStart } from '@/challenges/components/hold-to-start';
 import { JoinedChallenge } from '@/challenges/components/joined-challenge';
 import { LeaveButton } from '@/challenges/components/leave-button';
@@ -13,6 +13,7 @@ import { useLibrary } from '@/challenges/library-live';
 import { challengePage } from '@/challenges/library-view';
 import { doneToday, restingToday } from '@/challenges/run-view';
 import { IconButton } from '@/components/icon-button';
+import { sfSymbol } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
 import { Screen } from '@/components/screen';
 import { useToday } from '@/components/today';
@@ -35,28 +36,56 @@ export default function ChallengeDetailScreen() {
   // start another.
   const started = useRef<string | null>(null);
   const page = challengePage(library, id, day, run);
+  const archiving = useArchive(id);
   if (!page) return <Screen title="Not found" />;
 
   const { challenge, joined, runId } = page;
+  const edit = () => router.push({ pathname: '/build', params: { id } });
   const toolbar = (
-    <Stack.Screen
-      options={{
-        headerRight: page.archivable
-          ? () => (
-              <View className="flex-row items-center">
-                {page.editable && (
-                  <IconButton
-                    icon="edit"
-                    label="Edit challenge"
-                    onPress={() => router.push({ pathname: '/build', params: { id } })}
-                  />
-                )}
-                <ArchiveButton challengeId={id} />
-              </View>
-            )
-          : undefined,
-      }}
-    />
+    <>
+      <Stack.Screen
+        options={
+          // iOS: native bar items, so the system colours them on their glass as it does the back arrow
+          // (React Native icons there kept our own colour and stood out from it).
+          Platform.OS === 'ios'
+            ? {
+                unstable_headerRightItems: page.archivable
+                  ? () => [
+                      ...(page.editable
+                        ? [
+                            {
+                              type: 'button' as const,
+                              label: 'Edit challenge',
+                              icon: { type: 'sfSymbol' as const, name: sfSymbol('edit') },
+                              onPress: edit,
+                            },
+                          ]
+                        : []),
+                      {
+                        type: 'button' as const,
+                        label: 'Archive challenge',
+                        icon: { type: 'sfSymbol' as const, name: sfSymbol('archive') },
+                        onPress: archiving.ask,
+                      },
+                    ]
+                  : undefined,
+              }
+            : {
+                headerRight: page.archivable
+                  ? () => (
+                      <View className="flex-row items-center">
+                        {page.editable && (
+                          <IconButton icon="edit" label="Edit challenge" onPress={edit} />
+                        )}
+                        <ArchiveButton onPress={archiving.ask} />
+                      </View>
+                    )
+                  : undefined,
+              }
+        }
+      />
+      {archiving.dialog}
+    </>
   );
   if (page.archived) {
     return (

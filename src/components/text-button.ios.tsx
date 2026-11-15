@@ -38,7 +38,13 @@ export function TextButton({
   const colors = useColors();
   const color = disabled ? colors.muted : (given ?? colors.chalk);
   return (
-    <Host matchContents={wide ? { vertical: true } : true} style={style}>
+    // The host's height is known from the first frame (the button's own minimum), not only once SwiftUI
+    // reports its size a frame or two later: a card that mounts with these at the bottom (the paused set)
+    // otherwise grows upward in steps and the buttons slide while it does.
+    <Host
+      matchContents={wide ? { vertical: true } : true}
+      style={[{ minHeight: wide ? 48 : 44 }, style]}
+    >
       <Button
         label={label}
         systemImage={icon && sfSymbol(icon)}

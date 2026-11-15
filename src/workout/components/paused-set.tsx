@@ -78,7 +78,7 @@ export function PausedSet(props: PlatterProps) {
             wide
           />
         )}
-        <TextButton label="End workout" onPress={onEnd} style={{ alignSelf: 'center' }} />
+        <TextButton label="End workout" onPress={onEnd} wide />
       </View>
       {asking && (
         <ConfirmDialog
