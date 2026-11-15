@@ -68,6 +68,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@sentry/core": "10.77.1",
     "@tailwindcss/postcss": "4.1.12",
     "@types/react": "19.3.0",
     "babel-plugin-inline-import": "3.0.0",

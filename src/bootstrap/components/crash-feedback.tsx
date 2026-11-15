@@ -27,7 +27,7 @@ export function CrashFeedback() {
         onClose={() => setOpen(false)}
         words={WORDS}
         note="The error report, app version and phone model go with it."
-        draft={(message) => ({ source: 'crash', message, reaction: null, accuracy: null })}
+        draft={(message) => ({ source: 'crash', message, afterError: true })}
         onSent={() => setSent(true)}
       />
     </>
