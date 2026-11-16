@@ -94,8 +94,7 @@ function Exercises({
 /**
  * Design 25e: the + at a seam. A rest only where one is allowed, "New part from here", and the exercises,
  * those that keep the phone where it is first. The same page swaps a row's exercise (exercises only) and
- * adds a new part the way the welcome screen starts one: a shape card, then its exercises. A page of the
- * builder's one sheet.
+ * adds a new part the way the welcome screen starts one: a shape card, then its exercises.
  */
 export function AddPage({
   draft,

@@ -9,7 +9,21 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { Colors } from '@/theme';
+
 import { useColors } from './colors';
+
+/** A pushed page's platform toolbar: the system back arrow, untitled (the page draws its own title). */
+export const pushedHeader = (colors: Colors) =>
+  ({
+    headerShown: true,
+    title: '',
+    headerTintColor: colors.chalk,
+    headerStyle: { backgroundColor: colors.ground },
+    headerShadowVisible: false,
+    // iOS: the chevron alone, not the previous route's name ("(tabs)").
+    headerBackButtonDisplayMode: 'minimal',
+  }) as const;
 
 /** The side padding of every screen (`px-6`): content is the window's width less two of these. */
 export const GUTTER = 24;

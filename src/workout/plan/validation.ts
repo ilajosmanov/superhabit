@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EXERCISES, isExerciseId, type ExerciseId } from '@/exercises/registry';
-import type { Challenge, PartExercise, Session } from './prescription';
+import type { Challenge, PartExercise, PartGoal, Session } from './prescription';
 import { resolve, rungCount } from './resolve';
 import { flatten, positiveInteger } from './expand';
 import { trainingDays } from './schedule';
@@ -164,9 +164,18 @@ export function validateChallenge(c: PlanSettings): string[] {
     sets +=
       (part.ladder ? rungCount(part.ladder) : part.rounds) *
       part.steps.filter((s) => s.exercise !== 'rest').length;
+    // A ladder climbs: every row follows the rung, but a hold may stay at fixed seconds (a plank after
+    // every rung of push-ups). Fixed reps or Max would make it plain sets under another name.
+    const climbs = (g: PartGoal) => g.type === 'rung' || g.type === 'opposite';
+    if (part.ladder && !part.steps.some((s) => s.exercise !== 'rest' && climbs(s.goal)))
+      problems.push('a ladder needs a row that follows the rung');
     for (const row of part.steps) {
       if (row.exercise === 'rest') continue;
       const goal = row.goal;
+      if (part.ladder && (goal.type === 'reps' || goal.type === 'max'))
+        problems.push('a ladder row follows the rung, or holds for fixed seconds');
+      if (part.ladder && goal.type === 'seconds' && goal.last !== undefined)
+        problems.push('a ladder is the same every day');
       if (row.test && (part.ladder || training < daysNeeded(row)))
         problems.push('test needs at least 2 training days and a fixed part');
       if (row.test && row.goal.type === 'max') problems.push('a Max goal is already a test');

@@ -81,7 +81,7 @@ export function BuilderPart({
   const part = draft.parts[p];
   const placement = partPlacement(draft, p);
   const sideways = placement !== 'moves' && orientation(placement) === 'landscape';
-  // A ladder shows its top rung, the number its sheet sets. In the welcome cards' words, one exercise
+  // A ladder shows its top rung, the number its page sets. In the welcome cards' words, one exercise
   // repeats as sets and several as a circuit's rounds.
   const repeats = part.ladder ? part.ladder.top : part.rounds;
   const several = part.steps.filter((s) => s.exercise !== 'rest').length > 1;
@@ -217,7 +217,7 @@ export function BuilderPart({
                 </Text>
                 <Text className={mono}>{unit}</Text>
               </View>
-              {/* The cue that the row opens its sheet. */}
+              {/* The cue that the row opens its page. */}
               <Icon name="chevron_right" size={20} color={colors.muted} />
             </Pressable>
             {seam}

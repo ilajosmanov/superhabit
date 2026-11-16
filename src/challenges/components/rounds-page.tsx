@@ -201,7 +201,7 @@ export function RoundsPage({
                       adjustsFontSizeToFit
                       minimumFontScale={0.6}
                       className="flex-1 text-center font-mono text-soft"
-                      // Pinned: a size that changes with the rung count changes the sheet's height.
+                      // Pinned: a size that changes with the rung count moves what's under it.
                       style={{ fontSize: 11, lineHeight: 14 }}
                     >
                       {v === 'max' ? 'M' : v}
@@ -222,6 +222,8 @@ export function RoundsPage({
           </Text>
         </View>
         <AmountSlider
+          // Two controls on two scales: one slider moved between them would glide to its new place.
+          key={ladder ? 'top' : 'rounds'}
           name={ladder ? 'Top rung' : `${capitalise(unit.toLowerCase())}s`}
           value={value}
           min={min}
@@ -233,7 +235,7 @@ export function RoundsPage({
       </View>
 
       {/* A one-round part has nothing to rest between (its rest after it is on the spine): the slider
-          stays, greyed, so a second set doesn't push a new one into the sheet. */}
+          stays, greyed, so a second set doesn't push a new one onto the page. */}
       <View className="gap-1">
         <View className="flex-row justify-between">
           <Text className={mono}>REST BETWEEN {unit}S</Text>

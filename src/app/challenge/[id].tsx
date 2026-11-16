@@ -24,11 +24,11 @@ import { useColors } from '@/components/colors';
  * over), or Customize opens a suggested one in the builder. Running: how each day went,
  * and hold to start today's session; the pencil in the toolbar edits one you made. The red disc in the
  * footer leaves the run. Archive permanently removes your challenge from the library; its page stays
- * readable. A plan from a newer app asks for an update.
+ * readable. A plan from a newer app asks for an update. `?saved=1` opens one the builder just saved.
  */
 export default function ChallengeDetailScreen() {
   const colors = useColors();
-  const { id, run } = useLocalSearchParams<{ id: string; run?: string }>();
+  const { id, run, saved } = useLocalSearchParams<{ id: string; run?: string; saved?: string }>();
   const router = useRouter();
   const library = useLibrary();
   const day = useToday();
@@ -37,7 +37,8 @@ export default function ChallengeDetailScreen() {
   const started = useRef<string | null>(null);
   const page = challengePage(library, id, day, run);
   const archiving = useArchive(id);
-  if (!page) return <Screen title="Not found" />;
+  // Just saved: the live library reads it a moment after the write, so it isn't missing, only not read yet.
+  if (!page) return saved ? <Screen /> : <Screen title="Not found" />;
 
   const { challenge, joined, runId } = page;
   const edit = () => router.push({ pathname: '/build', params: { id } });

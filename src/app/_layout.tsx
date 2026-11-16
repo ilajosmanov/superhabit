@@ -26,7 +26,7 @@ import { AccountProvider } from '@/account/account-live';
 import { DroppedBarScene } from '@/components/illustrations';
 import { SnackbarProvider } from '@/components/snackbar';
 import { PrimaryButton } from '@/components/primary-button';
-import { GUTTER, Screen } from '@/components/screen';
+import { GUTTER, pushedHeader, Screen } from '@/components/screen';
 import { Waiting } from '@/components/waiting';
 import { db } from '@/storage/database';
 import { useColors } from '@/components/colors';
@@ -48,16 +48,7 @@ function RootLayout() {
   const colors = useColors();
   const [state, send] = useMachine(startup);
   const recovery = state.children.recovery;
-  // Pushed pages get the platform toolbar: the system back arrow, untitled (the page draws its own title).
-  const pushed = {
-    headerShown: true,
-    title: '',
-    headerTintColor: colors.chalk,
-    headerStyle: { backgroundColor: colors.ground },
-    headerShadowVisible: false,
-    // iOS: the chevron alone, not the previous route's name ("(tabs)").
-    headerBackButtonDisplayMode: 'minimal',
-  } as const;
+  const pushed = pushedHeader(colors);
   return (
     // Gesture handler's gestures (the day strip's drag) only run under this root.
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.ground }}>
@@ -91,7 +82,6 @@ function RootLayout() {
                         >
                           <Stack.Screen name="challenge/[id]" options={pushed} />
                           <Stack.Screen name="create" options={pushed} />
-                          <Stack.Screen name="build" options={pushed} />
                           {/* The camera stays dark in either theme; only its Done page wears the theme. */}
                           <Stack.Screen
                             name="workout/[id]"

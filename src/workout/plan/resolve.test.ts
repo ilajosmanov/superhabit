@@ -104,9 +104,7 @@ it.each([
         exercises: [
           { exercise: 'pushup', goal: { type: 'rung', step: 2 } },
           { exercise: 'plank', goal: { type: 'opposite', step: 5 } },
-          exerciseSet('squat', 30),
-          exerciseSet('burpee', 'max'),
-          { exercise: 'situp', goal: { type: 'reps', n: 10, last: 22 } },
+          exerciseSet('wall-sit', 30),
         ],
         restBetweenExercises: 5,
         restBetweenRungs: 20,
@@ -120,34 +118,29 @@ it.each([
     expect(flat.filter((s) => s.exercise === 'plank').map((s) => s.goal)).toEqual(
       holds.map(seconds),
     );
-    expect(
-      flat
-        .filter((s) => s.exercise === 'squat')
-        .every((s) => s.goal.type === 'reps' && s.goal.n === 30),
-    ).toBe(true);
-    expect(flat.filter((s) => s.exercise === 'burpee').map((s) => s.goal)).toEqual(
-      pushups.map(() => MAX),
-    );
-    expect(flat.filter((s) => s.exercise === 'situp').map((s) => s.goal)).toEqual(
-      pushups.map(() => reps(22)),
+    expect(flat.filter((s) => s.exercise === 'wall-sit').map((s) => s.goal)).toEqual(
+      pushups.map(() => seconds(30)),
     );
     expect(
       flat.filter((s) => s.exercise === 'rest' && s.goal.type === 'seconds' && s.goal.n === 20),
     ).toHaveLength(pushups.length - 1);
     expect(
       flat.filter((s) => s.exercise === 'rest' && s.goal.type === 'seconds' && s.goal.n === 5),
-    ).toHaveLength(pushups.length * 4);
+    ).toHaveLength(pushups.length * 2);
     expect(resolved.every((b) => b.rounds === 1)).toBe(true);
-    expect(flat.at(-1)?.exercise).toBe('situp');
+    expect(flat.at(-1)?.exercise).toBe('wall-sit');
     expect(setsIn(sessionOn(c, 1))).toBe(setsIn(resolved));
   },
 );
 
-it('authors push-ups 1-2-3-4-5-4-3-2-1 with 30 squats at every rung as one part', () => {
+it('authors push-ups 1-2-3-4-5-4-3-2-1 with a 30 s wall sit at every rung as one part', () => {
   const parts = ladderPart({
     shape: 'updown',
     top: 5,
-    exercises: [{ exercise: 'pushup', goal: { type: 'rung', step: 1 } }, exerciseSet('squat', 30)],
+    exercises: [
+      { exercise: 'pushup', goal: { type: 'rung', step: 1 } },
+      exerciseSet('wall-sit', 30),
+    ],
     restBetweenRungs: 30,
   });
   expect(parts).toHaveLength(1);
@@ -155,8 +148,8 @@ it('authors push-ups 1-2-3-4-5-4-3-2-1 with 30 squats at every rung as one part'
   expect(flat.filter((s) => s.exercise === 'pushup').map((s) => s.goal)).toEqual(
     [1, 2, 3, 4, 5, 4, 3, 2, 1].map(reps),
   );
-  expect(flat.filter((s) => s.exercise === 'squat').map((s) => s.goal)).toEqual(
-    Array.from({ length: 9 }, () => reps(30)),
+  expect(flat.filter((s) => s.exercise === 'wall-sit').map((s) => s.goal)).toEqual(
+    Array.from({ length: 9 }, () => seconds(30)),
   );
   expect(flat.filter((s) => s.exercise === 'rest')).toHaveLength(8);
 });

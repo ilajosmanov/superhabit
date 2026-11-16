@@ -122,16 +122,11 @@ describe('calendar and day-by-day previews', () => {
         dailyTotal: false,
         schedule: ['rest', 'training', 'training'],
         parts: [
-          {
-            ladder: { shape: 'down', top: 2 },
-            steps: [{ exercise: 'pushup', goal: { type: 'reps', n: 10, last: 20 } }],
-          },
+          { rounds: 2, steps: [{ exercise: 'pushup', goal: { type: 'reps', n: 10, last: 20 } }] },
         ],
       }),
     );
-    expect(ladderTable(d, 0)).toEqual([[10, 10]]);
     expect(growthBars(d, at)).toEqual(['rest', 10, 20]);
-    expect(ladderTable(setLadder(d, 0, { shape: 'up', top: 3 }), 0)).toEqual([[10, 10, 10]]);
     valid(d);
   });
 
@@ -149,8 +144,8 @@ describe('calendar and day-by-day previews', () => {
     expect(growthBars(ladder, { part: 3, step: 0 })).toEqual(Array(21).fill(30));
     expect(ladderTable(d, 0)).toEqual([]);
     expect(growthBars(fromShape('sets'), { part: 0, step: 1 })).toEqual([]);
-    const max = setGoal(ladder, { part: 3, step: 0 }, { type: 'max' });
-    expect(ladderTable(max, 3)).toEqual([['max', 'max', 'max']]);
+    // A ladder has no Max.
+    expect(setGoal(ladder, { part: 3, step: 0 }, { type: 'max' })).toBe(ladder);
     expect(sessionOn(toChallenge(ladder), 1)).toHaveLength(6);
   });
 
