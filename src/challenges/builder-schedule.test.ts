@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   addPart,
-  enterLadder,
   fromChallenge,
   fromShape,
   growthBars,
@@ -16,7 +15,9 @@ import {
   setDays,
   setGoal,
   setGrowth,
-  setLadder,
+  setOrder,
+  setPartClimbs,
+  setClimbs,
   setTest,
   summary,
   toChallenge,
@@ -137,15 +138,16 @@ describe('calendar and day-by-day previews', () => {
     expect([0, 1, 2].map((p) => phoneWay(d, p))).toEqual(['SIDEWAYS', 'SIDEWAYS', 'UPRIGHT']);
     const circuit = fromShape('circuit');
     expect(phoneWay(circuit, 0)).toBe('MOVES EVERY ROUND');
-    expect(phoneWay(enterLadder(circuit, 0), 0)).toBe('MOVES EVERY RUNG');
+    expect(phoneWay(setPartClimbs(circuit, 0, true), 0)).toBe('MOVES EVERY RUNG');
     expect(() => partPlacement(d, 10)).toThrow('part is outside');
-    const ladder = setLadder(addPart(d, 'one', ['plank']), 3, { shape: 'down', top: 3 });
-    expect(ladderTable(ladder, 3)).toEqual([[30, 20, 10]]);
-    expect(growthBars(ladder, { part: 3, step: 0 })).toEqual(Array(21).fill(30));
+    const plank = { part: 3, step: 0 };
+    const climbing = setClimbs(addPart(d, 'one', ['plank']), plank, true);
+    const ladder = setOrder(climbing, 3, { shape: 'down', top: 3 });
+    expect(ladderTable(ladder, 3)).toEqual([[80, 70, 60]]);
+    // A day's bar is the part's first set: the top rung of a ladder down.
+    expect(growthBars(ladder, plank)).toEqual(Array(21).fill(80));
     expect(ladderTable(d, 0)).toEqual([]);
     expect(growthBars(fromShape('sets'), { part: 0, step: 1 })).toEqual([]);
-    // A ladder has no Max.
-    expect(setGoal(ladder, { part: 3, step: 0 }, { type: 'max' })).toBe(ladder);
     expect(sessionOn(toChallenge(ladder), 1)).toHaveLength(6);
   });
 

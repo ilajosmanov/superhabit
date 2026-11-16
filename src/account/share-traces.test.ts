@@ -30,6 +30,7 @@ const fake = vi.hoisted(() => ({
   /** `local` becomes the anonymous user `anon`, its files with it (identity's adopt). */
   anonymous: vi.fn(async () => {}),
 }));
+vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('./auth-client', () => ({ authClient: { getCookie: fake.cookie, $fetch: fake.fetch } }));
 vi.mock('./anonymous', () => ({ becomeAnonymous: fake.anonymous }));
 vi.mock('expo-network', () => ({

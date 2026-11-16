@@ -1,5 +1,6 @@
+/* No preflight: it is a browser reset that compiles to nothing on native (react-native-css only reports
+   each of its rules as dropped). A web target would need it back. */
 @import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/preflight.css' layer(base);
 @import 'tailwindcss/utilities.css';
 @import 'nativewind/theme';
 

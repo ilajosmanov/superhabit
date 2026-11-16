@@ -10,6 +10,7 @@ import { settings } from '@/storage/schema';
 
 // Our server and the network are faked; the machines and what the phone keeps are real.
 const fake = vi.hoisted(() => ({ fetch: vi.fn(), reachable: vi.fn(() => true) }));
+vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('./auth-client', () => ({ authClient: { $fetch: fake.fetch } }));
 // share-traces.test covers Share from `local`.
 vi.mock('./anonymous', () => ({ becomeAnonymous: async () => {} }));

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EXERCISES, isExerciseId, type ExerciseId } from '@/exercises/registry';
-import type { Challenge, PartExercise, PartGoal, Session } from './prescription';
+import type { Challenge, PartExercise, Session } from './prescription';
 import { resolve, rungCount } from './resolve';
 import { flatten, positiveInteger } from './expand';
 import { trainingDays } from './schedule';
@@ -9,7 +9,7 @@ import { trainingDays } from './schedule';
 export const MAX_SETS = 200;
 /** The longest challenge; the server refuses a longer one, so a run's calendar stays cheap to walk. */
 export const MAX_DAYS = 365;
-/** Bounds fixed endpoints and every resolved rung target, in reps or seconds. */
+/** Bounds every authored number and every resolved rung target, in reps or seconds. */
 export const MAX_GOAL = 10_000;
 /** The fewest training days a row needs: a test 2; growth 2 before any test, so 3 with one. */
 export const trainingDaysNeeded = (grows: boolean, test: boolean) =>
@@ -109,23 +109,27 @@ const numericGoal = (type: 'reps' | 'seconds') =>
     type: z.literal(type),
     n: goalNumber,
     last: goalNumber.optional(),
+    climb: goalNumber.optional(),
   });
-const partGoal = z.union([
-  maxGoal,
-  numericGoal('reps'),
-  numericGoal('seconds'),
-  z.strictObject({ type: z.enum(['rung', 'opposite']), step: goalNumber }),
-]);
+const partGoal = z.union([maxGoal, numericGoal('reps'), numericGoal('seconds')]);
 const partStep = z.union([
   z.strictObject({ exercise: exerciseSchema, goal: partGoal, test: z.literal(true).optional() }),
   z.strictObject({ exercise: z.literal('rest'), goal: z.union([maxGoal, secondsGoal]) }),
 ]);
 const stepsSchema = z.tuple([partStep], partStep);
+const defaults = z
+  .strictObject({
+    climbs: z.literal(true).optional(),
+    grows: z.literal(true).optional(),
+    test: z.literal(true).optional(),
+  })
+  .optional();
 const partSchema = z.union([
   // shortcut: at most 1000 rounds, raise when a real plan needs more.
-  z.strictObject({ steps: stepsSchema, rounds: z.number().int().positive().max(1000) }),
+  z.strictObject({ steps: stepsSchema, defaults, rounds: z.number().int().positive().max(1000) }),
   z.strictObject({
     steps: stepsSchema,
+    defaults,
     ladder: z.strictObject({
       shape: z.enum(['up', 'updown', 'down']),
       top: z.number().int().min(2),
@@ -164,30 +168,31 @@ export function validateChallenge(c: PlanSettings): string[] {
     sets +=
       (part.ladder ? rungCount(part.ladder) : part.rounds) *
       part.steps.filter((s) => s.exercise !== 'rest').length;
-    // A ladder climbs: every row follows the rung, but a hold may stay at fixed seconds (a plank after
-    // every rung of push-ups). Fixed reps or Max would make it plain sets under another name.
-    const climbs = (g: PartGoal) => g.type === 'rung' || g.type === 'opposite';
-    if (part.ladder && !part.steps.some((s) => s.exercise !== 'rest' && climbs(s.goal)))
-      problems.push('a ladder needs a row that follows the rung');
+    // A ladder is rounds where something climbs; its other exercises may stay the same.
+    const climbs = (row: (typeof part.steps)[number]) =>
+      row.exercise !== 'rest' && row.goal.type !== 'max' && row.goal.climb !== undefined;
+    if (part.ladder && !part.steps.some(climbs))
+      problems.push('a ladder needs an exercise that climbs');
     for (const row of part.steps) {
       if (row.exercise === 'rest') continue;
       const goal = row.goal;
-      if (part.ladder && (goal.type === 'reps' || goal.type === 'max'))
-        problems.push('a ladder row follows the rung, or holds for fixed seconds');
-      if (part.ladder && goal.type === 'seconds' && goal.last !== undefined)
-        problems.push('a ladder is the same every day');
-      if (row.test && (part.ladder || training < daysNeeded(row)))
-        problems.push('test needs at least 2 training days and a fixed part');
-      if (row.test && row.goal.type === 'max') problems.push('a Max goal is already a test');
-      if (goal.type === 'rung' || goal.type === 'opposite') {
-        if (!part.ladder) problems.push('rung and opposite goals need a ladder part');
-        else if (part.ladder.top * goal.step > MAX_GOAL)
-          problems.push(`ladder targets must be at most ${MAX_GOAL}`);
-      } else if (goal.type !== 'max' && goal.last !== undefined) {
+      if (row.test && training < daysNeeded(row))
+        problems.push('test needs at least 2 training days');
+      if (goal.type === 'max') {
+        if (row.test) problems.push('a Max goal is already a test');
+        continue;
+      }
+      if (goal.last !== undefined) {
         if (goal.last < goal.n) problems.push('growth endpoint must be at least the starting goal');
         if (training < daysNeeded(row))
           problems.push('growth needs at least 2 training days before any test');
       }
+      if (goal.climb === undefined) continue;
+      // Max would replace the climb on the last day.
+      if (row.test) problems.push('a climbing exercise has no test day');
+      if (!part.ladder) problems.push('only a ladder climbs');
+      else if (Math.max(goal.n, goal.last ?? 0) + goal.climb * (part.ladder.top - 1) > MAX_GOAL)
+        problems.push(`ladder targets must be at most ${MAX_GOAL}`);
     }
   }
   if (sets > MAX_SETS || steps > 2 * MAX_SETS)

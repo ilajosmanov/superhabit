@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import { numeralLabels, planView, trackedSets } from './plan-view';
 import { defineChallenge, MAX, reps, seconds, type Session } from '@/workout/plan/plan';
-import { circuit as makeCircuit, exerciseSet } from '@/workout/plan/structures';
+import { circuit as makeCircuit, exerciseSet, ladderPart } from '@/workout/plan/structures';
 
 const challenge = (session: Session) =>
   defineChallenge({
@@ -155,4 +155,23 @@ it('previews Build up endpoints and the final test without calling a growing num
   expect(numeralLabels(row, 0, 30)).toEqual(['CLEAN REPS', 'LAST DAY: MAX']);
   expect(planView(tested, 30).single).toMatchObject({ goal: { type: 'max' } });
   expect(planView(tested, 30).single).not.toHaveProperty('preview');
+});
+
+it("previews each rung of a ladder that builds up from that rung's own day-1 and last-day numbers", () => {
+  const ladder = defineChallenge({
+    name: 'Ladder',
+    days: 30,
+    dailyTotal: false,
+    restartOnMiss: false,
+    parts: ladderPart({
+      shape: 'up',
+      top: 3,
+      exercises: [{ exercise: 'pushup', goal: { type: 'reps', n: 5, last: 15, climb: 2 } }],
+    }),
+  });
+  expect(planView(ladder).parts.map((part) => part.rows[0].preview?.amount)).toEqual([
+    '5 → 15',
+    '7 → 17',
+    '9 → 19',
+  ]);
 });

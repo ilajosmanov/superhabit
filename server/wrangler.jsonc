@@ -49,4 +49,38 @@
   ],
   // Shared traces (piece 6). Created with --location enam, like the database.
   "r2_buckets": [{ "binding": "TRACES", "bucket_name": "reprepgo-traces" }],
+  // Staging (`CLOUDFLARE_ENV=staging`): Worker reprepgo-staging at staging.reprepgo.app, where dev builds go.
+  // Its own database, bucket, secrets and rate-limit counters; nothing is shared with production. Bindings
+  // and vars aren't inherited, so each is restated; the rest (Cron, assets, observability) is.
+  "env": {
+    "staging": {
+      "vars": {
+        "BETTER_AUTH_URL": "https://staging.reprepgo.app",
+        "GOOGLE_CLIENT_ID": "408762936395-b66qcgf9a751gcv04p1jiorrier10amd.apps.googleusercontent.com",
+      },
+      "ratelimits": [
+        { "name": "AUTH_LIMIT", "namespace_id": "2001", "simple": { "limit": 30, "period": 60 } },
+        {
+          "name": "ACCOUNT_LIMIT",
+          "namespace_id": "2002",
+          "simple": { "limit": 60, "period": 60 },
+        },
+        {
+          "name": "ANONYMOUS_LIMIT",
+          "namespace_id": "2003",
+          "simple": { "limit": 5, "period": 60 },
+        },
+      ],
+      "routes": [{ "pattern": "staging.reprepgo.app", "custom_domain": true }],
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "reprepgo-staging",
+          "database_id": "0a7ded1c-0739-45b1-bacc-e73f7b073617",
+        },
+      ],
+      "r2_buckets": [{ "binding": "TRACES", "bucket_name": "reprepgo-staging-traces" }],
+    },
+  },
 }
