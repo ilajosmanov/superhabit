@@ -116,10 +116,10 @@ Expo loads `.env` automatically but inlines only `EXPO_PUBLIC_` variables into t
 
 ## Publishing to Google Play
 
-The EAS CLI is a pinned dev dependency (`vp exec eas`). Once per machine, sign in to the Expo account that owns the project: it keeps the upload key and the current `versionCode` (`"appVersionSource": "remote"` in `eas.json`).
+The EAS CLI is not installed in the project (`expo doctor` refuses that): run it at the version the store script pins, `vp dlx eas-cli@27.9.0`. Once per machine, sign in to the Expo account that owns the project: it keeps the upload key and the current `versionCode` (`"appVersionSource": "remote"` in `eas.json`).
 
 ```bash
-vp exec eas login
+vp dlx eas-cli@27.9.0 login
 ```
 
 ### 1. Build the `.aab`
@@ -130,7 +130,7 @@ From a clean `main`, after `vp run verify`. If the release needs server changes,
 vp run android:store   # writes dist/reprepgo.aab
 ```
 
-EAS Build (`eas.json`) builds the store app's `.aab` from a clean prebuild, signs it with the upload key it keeps on Expo's servers (`vp exec eas credentials` to back it up) and raises `versionCode` itself. Raise `version` in `app.json` for a release people should tell apart: every workout is stamped with it.
+EAS Build (`eas.json`) builds the store app's `.aab` from a clean prebuild, signs it with the upload key it keeps on Expo's servers (`vp dlx eas-cli@27.9.0 credentials` to back it up) and raises `versionCode` itself. Raise `version` in `app.json` for a release people should tell apart: every workout is stamped with it.
 
 The script (`package.json`) builds with `--local`: on this machine (Expo's free cloud queue can take half an hour), with the same key. Its working directory is `~/.cache/eas-build` rather than `/tmp`, which is RAM here and too small for Skia's native libraries. `.env` supplies `SENTRY_AUTH_TOKEN`; cloud builds read it from the EAS environment instead.
 
