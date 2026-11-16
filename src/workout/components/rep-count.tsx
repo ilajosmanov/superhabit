@@ -28,7 +28,7 @@ export function RepCount({
   bare?: boolean;
 }) {
   const { numeral, target: denominator } = SIZES[size];
-  const digits = `font-sans ${numeral} font-thin leading-none tracking-tighter`;
+  const digits = `font-sans ${numeral} font-thin leading-numeral tracking-tighter`;
   return (
     <View
       accessible

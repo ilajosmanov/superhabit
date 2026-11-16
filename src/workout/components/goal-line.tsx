@@ -41,7 +41,7 @@ export function GoalLine({
     >
       <Text
         maxFontSizeMultiplier={1}
-        className={`font-sans leading-none text-chalk ${goal.type === 'max' ? `font-light tracking-tight ${max}` : `font-extralight tracking-tighter ${numeral}`}`}
+        className={`font-sans leading-numeral text-chalk ${goal.type === 'max' ? `font-light tracking-tight ${max}` : `font-extralight tracking-tighter ${numeral}`}`}
       >
         {goal.type === 'max' ? 'Max' : goal.n}
       </Text>

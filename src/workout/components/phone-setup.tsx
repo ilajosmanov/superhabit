@@ -14,7 +14,7 @@ export function PhoneSetup({
       <View className="gap-2.5">
         {exercise.steps.map((step, i) => (
           <View key={step} className="flex-row gap-3">
-            <Text className="w-5 pt-0.5 font-mono text-xs text-muted">{`0${i + 1}`}</Text>
+            <Text className="w-5 pt-0.5 font-label text-xs text-muted">{`0${i + 1}`}</Text>
             <Text className="flex-1 font-sans text-base text-soft">{step}</Text>
           </View>
         ))}

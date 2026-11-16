@@ -22,6 +22,9 @@
   --color-mark: #f2b544; /* amber as text, an icon or a focus ring: darker on paper */
   --color-ink: #0d0e0b; /* the label on amber, in either theme */
   --color-warn: #ff6a55; /* no-reps, missed days */
+
+  /* The small caps labels ("DUE TODAY", "OF 21"), every `font-label`: Geist Mono, set in Geist on iOS below. */
+  --font-label: 'Geist Mono';
 }
 
 /* The same roles on paper. Text tokens keep 4.5:1 on ground and surface, faint and edge 3:1 (theme.test.ts).
@@ -50,5 +53,24 @@
 :root {
   font-size: 16px;
   --font-sans: Geist;
-  --font-mono: 'Geist Mono';
+
+  /* iOS only: Geist Mono's wide letter cells read as loose letters at label size there, so labels take the
+     sans, and every text-xs (labels, avatar initials, a footnote) a step up to 13px, tracking-widest half
+     as wide. Android keeps the approved look.
+     Stating each again keeps it a variable (a value stated once is inlined). */
+  @media ios {
+    --font-label: Geist;
+    --text-xs: 13px;
+    --text-xs--line-height: calc(18 / 13);
+    --tracking-widest: 0.05em;
+  }
+}
+
+/* The giant thin numerals: one line tall, as designed. iOS clips Geist's digits at that height, so it gets
+   a little more there. */
+@utility leading-numeral {
+  line-height: 1;
+  @media ios {
+    line-height: 1.15;
+  }
 }

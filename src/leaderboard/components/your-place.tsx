@@ -45,9 +45,9 @@ function Week({ endsAt, readAt }: { endsAt: number; readAt: number }) {
   return (
     <View className="gap-2 pb-4">
       <View className="flex-row flex-wrap items-baseline justify-between gap-x-4">
-        <Text className="font-mono text-xs tracking-widest text-muted">THIS WEEK</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">THIS WEEK</Text>
         <Text
-          className="font-mono text-xs tracking-widest"
+          className="font-label text-xs tracking-widest"
           style={{ color: today === 6 ? colors.chalk : colors.muted }}
         >
           {left}
@@ -72,7 +72,7 @@ function Week({ endsAt, readAt }: { endsAt: number; readAt: number }) {
               }
             />
             <Text
-              className="font-mono text-xs"
+              className="font-label text-xs"
               style={{ color: i === today ? colors.chalk : colors.faint }}
             >
               {letter}
@@ -112,7 +112,7 @@ function Rules({ league, endsAt }: { league: League; endsAt: number }) {
           accessible
           className="min-h-13 flex-row items-center gap-4 border-b border-line py-2"
         >
-          <Text className="w-24 font-mono text-xs tracking-widest text-muted">{term}</Text>
+          <Text className="w-24 font-label text-xs tracking-widest text-muted">{term}</Text>
           <Text className="flex-1 font-sans text-sm leading-snug text-soft">{meaning}</Text>
         </View>
       ))}
@@ -147,17 +147,17 @@ export function YourPlace({
         <View accessible className="flex-row items-end gap-4">
           <Text
             maxFontSizeMultiplier={1}
-            className="font-sans text-9xl font-thin leading-none tracking-tighter ios:leading-[1.15]"
+            className="font-sans text-9xl font-thin leading-numeral tracking-tighter"
             style={{ color: counted ? colors.chalk : colors.faint }}
           >
             {counted ? you.rank : 0}
           </Text>
           <View className="flex-1 gap-1.5 pb-3">
             <Steps league={board.league} />
-            <Text className="font-mono text-xs tracking-widest text-chalk">
+            <Text className="font-label text-xs tracking-widest text-chalk">
               {board.league.toUpperCase()} LEAGUE
             </Text>
-            <Text className="font-mono text-xs tracking-widest text-muted">
+            <Text className="font-label text-xs tracking-widest text-muted">
               {counted ? `OF ${n} · ${you.points} POINTS` : `POINTS · ${n} ON YOUR BOARD`}
             </Text>
           </View>
@@ -177,9 +177,9 @@ export function YourPlace({
             accessibilityLabel={`Streak bonus: plus ${bonus} percent, ${streak} streak days`}
             className="h-14 flex-row items-center justify-between border-y border-line"
           >
-            <Text className="font-mono text-xs tracking-widest text-muted">STREAK BONUS</Text>
+            <Text className="font-label text-xs tracking-widest text-muted">STREAK BONUS</Text>
             <View className="flex-row items-baseline gap-2.5">
-              <Text className="font-mono text-xs tracking-widest text-muted">{streak} DAYS</Text>
+              <Text className="font-label text-xs tracking-widest text-muted">{streak} DAYS</Text>
               <Text className="font-sans text-xl font-light text-chalk">+{bonus}%</Text>
             </View>
           </View>

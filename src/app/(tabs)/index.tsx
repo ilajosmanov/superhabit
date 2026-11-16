@@ -37,8 +37,9 @@ export default function HomeScreen() {
   // Every run is done or resting today: the day's picture takes the title's place. A run from a newer app
   // asks something unknown today, so it keeps the day open.
   const over = plan.rows.length > 0 && plan.left === 0 && plan.outdated.length === 0;
-  // No run at all: the empty day's picture takes it instead.
-  const none = plan.rows.length === 0 && plan.outdated.length === 0;
+  // No run at all: the empty day's picture takes it instead. A run that starts tomorrow (the clock moved
+  // back) isn't none: it has no row today but a tomorrow.
+  const none = plan.rows.length === 0 && plan.outdated.length === 0 && !plan.tomorrow;
   const intro = !streak.trained
     ? "Do any set, and that day's square turns amber. Days in a row are your streak."
     : undefined;

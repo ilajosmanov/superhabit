@@ -55,7 +55,7 @@ function Segments({
       {showTarget && (
         <Text
           maxFontSizeMultiplier={1.3}
-          className="font-mono text-xs font-medium tracking-widest text-muted"
+          className="font-label text-xs font-medium tracking-widest text-muted"
         >
           OF {target}
         </Text>
@@ -68,7 +68,7 @@ function NoRepCard({ cue, depth, gauge }: { cue: string | null; depth: number; g
   return (
     <View accessibilityLiveRegion="polite" className="gap-1 rounded-2xl bg-warn/16 px-3 py-2.5">
       <Text className="font-sans text-lg leading-tight text-chalk">{cue ?? 'No rep'}</Text>
-      <Text className="font-mono text-xs font-medium tracking-wider text-warn">
+      <Text className="font-label text-xs font-medium tracking-wider text-warn">
         NO-REP · {depthText(depth)}/{depthText(gauge.down)}
       </Text>
     </View>
@@ -81,7 +81,7 @@ function LostCard({ ready, missing }: { ready: string; missing: readonly BodyPar
     <View accessibilityLiveRegion="polite" className="gap-1 rounded-2xl bg-chalk/8 px-3 py-2.5">
       <Text className="font-sans text-lg leading-tight text-chalk">{ready} to keep counting</Text>
       {missing.length > 0 && (
-        <Text className="font-mono text-xs font-medium tracking-wider text-soft">
+        <Text className="font-label text-xs font-medium tracking-wider text-soft">
           {missing
             .map((part) => PART_LABEL[part])
             .join(', ')

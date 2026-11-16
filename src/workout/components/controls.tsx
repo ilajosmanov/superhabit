@@ -120,7 +120,7 @@ export function Clock({
     >
       {recording && <View className="size-2 rounded-full bg-warn" />}
       <Text
-        className={`font-mono text-sm tracking-widest ${recording || lowSpace || !waiting ? 'text-chalk' : 'text-muted'}`}
+        className={`font-label text-sm tracking-widest ${recording || lowSpace || !waiting ? 'text-chalk' : 'text-muted'}`}
       >
         {text}
       </Text>
@@ -176,7 +176,7 @@ export function SetLine({ at, sets, label }: { at: number; sets: number; label: 
       <Text
         numberOfLines={1}
         maxFontSizeMultiplier={1.3}
-        className="font-mono text-xs font-medium tracking-widest text-muted"
+        className="font-label text-xs font-medium tracking-widest text-muted"
       >
         {label.toUpperCase()} · {at + 1} OF {sets}
       </Text>

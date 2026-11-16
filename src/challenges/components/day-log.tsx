@@ -39,7 +39,7 @@ export function DayLog({
   const [watching, setWatching] = useState<{ clips: Clip[]; sets: number } | null>(null);
   return (
     <View className="gap-3">
-      <Text className="font-mono text-xs tracking-widest text-muted">{label}</Text>
+      <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
       {rows.length === 0 && (
         <View className="items-center gap-3 py-6">
           <SadFigure size={88} weight={1} color={colors.muted} />

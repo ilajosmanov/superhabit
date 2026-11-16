@@ -35,7 +35,7 @@ export function Header({
     <View className={`flex-row items-center justify-between ${landscape ? 'h-9' : ''}`}>
       <Text
         numberOfLines={1}
-        className="shrink font-mono text-xs font-medium tracking-widest text-muted"
+        className="shrink font-label text-xs font-medium tracking-widest text-muted"
       >
         {setLabel(view)}
       </Text>

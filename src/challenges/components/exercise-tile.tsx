@@ -36,7 +36,7 @@ export function ExerciseTile({
           className="absolute right-2 top-2 size-5 items-center justify-center rounded-full"
           style={{ backgroundColor: colors.mark }}
         >
-          <Text className="font-mono text-[11px]" style={{ color: colors.ground }}>
+          <Text className="font-label text-[11px]" style={{ color: colors.ground }}>
             {order}
           </Text>
         </View>

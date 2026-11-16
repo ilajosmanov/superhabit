@@ -90,7 +90,7 @@ function Place({ row, top, hidden }: { row: Row; top: number; hidden: boolean })
           />
         )}
       </View>
-      <Text className={`font-mono text-sm ${you ? 'text-chalk' : 'text-soft'}`}>{points}</Text>
+      <Text className={`font-label text-sm ${you ? 'text-chalk' : 'text-soft'}`}>{points}</Text>
     </View>
   );
 }
@@ -110,7 +110,7 @@ export function Standings({ board, hidden }: { board: Board; hidden: boolean }) 
             <View className="h-11 flex-row items-center justify-between border-b border-line">
               <Text
                 accessibilityRole="header"
-                className={`font-mono text-xs tracking-widest ${lit ? 'text-chalk' : 'text-muted'}`}
+                className={`font-label text-xs tracking-widest ${lit ? 'text-chalk' : 'text-muted'}`}
               >
                 {label.toUpperCase()}
               </Text>

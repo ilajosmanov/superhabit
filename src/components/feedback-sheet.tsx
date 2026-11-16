@@ -84,7 +84,7 @@ export function FeedbackSheet({
       }
     >
       <View className="gap-2.5">
-        <Text className="font-mono text-xs tracking-widest text-muted">{words.kicker}</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">{words.kicker}</Text>
         <Text
           accessibilityRole="header"
           className="font-sans text-3xl font-light leading-tight tracking-tight text-chalk"
@@ -101,8 +101,8 @@ export function FeedbackSheet({
       <View className={optional ? 'gap-3' : 'gap-2.5'}>
         {optional && (
           <View className="flex-row justify-between">
-            <Text className="font-mono text-xs tracking-widest text-muted">ANYTHING ELSE</Text>
-            <Text className="font-mono text-xs tracking-widest text-subtle">OPTIONAL</Text>
+            <Text className="font-label text-xs tracking-widest text-muted">ANYTHING ELSE</Text>
+            <Text className="font-label text-xs tracking-widest text-subtle">OPTIONAL</Text>
           </View>
         )}
         {/* A well one tone below the sheet, no outline; a ring while you type. */}

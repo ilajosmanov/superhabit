@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { setRest, type At, type Draft } from '@/challenges/builder';
 import { Segments } from '@/components/segments';
 
-const mono = 'font-mono text-xs tracking-widest text-muted';
+const mono = 'font-label text-xs tracking-widest text-muted';
 /** A rest's seconds to pick, here and on the + page. */
 export const RESTS = [10, 20, 30, 60, 90] as const;
 
