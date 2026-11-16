@@ -3,6 +3,7 @@ import { uuid } from 'expo';
 
 import { OURS, SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
 import { userId } from '@/storage/account';
+import { transact } from '@/storage/changes';
 import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
 import { challenges, challengeVersions, runs } from '@/storage/schema';
@@ -14,7 +15,7 @@ import {
   type Challenge,
 } from '@/workout/plan/plan';
 
-/** Whole tables for the library's live subscriptions. */
+/** Whole tables, for the library kept in memory (`library-snapshot.ts`). */
 export const challengeRows = () => db().query.challenges.findMany();
 export const versionRows = () => db().query.challengeVersions.findMany();
 export const runRows = () => db().query.runs.findMany();
@@ -40,7 +41,7 @@ const versionsOf = (tx: Transaction, challengeId: string) =>
  * Running it again changes nothing. Not queued for the server: it ships them itself.
  */
 export function seed() {
-  db().transaction((tx) => {
+  transact((tx) => {
     for (const { id, versionId, challenge } of SUGGESTED_CHALLENGES) {
       tx.insert(challenges)
         .values({ id, owner: OURS, visibility: 'public', currentVersionId: versionId })
@@ -63,10 +64,10 @@ export function seed() {
 }
 
 // Every change below is one transaction with its outbox row, and returns null, with nothing written,
-// when the phone can't write it. Each returns the id it wrote.
+// when the phone can't write it. Each returns the id it wrote, already in the library kept in memory.
 function write(change: (tx: Transaction) => string): string | null {
   try {
-    return db().transaction(change);
+    return transact(change);
   } catch (error) {
     console.warn('[library] write failed', error);
     return null;

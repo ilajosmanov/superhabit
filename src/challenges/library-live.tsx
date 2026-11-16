@@ -1,23 +1,17 @@
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useActorRef, useSelector } from '@xstate/react';
 import { createContext, use, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { librarySnapshot } from './library-snapshot';
 import { yourRuns, type Library, type Yours } from './library-view';
-import { challengeRows, runRows, versionRows } from './library';
 import { useToday } from '@/components/today';
-import { readSets } from '@/workout/plan/logged-set';
-import { setRows, workoutRows } from '@/workout/store';
 
 const Shared = createContext<Library | null>(null);
 const SharedRuns = createContext<readonly Yours[] | null>(null);
 
-// shortcut: whole tables, read again on every change to one, and once per changed row (SQLite's update
-// hook fires per row, so a Discard re-reads `sets` once per set). Snapshot indexes and daily views
-// are shared; coalesce bursts and query incremental changes when table reads become the bottleneck.
 /**
- * The library's tables, read once for the whole app and kept current, so a page pushed later has them on
- * its first frame instead of sliding in empty while it reads. Each query is one table, because a live
- * query re-runs only when its own table changes (a `with` table's change would be missed).
+ * The library's tables, read once for the whole app and kept current by every write (`librarySnapshot`),
+ * so a page pushed later has them on its first frame, a page opened by a save included.
  */
 export function LibraryProvider({
   children,
@@ -28,25 +22,14 @@ export function LibraryProvider({
   onRead: (error?: string) => void;
 }) {
   const today = useToday();
-  const queries = [
-    useLiveQuery(challengeRows()),
-    useLiveQuery(versionRows()),
-    useLiveQuery(runRows()),
-    useLiveQuery(workoutRows()),
-    useLiveQuery(setRows()),
-  ] as const;
-  const [challenges, versions, runs, workouts, sets] = queries;
-  // A first read that failed goes to startup's error and Retry; a later one keeps the last tables.
-  const failed = queries.find(({ error, updatedAt }) => error && !updatedAt);
-  if (failed) return <View className="flex-1" onLayout={() => onRead(String(failed.error))} />;
-  if (queries.some(({ updatedAt }) => !updatedAt)) return null;
-  const library = {
-    challenges: challenges.data,
-    versions: versions.data,
-    runs: runs.data,
-    workouts: workouts.data,
-    sets: readSets(sets.data),
-  };
+  const snapshot = useActorRef(librarySnapshot);
+  const library = useSelector(snapshot, ({ context }) => context.value);
+  const error = useSelector(snapshot, ({ context }) => context.error);
+  // A first read that failed goes to startup's error and Retry; a later one to the crash page, never on
+  // with rows that are no longer what is kept.
+  if (error && library) throw new Error(error);
+  if (error) return <View className="flex-1" onLayout={() => onRead(error)} />;
+  if (!library) return null;
   const running = yourRuns(library, today);
   return (
     <Shared value={library}>

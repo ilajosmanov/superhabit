@@ -21,7 +21,7 @@ feature providers and screens read the same day without importing bootstrap.
 `storage/`, the kept account, adopting and the session in `account/`, seeding our challenges in `challenges/`, sending and pulling in `account/sync.ts`, finding and saving or discarding a workout left
 open through `workout/store.ts` and the machine in `workout/recovery.ts`. The store also owns startup
 file cleanup, which waits until a pull has brought back the sets a video belongs to. After checking the database, `reading` mounts the shared `LibraryProvider` once. It gates
-its children until every live read has first answered; its wrapper's `onLayout` then reports `dataReady` once the
+its children until the library has first been read; its wrapper's `onLayout` then reports `dataReady` once the
 screens under it are laid out. Startup can then enter `ready` (or offer recovery) and hide the splash. No event is sent
 during render, and the provider stays mounted through recovery and normal navigation. A failed step
 shows the error and Retry; the machine hides the native splash only once, including after recovery or retry.

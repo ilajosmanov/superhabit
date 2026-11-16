@@ -2,7 +2,7 @@ import { adopt } from '@/account/adopt';
 import { syncTurn } from '@/account/sync';
 import { queueAllLibrary } from '@/challenges/library';
 import { account, LOCAL } from '@/storage/account';
-import { db } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import { forgetSharing } from '@/storage/consent';
 import { outbox } from '@/storage/schema';
 import { queueAllStreakEvents } from '@/streak/store';
@@ -14,7 +14,7 @@ import { queueAllWorkouts } from '@/workout/store';
  * run twice.
  */
 function queueAgain() {
-  db().transaction((tx) => {
+  transact((tx) => {
     tx.delete(outbox).run();
     // `storage/consent.ts`'s row: the answer was given as another user.
     forgetSharing(tx);

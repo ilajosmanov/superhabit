@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 
+import { transact } from '@/storage/changes';
 import { db } from '@/storage/database';
 import { settings } from '@/storage/schema';
 
@@ -20,11 +21,13 @@ export function resultSeen(): string | null {
 /** Remembers you've seen how `week` closed, so it isn't shown again. */
 export function seeResult(week: string) {
   try {
-    db()
-      .insert(settings)
-      .values({ key: KEY, value: week })
-      .onConflictDoUpdate({ target: settings.key, set: { value: week } })
-      .run();
+    transact((tx) =>
+      tx
+        .insert(settings)
+        .values({ key: KEY, value: week })
+        .onConflictDoUpdate({ target: settings.key, set: { value: week } })
+        .run(),
+    );
   } catch (error) {
     // Not kept, it shows once more next launch: no worse than that.
     console.warn('[leaderboard] seen', error);

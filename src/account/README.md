@@ -17,7 +17,7 @@ Who the phone's data belongs to, signing in with Google (optional), and the sess
 | `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored`, `syncTurn`; what sign-out would lose       |
 | `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                         |
 | `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer     |
-| `account-live.tsx`                | `AccountProvider`: the kept account and sharing answer for the screens, apart from the library           |
+| `account-live.tsx`                | `AccountProvider`: the kept account and sharing answer in memory, current as each write returns          |
 | `components/sign-in-card.tsx`     | the sign-in card at the top of Profile and in place of League's board: why, Google's dark button         |
 | `components/consent-sheet.tsx`    | the question after the first saved workout that recorded a trace                                         |
 | `components/sharing-facts.tsx`    | what you share, what stays, how to stop (`SHARING_FACTS`); the privacy policy link                       |
@@ -76,8 +76,8 @@ the server took after a newer one was asked for queues its own withdrawal. While
 wait; swiping the sheet away then is Not now, and the Share the server took is withdrawn. Profile's switch
 changes it later; turning it on shows the same facts first, and Cancel turns nothing on. The switch shows
 the answer from the shared snapshot (`account-live.tsx`), so a change behind the screen
-(`hearAnswer`) shows too; only while its call runs, and for 300 ms after it went through (`settling`), does it
-show the new place the machine holds. The switch is off meanwhile.
+(`hearAnswer`) shows too; only while its call runs does it show the new place the machine holds. The
+switch is off meanwhile.
 
 After each sync round, `shareTraces` sends the traces in `pending/` whose workout the server has (the
 workout feature's `setIsSynced`, handed in by `bootstrap/keep-synced.ts`), one at a time, while sharing is still on, and moves each to `sent/`. One the server can't read moves to `unread/`.

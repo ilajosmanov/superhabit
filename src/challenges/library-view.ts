@@ -5,6 +5,7 @@ import { counting, runCalendar, versionOf, type DayResult, type Version } from '
 import { doneToday, restingToday, type RunView } from './run-view';
 import { OURS, SUGGESTED_CHALLENGES } from './suggested';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { equal } from '@/lib/equal';
 import { capitalise } from '@/lib/text';
 import type * as schema from '@/storage/schema';
 import type { Day } from '@/lib/day';
@@ -186,12 +187,22 @@ function runById(library: Library, runId: string, today: Day, during?: During) {
 const order = (entry: Yours) =>
   !entry.challenge ? 2 : doneToday(entry.run) || restingToday(entry.run) ? 1 : 0;
 
+// The last answer. A run that reads as it did keeps its object, so after a write to one run only that
+// run's cards and rows render again.
+let last: readonly Yours[] = [];
+
 /** Every run still going: due today first, then done today, then those needing an app update. */
 export function yourRuns(library: Library, today: Day) {
   const stored = read(library);
-  return library.runs
+  const was = new Map(last.map((entry) => [entry.runId, entry]));
+  last = library.runs
     .flatMap((run) => yours(stored, run, today) ?? [])
+    .map((entry) => {
+      const kept = was.get(entry.runId);
+      return kept && equal(kept, entry) ? kept : entry;
+    })
     .sort((a, b) => order(a) - order(b));
+  return last;
 }
 
 const current = (library: Library, challenge: Library['challenges'][number]) => {

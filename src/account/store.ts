@@ -10,14 +10,26 @@ import {
   type Account,
 } from '@/storage/account';
 import { deleteAccountFiles } from '@/storage/set-files';
+import { live, transact } from '@/storage/changes';
 import { clearDatabase } from '@/storage/clear';
-import { writeSharing, type Sharing } from '@/storage/consent';
+import { sharing, writeSharing, type Sharing } from '@/storage/consent';
 import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
 import { outbox, runs, workouts } from '@/storage/schema';
 
+/**
+ * The kept account and your sharing answer in memory, for the screens (`AccountProvider`): read again by
+ * each write to `settings` below, before it returns.
+ */
+export const accountSnapshot = live<{ account: Account | null; sharing: Sharing | null }>(
+  (was, { tables }) =>
+    was && !tables.includes('settings') ? was : { account: account(), sharing: sharing() },
+);
+
 /** The kept account's name and photo as the server has them now (the session check), same id. */
-export const keepAccount = (next: Account) => db().transaction((tx) => writeAccount(tx, next));
+export function keepAccount(next: Account) {
+  transact((tx) => writeAccount(tx, next));
+}
 
 /** The account a server user is kept as. */
 export const accountOf = (user: {
@@ -71,14 +83,15 @@ export const sessionNow = () => `${account()?.id}:${signIns}`;
 export function markSignedOut() {
   const kept = account();
   if (!kept) return;
-  db().transaction((tx) => writeAccount(tx, { ...kept, signedOut: true }));
+  transact((tx) => writeAccount(tx, { ...kept, signedOut: true }));
 }
 
-const clear = () =>
-  db().transaction((tx) => {
+function clear() {
+  transact((tx) => {
     clearDatabase(tx);
     writeAccount(tx, LOCAL);
   });
+}
 
 /**
  * You signed out (Profile sent what was waiting first), or another Google account replaces this one: the
@@ -120,11 +133,13 @@ export const forgetAccount = () =>
 const queuedWithdrawal = and(eq(outbox.entity, 'consent'), eq(outbox.entityId, 'traces'));
 
 /** Keeps your answer to sharing on this phone. */
-export const keepSharing = (answer: Sharing) => db().transaction((tx) => writeSharing(tx, answer));
+export function keepSharing(answer: Sharing) {
+  transact((tx) => writeSharing(tx, answer));
+}
 
 /** A yes the server took, kept here; a withdrawal still queued goes with it, or it would undo the yes. */
 export function keepGrant(policyVersion: string) {
-  db().transaction((tx) => {
+  transact((tx) => {
     writeSharing(tx, { traces: true, policyVersion });
     tx.delete(outbox).where(queuedWithdrawal).run();
   });
@@ -135,7 +150,7 @@ const withdrawal = (tx: Transaction, policyVersion: string) =>
 
 /** A no, and its withdrawal queued for the server: kept or lost together. */
 export function keepWithdrawal(policyVersion: string) {
-  db().transaction((tx) => {
+  transact((tx) => {
     writeSharing(tx, { traces: false, policyVersion });
     withdrawal(tx, policyVersion);
   });
@@ -143,11 +158,12 @@ export function keepWithdrawal(policyVersion: string) {
 
 /** Only the withdrawal: a yes the server took after a newer decision; that one keeps the answer. */
 export const queueWithdrawal = (policyVersion: string) =>
-  db().transaction((tx) => withdrawal(tx, policyVersion));
+  transact((tx) => withdrawal(tx, policyVersion));
 
 /** Whether a withdrawal waits for the server. */
 export const withdrawalQueued = () =>
   db().select({ id: outbox.id }).from(outbox).where(queuedWithdrawal).get() !== undefined;
 
 /** The server heard the withdrawal. */
-export const dropWithdrawal = () => db().delete(outbox).where(queuedWithdrawal).run();
+export const dropWithdrawal = () =>
+  transact((tx) => tx.delete(outbox).where(queuedWithdrawal).run());

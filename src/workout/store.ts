@@ -1,6 +1,7 @@
-import { and, eq, inArray, lt, notExists } from 'drizzle-orm';
+import { and, eq, inArray, lt, notExists, sql } from 'drizzle-orm';
 import Constants from 'expo-constants';
 
+import { transact } from '@/storage/changes';
 import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
 import { outbox, sets, workouts } from '@/storage/schema';
@@ -28,7 +29,7 @@ export function workoutStart(id: string, target: LogTarget, now = new Date()) {
 
 /** Writes a finished set, opening its workout with the first one. */
 export function logSet(workout: ReturnType<typeof workoutStart>, set: StepResult) {
-  db().transaction((tx) => {
+  transact((tx) => {
     tx.insert(workouts)
       .values({ ...workout, status: 'open' })
       .onConflictDoNothing({ target: workouts.id })
@@ -51,7 +52,7 @@ export function logSet(workout: ReturnType<typeof workoutStart>, set: StepResult
         metrics: null,
       })
       .run();
-  });
+  }, set.workoutId);
 }
 
 /**
@@ -59,7 +60,7 @@ export function logSet(workout: ReturnType<typeof workoutStart>, set: StepResult
  * Done changes nothing.
  */
 export function saveWorkout(workoutId: string, endedAt = Date.now()) {
-  db().transaction((tx) => {
+  transact((tx) => {
     const saved = tx
       .update(workouts)
       .set({ status: 'done', endedAt })
@@ -71,7 +72,7 @@ export function saveWorkout(workoutId: string, endedAt = Date.now()) {
       .findFirst({ where: { id: workoutId }, with: { sets: true } })
       .sync();
     if (workout) queueDone(tx, workout);
-  });
+  }, workoutId);
 }
 
 /** A saved workout with its sets, as the server keeps it. */
@@ -91,10 +92,15 @@ export function discardWorkout(workoutId: string, unwritten: readonly StepResult
   const workout = db().select().from(workouts).where(eq(workouts.id, workoutId)).get();
   if (workout?.status === 'done') return;
   const rows = db().select({ id: sets.id }).from(sets).where(eq(sets.workoutId, workoutId)).all();
-  db()
-    .delete(workouts)
-    .where(and(eq(workouts.id, workoutId), eq(workouts.status, 'open')))
-    .run();
+  // Its sets go with it (the foreign key cascades).
+  transact(
+    (tx) =>
+      tx
+        .delete(workouts)
+        .where(and(eq(workouts.id, workoutId), eq(workouts.status, 'open')))
+        .run(),
+    workoutId,
+  );
   // After the rows: a workout still offered for Save must keep its recordings.
   const ids = [...rows, ...unwritten].map((set) => set.id);
   discardTraceWrites(ids);
@@ -135,10 +141,30 @@ export function saveOpenWorkout(id: string) {
   saveWorkout(id, workout.sets[0]?.endedAt ?? workout.startedAt);
 }
 
-/** Rows for live readers; each subscription follows its own table's changes. */
+/** Whole tables, for the library kept in memory; a set without its attempts (`setDetails` reads those). */
 export const workoutRows = () => db().query.workouts.findMany();
 export const setRows = () =>
   db().query.sets.findMany({ columns: { attempts: false, metrics: false, counterVersion: false } });
+
+/** One workout's row and its sets as `setRows` reads them, in the order written: what a set or Done changed. */
+export const workoutRow = (id: string) => db().query.workouts.findFirst({ where: { id } });
+export const setRowsOf = (workoutId: string) =>
+  db()
+    .select({
+      id: sets.id,
+      workoutId: sets.workoutId,
+      planStep: sets.planStep,
+      exercise: sets.exercise,
+      goal: sets.goal,
+      reps: sets.reps,
+      noReps: sets.noReps,
+      heldMs: sets.heldMs,
+      startedAt: sets.startedAt,
+      endedAt: sets.endedAt,
+    })
+    .from(sets)
+    .where(eq(sets.workoutId, workoutId))
+    .orderBy(sql`rowid`);
 
 /**
  * Sets up close, oldest first, with what `setRows` leaves out: every attempt. Read once, when a set's

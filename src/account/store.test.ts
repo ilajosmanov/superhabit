@@ -1,6 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { forgetAccount, keepAccount, keepSignIn, markSignedOut } from './store';
+import { createActor } from 'xstate';
+
+import {
+  accountSnapshot,
+  forgetAccount,
+  keepAccount,
+  keepGrant,
+  keepSharing,
+  keepSignIn,
+  keepWithdrawal,
+  markSignedOut,
+} from './store';
 import { account, inAccountFolder, LOCAL, userId } from '@/storage/account';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { subscribeVideos } from '@/storage/set-files';
@@ -155,4 +166,30 @@ describe('deleting the account', () => {
     expect(folders.deleted).toEqual(['documents/ann']);
     expect(account()).toMatchObject(LOCAL);
   });
+});
+
+it('shows the screens each change to the account and the sharing answer by the time its write returns', async () => {
+  keepAccount(LOCAL);
+  const actor = createActor(accountSnapshot).start();
+  const kept = () => actor.getSnapshot().context.value;
+  expect(kept()).toMatchObject({ account: { id: 'local' }, sharing: null });
+
+  keepSharing({ traces: true, policyVersion: 'p1' });
+  expect(kept()?.sharing).toEqual({ traces: true, policyVersion: 'p1' });
+  keepWithdrawal('p1');
+  expect(kept()?.sharing?.traces).toBe(false);
+  keepGrant('p2');
+  expect(kept()?.sharing).toEqual({ traces: true, policyVersion: 'p2' });
+
+  keepAccount(ann);
+  expect(kept()?.account).toMatchObject(ann);
+  markSignedOut();
+  expect(kept()?.account?.signedOut).toBe(true);
+  // Signed in again as the same account (`adopt`).
+  await keepSignIn(ann);
+  expect(kept()?.account?.signedOut).toBe(false);
+  // Cleared back to the placeholder: nobody's answer is left.
+  await forgetAccount();
+  expect(kept()).toMatchObject({ account: { id: 'local' }, sharing: null });
+  actor.stop();
 });

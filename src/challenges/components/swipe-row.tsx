@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Platform } from 'react-native';
 import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -20,6 +21,9 @@ export function SwipeRow({ itemWidth, children }: { itemWidth: number; children:
   return (
     <Animated.ScrollView
       horizontal
+      // Android builds every card's views with its tab: 29 joined cards made each switch to Challenges
+      // take ~230 ms on an S25, ~60 ms with the cards off screen left out. iOS wasn't measured.
+      removeClippedSubviews={Platform.OS === 'android'}
       snapToInterval={itemWidth + GAP}
       decelerationRate="fast"
       scrollEventThrottle={16}

@@ -7,6 +7,7 @@ import {
   writeAccount,
   type Account,
 } from '@/storage/account';
+import { transact } from '@/storage/changes';
 import { db } from '@/storage/database';
 import { moveAccountFiles } from '@/storage/set-files';
 import { settings, syncCursors } from '@/storage/schema';
@@ -25,7 +26,7 @@ const KEY = 'adopting';
 export const adopt = (from: string, to: Account) =>
   inAccountFolder(async () => {
     if (account()?.id !== from) return;
-    db().transaction((tx) =>
+    transact((tx) =>
       tx
         .insert(settings)
         .values({ key: KEY, value: { from, to } })
@@ -33,7 +34,7 @@ export const adopt = (from: string, to: Account) =>
         .run(),
     );
     if (from !== to.id) await moveAccountFiles(from, to.id);
-    db().transaction((tx) => {
+    transact((tx) => {
       writeAccount(tx, to);
       tx.delete(syncCursors).run();
       tx.delete(settings).where(eq(settings.key, KEY)).run();
