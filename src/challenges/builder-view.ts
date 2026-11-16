@@ -96,7 +96,7 @@ export function ladderTable(d: ViewDraft, p: number): readonly (readonly (number
   );
 }
 
-/** One bar per calendar day; formula rows show their first displayed rung on each training day. */
+/** One bar per calendar day; climbing rows show their first displayed rung on each training day. */
 export function growthBars(
   d: ViewDraft,
   at: { part: number; step: number },

@@ -10,10 +10,10 @@ import {
   MAX_DAYS,
   MAX_GOAL,
   trainingDaysNeeded,
-  sessionOn,
   type Challenge,
   type Ladder,
   type Part,
+  type PartDefaults,
   type PartExercise,
   type PartGoal,
   type Parts,
@@ -22,7 +22,7 @@ import {
 } from '@/workout/plan/plan';
 import { circuit, exerciseSet, ladderPart, sets } from '@/workout/plan/structures';
 import { rungCount } from '@/workout/plan/resolve';
-import { firstTrainingDay, trainingDays } from '@/workout/plan/schedule';
+import { trainingDays } from '@/workout/plan/schedule';
 
 export {
   climbEnd,
@@ -41,6 +41,8 @@ export const RANGE = {
   seconds: { min: 10, max: 300, step: 10 },
 } as const;
 export const DAY_CHOICES = [7, 14, 21, 30] as const;
+// shortcut: 20 rounds (or rungs) holds the longest of ours; widen it (or type rounds) if people ask for more.
+export const ROUNDS_MAX = 20;
 export const unitOf = (exercise: ExerciseId) => (isHold(exercise) ? 'seconds' : 'reps');
 
 export type Draft = {
@@ -64,11 +66,20 @@ const defaultGoal = (exercise: ExerciseId): PartGoal => ({
   type: unitOf(exercise),
   n: unitOf(exercise) === 'seconds' ? 60 : 20,
 });
-const defaultStep = (exercise: ExerciseId) => (isHold(exercise) ? 10 : 1);
-const formula = (exercise: ExerciseId): PartGoal => ({
-  type: 'rung',
-  step: defaultStep(exercise),
+/** What a new ladder starts from: a first rung of 5 reps or 30 seconds, climbing 1 rep or 10 seconds. */
+const climbing = (exercise: ExerciseId): PartGoal => ({
+  type: unitOf(exercise),
+  n: isHold(exercise) ? 30 : 5,
+  climb: defaultClimb(exercise),
 });
+const defaultClimb = (exercise: ExerciseId) => (isHold(exercise) ? 10 : 1);
+const climbs = (row: PartStep) =>
+  row.exercise !== 'rest' && row.goal.type !== 'max' && row.goal.climb !== undefined;
+const grows = (row: PartStep) =>
+  row.exercise !== 'rest' && row.goal.type !== 'max' && row.goal.last !== undefined;
+/** Whether the last-day test fits the row: a number that doesn't climb (Max would replace the climb). */
+const testable = (row: PartStep) =>
+  row.exercise !== 'rest' && row.goal.type !== 'max' && row.goal.climb === undefined;
 const rowAt = (d: Draft, at: At) => d.parts[at.part]?.steps[at.step];
 const validSeam = (d: Draft, seam: Seam) =>
   Number.isInteger(seam.part) &&
@@ -142,15 +153,21 @@ export function fromShape(
             restBetweenRounds: 30,
           })
         : shape === 'ladder'
-          ? ladderPart({
-              shape: 'updown',
-              top: 4,
-              exercises: [{ exercise: first, goal: formula(first) }],
-              restBetweenRungs: 30,
-            })
+          ? [
+              {
+                ...ladderPart({
+                  shape: 'updown',
+                  top: 4,
+                  exercises: [{ exercise: first, goal: climbing(first) }],
+                  restBetweenRungs: 30,
+                })[0],
+                defaults: { climbs: true },
+              },
+            ]
           : [
               {
                 rounds: 1,
+                ...(shape === 'buildup' && { defaults: { grows: true } }),
                 steps: [
                   shape === 'buildup'
                     ? {
@@ -241,8 +258,36 @@ function withSteps(part: Part, steps: readonly PartStep[]): Part | null {
   return nonempty ? { ...part, steps: nonempty } : null;
 }
 
+/**
+ * A part is a ladder while one of its exercises climbs, and rounds otherwise; the count of rounds stays
+ * (rounds become rungs up). Rounds have no Climbs default.
+ */
+function settle(part: Part): Part {
+  const climbing = part.steps.some(climbs);
+  const { steps } = part;
+  if (climbing) {
+    if (part.ladder) return part;
+    const top = Math.min(ROUNDS_MAX, Math.max(2, part.rounds));
+    return {
+      steps,
+      ...(part.defaults && { defaults: part.defaults }),
+      ladder: { shape: 'up', top },
+    };
+  }
+  if (!part.ladder && !part.defaults?.climbs) return part;
+  const { climbs: _climbs, ...defaults } = part.defaults ?? {};
+  return {
+    steps,
+    ...(part.defaults && { defaults }),
+    rounds: part.ladder ? rungCount(part.ladder) : part.rounds,
+  };
+}
+
 /** Structural edits leave split-across-the-day mode when the workout no longer fits it. */
-function withParts(d: Draft, parts: readonly Part[]): Draft {
+function withParts(d: Draft, edited: readonly Part[]): Draft {
+  const settled = edited.map(settle);
+  // A part that changed kind may now repeat (or stop): its rests are checked again.
+  const parts = settled.some((part, i) => part !== edited[i]) ? cleanRests(settled) : settled;
   const nonempty = tuple(parts);
   if (!nonempty) return d;
   const next = { ...d, parts: nonempty };
@@ -281,10 +326,8 @@ function editRow(d: Draft, at: At, edit: (row: PartExercise) => PartExercise): D
 }
 
 function sameGoal(a: PartGoal, b: PartGoal): boolean {
-  if (a.type !== b.type) return false;
-  if (a.type === 'max') return true;
-  if ('step' in a) return 'step' in b && a.step === b.step;
-  return 'n' in b && a.n === b.n && a.last === b.last;
+  if (a.type === 'max' || b.type === 'max') return a.type === b.type;
+  return a.type === b.type && a.n === b.n && a.last === b.last && a.climb === b.climb;
 }
 
 function insert(d: Draft, seam: Seam, row: PartStep): Draft {
@@ -294,11 +337,16 @@ function insert(d: Draft, seam: Seam, row: PartStep): Draft {
   );
 }
 
+/** A new exercise takes its part's defaults, those it can: a test needs the training days. */
 export function addExercise(d: Draft, seam: Seam, exercise: ExerciseId): Draft {
-  return insert(d, seam, {
-    exercise,
-    goal: d.parts[seam.part]?.ladder ? formula(exercise) : defaultGoal(exercise),
-  });
+  const part = d.parts[seam.part];
+  const added = insert(d, seam, { exercise, goal: defaultGoal(exercise) });
+  if (!part || added === d) return d;
+  const at = { part: seam.part, step: seam.index };
+  const { climbs, grows, test } = defaultsOf(part);
+  const climbed = climbs ? setClimbs(added, at, true) : added;
+  const grown = grows ? setGrowing(climbed, at, true) : climbed;
+  return test ? setTest(grown, at, true) : grown;
 }
 export const restAllowed = (d: Draft, seam: Seam): boolean =>
   insert(d, seam, { exercise: 'rest', goal: { type: 'seconds', n: 30 } }) !== d;
@@ -413,7 +461,7 @@ export function removePart(d: Draft, p: number): Draft {
   return withParts(d, cleanRests(d.parts.filter((_, i) => i !== p)));
 }
 
-/** A row's new exercise keeps its number when the unit matches; in a ladder, a fixed hold swapped for reps climbs. */
+/** A row's new exercise keeps its numbers when the unit matches; otherwise the exercise's own, still climbing if it did. */
 export const swap = (d: Draft, at: At, exercise: ExerciseId): Draft =>
   editRow(d, at, (row) => ({
     ...row,
@@ -421,11 +469,9 @@ export const swap = (d: Draft, at: At, exercise: ExerciseId): Draft =>
     goal:
       unitOf(row.exercise) === unitOf(exercise) || row.goal.type === 'max'
         ? row.goal
-        : row.goal.type === 'rung' || row.goal.type === 'opposite'
-          ? { type: row.goal.type, step: defaultStep(exercise) }
-          : d.parts[at.part]?.ladder
-            ? formula(exercise)
-            : defaultGoal(exercise),
+        : climbs(row)
+          ? climbing(exercise)
+          : defaultGoal(exercise),
   }));
 export const setGoal = (d: Draft, at: At, goal: PartGoal): Draft =>
   editRow(d, at, ({ test, ...row }) => ({
@@ -435,51 +481,107 @@ export const setGoal = (d: Draft, at: At, goal: PartGoal): Draft =>
   }));
 export const setGrowth = (d: Draft, at: At, last: number | null): Draft =>
   editRow(d, at, (row) => {
-    if (row.goal.type !== 'reps' && row.goal.type !== 'seconds') return row;
-    const goal = { type: row.goal.type, n: row.goal.n, ...(last !== null && { last }) };
-    return { ...row, goal };
+    if (row.goal.type === 'max') return row;
+    const { last: _last, ...goal } = row.goal;
+    return { ...row, goal: last === null ? goal : { ...goal, last } };
   });
 /** Growing on: from the row's number (the exercise's default when it has none) to twice it by the end. */
 export function setGrowing(d: Draft, at: At, on: boolean): Draft {
   const row = rowAt(d, at);
   if (!row || row.exercise === 'rest') return d;
   if (!on) return setGrowth(d, at, null);
-  const goal =
-    row.goal.type === 'reps' || row.goal.type === 'seconds' ? row.goal : defaultGoal(row.exercise);
-  if (goal.type !== 'reps' && goal.type !== 'seconds') return d;
-  return setGrowth(
-    setGoal(d, at, { type: goal.type, n: goal.n }),
-    at,
-    Math.min(goal.n * 2, MAX_GOAL),
-  );
+  const goal = row.goal.type === 'max' ? defaultGoal(row.exercise) : row.goal;
+  if (goal.type === 'max') return d;
+  return setGoal(d, at, { ...goal, last: Math.min(goal.n * 2, MAX_GOAL) });
 }
 
-const grows = (row: PartStep) =>
-  row.exercise !== 'rest' &&
-  (row.goal.type === 'reps' || row.goal.type === 'seconds') &&
-  row.goal.last !== undefined;
 /** Whether the plan has the training days a build-up needs (the welcome card's, without a test). */
 export const buildUpFits = (d: Draft) => trainingDays(d) >= trainingDaysNeeded(true, false);
-/** A part builds up when any of its exercises grows over the days. */
-export const partGrows = (d: Draft, p: number) => d.parts[p]?.steps.some(grows) ?? false;
-/** Build up offered for a part: same rounds (ladders don't grow yet), every exercise able to grow. */
+
+/** The part's defaults; a part saved before parts kept them reads them off its exercises. */
+export function defaultsOf(part: Part): PartDefaults {
+  return (
+    part.defaults ?? {
+      ...(part.ladder && { climbs: true }),
+      ...(part.steps.some(grows) && { grows: true }),
+      ...(part.steps.some((row) => row.exercise !== 'rest' && row.test) && { test: true }),
+    }
+  );
+}
+function withDefault(part: Part, key: keyof PartDefaults, on: boolean): Part {
+  const defaults = { ...defaultsOf(part) };
+  if (on) defaults[key] = true;
+  else delete defaults[key];
+  return { ...part, defaults };
+}
+/** The row differs from its part's defaults: climbs or not, grows or not, or (where it can) tests or not. */
+export function differs(d: Draft, at: At): boolean {
+  const part = d.parts[at.part];
+  const row = rowAt(d, at);
+  if (!part || !row || row.exercise === 'rest') return false;
+  const own = defaultsOf(part);
+  return (
+    climbs(row) !== !!own.climbs ||
+    grows(row) !== !!own.grows ||
+    (testable(row) && !!row.test !== !!own.test)
+  );
+}
+/** Sets every exercise of the part to `edit` (those it can't take keep theirs), then the default. */
+function partWide(
+  d: Draft,
+  p: number,
+  key: keyof PartDefaults,
+  on: boolean,
+  edit: (d: Draft, at: At) => Draft,
+): Draft {
+  const part = d.parts[p];
+  if (!part) return d;
+  const edited = part.steps.reduce(
+    (next, row, step) => (row.exercise === 'rest' ? next : edit(next, { part: p, step })),
+    d,
+  );
+  return editPart(edited, p, (part) => withDefault(part, key, on));
+}
+
+/** Build up offered for a part: the plan has the training days for every exercise to grow. */
 export function canBuildUp(d: Draft, p: number): boolean {
   const part = d.parts[p];
   return (
     !!part &&
-    !part.ladder &&
     part.steps.every((row, step) => row.exercise === 'rest' || canGrow(d, { part: p, step }))
   );
 }
-/** Build up on grows every exercise of the part that doesn't yet; off stops them all. */
+/** Over the days, Steady or Build up, for the part: its default and every exercise. */
 export function setBuildUp(d: Draft, p: number, on: boolean): Draft {
+  if (on && !canBuildUp(d, p)) return d;
+  return partWide(d, p, 'grows', on, (next, at) => {
+    const row = rowAt(next, at);
+    return row && grows(row) !== on ? setGrowing(next, at, on) : next;
+  });
+}
+/** Each round, Same or Climbs, for the part. Same with `before` (the part before Climbs) gives it back while its exercises are unchanged. */
+export function setPartClimbs(d: Draft, p: number, on: boolean, before?: Part): Draft {
   const part = d.parts[p];
-  if (!part || (on && !canBuildUp(d, p))) return d;
-  return part.steps.reduce(
-    (next, row, step) =>
-      row.exercise !== 'rest' && grows(row) !== on ? setGrowing(next, { part: p, step }, on) : next,
-    d,
-  );
+  if (!part) return d;
+  const moves = (x: Part) =>
+    x.steps.flatMap((s) => (s.exercise === 'rest' ? [] : [s.exercise])).join();
+  if (!on && before && !before.ladder && moves(before) === moves(part))
+    return withParts(
+      d,
+      d.parts.map((x, i) => (i === p ? before : x)),
+    );
+  return partWide(d, p, 'climbs', on, (next, at) => setClimbs(next, at, on));
+}
+/** The part offers a last-day test when one of its exercises can take one. */
+export const canPartTest = (d: Draft, p: number) =>
+  d.parts[p]?.steps.some((row, step) => testable(row) && canTest(d, { part: p, step })) ?? false;
+/** Last day as many as you can, for the part: every exercise that can take it. */
+export function setPartTest(d: Draft, p: number, on: boolean): Draft {
+  if (on && !canPartTest(d, p)) return d;
+  return partWide(d, p, 'test', on, (next, at) => {
+    const row = rowAt(next, at);
+    return row && testable(row) ? setTest(next, at, on) : next;
+  });
 }
 
 /** Whether the row may grow, or take a last-day test: the plan has the training days validation asks for. */
@@ -488,17 +590,13 @@ export function canGrow(d: Draft, at: At): boolean {
   return (
     !!row &&
     row.exercise !== 'rest' &&
-    // A ladder is the same every day.
-    !d.parts[at.part]?.ladder &&
     trainingDays(d) >= trainingDaysNeeded(true, row.test === true)
   );
 }
 export function canTest(d: Draft, at: At): boolean {
   const row = rowAt(d, at);
-  if (!row || row.exercise === 'rest') return false;
-  const grows =
-    (row.goal.type === 'reps' || row.goal.type === 'seconds') && row.goal.last !== undefined;
-  return trainingDays(d) >= trainingDaysNeeded(grows, true);
+  if (!row || !testable(row)) return false;
+  return trainingDays(d) >= trainingDaysNeeded(grows(row), true);
 }
 
 /** One end of a growing goal. No taper: day 1 raised past the end carries the end; an end below day 1 is refused. */
@@ -506,26 +604,37 @@ export function setGrowthEnd(d: Draft, at: At, end: 'from' | 'to', amount: numbe
   const row = rowAt(d, at);
   if (!row || row.exercise === 'rest') return d;
   const goal = row.goal;
-  if ((goal.type !== 'reps' && goal.type !== 'seconds') || goal.last === undefined) return d;
+  if (goal.type === 'max' || goal.last === undefined) return d;
   return setGoal(
     d,
     at,
     end === 'from'
-      ? { type: goal.type, n: amount, last: Math.max(goal.last, amount) }
-      : { type: goal.type, n: goal.n, last: amount },
+      ? { ...goal, n: amount, last: Math.max(goal.last, amount) }
+      : { ...goal, last: amount },
   );
 }
 
-/** How a ladder row follows the rungs: times a step (its own, else the exercise's), or a fixed number. */
-export function setFollow(d: Draft, at: At, follow: 'rung' | 'opposite' | 'fixed'): Draft {
+/** Each round the same, or climbing from its number (Max becomes the exercise's number) by one step. */
+export function setClimbs(d: Draft, at: At, on: boolean): Draft {
   const row = rowAt(d, at);
-  if (!row || row.exercise === 'rest') return d;
-  const step =
-    row.goal.type === 'rung' || row.goal.type === 'opposite'
-      ? row.goal.step
-      : defaultStep(row.exercise);
-  return setGoal(d, at, follow === 'fixed' ? defaultGoal(row.exercise) : { type: follow, step });
+  if (!row || row.exercise === 'rest' || climbs(row) === on) return d;
+  const goal = row.goal.type === 'max' ? defaultGoal(row.exercise) : row.goal;
+  if (goal.type === 'max') return d;
+  const { climb: _climb, ...same } = goal;
+  // A climbing exercise has no test day: Max would replace the climb.
+  return editRow(d, at, ({ test, ...rest }) => ({
+    ...rest,
+    ...(!on && test && { test }),
+    goal: on ? { ...same, climb: defaultClimb(row.exercise) } : same,
+  }));
 }
+/** How much a climbing exercise adds each rung: at least 1. */
+export const setClimb = (d: Draft, at: At, climb: number): Draft =>
+  editRow(d, at, (row) =>
+    row.goal.type === 'max' || row.goal.climb === undefined
+      ? row
+      : { ...row, goal: { ...row.goal, climb } },
+  );
 export const setTest = (d: Draft, at: At, on: boolean): Draft =>
   editRow(d, at, ({ test: _test, ...row }) => ({ ...row, ...(on && { test: true }) }));
 
@@ -548,77 +657,26 @@ export function setRounds(d: Draft, p: number, n: number): Draft {
   if (!Number.isInteger(n) || n < 1 || !d.parts[p] || d.parts[p].ladder) return d;
   return withParts(
     d,
-    cleanRests(d.parts.map((part, i) => (i === p ? { steps: part.steps, rounds: n } : part))),
+    cleanRests(
+      d.parts.map((part, i) =>
+        i === p
+          ? { steps: part.steps, ...(part.defaults && { defaults: part.defaults }), rounds: n }
+          : part,
+      ),
+    ),
   );
 }
 
-/**
- * Entering a ladder turns numeric rows into rung goals: holds ×10, reps use the closest of 1/2/5
- * to n/top (ties choose the smaller step). Keep Max and clear tests. Existing ladder goals stay authored.
- * Leaving freezes its first rung into Same rounds, one per rung.
- */
-export function setLadder(d: Draft, p: number, ladder: Ladder | null): Draft {
-  if (ladder && (!Number.isInteger(ladder.top) || ladder.top < 2 || ladder.top > 10)) return d;
+/** A ladder's rungs: up, up and down, or down, and how many (2 to ROUNDS_MAX). */
+export function setOrder(d: Draft, p: number, ladder: Ladder): Draft {
   const part = d.parts[p];
-  if (!part) return d;
-  if (!ladder && !part.ladder) return d;
-  const resolved = sessionOn(d, firstTrainingDay(d));
-  const block = d.parts
-    .slice(0, p)
-    .reduce((n, part) => n + (part.ladder ? rungCount(part.ladder) : 1), 0);
-  const steps = tuple(
-    part.steps.map((row, i): PartStep => {
-      if (row.exercise === 'rest') return row;
-      if (ladder) {
-        const { test: _test, ...fixed } = row;
-        if (part.ladder || row.goal.type === 'rung' || row.goal.type === 'opposite') return fixed;
-        // A ladder has no Max: the exercise's own rung step.
-        if (row.goal.type === 'max') return { ...fixed, goal: formula(row.exercise) };
-        const target = row.goal.n / ladder.top;
-        const step = isHold(row.exercise)
-          ? 10
-          : [1, 2, 5].reduce((best, n) =>
-              Math.abs(n - target) < Math.abs(best - target) ? n : best,
-            );
-        return { ...fixed, goal: { type: 'rung', step } };
-      }
-      const goal =
-        row.goal.type === 'rung' || row.goal.type === 'opposite'
-          ? resolved[block].steps[i].goal
-          : row.goal;
-      return { ...row, goal };
-    }),
-  );
-  if (!steps) return d;
-  // Leaving, the first rung repeats as many times as the top rung, so entering again gives the same top.
-  const next: Part = ladder
-    ? { ladder, steps }
-    : { rounds: part.ladder ? part.ladder.top : 1, steps };
-  return withParts(d, cleanRests(d.parts.map((part, i) => (i === p ? next : part))));
-}
-
-/** A part becomes a ladder up and down, its top rung its rounds (2 to 10). */
-export function enterLadder(d: Draft, p: number): Draft {
-  const part = d.parts[p];
-  if (!part || part.ladder) return d;
-  return setLadder(d, p, { shape: 'updown', top: Math.min(10, Math.max(2, part.rounds)) });
-}
-
-/**
- * A ladder back to Same rounds. `before`, the part as it was when it became a ladder, comes back while its
- * exercises are unchanged, so a look at the ladder loses nothing; otherwise setLadder's first rung.
- */
-export function leaveLadder(d: Draft, p: number, before?: Part): Draft {
-  const part = d.parts[p];
-  if (!part?.ladder) return d;
-  const moves = (x: Part) =>
-    x.steps.flatMap((s) => (s.exercise === 'rest' ? [] : [s.exercise])).join();
-  return before && !before.ladder && moves(before) === moves(part)
-    ? withParts(
-        d,
-        d.parts.map((x, i) => (i === p ? before : x)),
-      )
-    : setLadder(d, p, null);
+  if (!part?.ladder || !Number.isInteger(ladder.top) || ladder.top < 2 || ladder.top > ROUNDS_MAX)
+    return d;
+  return editPart(d, p, ({ steps, defaults }) => ({
+    steps,
+    ...(defaults && { defaults }),
+    ladder,
+  }));
 }
 
 /** Calendars without recovery have the same meaning as an absent schedule. Keep weekly choices. */

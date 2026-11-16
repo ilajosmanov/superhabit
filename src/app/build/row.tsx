@@ -12,7 +12,7 @@ import { EXERCISES } from '@/exercises/registry';
 export default function RowScreen() {
   const at = atOf(useLocalSearchParams<{ part: string; step: string }>());
   const router = useRouter();
-  const { draft, change, removing, fixed } = useScreenDraft();
+  const { draft, change, removing, fixed, locked } = useScreenDraft();
   const row = draft.parts[at.part]?.steps[at.step];
   return (
     <Screen
@@ -36,6 +36,7 @@ export default function RowScreen() {
           at={at}
           onChange={change}
           onSwap={fixed ? null : () => router.push(BUILD.swap(at))}
+          kindLocked={locked}
         />
       </View>
     </Screen>

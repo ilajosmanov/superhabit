@@ -5,7 +5,7 @@ import {
   PREVIOUS_PYRAMID,
 } from './suggested-history';
 import { defineChallenge, type Challenge } from '@/workout/plan/plan';
-import { circuit, exerciseSet, ladderPart } from '@/workout/plan/structures';
+import { circuit, exerciseSet, ladder, ladderPart } from '@/workout/plan/structures';
 
 export const OURS = 'reprepgo';
 
@@ -19,13 +19,10 @@ const revisions: Record<string, { versionId: string; changes: Partial<Challenge>
   'Push-up squat crossover': {
     versionId: 'ae0c8e93-6e59-43ff-a7f3-20e1568128f5',
     changes: {
-      parts: ladderPart({
-        shape: 'down',
-        top: 10,
-        exercises: [
-          { exercise: 'pushup', goal: { type: 'rung', step: 1 } },
-          { exercise: 'squat', goal: { type: 'opposite', step: 1 } },
-        ],
+      // Squats count up while push-ups count down, which no ladder does: explicit rungs.
+      parts: ladder({
+        rungs: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+        exercises: (n) => [exerciseSet('pushup', n), exerciseSet('squat', 11 - n)],
         restBetweenRungs: 20,
       }),
     },
@@ -62,8 +59,8 @@ const revisions: Record<string, { versionId: string; changes: Partial<Challenge>
         shape: 'updown',
         top: 3,
         exercises: [
-          { exercise: 'pushup', goal: { type: 'rung', step: 3 } },
-          { exercise: 'situp', goal: { type: 'rung', step: 4 } },
+          { exercise: 'pushup', goal: { type: 'reps', n: 3, climb: 3 } },
+          { exercise: 'situp', goal: { type: 'reps', n: 4, climb: 4 } },
         ],
         restBetweenRungs: 30,
       }),
@@ -87,9 +84,9 @@ const revisions: Record<string, { versionId: string; changes: Partial<Challenge>
         shape: 'down',
         top: 10,
         exercises: [
-          { exercise: 'burpee', goal: { type: 'rung', step: 1 } },
-          { exercise: 'squat', goal: { type: 'rung', step: 1 } },
-          { exercise: 'pushup', goal: { type: 'rung', step: 1 } },
+          { exercise: 'burpee', goal: { type: 'reps', n: 1, climb: 1 } },
+          { exercise: 'squat', goal: { type: 'reps', n: 1, climb: 1 } },
+          { exercise: 'pushup', goal: { type: 'reps', n: 1, climb: 1 } },
         ],
         restBetweenRungs: 20,
       }),
@@ -102,8 +99,8 @@ const revisions: Record<string, { versionId: string; changes: Partial<Challenge>
         shape: 'down',
         top: 10,
         exercises: [
-          { exercise: 'squat', goal: { type: 'rung', step: 1 } },
-          { exercise: 'burpee', goal: { type: 'rung', step: 1 } },
+          { exercise: 'squat', goal: { type: 'reps', n: 1, climb: 1 } },
+          { exercise: 'burpee', goal: { type: 'reps', n: 1, climb: 1 } },
         ],
         restBetweenRungs: 20,
       }),
@@ -252,8 +249,8 @@ current.splice(current.findIndex(({ id }) => id === pyramid.id) + 1, 0, {
       shape: 'updown',
       top: 10,
       exercises: [
-        { exercise: 'squat', goal: { type: 'rung', step: 1 } },
-        { exercise: 'burpee', goal: { type: 'rung', step: 1 } },
+        { exercise: 'squat', goal: { type: 'reps', n: 1, climb: 1 } },
+        { exercise: 'burpee', goal: { type: 'reps', n: 1, climb: 1 } },
       ],
       restBetweenRungs: 20,
     }),

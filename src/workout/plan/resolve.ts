@@ -1,4 +1,3 @@
-import { EXERCISES } from '@/exercises/registry';
 import type { Challenge, Goal, Ladder, PartExercise, Session, Step } from './prescription';
 import { trainingDays } from './schedule';
 
@@ -12,30 +11,15 @@ export function rungs(ladder: Ladder): number[] {
   return ladder.shape === 'updown' ? [...up, ...up.slice(0, -1).reverse()] : up;
 }
 
-function goalOn(
-  row: PartExercise,
-  trainingDay: number,
-  trainingDays: number,
-  rung: number,
-  top: number,
-): Goal {
+function goalOn(row: PartExercise, trainingDay: number, trainingDays: number, rung: number): Goal {
   const goal = row.goal;
-  if (row.test && trainingDay === trainingDays) return { type: 'max' };
-  if (goal.type === 'rung' || goal.type === 'opposite') {
-    return {
-      type: EXERCISES[row.exercise].kind === 'hold' ? 'seconds' : 'reps',
-      n: (goal.type === 'rung' ? rung : top + 1 - rung) * goal.step,
-    };
-  }
-  if (goal.type === 'max') return { type: 'max' };
+  if (goal.type === 'max' || (row.test && trainingDay === trainingDays)) return { type: 'max' };
   const end = trainingDays - (row.test ? 1 : 0);
-  return {
-    type: goal.type,
-    n:
-      goal.last === undefined
-        ? goal.n
-        : Math.round(goal.n + ((goal.last - goal.n) * (trainingDay - 1)) / (end - 1)),
-  };
+  const first =
+    goal.last === undefined
+      ? goal.n
+      : Math.round(goal.n + ((goal.last - goal.n) * (trainingDay - 1)) / (end - 1));
+  return { type: goal.type, n: first + (goal.climb ?? 0) * (rung - 1) };
 }
 
 /** Resolve a validated prescription by training-day ordinal; used once by whole-challenge validation. */
@@ -48,7 +32,7 @@ export function resolve(c: Prescription, trainingDay: number): Session {
           ? { exercise: 'rest', goal: row.goal }
           : {
               exercise: row.exercise,
-              goal: goalOn(row, trainingDay, training, rung, part.ladder?.top ?? 1),
+              goal: goalOn(row, trainingDay, training, rung),
             };
       const [first, ...remaining] = part.steps;
       return [stepOn(first), ...remaining.map(stepOn)];

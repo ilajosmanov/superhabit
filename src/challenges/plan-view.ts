@@ -1,6 +1,6 @@
 import { firstTrainingDay } from '@/workout/plan/schedule';
 import { isHold } from './hold';
-import { rungCount } from '@/workout/plan/resolve';
+import { rungs } from '@/workout/plan/resolve';
 import { EXERCISES, type ExerciseId, type Placement } from '@/exercises/registry';
 
 import { expand, sessionOn, type Challenge, type Goal, type Session } from '@/workout/plan/plan';
@@ -68,18 +68,18 @@ export function planView(challenge: Challenge, day?: number) {
   let block = 0;
   for (const part of challenge.parts) {
     const rows = part.steps.filter((row) => row.exercise !== 'rest');
-    const count = part.ladder ? rungCount(part.ladder) : 1;
-    for (let i = 0; i < count; i++) {
+    for (const rung of part.ladder ? rungs(part.ladder) : [1]) {
       view.parts[block++].rows.forEach((row, j) => {
         const { goal, test } = rows[j];
-        const grows = (goal.type === 'reps' || goal.type === 'seconds') && goal.last !== undefined;
-        if (grows || test)
+        // A climbing row's growth moves its first rung; this rung is that plus the climbs below it.
+        const up = goal.type === 'max' ? 0 : (goal.climb ?? 0) * (rung - 1);
+        const span =
+          goal.type !== 'max' && goal.last !== undefined
+            ? `${goal.n + up} → ${goal.last + up}`
+            : null;
+        if (span || test)
           row.preview = {
-            amount: grows
-              ? `${goal.n} → ${goal.last}`
-              : row.goal.type === 'max'
-                ? 'Max'
-                : String(row.goal.n),
+            amount: span ?? (row.goal.type === 'max' ? 'Max' : String(row.goal.n)),
             ...(test && { note: 'LAST DAY: MAX' }),
           };
       });

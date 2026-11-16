@@ -8,6 +8,7 @@ import {
   buildUpFits,
   canBuildUp,
   canGrow,
+  canPartTest,
   canTest,
   CIRCUIT_MAX,
   canRemove,
@@ -15,7 +16,8 @@ import {
   countsToLimit,
   isOurs,
   dailyTotalAllowed,
-  enterLadder,
+  defaultsOf,
+  differs,
   exerciseChoices,
   fromChallenge,
   fromShape,
@@ -23,10 +25,7 @@ import {
   overFreeLimit,
   pickedFor,
   growthBars,
-  leaveLadder,
   ladderTable,
-  partGrows,
-  partPlacement,
   remove,
   removePart,
   restAllowed,
@@ -36,14 +35,17 @@ import {
   sameAs,
   setBuildUp,
   setDailyTotal,
+  setClimb,
+  setClimbs,
   setDays,
   setGoal,
-  setFollow,
   setGrowing,
   setGrowthEnd,
   setGrowth,
-  setLadder,
   setName,
+  setOrder,
+  setPartClimbs,
+  setPartTest,
   setRestartOnMiss,
   setRest,
   setRoundRest,
@@ -59,7 +61,13 @@ import {
 import { SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
 import { ONE_GO } from './one-go';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
-import { defineChallenge, sessionOn, validateChallenge, type Parts } from '@/workout/plan/plan';
+import {
+  defineChallenge,
+  expand,
+  sessionOn,
+  validateChallenge,
+  type Parts,
+} from '@/workout/plan/plan';
 
 const at = { part: 0, step: 0 };
 const draft = (parts: Parts): Draft =>
@@ -370,7 +378,7 @@ describe('editing the spine', () => {
   it('allows a closing rest between rounds/rungs, including the last part, with no final ribbon dot', () => {
     for (const d of [
       setRounds(fromShape('one'), 0, 2),
-      setLadder(fromShape('one'), 0, { shape: 'up', top: 3 }),
+      setOrder(setClimbs(fromShape('one'), at, true), 0, { shape: 'up', top: 3 }),
     ]) {
       expect(restAllowed(d, { part: 0, index: 1 })).toBe(true);
       const next = addRest(d, { part: 0, index: 1 }, 30);
@@ -407,7 +415,8 @@ describe('editing the spine', () => {
       { shape: 'updown', top: 4 },
       { shape: 'updown', top: 4 },
     ]);
-    expect(ladderTable(ladder, 1)).toEqual([[1, 2, 3, 4, 3, 2, 1]]);
+    // The squat arrived climbing (the part's default) from its own 20.
+    expect(ladderTable(ladder, 1)).toEqual([[20, 21, 22, 23, 22, 21, 20]]);
     expect(summary(ladder)).toEqual({ sets: 14, moves: 1 });
     valid(ladder);
   });
@@ -476,9 +485,9 @@ describe('editing the spine', () => {
     const d = addExercise(fromShape('one'), { part: 0, index: 1 }, 'plank');
     expect(d.parts[0].steps[1].goal).toEqual({ type: 'seconds', n: 60 });
     const ladder = addExercise(fromShape('ladder'), { part: 0, index: 1 }, 'plank');
-    expect(ladder.parts[0].steps[1].goal).toEqual({ type: 'rung', step: 10 });
-    const added = setLadder(addPart(d, 'one', ['squat']), 1, { shape: 'updown', top: 4 });
-    expect(added.parts[1].ladder).toEqual({ shape: 'updown', top: 4 });
+    expect(ladder.parts[0].steps[1].goal).toEqual({ type: 'seconds', n: 60, climb: 10 });
+    const added = setPartClimbs(addPart(d, 'one', ['squat']), 1, true);
+    expect(added.parts[1].ladder).toEqual({ shape: 'up', top: 2 });
     valid(added);
     const choices = exerciseChoices(d, { part: 0, index: 1 });
     expect(
@@ -513,7 +522,7 @@ describe('editing the spine', () => {
     Object.freeze(d.schedule);
     Object.freeze(d.week);
     Object.freeze(d);
-    const grown = setLadder(d, 0, { shape: 'updown', top: 5 });
+    const grown = setOrder(d, 0, { shape: 'updown', top: 5 });
     const edited = setGoal(
       addExercise(grown, { part: 0, index: 1 }, 'squat'),
       { part: 0, step: 1 },
@@ -529,151 +538,100 @@ describe('editing the spine', () => {
 });
 
 describe('goals, rounds, ladders, and daily totals', () => {
-  it('builds push-ups 1–2–3–4–5–4–3–2–1 with a wall sit fixed at 30 s on every rung', () => {
-    let d = setLadder(fromShape('ladder'), 0, { shape: 'updown', top: 5 });
-    d = setGoal(
-      addExercise(d, { part: 0, index: 1 }, 'wall-sit'),
-      { part: 0, step: 1 },
-      { type: 'seconds', n: 30 },
-    );
+  const plank = { part: 0, step: 1 };
+
+  it('builds push-ups 10-12-14-16-18 from your level, with a wall sit Same at 30 s on every rung', () => {
+    let d = setOrder(fromShape('ladder'), 0, { shape: 'up', top: 5 });
+    d = setClimb(setGoal(d, at, { type: 'reps', n: 10, climb: 1 }), at, 2);
+    // The part climbs by default, so the wall sit arrives climbing; Same makes it the exception.
+    d = addExercise(d, { part: 0, index: 1 }, 'wall-sit');
+    expect(d.parts[0].steps[1].goal).toEqual({ type: 'seconds', n: 60, climb: 10 });
+    d = setGoal(setClimbs(d, plank, false), plank, { type: 'seconds', n: 30 });
     expect(ladderTable(d, 0)).toEqual([
-      [1, 2, 3, 4, 5, 4, 3, 2, 1],
-      [30, 30, 30, 30, 30, 30, 30, 30, 30],
+      [10, 12, 14, 16, 18],
+      [30, 30, 30, 30, 30],
     ]);
-    expect(summary(d)).toEqual({ sets: 18, moves: 17 });
-    expect(partPlacement(d, 0)).toBe('moves');
-    expect(ribbon(d).filter((s) => s.kind === 'rest')).toHaveLength(8);
-    expect(
-      ribbon(d)
-        .filter((s) => s.kind === 'set')
-        .at(-1),
-    ).toEqual({ kind: 'set', at: { part: 0, step: 1 }, round: 9, exercise: 'wall-sit' });
+    expect([differs(d, at), differs(d, plank)]).toEqual([false, true]);
+    expect(summary(d)).toEqual({ sets: 10, moves: 9 });
     valid(d);
-    expect(
-      ladderTable(setGoal(d, { part: 0, step: 1 }, { type: 'opposite', step: 2 }), 0)[1],
-    ).toEqual([10, 8, 6, 4, 2, 4, 6, 8, 10]);
   });
 
-  it('turns numeric targets into rungs entering a ladder, clears tests, and freezes the first displayed rung leaving', () => {
-    const d = setTest(pair(), at, true);
-    let ladder = setLadder(d, 0, { shape: 'down', top: 5 });
+  it('makes a part a ladder up while an exercise climbs, keeping the rounds, and rounds again after', () => {
+    const d = setTest(fromShape('sets'), at, true);
+    const ladder = setClimbs(d, at, true);
+    expect(ladder.parts[0].ladder).toEqual({ shape: 'up', top: 5 });
+    // A climbing exercise has no test day.
     expect(ladder.parts[0].steps[0]).toEqual({
       exercise: 'pushup',
-      goal: { type: 'rung', step: 2 },
+      goal: { type: 'reps', n: 20, climb: 1 },
     });
-    expect(ladder.parts[0].steps[1].goal).toEqual({ type: 'rung', step: 5 });
-    ladder = setGoal(ladder, at, { type: 'rung', step: 2 });
-    ladder = setGoal(ladder, { part: 0, step: 1 }, { type: 'opposite', step: 3 });
-    const same = setLadder(ladder, 0, null);
-    expect(same.parts[0]).toEqual({
-      rounds: 5,
-      steps: [
-        { exercise: 'pushup', goal: { type: 'reps', n: 10 } },
-        { exercise: 'squat', goal: { type: 'reps', n: 3 } },
-      ],
-    });
-    valid(same);
-    expect(setLadder(same, 0, null)).toBe(same);
-    const closing = setLadder(fromShape('ladder'), 0, null);
-    expect(closing.parts[0]).toMatchObject({ rounds: 4 });
-    expect(closing.parts[0].steps.map((s) => s.goal)).toEqual([
-      { type: 'reps', n: 1 },
-      { type: 'seconds', n: 30 },
-    ]);
+    expect(ladderTable(ladder, 0)).toEqual([[20, 21, 22, 23, 24]]);
+    expect(setClimbs(ladder, at, false)).toEqual(fromShape('sets'));
+    const updown = setOrder(ladder, 0, { shape: 'updown', top: 3 });
+    expect(setClimbs(updown, at, false).parts[0]).toMatchObject({ rounds: 5 });
+    expect(setClimbs(fromShape('one'), at, true).parts[0].ladder).toEqual({ shape: 'up', top: 2 });
     expect(setRounds(ladder, 0, 3)).toBe(ladder);
-    expect(setLadder(d, 0, { shape: 'up', top: 11 })).toBe(d);
-    expect(setLadder(d, 0, { shape: 'up', top: 1 })).toBe(d);
-    expect(setLadder(d, 0, { shape: 'up', top: 2.5 })).toBe(d);
+    for (const top of [21, 1, 2.5]) expect(setOrder(ladder, 0, { shape: 'up', top })).toBe(ladder);
+    expect(setOrder(d, 0, { shape: 'up', top: 3 })).toBe(d);
   });
 
-  it('gives a part back unchanged after a look at the ladder, unless its exercises changed meanwhile', () => {
+  it('sets Climbs and Build up for the whole part, a Same steady plank staying the exception', () => {
+    let d = setRounds(fromShape('circuit', ['pushup', 'plank', 'squat']), 0, 5);
+    d = setBuildUp(setPartClimbs(d, 0, true), 0, true);
+    d = setGrowing(setClimbs(d, plank, false), plank, false);
+    expect(defaultsOf(d.parts[0])).toEqual({ climbs: true, grows: true });
+    expect([0, 1, 2].map((step) => differs(d, { part: 0, step }))).toEqual([false, true, false]);
+    const day = (n: number, exercise: ExerciseId) =>
+      expand(sessionOn(toChallenge(d), n))
+        .filter((s) => s.exercise === exercise)
+        .map((s) => (s.goal.type === 'max' ? 'max' : s.goal.n));
+    expect(day(1, 'pushup')).toEqual([20, 21, 22, 23, 24]);
+    expect(day(21, 'pushup')).toEqual([40, 41, 42, 43, 44]);
+    expect(day(21, 'plank')).toEqual([60, 60, 60, 60, 60]);
+    // A new exercise takes the defaults.
+    expect(addExercise(d, { part: 0, index: 3 }, 'situp').parts[0].steps[3].goal).toEqual({
+      type: 'reps',
+      n: 20,
+      last: 40,
+      climb: 1,
+    });
+    // Same for the part: every exercise, and the part is rounds again.
+    const same = setPartClimbs(d, 0, false);
+    expect(same.parts[0]).toMatchObject({ rounds: 5, defaults: { grows: true } });
+    expect(defaultsOf(same.parts[0]).climbs).toBeUndefined();
+    valid(d);
+    valid(same);
+  });
+
+  it('gives a part back unchanged after a look at Climbs, unless its exercises changed meanwhile', () => {
     const d = fromShape('sets');
     const before = d.parts[0];
-    const ladder = enterLadder(d, 0);
-    expect(ladder.parts[0].ladder).toEqual({ shape: 'updown', top: 5 });
-    expect(leaveLadder(ladder, 0, before)).toEqual(d);
-    // Swapped meanwhile: the old part can't come back, so the first rung repeats top-rung times.
+    const ladder = setPartClimbs(d, 0, true);
+    expect(ladder.parts[0].ladder).toEqual({ shape: 'up', top: 5 });
+    expect(setPartClimbs(ladder, 0, false, before)).toEqual(d);
     const swapped = swap(ladder, at, 'squat');
-    const left = leaveLadder(swapped, 0, before);
-    expect(left.parts[0]).toMatchObject({
+    expect(setPartClimbs(swapped, 0, false, before).parts[0]).toMatchObject({
       rounds: 5,
-      steps: [{ exercise: 'squat' }, { exercise: 'rest' }],
+      steps: [{ exercise: 'squat', goal: { type: 'reps', n: 20 } }, { exercise: 'rest' }],
     });
-    // And back: the same top rung, however many times you switch.
-    expect(enterLadder(left, 0).parts[0].ladder).toEqual({ shape: 'updown', top: 5 });
-    expect(leaveLadder(d, 0, before)).toBe(d);
-    expect(enterLadder(ladder, 0)).toBe(ladder);
-    expect(enterLadder(fromShape('one'), 0).parts[0].ladder).toEqual({ shape: 'updown', top: 2 });
   });
 
-  it.each([
-    { n: 2, top: 5, step: 1 },
-    { n: 10, top: 5, step: 2 },
-    { n: 20, top: 5, step: 5 },
-    { n: 20, top: 10, step: 2 },
-    { n: 6, top: 4, step: 1 },
-    { n: 14, top: 4, step: 2 },
-  ])('chooses rung step $step for $n reps with top $top', ({ n, top, step }) => {
-    const d = setGoal(fromShape('sets'), at, { type: 'reps', n });
-    const next = setLadder(d, 0, { shape: 'up', top });
-    expect(next.parts[0].steps[0].goal).toEqual({ type: 'rung', step });
-    valid(next);
-  });
-
-  it('uses ten-second rungs for holds and turns Max into the exercise rung step when entering a ladder', () => {
-    let d = addExercise(fromShape('sets'), { part: 0, index: 1 }, 'plank');
-    d = addExercise(d, { part: 0, index: 2 }, 'squat');
-    d = setGoal(d, { part: 0, step: 2 }, { type: 'max' });
-    const next = setLadder(d, 0, { shape: 'up', top: 5 });
-    expect(next.parts[0].steps.slice(0, 3).map((row) => row.goal)).toEqual([
-      { type: 'rung', step: 5 },
-      { type: 'rung', step: 10 },
-      { type: 'rung', step: 1 },
-    ]);
-    expect(ladderTable(next, 0)).toEqual([
-      [5, 10, 15, 20, 25],
-      [10, 20, 30, 40, 50],
-      [1, 2, 3, 4, 5],
-    ]);
-    valid(next);
-  });
-
-  it('preserves fixed and formula goals already authored inside a ladder when its top changes', () => {
+  it('puts a part-wide last-day test only on exercises that stay the same', () => {
     let d = addExercise(fromShape('ladder'), { part: 0, index: 1 }, 'plank');
-    d = setGoal(d, { part: 0, step: 1 }, { type: 'seconds', n: 30 });
-    const next = setLadder(d, 0, { shape: 'down', top: 3 });
-    expect(ladderTable(next, 0)).toEqual([
-      [3, 2, 1],
-      [30, 30, 30],
+    expect(canPartTest(d, 0)).toBe(false);
+    expect(setPartTest(d, 0, true)).toBe(d);
+    d = setPartTest(setClimbs(d, plank, false), 0, true);
+    expect(d.parts[0].steps.map((s) => s.exercise !== 'rest' && s.test === true)).toEqual([
+      false,
+      true,
+      false,
     ]);
+    expect(defaultsOf(d.parts[0]).test).toBe(true);
+    expect(canTest(d, at)).toBe(false);
+    valid(d);
   });
 
-  it('locates row goals after an earlier ladder expanded into several blocks', () => {
-    let d = setLadder(addPart(fromShape('ladder'), 'one', ['squat']), 1, { shape: 'down', top: 3 });
-    d = setGoal(d, { part: 1, step: 0 }, { type: 'opposite', step: 2 });
-    expect(ladderTable(d, 1)).toEqual([[2, 4, 6]]);
-    expect(growthBars(d, { part: 1, step: 0 })).toEqual(Array(21).fill(2));
-    expect(setLadder(d, 1, null).parts[1].steps[0].goal).toEqual({ type: 'reps', n: 2 });
-  });
-
-  it('switches how a ladder row follows the rungs and starts growth from the exercise defaults', () => {
-    const ladder = fromShape('ladder');
-    // Reps always follow the rung; a hold may stay fixed while another row climbs.
-    expect(setFollow(ladder, at, 'fixed')).toBe(ladder);
-    const lone = fromShape('ladder', ['plank']);
-    expect(setFollow(lone, at, 'fixed')).toBe(lone);
-    const plank = { part: 0, step: 1 };
-    const fixed = setFollow(addExercise(ladder, { part: 0, index: 1 }, 'plank'), plank, 'fixed');
-    expect(fixed.parts[0].steps[1].goal).toEqual({ type: 'seconds', n: 60 });
-    expect(setFollow(fixed, plank, 'opposite').parts[0].steps[1].goal).toEqual({
-      type: 'opposite',
-      step: 10,
-    });
-    const five = setGoal(ladder, at, { type: 'rung', step: 5 });
-    expect(setFollow(five, at, 'opposite').parts[0].steps[0].goal).toEqual({
-      type: 'opposite',
-      step: 5,
-    });
+  it('grows from the exercise defaults, a climbing exercise by its first rung, and checks the days', () => {
     const max = setGoal(fromShape('one', ['plank']), at, { type: 'max' });
     expect(setGrowing(max, at, true).parts[0].steps[0].goal).toEqual({
       type: 'seconds',
@@ -683,6 +641,14 @@ describe('goals, rounds, ladders, and daily totals', () => {
     const grown = setGrowing(fromShape('one'), at, true);
     expect(grown.parts[0].steps[0].goal).toEqual({ type: 'reps', n: 20, last: 40 });
     expect(setGrowing(grown, at, false)).toEqual(fromShape('one'));
+    const ladder = setGrowing(fromShape('ladder'), at, true);
+    expect(ladder.parts[0].steps[0].goal).toEqual({ type: 'reps', n: 5, last: 10, climb: 1 });
+    expect(setGrowthEnd(ladder, at, 'from', 8).parts[0].steps[0].goal).toEqual({
+      type: 'reps',
+      n: 8,
+      last: 10,
+      climb: 1,
+    });
     // The switches show only where validation would take the change.
     expect([1, 2].map((days) => canGrow(setDays(fromShape('one'), days), at))).toEqual([
       false,
@@ -719,21 +685,13 @@ describe('goals, rounds, ladders, and daily totals', () => {
     });
   });
 
-  it('keeps rung and opposite formulas when swapping between reps and holds', () => {
-    const d = fromShape('ladder');
-    expect(
-      swap(setGoal(d, at, { type: 'rung', step: 5 }), at, 'squat').parts[0].steps[0].goal,
-    ).toEqual({ type: 'rung', step: 5 });
+  it("keeps a climbing exercise climbing across a swap, from the new exercise's start when the unit changes", () => {
+    const d = setClimb(fromShape('ladder'), at, 3);
+    expect(swap(d, at, 'squat').parts[0].steps[0].goal).toEqual({ type: 'reps', n: 5, climb: 3 });
     const hold = swap(d, at, 'plank');
-    expect(hold.parts[0].steps[0].goal).toEqual({ type: 'rung', step: 10 });
-    expect(ladderTable(hold, 0)).toEqual([[10, 20, 30, 40, 30, 20, 10]]);
-    const opposite = setGoal(hold, at, { type: 'opposite', step: 20 });
-    const reps = swap(opposite, at, 'squat');
-    expect(reps.parts[0].steps[0].goal).toEqual({ type: 'opposite', step: 1 });
-    expect(ladderTable(reps, 0)).toEqual([[4, 3, 2, 1, 2, 3, 4]]);
-    expect(swap(reps, at, 'plank').parts[0].steps[0].goal).toEqual({ type: 'opposite', step: 10 });
+    expect(hold.parts[0].steps[0].goal).toEqual({ type: 'seconds', n: 30, climb: 10 });
+    expect(ladderTable(hold, 0)).toEqual([[30, 40, 50, 60, 50, 40, 30]]);
     valid(hold);
-    valid(reps);
   });
 
   it('keeps Max across exercise units', () => {
@@ -744,23 +702,12 @@ describe('goals, rounds, ladders, and daily totals', () => {
     valid(hold);
   });
 
-  it('swaps a fixed hold in a ladder for reps that follow the rung', () => {
-    const plank = { part: 0, step: 1 };
-    const d = setFollow(
-      addExercise(fromShape('ladder'), { part: 0, index: 1 }, 'plank'),
-      plank,
-      'fixed',
-    );
-    const squats = swap(d, plank, 'squat');
-    expect(squats.parts[0].steps[1].goal).toEqual({ type: 'rung', step: 1 });
-    valid(squats);
-  });
-
   it('returns the same draft when a row edit changes nothing', () => {
     const d = fromShape('ladder');
-    expect(setGrowth(d, at, 30)).toBe(d);
     expect(setGrowth(d, at, null)).toBe(d);
-    expect(setGoal(d, at, { step: 1, type: 'rung' })).toBe(d);
+    expect(setClimbs(d, at, true)).toBe(d);
+    expect(setClimb(d, at, 1)).toBe(d);
+    expect(setGoal(d, at, { climb: 1, n: 5, type: 'reps' })).toBe(d);
     expect(setTest(d, at, false)).toBe(d);
     expect(swap(d, at, 'pushup')).toBe(d);
     const grown = setGrowth(fromShape('one'), at, 40);
@@ -782,7 +729,7 @@ describe('goals, rounds, ladders, and daily totals', () => {
     expect(restOnWeekday(resting, 0, '2026-11-11', true)).toBe(resting);
     expect(setDays(resting, 21)).toBe(resting);
     const ladder = fromShape('ladder');
-    expect(setLadder(ladder, 0, { shape: 'updown', top: 4 })).toBe(ladder);
+    expect(setOrder(ladder, 0, { shape: 'updown', top: 4 })).toBe(ladder);
   });
 
   it('permits typed positive integers beyond the slider and refuses invalid units, counts, and formulas', () => {
@@ -795,9 +742,8 @@ describe('goals, rounds, ladders, and daily totals', () => {
     for (const n of [0, -1, 2.5, NaN, Infinity])
       expect(setGoal(d, at, { type: 'reps', n })).toBe(d);
     expect(setGoal(d, at, { type: 'seconds', n: 30 })).toBe(d);
-    expect(setGoal(d, at, { type: 'rung', step: 1 })).toBe(d);
     const ladder = fromShape('ladder');
-    expect(setGoal(ladder, at, { type: 'rung', step: 0 })).toBe(ladder);
+    for (const climb of [0, -1, 1.5]) expect(setClimb(ladder, at, climb)).toBe(ladder);
     expect(setTest(ladder, at, true)).toBe(ladder);
     for (const n of [0, 201, 1.5]) expect(setRounds(d, 0, n)).toBe(d);
     const one = setRounds(fromShape('sets'), 0, 1);
@@ -811,7 +757,9 @@ describe('goals, rounds, ladders, and daily totals', () => {
     expect(summary(d).sets).toBe(200);
     expect(addExercise(d, { part: 0, index: 20 }, 'squat')).toBe(d);
     expect(addPart(d, 'one', ['squat'])).toBe(d);
-    expect(setLadder(d, 0, { shape: 'updown', top: 10 })).toBe(d);
+    const climbing = setClimbs(d, at, true);
+    expect(summary(climbing).sets).toBe(200);
+    expect(setOrder(climbing, 0, { shape: 'updown', top: 10 })).toBe(climbing);
   });
 
   it('allows daily total only for one finite untested row in one ordinary round', () => {
@@ -902,18 +850,17 @@ describe('a part from a shape card', () => {
       'to',
       70,
     );
-    expect(partGrows(d, 0)).toBe(true);
+    expect(defaultsOf(d.parts[0]).grows).toBe(true);
     const up = setBuildUp(d, 0, true);
     const rows = up.parts[0].steps.filter((s) => s.exercise !== 'rest');
     expect(rows.every((s) => 'last' in s.goal && s.goal.last !== undefined)).toBe(true);
     expect(rows[0].goal).toEqual(d.parts[0].steps[0].goal);
-    expect(partGrows(setBuildUp(up, 0, false), 0)).toBe(false);
+    expect(defaultsOf(setBuildUp(up, 0, false).parts[0]).grows).toBeUndefined();
     valid(up);
   });
 
-  it('offers build up only to same rounds with the training days to climb', () => {
-    expect(canBuildUp(fromShape('ladder'), 0)).toBe(false);
-    expect(setBuildUp(fromShape('ladder'), 0, true)).toEqual(fromShape('ladder'));
+  it('offers build up, ladders included, where there are the training days to climb', () => {
+    expect(canBuildUp(fromShape('ladder'), 0)).toBe(true);
     const oneDay = setDays(fromShape('sets'), 1);
     expect(buildUpFits(oneDay)).toBe(false);
     expect(canBuildUp(oneDay, 0)).toBe(false);
@@ -949,7 +896,7 @@ it('keeps ours a template: other numbers stay ours and free; other exercises, or
   );
   expect(countsToLimit(swap(ours, first, 'squat').parts)).toBe(true);
   expect(countsToLimit(remove(ours, first).parts)).toBe(true);
-  expect(countsToLimit(enterLadder(ours, 0).parts)).toBe(true);
+  expect(countsToLimit(setPartClimbs(ours, 0, true).parts)).toBe(true);
   expect(countsToLimit(addPart(ours, 'sets', ['pushup']).parts)).toBe(true);
   expect(overFreeLimit(2, swap(ours, first, 'squat').parts)).toBe(true);
 });

@@ -2,7 +2,8 @@ import { Pressable, Text, View } from 'react-native';
 
 import {
   climbEnd,
-  partGrows,
+  defaultsOf,
+  differs,
   partPlacement,
   phoneWay,
   SHAPE_LABEL,
@@ -16,24 +17,27 @@ import { ExerciseFigure } from '@/components/illustrations';
 import { EXERCISES, orientation } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 import type { PartExercise } from '@/workout/plan/plan';
+import { rungCount } from '@/workout/plan/resolve';
 
 const mono = 'font-mono text-xs tracking-widest text-muted';
 
-/** A row's number as its part shows it, with the unit under it and a note under the name. */
-function goalOf({ exercise, goal, test }: PartExercise, draft: Draft) {
+/**
+ * A row's number as its part shows it (a climbing row's first rung, its climb under it), and a note under
+ * the name: growth, a test, and whether it differs from the part.
+ */
+function goalOf({ exercise, goal, test }: PartExercise, draft: Draft, exception: boolean) {
   const unit = EXERCISES[exercise].kind === 'hold' ? 'SECONDS' : 'REPS';
-  const tested = test ? 'LAST DAY: MAX' : null;
-  if (goal.type === 'rung' || goal.type === 'opposite') {
-    return {
-      big: `×${goal.step}`,
-      unit: goal.type === 'rung' ? 'THE RUNG' : 'OPPOSITE',
-      note: null,
-    };
-  }
-  if (goal.type === 'max') return { big: 'Max', unit, note: null };
+  const tags = [test ? 'LAST DAY: MAX' : null, exception ? 'EXCEPTION' : null];
+  const note = (...more: (string | null)[]) =>
+    [...more, ...tags].filter(Boolean).join(' · ') || null;
+  if (goal.type === 'max') return { big: 'Max', unit, note: note() };
   const grows =
     goal.last !== undefined ? `${goal.last} BY DAY ${climbEnd(draft, test === true)}` : null;
-  return { big: String(goal.n), unit, note: [grows, tested].filter(Boolean).join(' · ') || null };
+  return {
+    big: String(goal.n),
+    unit: goal.climb === undefined ? unit : `+${goal.climb} A RUNG`,
+    note: note(grows),
+  };
 }
 
 /** The + on the spine between two items (design 25e): what can go here. */
@@ -85,12 +89,12 @@ export function BuilderPart({
   const part = draft.parts[p];
   const placement = partPlacement(draft, p);
   const sideways = placement !== 'moves' && orientation(placement) === 'landscape';
-  // A ladder shows its top rung, the number its page sets. In the welcome cards' words, one exercise
-  // repeats as sets and several as a circuit's rounds.
-  const repeats = part.ladder ? part.ladder.top : part.rounds;
+  // A ladder shows the rungs it does (up and down: both ways), like the ribbon's sets. In the welcome cards'
+  // words, one exercise repeats as sets and several as a circuit's rounds.
+  const repeats = part.ladder ? rungCount(part.ladder) : part.rounds;
   const several = part.steps.filter((s) => s.exercise !== 'rest').length > 1;
   const each = part.ladder ? 'RUNG' : several ? 'ROUND' : 'SET';
-  const word = part.ladder ? 'TOP RUNG' : `${each}${repeats === 1 ? '' : 'S'}`;
+  const word = `${each}${repeats === 1 ? '' : 'S'}`;
   const steps = part.steps;
   const nameOf = (i: number) => {
     const row = steps[i];
@@ -102,7 +106,7 @@ export function BuilderPart({
         <View className="flex-1 gap-1.5">
           <Text className={mono} style={{ color: colors.chalk }}>
             PART {p + 1}
-            {partGrows(draft, p) ? ' · BUILD UP' : ''}
+            {defaultsOf(part).grows ? ' · BUILD UP' : ''}
           </Text>
           <View className="flex-row items-center gap-1.5">
             <Icon
@@ -121,7 +125,7 @@ export function BuilderPart({
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${part.ladder ? `Ladder ${SHAPE_LABEL[part.ladder.shape].toLowerCase()}, top rung ${repeats}` : `${repeats} ${word.toLowerCase()}`}. Change`}
+          accessibilityLabel={`${part.ladder ? `Ladder ${SHAPE_LABEL[part.ladder.shape].toLowerCase()}, ${repeats} rungs` : `${repeats} ${word.toLowerCase()}`}. Change`}
           onPress={() => onRounds(p)}
           className="h-12 flex-row items-center gap-2 pl-2"
         >
@@ -184,7 +188,7 @@ export function BuilderPart({
             </View>
           );
         }
-        const { big, unit, note } = goalOf(row, draft);
+        const { big, unit, note } = goalOf(row, draft, differs(draft, at));
         const name = capitalise(EXERCISES[row.exercise].name);
         return (
           <View key={`set-${i}`}>
