@@ -6,14 +6,16 @@ import {
   canTest,
   climbEnd,
   dailyTotalAllowed,
+  differs,
   growthBars,
   ladderTable,
   phoneWay,
   RANGE,
   SHAPE_LABEL,
   setDailyTotal,
+  setClimb,
+  setClimbs,
   setGoal,
-  setFollow,
   setGrowing,
   setGrowthEnd,
   setTest,
@@ -35,25 +37,33 @@ import { firstTrainingDay } from '@/workout/plan/schedule';
 import { AmountInput } from './amount-input';
 
 const mono = 'font-mono text-xs tracking-widest text-muted';
-const FOLLOWS = ['rung', 'opposite', 'fixed'] as const;
-const FOLLOW_LABEL = { rung: 'Rung', opposite: 'Opposite', fixed: 'Fixed' } as const;
+const EACH = ['same', 'climbs'] as const;
+const DAYS = ['steady', 'buildup'] as const;
+/** Climb a rung: slider stops; a typed climb may go past them. */
+const CLIMB_RANGE = {
+  reps: { min: 1, max: 10, step: 1 },
+  seconds: { min: 5, max: 60, step: 5 },
+} as const;
 
 /**
- * Design 25c: a row's page in the builder. Its number (or, in a ladder, how it follows the rung),
- * whether it grows, a test on the last day, a daily total when it's the whole challenge, swap (the + page's
- * exercises) and remove.
+ * Design 25c: a row's page in the builder. Each round the same or climbing (a first rung and a climb), steady
+ * or building up over the days, a test on the last day, a daily total when it's the whole challenge, swap
+ * (the + page's exercises) and remove. The part sets the defaults; a row that differs is an exception.
  */
 export function RowPage({
   draft,
   at,
   onChange,
   onSwap,
+  kindLocked = false,
 }: {
   draft: Draft;
   at: At;
   onChange: (next: (d: Draft) => Draft) => void;
   /** Opens the exercises to swap this row's for; null when the free limit keeps them. */
   onSwap: (() => void) | null;
+  /** Same or Climbs is off where it would make the part a ladder or not (the free limit). */
+  kindLocked?: boolean;
 }) {
   const colors = useColors();
   const [end, setEnd] = useState<'from' | 'to'>('to');
@@ -66,35 +76,39 @@ export function RowPage({
   const unitWord = unit === 'seconds' ? 'SECONDS' : 'REPS';
   const name = capitalise(EXERCISES[exercise].name);
   const ladder = part.ladder;
-  const follow = goal.type === 'rung' || goal.type === 'opposite' ? goal.type : 'fixed';
-  const growing = (goal.type === 'reps' || goal.type === 'seconds') && goal.last !== undefined;
+  const numeric = goal.type === 'max' ? null : goal;
+  const climbing = numeric?.climb !== undefined ? numeric : null;
+  const growing = numeric?.last !== undefined;
+  const repeats = !!ladder || part.rounds > 1;
+  const each = ladder
+    ? 'RUNG'
+    : part.steps.filter((s) => s.exercise !== 'rest').length > 1
+      ? 'ROUND'
+      : 'SET';
   const phone = ` · PHONE ${phoneWay(draft, at.part)}`;
   const where =
-    draft.parts.length === 1 && part.steps.length === 1 && !ladder && part.rounds === 1
+    draft.parts.length === 1 && part.steps.length === 1 && !repeats
       ? `THE WHOLE CHALLENGE${phone}`
       : `PART ${at.part + 1}${ladder ? ` · LADDER ${SHAPE_LABEL[ladder.shape]}` : ''}${phone}`;
   const goalTo = (next: PartGoal) => onChange((d) => setGoal(d, at, next));
-  const range = RANGE[unit];
+  // Same or Climbs that would turn the part into a ladder, or out of one, is a kind change.
+  const flips = (on: boolean) => !!setClimbs(draft, at, on).parts[at.part]?.ladder !== !!ladder;
 
-  const climbs = ladder && (goal.type === 'rung' || goal.type === 'opposite') ? goal : null;
   const exerciseIndex = part.steps.slice(0, at.step).filter((s) => s.exercise !== 'rest').length;
-  const climbValues = climbs ? (ladderTable(draft, at.part)[exerciseIndex] ?? []) : [];
-  // One of ours may step by another number (×3): it stays a choice, so a tap can't lose it.
-  const stepChoices = [
-    ...new Set([
-      ...(unit === 'seconds' ? [10, 20, 30] : [1, 2, 5]),
-      ...(climbs ? [climbs.step] : []),
-    ]),
-  ].sort((a, b) => a - b);
+  const climbValues = climbing ? (ladderTable(draft, at.part)[exerciseIndex] ?? []) : [];
 
-  const fixed = goal.type === 'reps' || goal.type === 'seconds' ? goal : null;
-  const shown = fixed ? (growing && end === 'to' ? (fixed.last ?? fixed.n) : fixed.n) : 'max';
+  const shown = numeric
+    ? growing && end === 'to'
+      ? (numeric.last ?? numeric.n)
+      : numeric.n
+    : 'max';
   // shortcut: resolves every day's session per render, fine to ~100 days; cache per draft if a long growing run stutters.
   const bars = growing ? growthBars(draft, at) : [];
   const peak = Math.max(1, ...bars.map((b) => (typeof b === 'number' ? b : 0)));
   // A growing number starts on the first training day (an imported calendar may open on a rest).
   const firstDay = firstTrainingDay(draft);
   const lastDay = climbEnd(draft, row.test === true);
+  const which = climbing ? 'FIRST RUNG' : unit === 'seconds' ? 'SECONDS' : 'CLEAN REPS';
 
   return (
     <>
@@ -113,41 +127,121 @@ export function RowPage({
         </View>
         {/* Under the row, full width: beside the Swap button it wrapped to three lines. */}
         <Text className={mono}>{where}</Text>
+        {differs(draft, at) && (
+          <Text className={mono} style={{ color: colors.mark }}>
+            EXCEPTION · PART {at.part + 1} SETS OTHERWISE
+          </Text>
+        )}
       </View>
 
-      {ladder && (
+      {repeats && !draft.dailyTotal && (
         <View className="gap-2">
-          <Text className={mono}>EACH RUNG</Text>
+          <Text className={mono}>EACH {each}</Text>
           <Segments
-            // What the plan allows: reps always follow the rung; a hold may stay fixed while another row climbs.
-            choices={FOLLOWS.filter((f) => f === follow || setFollow(draft, at, f) !== draft)}
-            value={follow}
-            label={(f) => FOLLOW_LABEL[f]}
-            onChange={(f) => onChange((d) => setFollow(d, at, f))}
+            choices={EACH}
+            value={climbing ? 'climbs' : 'same'}
+            label={(k) => (k === 'climbs' ? 'Climbs' : 'Same')}
+            disabled={kindLocked ? EACH.filter((k) => flips(k === 'climbs')) : []}
+            onChange={(k) => onChange((d) => setClimbs(d, at, k === 'climbs'))}
           />
         </View>
       )}
 
-      {climbs ? (
-        <>
-          <View className="flex-row items-end justify-between border-b border-dashed border-edge pb-1">
-            <Text className="-ml-1.5 font-sans text-9xl font-extralight leading-none ios:leading-[1.15] tracking-tighter text-chalk">
-              ×{climbs.step}
-            </Text>
-            <Text className={`${mono} pb-4`}>{unitWord} A RUNG</Text>
-          </View>
+      {/* Before the numbers it shapes: Build up adds its days right under the switch, which stays put. */}
+      {(growing || canGrow(draft, at)) && (
+        <View className="gap-2">
+          <Text className={mono}>OVER THE DAYS</Text>
           <Segments
-            choices={stepChoices}
-            value={climbs.step}
-            label={(step) => `×${step}`}
-            onChange={(step) => goalTo({ type: climbs.type, step })}
+            choices={DAYS}
+            value={growing ? 'buildup' : 'steady'}
+            label={(k) => (k === 'buildup' ? 'Build up' : 'Steady')}
+            onChange={(k) => {
+              setEnd('to');
+              onChange((d) => setGrowing(d, at, k === 'buildup'));
+            }}
+          />
+          <Text className="font-sans text-sm leading-normal text-muted">
+            {growing && numeric
+              ? `${climbing ? 'The first rung' : 'Day ' + firstDay} starts at ${numeric.n}${climbing ? ` on day ${firstDay}` : ''} and reaches ${numeric.last} by day ${lastDay}.${climbing ? ' The climb stays.' : ''}`
+              : 'The same numbers every day.'}
+          </Text>
+        </View>
+      )}
+
+      {growing && numeric && (
+        <View className="flex-row gap-3">
+          {(['from', 'to'] as const).map((side) => {
+            const on = end === side;
+            const day = side === 'from' ? firstDay : lastDay;
+            const n = side === 'from' ? numeric.n : numeric.last;
+            return (
+              <Pressable
+                key={side}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`Day ${day}: ${n}`}
+                onPress={() => {
+                  if (on) return;
+                  haptic('select');
+                  setEnd(side);
+                }}
+                className="flex-1 gap-1 border-b-2 pb-2"
+                style={{ borderColor: on ? colors.mark : colors.line }}
+              >
+                <Text
+                  className="font-sans text-3xl font-extralight"
+                  style={{ color: on ? colors.chalk : colors.faint }}
+                >
+                  {n}
+                </Text>
+                <Text className={mono}>{`DAY ${day}`}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      <AmountInput
+        value={shown}
+        range={RANGE[unit]}
+        max={!growing && !draft.dailyTotal && !climbing}
+        labels={[
+          which,
+          growing
+            ? `ON DAY ${end === 'from' ? firstDay : lastDay}`
+            : draft.dailyTotal
+              ? 'A DAY'
+              : climbing
+                ? unitWord
+                : repeats
+                  ? `EVERY ${each}`
+                  : 'EVERY DAY',
+        ]}
+        name={`${name} ${climbing ? 'first rung ' : ''}${growing ? `on day ${end === 'from' ? firstDay : lastDay}` : 'each time'}`}
+        onChange={(amount) => {
+          if (amount === 'max') return goalTo(MAX);
+          // A refused end (below day 1) stays as typed: no snap-back on the way to "80".
+          if (growing) return onChange((d) => setGrowthEnd(d, at, end, amount));
+          goalTo(numeric ? { ...numeric, n: amount } : { type: unit, n: amount });
+        }}
+      />
+
+      {climbing && (
+        <>
+          <AmountInput
+            value={climbing.climb ?? 1}
+            range={CLIMB_RANGE[unit]}
+            labels={['CLIMB A RUNG', unitWord]}
+            name={`${name} climb a rung`}
+            onChange={(amount) => {
+              if (amount !== 'max') onChange((d) => setClimb(d, at, amount));
+            }}
           />
           <View
             accessible
             accessibilityLabel={`${name} per rung: ${climbValues.join(', ')}`}
             className="gap-2.5"
           >
-            <Text className={mono}>EVERY RUNG</Text>
+            <Text className={mono}>EVERY RUNG{growing ? ` ON DAY ${firstDay}` : ''}</Text>
             <View className="flex-row flex-wrap" style={{ gap: 6 }}>
               {climbValues.map((v, i) => (
                 <Text key={i} className="min-w-7 font-mono text-sm text-soft">
@@ -160,83 +254,6 @@ export function RowPage({
               THE PART
             </Text>
           </View>
-          <Text className="font-sans text-sm leading-normal text-muted">
-            {follow === 'opposite'
-              ? 'Most on the first rung, fewest at the top: the ladder climbs while this climbs down. The same every day.'
-              : `The rung’s number times ${climbs.step}. The same every day: a rung number doesn’t grow.`}
-          </Text>
-        </>
-      ) : (
-        <>
-          {growing && fixed && (
-            <View className="flex-row gap-3">
-              {(['from', 'to'] as const).map((which) => {
-                const on = end === which;
-                return (
-                  <Pressable
-                    key={which}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={`Day ${which === 'from' ? firstDay : lastDay}: ${which === 'from' ? fixed.n : fixed.last}`}
-                    onPress={() => {
-                      if (on) return;
-                      haptic('select');
-                      setEnd(which);
-                    }}
-                    className="flex-1 gap-1 border-b-2 pb-2"
-                    style={{ borderColor: on ? colors.mark : colors.line }}
-                  >
-                    <Text
-                      className="font-sans text-3xl font-extralight"
-                      style={{ color: on ? colors.chalk : colors.faint }}
-                    >
-                      {which === 'from' ? fixed.n : fixed.last}
-                    </Text>
-                    <Text className={mono}>{`DAY ${which === 'from' ? firstDay : lastDay}`}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-          <AmountInput
-            value={shown}
-            range={range}
-            max={!growing && !draft.dailyTotal && !ladder}
-            labels={[
-              unit === 'seconds' ? 'SECONDS' : 'CLEAN REPS',
-              growing
-                ? end === 'from'
-                  ? `ON DAY ${firstDay}`
-                  : `ON DAY ${lastDay}`
-                : draft.dailyTotal
-                  ? 'A DAY'
-                  : ladder
-                    ? 'EVERY RUNG'
-                    : 'EVERY DAY',
-            ]}
-            name={`${name} ${growing ? (end === 'from' ? `on day ${firstDay}` : `on day ${lastDay}`) : 'each time'}`}
-            onChange={(amount) => {
-              if (amount === 'max') return goalTo(MAX);
-              // A refused end (below day 1) stays as typed: no snap-back on the way to "80".
-              if (growing) return onChange((d) => setGrowthEnd(d, at, end, amount));
-              goalTo({ type: unit, n: amount });
-            }}
-          />
-          {canGrow(draft, at) && (
-            <SwitchRow
-              label="Grows every day"
-              note={
-                growing && fixed
-                  ? `Day ${firstDay} starts at ${fixed.n}; day ${lastDay} reaches ${fixed.last}.`
-                  : 'The same number every day.'
-              }
-              value={growing}
-              onChange={(on) => {
-                setEnd('to');
-                onChange((d) => setGrowing(d, at, on));
-              }}
-            />
-          )}
         </>
       )}
 
@@ -253,7 +270,8 @@ export function RowPage({
         />
       )}
 
-      {!ladder && !draft.dailyTotal && goal.type !== 'max' && canTest(draft, at) && (
+      {/* A climbing exercise has no test day: Max would replace the climb. */}
+      {!draft.dailyTotal && canTest(draft, at) && (
         <SwitchRow
           label="Last day: as many as you can"
           note={
@@ -270,7 +288,7 @@ export function RowPage({
         <View className="gap-2.5">
           <View
             accessible
-            accessibilityLabel={`${name} a day from ${bars.find((b) => typeof b === 'number')} on day ${firstDay} to ${fixed?.last} on day ${lastDay}`}
+            accessibilityLabel={`${name} a day from ${bars.find((b) => typeof b === 'number')} on day ${firstDay} to ${numeric?.last} on day ${lastDay}`}
             className="h-24 flex-row items-end border-b border-line"
             style={{ gap: bars.length > 60 ? 0 : bars.length > 30 ? 1 : 3 }}
           >

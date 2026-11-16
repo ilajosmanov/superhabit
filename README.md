@@ -92,18 +92,19 @@ The counters are tested against real recorded sets in `src/exercises/__fixtures_
 
 `app.config.ts` builds two apps that install side by side:
 
-|             | RepRepGo Dev               | RepRepGo                          |
-| ----------- | -------------------------- | --------------------------------- |
-| Package     | `app.reprepgo.dev`         | `app.reprepgo`                    |
-| Built by    | `vp run android` (default) | EAS, `APP_VARIANT=production`     |
-| Signing key | debug keystore             | EAS upload key, re-signed by Play |
-| Sentry      | off                        | on                                |
+|             | RepRepGo Dev                   | RepRepGo                          |
+| ----------- | ------------------------------ | --------------------------------- |
+| Package     | `app.reprepgo.dev`             | `app.reprepgo`                    |
+| Built by    | `vp run android` (default)     | EAS, `APP_VARIANT=production`     |
+| Signing key | debug keystore                 | EAS upload key, re-signed by Play |
+| Sentry      | off                            | on                                |
+| Server      | `https://staging.reprepgo.app` | `https://reprepgo.app`            |
 
-Both talk to the production server and share the `reprepgo://` link scheme, so open a deep link with `adb shell am start -p app.reprepgo.dev ...`.
+Both share the `reprepgo://` link scheme, so open a deep link with `adb shell am start -p app.reprepgo.dev ...`.
 
 ## The server, accounts and keys
 
-The app talks to the Worker at `https://reprepgo.app` (`src/account/server.ts`). Point a dev build at your own Worker with `EXPO_PUBLIC_SERVER_URL=<its address> vp run start`; the variable is read when Metro starts or a release is built. `server/README.md` covers running, deploying and migrating the Worker.
+The app picks its Worker by variant (`src/account/server.ts`): the store app production, the dev app staging, whose data can be wiped. A production build needs nothing extra: `eas build --platform android --profile production` sets `APP_VARIANT=production`, and that build talks to `https://reprepgo.app`. `EXPO_PUBLIC_SERVER_URL` overrides the choice, read when Metro starts or a release is built: `EXPO_PUBLIC_SERVER_URL=http://localhost:8787 vp run start` for your own Worker, `EXPO_PUBLIC_SERVER_URL=https://reprepgo.app vp run android:preprod` for a local release build against production. A dev app moved to another server keeps the old one's session and data: clear its app data first. `server/README.md` covers running, deploying and migrating both Workers.
 
 One git-ignored `.env` in the repo root holds local credentials. Ask the owner for the values; never commit them:
 
@@ -116,10 +117,10 @@ Expo loads `.env` automatically but inlines only `EXPO_PUBLIC_` variables into t
 
 ## Publishing to Google Play
 
-The EAS CLI is a pinned dev dependency (`vp exec eas`). Once per machine, sign in to the Expo account that owns the project: it keeps the upload key and the current `versionCode` (`"appVersionSource": "remote"` in `eas.json`).
+The EAS CLI is not installed in the project (`expo doctor` refuses that): run it at the version the store script pins, `vp dlx eas-cli@27.9.0`. Once per machine, sign in to the Expo account that owns the project: it keeps the upload key and the current `versionCode` (`"appVersionSource": "remote"` in `eas.json`).
 
 ```bash
-vp exec eas login
+vp dlx eas-cli@27.9.0 login
 ```
 
 ### 1. Build the `.aab`
@@ -130,7 +131,7 @@ From a clean `main`, after `vp run verify`. If the release needs server changes,
 vp run android:store   # writes dist/reprepgo.aab
 ```
 
-EAS Build (`eas.json`) builds the store app's `.aab` from a clean prebuild, signs it with the upload key it keeps on Expo's servers (`vp exec eas credentials` to back it up) and raises `versionCode` itself. Raise `version` in `app.json` for a release people should tell apart: every workout is stamped with it.
+EAS Build (`eas.json`) builds the store app's `.aab` from a clean prebuild, signs it with the upload key it keeps on Expo's servers (`vp dlx eas-cli@27.9.0 credentials` to back it up) and raises `versionCode` itself. Raise `version` in `app.json` for a release people should tell apart: every workout is stamped with it.
 
 The script (`package.json`) builds with `--local`: on this machine (Expo's free cloud queue can take half an hour), with the same key. Its working directory is `~/.cache/eas-build` rather than `/tmp`, which is RAM here and too small for Skia's native libraries. `.env` supplies `SENTRY_AUTH_TOKEN`; cloud builds read it from the EAS environment instead.
 
