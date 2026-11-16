@@ -13,9 +13,6 @@ allowBuilds:
   workerd: false
   # Sentry's SDK brings its CLI in (source map and symbol uploads); same: pnpm installs the platform binary.
   '@sentry/cli': false
-  # eas-cli brings these in: dtrace-provider is optional DTrace logging (macOS/Solaris only), protobufjs's script only checks its version.
-  dtrace-provider: false
-  protobufjs: false
 
 packages:
   - server
@@ -39,5 +36,5 @@ minimumReleaseAgeExclude:
   - auth@1.7.20
   - better-auth@1.7.20
 patchedDependencies:
-  expo-symbols@58.0.4: patches/expo-symbols@58.0.4.patch
+  expo-symbols@58.0.5: patches/expo-symbols@58.0.5.patch
   react-native-css@3.1.0-rc.1: patches/react-native-css@3.1.0-rc.1.patch

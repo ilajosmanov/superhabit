@@ -131,7 +131,7 @@
       [
         "@sentry/react-native/expo",
         {
-          "url": "https://sentry.io/",
+          "url": "https://sentry.io",
           "organization": "reprepgo",
           "project": "reprepgo-app",
           "experimental_android": {
