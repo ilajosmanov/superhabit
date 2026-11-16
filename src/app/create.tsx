@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { toEntry } from '@/challenges/catalog';
 import { ChallengeCard } from '@/challenges/components/catalog';
+import { useComplexTaken } from '@/challenges/components/build-flow';
 import { ShapePicker } from '@/challenges/components/shape-picker';
 import { SUGGESTED_CHALLENGES } from '@/challenges/suggested';
 import { Screen } from '@/components/screen';
@@ -10,6 +11,7 @@ import { Screen } from '@/components/screen';
 /** A new challenge: pick a shape (design 25a), or `?from=ours` to copy one of ours into the builder. */
 export default function CreateScreen() {
   const { from } = useLocalSearchParams<{ from?: string }>();
+  const taken = useComplexTaken();
   if (from === 'ours') {
     return (
       <Screen title="From ours" intro="Copy one of ours, then make it yours.">
@@ -30,7 +32,10 @@ export default function CreateScreen() {
       title="New challenge"
       intro="Pick a shape to start from. Every number and exercise stays yours to change."
     >
-      <ShapePicker ours={SUGGESTED_CHALLENGES.map(({ challenge }) => challenge.name)} />
+      <ShapePicker
+        ours={SUGGESTED_CHALLENGES.map(({ challenge }) => challenge.name)}
+        taken={taken}
+      />
     </Screen>
   );
 }

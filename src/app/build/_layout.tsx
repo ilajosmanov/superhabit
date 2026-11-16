@@ -4,13 +4,15 @@ import { useState } from 'react';
 
 import {
   fromChallenge,
+  isComplex,
+  overFreeLimit,
   fromShape,
   pickedFor,
   sameAs,
   toChallenge,
   type Shape,
 } from '@/challenges/builder';
-import { BuildFlow, type BuildSetup } from '@/challenges/components/build-flow';
+import { BuildFlow, useComplexTaken, type BuildSetup } from '@/challenges/components/build-flow';
 import { create, edit, join } from '@/challenges/library';
 import { useLibrary } from '@/challenges/library-live';
 import { challengePage } from '@/challenges/library-view';
@@ -43,6 +45,8 @@ export default function BuildLayout() {
   const navigation = useNavigation();
   const library = useLibrary();
   const day = useToday();
+  // The one being edited counts as itself, not as another.
+  const others = useComplexTaken(id);
 
   /** The new challenge (or run) on its page; back from it goes to the tabs. */
   const show = (challengeId: string, run?: string) => () => {
@@ -73,7 +77,9 @@ export default function BuildLayout() {
       initial: fromShape(fresh, picked),
       from: day,
       action: 'Create challenge',
+      taken: others,
       onSave: (draft) => {
+        if (overFreeLimit(others, draft.parts)) return 'limit';
         const made = create(toChallenge(draft));
         return made ? show(made) : null;
       },
@@ -90,6 +96,7 @@ export default function BuildLayout() {
       initial: fromChallenge(ours),
       from: day,
       action: 'Join',
+      taken: others,
       onSave: (draft) => {
         if (sameAs(draft, ours)) {
           // Unchanged and already in it: its page, not a second run.
@@ -97,6 +104,8 @@ export default function BuildLayout() {
           const run = join(copy);
           return run ? show(copy, run) : null;
         }
+        // Changed, it becomes yours: one complex challenge more if it is complex.
+        if (overFreeLimit(others, draft.parts)) return 'limit';
         const made = create(toChallenge(draft));
         return made ? show(made) : null;
       },
@@ -111,9 +120,15 @@ export default function BuildLayout() {
     // The calendar's day 1: your run's start when it follows the edit, else the next join's, today.
     from: (!now.schedule && page.joined?.run.from) || day,
     action: 'Save',
+    // One already complex is counted already: its edits are free.
+    taken: isComplex(now.parts) ? null : others,
     restLocked: !now.schedule,
     // Nothing changed: no new version to sync.
     onSave: (draft) =>
-      sameAs(draft, now) || edit(id ?? '', toChallenge(draft)) ? () => navigation.goBack() : null,
+      !isComplex(now.parts) && overFreeLimit(others, draft.parts)
+        ? 'limit'
+        : sameAs(draft, now) || edit(id ?? '', toChallenge(draft))
+          ? () => navigation.goBack()
+          : null,
   });
 }

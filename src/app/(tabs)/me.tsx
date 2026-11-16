@@ -5,8 +5,14 @@ import { useAccount } from '@/account/account-live';
 
 /** Profile: your account, from the shared snapshot; leaving it goes to startup. */
 export default function MeRoute() {
-  const { account, sharing } = useAccount();
+  const { account, sharing, paid } = useAccount();
   return (
-    <ProfileScreen account={account} sharing={sharing} leave={useLeave()} onTheme={chooseTheme} />
+    <ProfileScreen
+      account={account}
+      sharing={sharing}
+      paid={paid}
+      leave={useLeave()}
+      onTheme={chooseTheme}
+    />
   );
 }

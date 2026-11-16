@@ -37,13 +37,16 @@ function goalOf({ exercise, goal, test }: PartExercise, draft: Draft) {
 }
 
 /** The + on the spine between two items (design 25e): what can go here. */
-function SeamKnob({ label, onPress }: { label: string; onPress: () => void }) {
+function SeamKnob({ label, onPress }: { label: string; onPress?: () => void }) {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled: !onPress }}
+      disabled={!onPress}
       onPress={onPress}
+      style={{ opacity: onPress ? 1 : 0.4 }}
       // 48 to touch, the 22 knob centred: hitSlop would reach outside the row's wrapper, where Android drops it.
       className="h-12 w-[52px] items-center justify-center"
     >
@@ -74,7 +77,8 @@ export function BuilderPart({
   part: number;
   onRow: (at: At) => void;
   onRest: (at: At) => void;
-  onSeam: (seam: Seam) => void;
+  /** Null: the + knobs are off (the free limit). */
+  onSeam: ((seam: Seam) => void) | null;
   onRounds: (part: number) => void;
 }) {
   const colors = useColors();
@@ -130,13 +134,16 @@ export function BuilderPart({
         </Pressable>
       </View>
 
-      <SeamKnob label={`Add before ${nameOf(0)}`} onPress={() => onSeam({ part: p, index: 0 })} />
+      <SeamKnob
+        label={`Add before ${nameOf(0)}`}
+        onPress={onSeam ? () => onSeam({ part: p, index: 0 }) : undefined}
+      />
       {steps.map((row, i) => {
         const at = { part: p, step: i };
         const seam = (
           <SeamKnob
             label={`Add after ${nameOf(i)}`}
-            onPress={() => onSeam({ part: p, index: i + 1 })}
+            onPress={onSeam ? () => onSeam({ part: p, index: i + 1 }) : undefined}
           />
         );
         if (row.exercise === 'rest') {

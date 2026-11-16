@@ -183,6 +183,22 @@ export const toChallenge = (d: Draft): Challenge =>
     ...(d.schedule && { schedule: d.schedule }),
   });
 
+/**
+ * What the free limit counts: more than one exercise (rests aside), more than one part, or a ladder. One
+ * exercise with rests between its sets is never complex, growing (a build-up) or not.
+ */
+export const isComplex = ([part, ...more]: Parts) =>
+  more.length > 0 ||
+  part.ladder !== undefined ||
+  new Set(part.steps.flatMap(({ exercise }) => (exercise === 'rest' ? [] : [exercise]))).size > 1;
+
+/** Complex challenges a free account may have at a time; paid has no limit. */
+export const FREE_COMPLEX_CHALLENGES = 2;
+
+/** `parts` would be one complex challenge too many: `taken` counts your others, null when there's no limit. */
+export const overFreeLimit = (taken: number | null, parts: Parts) =>
+  taken !== null && taken >= FREE_COMPLEX_CHALLENGES && isComplex(parts);
+
 /** Compare authored meaning, ignoring object key order and an explicit all-training calendar. */
 export function sameAs(d: Draft, c: Challenge): boolean {
   const a = toChallenge(d);

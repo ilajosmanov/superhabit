@@ -7,7 +7,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { Icon } from '@/components/icon';
 import { haptic } from '@/components/haptics';
 import { dayAt, dayWords, weeks } from './streak-grid';
-import { EARN_EVERY, FREEZES, HOLD, type DayKind, type Streak } from '@/streak/streak';
+import { EARN_EVERY, HOLD, type DayKind, type Streak } from '@/streak/streak';
 import { useColors } from '@/components/colors';
 import { addDays, dateParts, type Day } from '@/lib/day';
 
@@ -66,11 +66,13 @@ function RiskDot() {
 function Grid({
   today,
   kind,
+  freezes,
   picked,
   onPick,
 }: {
   today: Day;
   kind: Streak['kind'];
+  freezes: boolean;
   picked: Day;
   onPick: (day: Day) => void;
 }) {
@@ -160,7 +162,7 @@ function Grid({
           ] as const
         )
           // No day can be frozen while freezes are off.
-          .filter(([label]) => FREEZES || label !== 'FROZEN')
+          .filter(([label]) => freezes || label !== 'FROZEN')
           .map(([label, cell]) => (
             <View key={label} className="flex-row items-center gap-1.5">
               <View className={`size-2.5 rounded-sm ${cell}`} />
@@ -185,7 +187,7 @@ export function StreakPanel({
   onPick: (day: Day) => void;
 }) {
   const colors = useColors();
-  const { current, best, trained, held, toNext, status, kind } = streak;
+  const { current, best, trained, freezes, held, toNext, status, kind } = streak;
   const hint =
     toNext === null
       ? 'Both held'
@@ -223,9 +225,9 @@ export function StreakPanel({
         </View>
       </View>
 
-      <Grid today={today} kind={kind} picked={picked} onPick={onPick} />
+      <Grid today={today} kind={kind} freezes={freezes} picked={picked} onPick={onPick} />
 
-      {FREEZES && (
+      {freezes && (
         <View className="h-14 flex-row items-center justify-between border-t border-line">
           <Text className="font-mono text-xs tracking-widest text-muted">FREEZES</Text>
           <View className="flex-row items-center gap-3">
