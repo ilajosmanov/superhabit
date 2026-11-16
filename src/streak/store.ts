@@ -1,5 +1,6 @@
 import { aliveDays, FREEZES, streak } from './streak';
-import { db, type Transaction } from '@/storage/database';
+import { transact } from '@/storage/changes';
+import type { Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
 import { streakEvents } from '@/storage/schema';
 import type { Day } from '@/lib/day';
@@ -31,7 +32,7 @@ export function keepFreezes(today: Day, freezes = FREEZES) {
   );
   if (events.length === 0) return;
   const createdAt = Date.now();
-  db().transaction((tx) => {
+  transact((tx) => {
     const added = tx
       .insert(streakEvents)
       .values(events.map((event) => ({ ...event, createdAt })))

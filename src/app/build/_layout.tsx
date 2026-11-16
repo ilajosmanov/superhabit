@@ -1,5 +1,5 @@
-import { Redirect, Stack, useGlobalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { StackActions } from 'expo-router/react-navigation';
+import { Redirect, Stack, useGlobalSearchParams, useNavigation } from 'expo-router';
+import { CommonActions } from 'expo-router/react-navigation';
 import { useState } from 'react';
 
 import {
@@ -38,19 +38,21 @@ export default function BuildLayout() {
   // The link that opened the builder: the screens pushed over it bring their own params.
   const [{ shape, exercises, copy, id }] = useState(params);
   const colors = useColors();
-  const router = useRouter();
   // This stack's place in the app's stack, to leave it whole.
   const navigation = useNavigation();
   const library = useLibrary();
   const day = useToday();
 
-  /** The new challenge (or run) on its page; back from it goes to the tabs. */
+  /**
+   * The new challenge (or run) on its page; back from it goes to the tabs. One step, so the page slides
+   * in over the builder: a pop to the tabs and then a push showed the tabs for a moment in between.
+   */
   const show = (challengeId: string, run?: string) => () => {
-    navigation.dispatch(StackActions.popToTop());
-    router.push({
-      pathname: '/challenge/[id]',
-      params: { id: challengeId, saved: '1', ...(run && { run }) },
-    });
+    const state = navigation.getState();
+    if (!state) return;
+    const [tabs] = state.routes;
+    const page = { name: 'challenge/[id]', params: { id: challengeId, ...(run && { run }) } };
+    navigation.dispatch(CommonActions.reset({ ...state, index: 1, routes: [tabs, page] }));
   };
   const stack = (setup: BuildSetup) => (
     <BuildFlow setup={setup}>

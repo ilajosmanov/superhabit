@@ -10,11 +10,6 @@ import type { Sharing } from '@/storage/consent';
 
 const sharing = fromPromise<void, boolean>(({ input }) => setSharing(input));
 
-/**
- * How long the switch keeps the call's place after it went through: the shared snapshot's live query reads
- * the kept answer again within a frame or two of the write, after the call has already returned.
- */
-const SETTLE_MS = 300;
 const deleting = fromPromise(async (): Promise<'deleted' | 'notYours'> => {
   const kept = account();
   // Only on this phone: nothing on the server to delete.
@@ -46,9 +41,8 @@ const signingOut = fromPromise<number, boolean>(async ({ input: anyway }) => {
 /**
  * Profile's account controls, one call at a time (the switch is off while one runs). Turning sharing on
  * first shows what's shared (`confirming`: agree or cancel). The switch shows its new place at once while
- * the call runs and for a moment after it went through (`settling`, while the shared snapshot catches up),
- * then what the phone keeps: on goes back if the server didn't take it (turning it off never fails:
- * `setSharing`). Sign out and Delete
+ * the call runs, then what the phone keeps: on goes back if the server didn't take it (turning it off
+ * never fails: `setSharing`). Sign out and Delete
  * account each ask first (`asking`), and say there why a try failed; the dialog's action works only while
  * nothing runs. Delete account: once the server has deleted it, `deleted` (provided by the screen) hands
  * over to startup, which clears the phone. Sign out first sends what's waiting, so the database can be
@@ -59,7 +53,7 @@ const signingOut = fromPromise<number, boolean>(async ({ input: anyway }) => {
 // Positional generics (no type assertions allowed): context, events, actors, children, actions.
 export const me = setup<
   {
-    /** The switch's new place while its call runs, and while the snapshot catches up (`settling`). */
+    /** The switch's new place while its call runs. */
     sharing: boolean;
     /** Why the last call failed: under the switch, or in the open dialog. */
     error: CallFailure | null;
@@ -121,15 +115,13 @@ export const me = setup<
       invoke: {
         src: 'sharing',
         input: ({ context }) => context.sharing,
-        onDone: 'settling',
+        onDone: 'idle',
         onError: {
           target: 'sharingFailed',
           actions: ({ event }) => console.warn('[consent]', event.error),
         },
       },
     },
-    // The call's answer is kept; the shared snapshot's live query reads it a moment later.
-    settling: { after: { [SETTLE_MS]: 'idle' } },
     // Says why: the session is gone, no internet, or anything else.
     sharingFailed: {
       invoke: {
@@ -217,12 +209,12 @@ export const me = setup<
 });
 
 /**
- * Where Profile's switch stands: its new place while the call runs and settles, so it doesn't jump back
- * before the shared snapshot has read the answer kept; else the answer this phone keeps (`kept`, the
- * snapshot's), which a change behind the screen updates too (`hearAnswer`).
+ * Where Profile's switch stands: its new place while the call runs; else the answer this phone keeps
+ * (`kept`, the shared snapshot's, which has a write by the time it returns), which a change behind the
+ * screen updates too (`hearAnswer`).
  */
 export const sharingShown = (state: SnapshotFrom<typeof me>, kept: Sharing | null) =>
-  state.matches('sharing') || state.matches('settling') ? state.context.sharing : shares(kept);
+  state.matches('sharing') ? state.context.sharing : shares(kept);
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 

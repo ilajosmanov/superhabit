@@ -43,6 +43,9 @@ export type TodayPlan = {
   outdated: readonly Unavailable[];
 };
 
+// A run that didn't change (`yourRuns` keeps its object) keeps its row, so Home renders only the rows that did.
+const kept = new WeakMap<Yours, TodayRow>();
+
 /** Today across every run you're in (yourRuns' output); runs needing an app update go to `outdated`. */
 export function todayPlan(yours: readonly Yours[]): TodayPlan {
   const order = { started: 0, due: 1, done: 2, rest: 3 };
@@ -53,7 +56,7 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
       // Today's try keeps the version it was done on (as the challenge page shows it); tomorrow takes the current one.
       const shown = today?.version ?? challenge;
       const state = todayState(run);
-      const row: TodayRow = {
+      const row: TodayRow = kept.get(entry) ?? {
         runId: entry.runId,
         challengeId: entry.challengeId,
         name: challenge.name,
@@ -69,6 +72,7 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
                 .filter((step) => step.exercise !== 'rest')
                 .map(({ goal }, i) => setShare(goal, today.done[i] ?? 0)),
       };
+      kept.set(entry, row);
       return [{ row, run, challenge }];
     })
     .sort((a, b) => order[a.row.state] - order[b.row.state]);

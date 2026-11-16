@@ -7,7 +7,8 @@ The challenge catalog, the challenges and runs kept on the phone, progress rules
 | `suggested-history.ts` | immutable older prescriptions for pinned runs                                                                              |
 | `suggested.ts`         | current prescriptions, training groups and guidance; a changed one gets a new version id                                   |
 | `library.ts`           | the store: seed, join, leave, create, edit, archive with outbox rows, and challenge table queries                          |
-| `library-live.tsx`     | `LibraryProvider` (in the root layout) reads the tables once; `useLibrary()` shares them                                   |
+| `library-snapshot.ts`  | the library in memory: read whole once, then only what each write changed, before the write returns                        |
+| `library-live.tsx`     | `LibraryProvider` (in the root layout) shares that snapshot; `useLibrary()`, `useYourRuns()`                               |
 | `library-view.ts`      | what screens show from those rows: your runs, the catalog, a challenge's page, a day's log                                 |
 | `run-view.ts`          | a run in words: DONE, 64%, MISSED, IN 3 DAYS                                                                               |
 | `today-plan.ts`        | Home's plan across your runs: today's rows, what's left and tomorrow's exercises and sets                                  |
@@ -154,15 +155,23 @@ is null) can't be joined, and a run on one shows "Update the app", never another
 
 Tests that write use real SQL: `library.test.ts` mocks `@/storage/database` with the Node fixture.
 
-`LibraryProvider` (root layout) is the app's one live reader: a query per table, each re-run only when
-its own table changes. Screens render once every table has first read; its first layout tells startup
-to hide the splash, and a first read that failed shows startup's error with Retry. The provider parses
-and groups sets by workout once, and derives current runs once per snapshot/day. It reads the day
+`LibraryProvider` (root layout) shares the library kept in memory (`library-snapshot.ts`): the five
+tables read whole once, then kept current by every write (`transact` in `storage/changes.ts`), which
+reads only the tables a write touched before that write returns. A set, a Done and a discard read one
+workout's row and sets; versions already read keep their identity, so their plans are parsed once.
+Screens render once the first read is in; the provider's first layout tells startup to hide the splash,
+and a first read that failed shows startup's error with Retry. The provider derives current runs once
+per snapshot/day. It reads the day
 from `components/today.ts`; Challenges reads the shared runs. Streak derivation belongs to the separate
 `streak/StreakProvider`, composed directly below this provider by the root layout.
 Screens and pushed pages read the indexed snapshot synchronously (`useLibrary`); pure functions derive
-a challenge's page and a day's workouts (`dayLog`). SQLite still rereads a whole changed table per row
-notification; batching those notifications and incremental reads remain future work.
+a challenge's page and a day's workouts (`dayLog`). Every screen that reads the library runs again on
+each change, the tabs under a pushed page included, so what it hands its cards must keep its identity
+when it didn't change: `yourRuns` gives a run that reads as it did the same object as last time, and
+`todayPlan` the same row, so only the changed run's card and row render (measured on an S25 release
+build with 29 runs: Home and Challenges took ~140 ms of a Create before this). The swipe row of joined
+cards drops the native views of cards off screen on Android (`removeClippedSubviews`): 29 cards made every switch
+to the Challenges tab take ~230 ms.
 
 `rest-days.ts` owns the shared phone/server date rule: archive and publication timestamps use the
 latest workout's IANA zone. Without a workout they use the runtime zone (phone locally, server UTC);

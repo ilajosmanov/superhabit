@@ -139,6 +139,12 @@ table or view to the provider, never a per-screen query; derive streaks and chal
 snapshot with pure functions. Keep the splash up until the first reads finish. Per-page reads caused a
 measured ~40 ms push-animation stall; exposing empty snapshots also made cold-start content pop in.
 
+A write is in the snapshot before it returns: every store writes through `transact` (`storage/changes.ts`),
+which notes the tables the transaction wrote, and the snapshot reads those again at once, when it
+commits. A store never names tables or calls anything after its write. So a screen never waits for
+its own write: no "saved, not read yet" states, flags or delays. Reading a write back late cost a blank
+challenge page for ~450 ms after Create, and ~790 ms from Join to the page changing (S25, dev build).
+
 ## Tests
 
 Test behaviour that can break: a branch, a threshold, a state transition, a file that must be deleted.

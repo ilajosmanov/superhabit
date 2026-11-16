@@ -1,9 +1,10 @@
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useActorRef, useSelector } from '@xstate/react';
 import { createContext, use, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { accountRows, readAccount, type Account } from '@/storage/account';
-import { readSharing, sharingRows, type Sharing } from '@/storage/consent';
+import { accountSnapshot } from './store';
+import type { Account } from '@/storage/account';
+import type { Sharing } from '@/storage/consent';
 
 const Shared = createContext<{ account: Account; sharing: Sharing | null } | null>(null);
 const SharedId = createContext<string | null>(null);
@@ -16,20 +17,18 @@ export function AccountProvider({
   children: ReactNode;
   onError: (error: string) => void;
 }) {
-  const queries = [useLiveQuery(accountRows()), useLiveQuery(sharingRows())] as const;
-  const [accounts, answers] = queries;
-  // Later read failures keep the last settings; first-read failures go to startup Retry.
-  const failed = queries.find(({ error, updatedAt }) => error && !updatedAt);
-  if (failed) return <View className="flex-1" onLayout={() => onError(String(failed.error))} />;
-  if (queries.some(({ updatedAt }) => !updatedAt)) return null;
+  const snapshot = useActorRef(accountSnapshot);
+  const kept = useSelector(snapshot, ({ context }) => context.value);
+  const error = useSelector(snapshot, ({ context }) => context.error);
+  // A first read that failed goes to startup's error and Retry; a later one to the crash page.
+  if (error && kept) throw new Error(error);
+  if (error) return <View className="flex-1" onLayout={() => onError(error)} />;
   // Startup keeps the local placeholder before mounting these reads.
-  const [kept] = accounts.data;
-  if (!kept) return null;
-  const account = readAccount(kept.value);
-  const value = { account, sharing: readSharing(answers.data[0]?.value) };
+  if (!kept?.account) return null;
+  const value = { account: kept.account, sharing: kept.sharing };
   return (
     <Shared value={value}>
-      <SharedId value={account.id}>{children}</SharedId>
+      <SharedId value={kept.account.id}>{children}</SharedId>
     </Shared>
   );
 }

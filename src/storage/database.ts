@@ -6,7 +6,7 @@ import migrations from './migrations/migrations';
 import { relations } from './relations';
 
 function open() {
-  // The change listener lets `useLiveQuery` re-run when a table changes.
+  // The change listener tells `bootstrap/keep-synced.ts` when the outbox or the kept account changed.
   const sqlite = openDatabaseSync('reprepgo.db', { enableChangeListener: true });
   try {
     // SQLite leaves foreign keys off on every new connection. Use `db().transaction` (same connection),

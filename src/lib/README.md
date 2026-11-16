@@ -11,6 +11,7 @@ code. Lint holds it to that.
 | `day.ts`           | local `YYYY-MM-DD` days: `today`, `addDays`, labels, next midnight and minutes to it |
 | `depth.ts`         | a rep's depth on a gauge: `depthAt` (0 top … 1 bottom), `depthText`                  |
 | `one-at-a-time.ts` | `oneAtATime()`: a queue of async jobs, each started once the one before settled      |
+| `equal.ts`         | `equal(a, b)`: the same data, arrays and plain objects compared part by part         |
 
 What does not go here: anything that knows about exercises, workouts or challenges (that is a feature's
 or `exercises/`), UI (`components/`), and catch-alls: no `utils.ts` or `helpers.ts`. A new file names its

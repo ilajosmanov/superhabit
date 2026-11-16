@@ -24,8 +24,8 @@ export const LOCAL: Account = { id: LOCAL_ID, name: '', image: null, anonymous: 
 
 const KEY = 'account';
 
-/** The account row; a live query on it keeps the shared snapshot's `you` current. */
-export const accountRows = () => db().select().from(settings).where(eq(settings.key, KEY));
+/** The account row. */
+const accountRows = () => db().select().from(settings).where(eq(settings.key, KEY));
 
 /** A kept account from its stored value. Unreadable is not "nobody": read as a first sign-in, it would clear the data. */
 export function readAccount(value: unknown): Account {

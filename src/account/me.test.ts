@@ -102,21 +102,6 @@ describe('the profile page', () => {
     expect(shown(actor)).toBe(false);
   });
 
-  it('after a call went through, the switch holds its place a moment, then shows what is kept', async () => {
-    answer(true);
-    server();
-    const actor = createActor(me).start();
-    const before = sharing();
-    actor.send({ type: 'share', on: false });
-    await waitFor(actor, (s) => s.matches('settling'));
-    // The snapshot's live query hasn't read the row again yet: the switch doesn't jump back on.
-    expect(sharingShown(actor.getSnapshot(), before)).toBe(false);
-    expect(actor.getSnapshot().can({ type: 'share', on: true })).toBe(false);
-
-    await waitFor(actor, (s) => s.matches('idle'));
-    expect(shown(actor)).toBe(false);
-  });
-
   it('a withdrawal heard after you turned sharing on from a kept no shows the switch off', async () => {
     answer(false);
     server();

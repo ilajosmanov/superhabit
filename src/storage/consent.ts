@@ -12,8 +12,8 @@ const KEY = 'consent';
  */
 export type Sharing = { traces: boolean; policyVersion: string };
 
-/** The answer's row; a live query on it keeps the shared snapshot's `sharing` current. */
-export const sharingRows = () => db().select().from(settings).where(eq(settings.key, KEY));
+/** The answer's row. */
+const sharingRows = () => db().select().from(settings).where(eq(settings.key, KEY));
 
 /** The answer from its stored value; null when there is none, or it can't be read (asked again then). */
 export function readSharing(value: unknown): Sharing | null {

@@ -4,6 +4,7 @@ import { call, Refused } from './call';
 import { hearAnswer, tellWithdrawal } from './consent';
 import { oneAtATime } from '@/lib/one-at-a-time';
 import { account, LOCAL_ID } from '@/storage/account';
+import { transact } from '@/storage/changes';
 import { db } from '@/storage/database';
 import {
   challengeVersions,
@@ -86,7 +87,7 @@ async function sendAll() {
     }
     const results: Result[] =
       answer === 'over 1 MB' ? [{ ok: false, reason: answer }] : answer.results;
-    db().transaction((tx) => {
+    transact((tx) => {
       rows.forEach((row, i) => {
         const result = results[i];
         if (result?.ok) tx.delete(outbox).where(eq(outbox.id, row.id)).run();
@@ -115,7 +116,7 @@ function keepPage({ rows, cursor, more }: Page) {
   // else writes in between: writes are synchronous.
   d.run(sql`PRAGMA foreign_keys = OFF`);
   try {
-    d.transaction((tx) => {
+    transact((tx) => {
       for (const { entity, row } of rows) {
         if (mine.has(`${entity}:${row.id}`)) continue;
         if (entity === 'challenge') {
