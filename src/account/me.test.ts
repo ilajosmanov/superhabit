@@ -12,6 +12,7 @@ import { outbox, settings } from '@/storage/schema';
 
 // Our server and the network are faked; the machines and what the phone keeps are real.
 const fake = vi.hoisted(() => ({ fetch: vi.fn(), session: vi.fn(), reachable: vi.fn(() => true) }));
+vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('./auth-client', () => ({
   authClient: { $fetch: fake.fetch, getSession: fake.session },
   cookieTurn: <T>(job: () => Promise<T>) => job(),

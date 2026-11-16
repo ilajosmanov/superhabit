@@ -16,6 +16,7 @@ import { migrateDatabase } from '@/storage/__fixtures__/database';
 
 // Our server and the network are faked; the machine is real.
 const fake = vi.hoisted(() => ({ fetch: vi.fn(), reachable: vi.fn(() => true) }));
+vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('@/account/auth-client', () => ({ authClient: { $fetch: fake.fetch } }));
 vi.mock('expo-file-system', () => ({}));
 vi.mock('expo-network', () => ({

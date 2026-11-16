@@ -35,6 +35,7 @@ const fake = vi.hoisted(() => ({
   cookie: vi.fn(async () => ''),
   reachable: vi.fn(),
 }));
+vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('react-native-nitro-google-signin', () => ({
   GoogleOneTapSignIn: fake.google,
   isNoSavedCredentialFoundResponse: (r: { type: string }) => r.type === 'noSavedCredentialFound',

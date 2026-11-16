@@ -92,18 +92,19 @@ The counters are tested against real recorded sets in `src/exercises/__fixtures_
 
 `app.config.ts` builds two apps that install side by side:
 
-|             | RepRepGo Dev               | RepRepGo                          |
-| ----------- | -------------------------- | --------------------------------- |
-| Package     | `app.reprepgo.dev`         | `app.reprepgo`                    |
-| Built by    | `vp run android` (default) | EAS, `APP_VARIANT=production`     |
-| Signing key | debug keystore             | EAS upload key, re-signed by Play |
-| Sentry      | off                        | on                                |
+|             | RepRepGo Dev                   | RepRepGo                          |
+| ----------- | ------------------------------ | --------------------------------- |
+| Package     | `app.reprepgo.dev`             | `app.reprepgo`                    |
+| Built by    | `vp run android` (default)     | EAS, `APP_VARIANT=production`     |
+| Signing key | debug keystore                 | EAS upload key, re-signed by Play |
+| Sentry      | off                            | on                                |
+| Server      | `https://staging.reprepgo.app` | `https://reprepgo.app`            |
 
-Both talk to the production server and share the `reprepgo://` link scheme, so open a deep link with `adb shell am start -p app.reprepgo.dev ...`.
+Both share the `reprepgo://` link scheme, so open a deep link with `adb shell am start -p app.reprepgo.dev ...`.
 
 ## The server, accounts and keys
 
-The app talks to the Worker at `https://reprepgo.app` (`src/account/server.ts`). Point a dev build at your own Worker with `EXPO_PUBLIC_SERVER_URL=<its address> vp run start`; the variable is read when Metro starts or a release is built. `server/README.md` covers running, deploying and migrating the Worker.
+The app picks its Worker by variant (`src/account/server.ts`): the store app production, the dev app staging, whose data can be wiped. A production build needs nothing extra: `eas build --platform android --profile production` sets `APP_VARIANT=production`, and that build talks to `https://reprepgo.app`. `EXPO_PUBLIC_SERVER_URL` overrides the choice, read when Metro starts or a release is built: `EXPO_PUBLIC_SERVER_URL=http://localhost:8787 vp run start` for your own Worker, `EXPO_PUBLIC_SERVER_URL=https://reprepgo.app vp run android:preprod` for a local release build against production. A dev app moved to another server keeps the old one's session and data: clear its app data first. `server/README.md` covers running, deploying and migrating both Workers.
 
 One git-ignored `.env` in the repo root holds local credentials. Ask the owner for the values; never commit them:
 
