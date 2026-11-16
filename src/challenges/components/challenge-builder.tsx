@@ -4,6 +4,8 @@ import { Text, View } from 'react-native';
 
 import {
   autoName,
+  FREE_COMPLEX_CHALLENGES,
+  isComplex,
   partPlacement,
   sameAs,
   setName,
@@ -33,7 +35,17 @@ import { NameField } from './name-field';
  * is day 1: today for a new challenge, the run's start when editing.
  */
 export function ChallengeBuilder() {
-  const { draft, change: setDraft, initial, from, action, restLocked, onSave } = useBuild();
+  const {
+    draft,
+    change: setDraft,
+    refuse,
+    initial,
+    from,
+    action,
+    restLocked,
+    taken,
+    onSave,
+  } = useBuild();
   const router = useRouter();
   const colors = useColors();
   // Back with unsaved changes asks first. Leaving (saved or discarded) turns the guard off in the same
@@ -42,6 +54,10 @@ export function ChallengeBuilder() {
   // Saved once: the screen still takes taps while it slides away, and a second would write again.
   const saved = useRef(false);
   const [asking, setAsking] = useState<(() => void) | null>(null);
+  // The free ones are taken: the + buttons that would make this one complex are off (`BuildFlow` checks
+  // every other change). One already complex (a copy of ours) keeps them; saving it is refused instead.
+  const full = taken !== null && taken >= FREE_COMPLEX_CHALLENGES;
+  const locked = full && !isComplex(draft.parts);
   const allowLeave = usePreventRemove(
     !leaving && !sameAs(draft, toChallenge(initial)),
     ({ repeat }) => setAsking(() => repeat),
@@ -55,6 +71,7 @@ export function ChallengeBuilder() {
           onPress={() => {
             if (saved.current) return;
             const go = onSave(draft);
+            if (go === 'limit') return refuse();
             if (!go) return saveFailed();
             saved.current = true;
             setLeaving(true);
@@ -92,7 +109,7 @@ export function ChallengeBuilder() {
                 part={p}
                 onRow={(at) => router.push(BUILD.row(at))}
                 onRest={(at) => router.push(BUILD.rest(at))}
-                onSeam={(seam) => router.push(BUILD.seam(seam))}
+                onSeam={locked ? null : (seam) => router.push(BUILD.seam(seam))}
                 onRounds={(part) => router.push(BUILD.part(part))}
               />
             </View>
@@ -100,7 +117,22 @@ export function ChallengeBuilder() {
         })}
       </View>
 
-      <TonalButton label="Part" icon="add" wide onPress={() => router.push(BUILD.newPart)} />
+      <View className="gap-2">
+        <TonalButton
+          label="Part"
+          icon="add"
+          wide
+          disabled={locked}
+          onPress={() => router.push(BUILD.newPart)}
+        />
+        {taken !== null && (
+          <Text className="text-center font-sans text-sm text-muted">
+            Free: {FREE_COMPLEX_CHALLENGES} complex challenges at a time · {taken} used
+            {locked && '. Archive one to add exercises or parts.'}
+            {locked && '. Archive one to add exercises or parts.'}
+          </Text>
+        )}
+      </View>
 
       <BuilderDays draft={draft} from={from} restLocked={restLocked} onChange={setDraft} />
 

@@ -2,6 +2,7 @@ import { modules } from '@/workout/__fixtures__/session';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { keepFreezes } from './store';
+import { setPaid } from '@/account/paid';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import * as schema from '@/storage/schema';
 import { reps } from '@/workout/plan/plan';
@@ -116,13 +117,11 @@ describe('keepFreezes', () => {
   });
 });
 
-it('does no database work while freezes are off, even before startup has migrated storage', () => {
-  const prepare = vi.spyOn(db().$client, 'prepare').mockImplementation(() => {
-    throw new Error('storage must stay idle while freezes are off');
-  });
-  try {
-    expect(() => keepFreezes('2026-11-10')).not.toThrow();
-  } finally {
-    prepare.mockRestore();
-  }
+it('earns freezes only while you pay', () => {
+  for (let day = 1; day <= 7; day += 1) train(`2026-11-0${day}`);
+  keepFreezes('2026-11-09');
+  expect(events()).toEqual([]);
+  setPaid(true);
+  keepFreezes('2026-11-09');
+  expect(events().map(({ id }) => id)).toEqual(['earned:2026-11-07', 'used:2026-11-08']);
 });

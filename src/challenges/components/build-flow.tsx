@@ -1,8 +1,13 @@
 import { useRouter } from 'expo-router';
 import { createContext, use, useState, type ReactNode } from 'react';
 
-import type { At, Draft, Seam } from '@/challenges/builder';
+import { useAccount } from '@/account/account-live';
+import { overFreeLimit, type At, type Draft, type Seam } from '@/challenges/builder';
+import { useLibrary } from '@/challenges/library-live';
+import { complexOnes } from '@/challenges/library-view';
 import type { Day } from '@/lib/day';
+
+import { ComplexLimit } from './complex-limit';
 
 /** What opened the builder: the draft it starts from, day 1, its button and what saving does. */
 export type BuildSetup = {
@@ -10,18 +15,47 @@ export type BuildSetup = {
   from: Day;
   action: string;
   restLocked?: boolean;
-  /** Saves the draft and returns where to go next, or null when saving failed (the builder stays). */
-  onSave: (draft: Draft) => (() => void) | null;
+  /** How many other complex challenges you have, which the free limit counts; null when it doesn't apply. */
+  taken: number | null;
+  /**
+   * Saves the draft and returns where to go next; null when saving failed, 'limit' when the free limit
+   * refused it (the builder stays).
+   */
+  onSave: (draft: Draft) => (() => void) | null | 'limit';
 };
 
-type Build = BuildSetup & { draft: Draft; change: (next: (d: Draft) => Draft) => void };
+type Build = BuildSetup & {
+  draft: Draft;
+  /** Takes the change; false when the free limit refused it (and said so). */
+  change: (edit: (d: Draft) => Draft) => boolean;
+  /** Says the free limit stops what was asked. */
+  refuse: () => void;
+};
 
 const Shared = createContext<Build | null>(null);
 
-/** The draft the builder's screens share: one copy, held for as long as the builder's stack is open. */
+/**
+ * The draft the builder's screens share: one copy, held for as long as the builder's stack is open. Every
+ * change passes here, so none makes a simple challenge complex past the free limit, from any screen.
+ */
 export function BuildFlow({ setup, children }: { setup: BuildSetup; children: ReactNode }) {
   const [draft, setDraft] = useState(setup.initial);
-  return <Shared value={{ ...setup, draft, change: setDraft }}>{children}</Shared>;
+  const [limited, setLimited] = useState(false);
+  const change = (edit: (d: Draft) => Draft) => {
+    const next = edit(draft);
+    // One already complex (a copy of ours) may change; saving it is refused instead.
+    const refused =
+      overFreeLimit(setup.taken, next.parts) && !overFreeLimit(setup.taken, draft.parts);
+    if (refused) setLimited(true);
+    else setDraft(next);
+    return !refused;
+  };
+  return (
+    <Shared value={{ ...setup, draft, change, refuse: () => setLimited(true) }}>
+      {children}
+      {limited && <ComplexLimit onClose={() => setLimited(false)} />}
+    </Shared>
+  );
 }
 
 export function useBuild() {
@@ -39,10 +73,10 @@ export function useScreenDraft() {
   const build = useBuild();
   const router = useRouter();
   const [kept, setKept] = useState<Draft | null>(null);
-  /** Saves `next` and leaves by `go`. */
+  /** Saves `next` and leaves by `go`; stays when the free limit refuses it. */
   const leaving = (next: Draft, go: () => void) => {
+    if (!build.change(() => next)) return;
     setKept(build.draft);
-    build.change(() => next);
     go();
   };
   return {
@@ -55,6 +89,13 @@ export function useScreenDraft() {
         next.parts.length === build.draft.parts.length ? router.back() : router.dismissTo('/build'),
       ),
   };
+}
+
+/** How many complex challenges you have but `except`, which the free limit counts; null when you pay. */
+export function useComplexTaken(except?: string) {
+  const library = useLibrary();
+  const { paid } = useAccount();
+  return paid ? null : complexOnes(library).filter((id) => id !== except).length;
 }
 
 /** The builder's screens, pushed over it. */

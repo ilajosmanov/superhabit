@@ -1,3 +1,4 @@
+import { isComplex } from './builder';
 import { toEntry, type CatalogEntry } from './catalog';
 import { ONE_GO, oneGo } from './one-go';
 import { isHold } from './hold';
@@ -198,6 +199,14 @@ const current = (library: Library, challenge: Library['challenges'][number]) => 
   const row = library.versions.find(({ id }) => id === challenge.currentVersionId);
   return row ? readVersion(row) : null;
 };
+
+/** Your complex challenges, not archived: what the free limit counts (`isComplex`). */
+export function complexOnes(library: Library) {
+  return library.challenges.flatMap((row) => {
+    const version = row.owner !== OURS && row.retiredAt === null && current(library, row);
+    return version && isComplex(version.parts) ? [row.id] : [];
+  });
+}
 
 /**
  * Ours you aren't running, in catalog order, then the ones you made that you aren't running: once you leave
