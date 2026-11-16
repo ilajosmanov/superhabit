@@ -1,4 +1,4 @@
-import { Link, useRouter } from 'expo-router';
+import { Link, useRouter, type Href } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, View, type ScrollViewInstance, type ViewStyle } from 'react-native';
 
@@ -13,9 +13,10 @@ import { filterCatalog, type CatalogEntry, type Kind } from '@/challenges/catalo
 
 /**
  * A soft fill, no outline or glow: those mean you joined it. The exercise and its daily goal in its own
- * unit (a circuit: its exercises and rounds), and the length in days.
+ * unit (a circuit: its exercises and rounds), and the length in days. It opens the challenge's page, or
+ * `href` (From ours opens the builder).
  */
-function ChallengeCard({ entry }: { entry: CatalogEntry }) {
+export function ChallengeCard({ entry, href }: { entry: CatalogEntry; href?: Href }) {
   const single = entry.steps.length === 1 ? entry.steps[0] : null;
   const frequency = entry.days === 1 ? 'in one go' : entry.schedule ? 'on training days' : 'a day';
   const line = single
@@ -25,7 +26,7 @@ function ChallengeCard({ entry }: { entry: CatalogEntry }) {
     ? `${single.name} ${single.goal} ${frequency}`
     : entry.steps.map((step) => step.name).join(', ');
   return (
-    <Link href={{ pathname: '/challenge/[id]', params: { id: entry.id } }} asChild>
+    <Link href={href ?? { pathname: '/challenge/[id]', params: { id: entry.id } }} asChild>
       <ExerciseRow
         accessibilityRole="link"
         accessibilityLabel={`${entry.name}: ${what}, ${entry.days} ${entry.days === 1 ? 'day' : 'days'}${entry.schedule ? `, ${entry.schedule}` : ''}`}

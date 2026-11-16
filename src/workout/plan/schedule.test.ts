@@ -15,19 +15,19 @@ const challenge: Challenge = {
   days: 3,
   dailyTotal: false,
   restartOnMiss: true,
-  session: [{ rounds: 1, steps: [{ exercise: 'squat', goal: reps(10) }] }],
+  parts: [{ rounds: 1, steps: [{ exercise: 'squat', goal: reps(10) }] }],
   schedule: ['training', 'rest', 'training'],
 };
 
 it('persists recovery separately from sets and refuses it through the legacy session reader', () => {
   const json: unknown = JSON.parse(JSON.stringify(storedPlan(defineChallenge(challenge))));
   expect(readPlan(json)).toBeNull();
-  expect(readChallengePlan(json, 3)).toEqual({
-    session: challenge.session,
+  expect(readChallengePlan(json, 3, false)).toEqual({
+    parts: challenge.parts,
     schedule: ['training', 'rest', 'training'],
   });
-  expect(readChallengePlan(challenge.session, 3)).toEqual({ session: challenge.session });
-  expect(readChallengePlan(json, 4)).toBeNull();
+  expect(readChallengePlan(challenge.parts, 3, false)).toEqual({ parts: challenge.parts });
+  expect(readChallengePlan(json, 4, false)).toBeNull();
 });
 
 it.each(
@@ -36,13 +36,15 @@ it.each(
   ),
 )('refuses an invalid calendar $schedule', ({ schedule }) => {
   expect(
-    readChallengePlan({ type: 'scheduled', session: challenge.session, schedule }, 3),
+    readChallengePlan({ type: 'scheduled', session: challenge.parts, schedule }, 3, false),
   ).toBeNull();
 });
 
 it('validates goals inside a scheduled plan and checks its duration', () => {
   const session = [{ rounds: 1, steps: [{ exercise: 'plank', goal: reps(30) }] }];
-  expect(readChallengePlan({ type: 'scheduled', session, schedule: ['training'] }, 1)).toBeNull();
+  expect(
+    readChallengePlan({ type: 'scheduled', session, schedule: ['training'] }, 1, false),
+  ).toBeNull();
   expect(() => defineChallenge({ ...challenge, days: 4 })).toThrow('schedule');
 });
 

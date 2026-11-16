@@ -11,7 +11,7 @@ describe('toEntry', () => {
       days: 1,
       dailyTotal: false,
       restartOnMiss: false,
-      session: [
+      parts: [
         {
           rounds: 10,
           steps: [
@@ -36,7 +36,7 @@ describe('toEntry', () => {
       days: 30,
       restartOnMiss: false,
       dailyTotal: false,
-      session: [
+      parts: [
         {
           steps: [
             { exercise: 'pushup', goal: reps(10) },
@@ -70,7 +70,7 @@ describe('toEntry', () => {
         days: 14,
         restartOnMiss: false,
         dailyTotal: false,
-        session: [block, block],
+        parts: [block, block],
       }).note,
     ).toBe('5 ROUNDS · 30S REST');
   });
@@ -82,7 +82,7 @@ describe('toEntry', () => {
         days: 21,
         restartOnMiss: false,
         dailyTotal: false,
-        session: [{ steps: [{ exercise: 'squat', goal: reps(100) }], rounds: 1 }],
+        parts: [{ steps: [{ exercise: 'squat', goal: reps(100) }], rounds: 1 }],
       }).note,
     ).toBeUndefined();
   });
@@ -122,4 +122,22 @@ describe('filterCatalog', () => {
     const rank = (group: string) => SUGGESTED_GROUPS.findIndex((g) => g === group);
     expect(groups).toEqual([...groups].sort((a, b) => rank(a) - rank(b)));
   });
+});
+
+it('puts the authored Build up range and test day on its catalog card', () => {
+  const build = {
+    name: 'Build up',
+    days: 30,
+    dailyTotal: false,
+    restartOnMiss: false,
+    parts: [
+      {
+        rounds: 1,
+        steps: [{ exercise: 'pushup', goal: { type: 'reps', n: 10, last: 50 }, test: true }],
+      },
+    ],
+  } as const;
+  expect(toEntry('build', build).steps).toEqual([
+    { exercise: 'pushup', name: 'Push-ups', goal: '×10 → 50 · LAST DAY: MAX' },
+  ]);
 });

@@ -1,10 +1,13 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
-import type { Amount } from '@/challenges/draft';
 import { useColors } from '@/components/colors';
+import { MAX_GOAL } from '@/workout/plan/plan';
 
 import { AmountSlider } from './amount-slider';
+
+/** A number to set, or Max: one stop past the slider's top. */
+export type Amount = number | 'max';
 
 const label = 'font-mono text-xs tracking-widest text-muted';
 
@@ -17,7 +20,7 @@ export function AmountInput({
   value,
   range: { min, max, step },
   max: offersMax = false,
-  limit = Infinity,
+  limit = MAX_GOAL,
   labels,
   name,
   onChange,
@@ -35,23 +38,24 @@ export function AmountInput({
 }) {
   const colors = useColors();
   // The numeral's text while you type in it; null when the field is not focused.
-  const [typing, setTyping] = useState<{ text: string; amount: Amount } | null>(null);
-  const sliding = useRef<number | null>(null);
+  const [typing, setTyping] = useState<string | null>(null);
+  // The value last shown, to tell a change from outside from a typed number the owner refused.
+  const [seen, setSeen] = useState(value);
   const top = offersMax ? max + step : max;
   const at = value === 'max' ? top : Math.min(max, Math.max(min, value));
   const shown = value === 'max' ? 'Max' : String(value);
-  // Reset, Back to suggested, or a slider drag must also update a still-focused field.
-  if (typing !== null && typing.amount !== value) {
-    setTyping({ text: shown, amount: value });
+  // A change from outside (a slider drag, an edit elsewhere) also updates a still-focused field. A typed
+  // number the owner refuses (a "1" on the way to "14") stays as typed; blur shows the kept value.
+  if (seen !== value) {
+    setSeen(value);
+    if (typing !== null) setTyping(shown);
   }
 
   /** True when the stop changed the amount. */
   function selectStop(next: number) {
     const n = min + Math.round((next - min) / step) * step;
     const amount = n > max ? 'max' : n;
-    setTyping((current) =>
-      current === null ? null : { text: amount === 'max' ? 'Max' : String(amount), amount },
-    );
+    setTyping((current) => (current === null ? null : amount === 'max' ? 'Max' : String(amount)));
     if (amount === value) return false;
     onChange(amount);
     return true;
@@ -64,22 +68,19 @@ export function AmountInput({
         <View className="flex-row items-end justify-between overflow-hidden">
           <TextInput
             accessibilityLabel={name}
-            value={typing?.text ?? shown}
+            value={typing ?? shown}
             // Max has no number to edit: the field opens empty, Max as its placeholder.
-            onFocus={() => setTyping({ text: value === 'max' ? '' : shown, amount: value })}
+            onFocus={() => setTyping(value === 'max' ? '' : shown)}
             onBlur={() => setTyping(null)}
             onChangeText={(text) => {
               const digits = text.replace(/\D/g, '');
               const n = Math.min(Number(digits), limit);
-              setTyping({
-                text: Number(digits) > limit ? String(n) : digits,
-                amount: n >= 1 ? n : value,
-              });
+              setTyping(Number(digits) > limit ? String(n) : digits);
               // Emptied or 0, the number stays until you type one.
               if (n >= 1) onChange(n);
             }}
             keyboardType="number-pad"
-            maxLength={3}
+            maxLength={String(limit).length}
             returnKeyType="done"
             selectTextOnFocus
             cursorColor={colors.mark}
@@ -111,23 +112,7 @@ export function AmountInput({
       </View>
       {/* shortcut: its ends sit near the back-gesture zone, so a drag to the first or last stop can take two
           tries; typing the number covers it. Exclude the slider from system gestures if @expo/ui exposes it. */}
-      <AmountSlider
-        name={name}
-        value={at}
-        min={min}
-        max={top}
-        step={step}
-        onValueChange={(next) => {
-          sliding.current = next;
-          return selectStop(next);
-        }}
-        onValueChangeFinished={() => {
-          // Tapping the already-clamped endpoint may finish without a value-change event.
-          const changed = selectStop(sliding.current ?? at);
-          sliding.current = null;
-          return changed;
-        }}
-      />
+      <AmountSlider name={name} value={at} min={min} max={top} step={step} onChange={selectStop} />
     </View>
   );
 }

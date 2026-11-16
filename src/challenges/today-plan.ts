@@ -1,4 +1,5 @@
 import type { ExerciseId } from '@/exercises/registry';
+import { expand } from '@/workout/plan/plan';
 import { setShare } from '@/workout/plan/results';
 import type { Unavailable, Yours } from './library-view';
 import { planView, trackedSets } from './plan-view';
@@ -18,8 +19,9 @@ export type TodayRow = {
   status: string;
   /**
    * Today's exercise sets in session order, each as setShare(goal, amount) in 0..1: amber fill per set in
-   * the UI. Read against the version today's shown try was done on (Joined.amounts[run.day - 1]), else the
-   * run's version with zeros. A daily-total challenge is one set filled by the day's total. [] on a rest day.
+   * the UI. Read against today's session (a growing goal at today's number) on the version today's shown
+   * try was done on, else the run's version with zeros. A daily total is one set filled by the day's total.
+   * [] on a rest day.
    */
   sets: readonly number[];
 };
@@ -47,8 +49,7 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
   const entries = yours
     .flatMap((entry) => {
       if (!entry.challenge) return [];
-      const { challenge, run, amounts } = entry;
-      const today = amounts[run.day - 1];
+      const { challenge, run, today } = entry;
       // Today's try keeps the version it was done on (as the challenge page shows it); tomorrow takes the current one.
       const shown = today?.version ?? challenge;
       const state = todayState(run);
@@ -62,9 +63,11 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
         state,
         status: todayWord(run),
         sets:
-          state === 'rest'
+          state === 'rest' || !today?.session
             ? []
-            : trackedSets(shown).sets.map(({ goal }, i) => setShare(goal, today?.done[i] ?? 0)),
+            : expand(today.session)
+                .filter((step) => step.exercise !== 'rest')
+                .map(({ goal }, i) => setShare(goal, today.done[i] ?? 0)),
       };
       return [{ row, run, challenge }];
     })

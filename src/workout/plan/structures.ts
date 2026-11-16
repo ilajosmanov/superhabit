@@ -2,6 +2,10 @@ import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 
 import {
   MAX,
+  validateChallenge,
+  type Ladder,
+  type PartExercise,
+  type Parts,
   readPlan,
   reps,
   seconds,
@@ -29,7 +33,10 @@ function restDuration(value: number) {
   }
 }
 
-const rest = (n: number): Step => ({ exercise: 'rest', goal: seconds(n) });
+const rest = (n: number): Extract<Step, { exercise: 'rest' }> => ({
+  exercise: 'rest',
+  goal: seconds(n),
+});
 
 /** Keep authored plans on the same contract as stored plans. Never end a workout with a rest. */
 function finish(blocks: readonly Block[]): Session {
@@ -43,7 +50,14 @@ function finish(blocks: readonly Block[]): Session {
   return result;
 }
 
-function round(exercises: Exercises, between: number, after: number): Block['steps'] {
+function round<T extends PartExercise>(
+  exercises: readonly [T, ...T[]],
+  between: number,
+  after: number,
+): readonly [
+  T | Extract<Step, { exercise: 'rest' }>,
+  ...(T | Extract<Step, { exercise: 'rest' }>)[],
+] {
   restDuration(between);
   restDuration(after);
   const [first, ...remaining] = exercises;
@@ -109,6 +123,40 @@ export function ladder({
 }
 
 /** Join authored parts in order. A repeated part keeps its closing rest before the following part. */
-export function session(...parts: readonly [Session, ...Session[]]): Session {
-  return finish(parts.flat());
+export function session(...parts: readonly [Session, ...Session[]]): Session;
+export function session(...parts: readonly [Parts, ...Parts[]]): Parts;
+export function session(...parts: readonly [Parts, ...Parts[]]): Parts {
+  const [first, ...remaining] = parts;
+  const [part, ...rest] = first;
+  const joined: Parts = [part, ...rest, ...remaining.flat()];
+  const problems = validateChallenge({ parts: joined, days: 3, dailyTotal: false });
+  if (problems.length) throw new Error(problems.join('\n'));
+  return joined;
+}
+
+/** A formula stays one authored part; its closing rest separates rungs (and any following part). */
+export function ladderPart({
+  shape,
+  top,
+  exercises,
+  restBetweenExercises = 0,
+  restBetweenRungs = 0,
+}: {
+  shape: Ladder['shape'];
+  top: number;
+  exercises: readonly [PartExercise, ...PartExercise[]];
+  restBetweenExercises?: number;
+  restBetweenRungs?: number;
+}): Parts {
+  restDuration(restBetweenExercises);
+  restDuration(restBetweenRungs);
+  const parts: Parts = [
+    {
+      ladder: { shape, top },
+      steps: round(exercises, restBetweenExercises, restBetweenRungs),
+    },
+  ];
+  const problems = validateChallenge({ parts, days: 3, dailyTotal: false });
+  if (problems.length) throw new Error(problems.join('\n'));
+  return parts;
 }

@@ -1,5 +1,6 @@
 import { expect, it } from 'vite-plus/test';
 
+// Each logged set carries the goal it was done against, as the session saves it.
 import { set } from './__fixtures__/progress';
 import { yourRuns, type Library } from './library-view';
 import { todayPlan } from './today-plan';
@@ -92,13 +93,13 @@ it('puts a partial circuit before untouched runs and completed runs, with one fi
     [run('done'), run('due-b'), run('started'), run('due-a')],
     [workout('partial', 'started'), workout('full', 'done')],
     [
-      set('partial', 12),
-      set('partial', 0, { planStep: 2, exercise: 'plank', heldMs: 10_000 }),
-      set('partial', 5, { planStep: 4 }),
-      set('full', 10),
-      set('full', 0, { planStep: 2, exercise: 'plank', heldMs: 20_000 }),
-      set('full', 10, { planStep: 4 }),
-      set('full', 0, { planStep: 6, exercise: 'plank', heldMs: 20_000 }),
+      set('partial', 12, { goal: reps(10) }),
+      set('partial', 0, { planStep: 2, exercise: 'plank', goal: seconds(20), heldMs: 10_000 }),
+      set('partial', 5, { planStep: 4, goal: reps(10) }),
+      set('full', 10, { goal: reps(10) }),
+      set('full', 0, { planStep: 2, exercise: 'plank', goal: seconds(20), heldMs: 20_000 }),
+      set('full', 10, { planStep: 4, goal: reps(10) }),
+      set('full', 0, { planStep: 6, exercise: 'plank', goal: seconds(20), heldMs: 20_000 }),
     ],
   );
 
@@ -135,7 +136,7 @@ it('keeps scheduled rest after done, without a due count or fills even when a wo
     ],
     [run('rest', { challengeId: 'rest-c', startedOn: '2026-11-08' }), run('done')],
     [workout('optional', 'rest', { versionId: 'rest-v' }), workout('full', 'done')],
-    [set('optional', 10), set('full', 10)],
+    [set('optional', 10, { goal: reps(10) }), set('full', 10, { goal: reps(10) })],
   );
 
   const plan = todayPlan(yourRuns(data, today));
@@ -155,7 +156,7 @@ it('leaves a final-day run out of tomorrow and returns null when it is the only 
     [version('v1')],
     [run('last', { startedOn: '2026-11-07' })],
     [workout('full', 'last')],
-    [set('full', 10)],
+    [set('full', 10, { goal: reps(10) })],
   );
 
   expect(todayPlan(yourRuns(data, today))).toMatchObject({
@@ -214,7 +215,7 @@ it("shows today's try as it was done on its old version, but lists tomorrow in r
     ],
     [run('core', { challengeId: 'core-c' }), run('edited')],
     [workout('old-try', 'edited')],
-    [set('old-try', 5)],
+    [set('old-try', 5, { goal: reps(10) })],
   );
 
   const plan = todayPlan(yourRuns(data, today));
@@ -246,7 +247,11 @@ it('fills a daily total as one set from every saved try, leaving an open workout
       workout('lunch', 'daily', { startedAt: 3 }),
       workout('open', 'daily', { startedAt: 5, status: 'open', endedAt: null }),
     ],
-    [set('morning', 25), set('lunch', 39), set('open', 100)],
+    [
+      set('morning', 25, { goal: reps(100) }),
+      set('lunch', 39, { goal: reps(100) }),
+      set('open', 100, { goal: reps(100) }),
+    ],
   );
 
   expect(todayPlan(yourRuns(data, today))).toMatchObject({
@@ -283,4 +288,22 @@ it('keeps runs needing an app update apart from today and tomorrow, so a day wit
     tomorrow: null,
     outdated: [{ runId: 'future' }],
   });
+});
+
+it("fills a growing goal against today's number, not day 1's", () => {
+  const data = library(
+    [
+      version('v1', {
+        plan: [
+          { steps: [{ exercise: 'pushup', goal: { type: 'reps', n: 10, last: 30 } }], rounds: 1 },
+        ],
+      }),
+    ],
+    [run('growing', { startedOn: '2026-11-07' })],
+    [workout('today', 'growing')],
+    [set('today', 20, { goal: reps(30) })],
+  );
+
+  expect(todayPlan(yourRuns(data, today)).rows[0]).toMatchObject({ day: 3, state: 'started' });
+  expect(todayPlan(yourRuns(data, today)).rows[0].sets[0]).toBeCloseTo(2 / 3);
 });

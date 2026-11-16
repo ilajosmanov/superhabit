@@ -57,7 +57,7 @@ export function restDays<Row extends RestLibrary['versions'][number]>(
   library: Omit<RestLibrary, 'versions'> & { versions: readonly Row[] },
   today: Day,
   readVersion: (row: Row) => Version | null = (row) => {
-    const plan = readChallengePlan(row.plan, row.days);
+    const plan = readChallengePlan(row.plan, row.days, row.dailyTotal);
     return (
       plan && {
         id: row.id,

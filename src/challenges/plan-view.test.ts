@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { planView, trackedSets } from './plan-view';
+import { numeralLabels, planView, trackedSets } from './plan-view';
 import { defineChallenge, MAX, reps, seconds, type Session } from '@/workout/plan/plan';
 import { circuit as makeCircuit, exerciseSet } from '@/workout/plan/structures';
 
 const challenge = (session: Session) =>
-  defineChallenge({ name: 'Test', days: 1, restartOnMiss: false, dailyTotal: false, session });
+  defineChallenge({
+    name: 'Test',
+    days: 1,
+    restartOnMiss: false,
+    dailyTotal: false,
+    parts: session,
+  });
 
 const circuit = challenge([
   {
@@ -118,4 +124,35 @@ describe('planView', () => {
     const twice = challenge([{ steps: [{ exercise: 'pushup', goal: reps(50) }], rounds: 2 }]);
     expect(planView(twice).single).toBeNull();
   });
+});
+
+it('previews Build up endpoints and the final test without calling a growing number everyday', () => {
+  const build = defineChallenge({
+    name: 'Build up',
+    days: 30,
+    dailyTotal: false,
+    restartOnMiss: false,
+    parts: [
+      { rounds: 1, steps: [{ exercise: 'pushup', goal: { type: 'reps', n: 10, last: 50 } }] },
+    ],
+  });
+  const growing = planView(build).single;
+  if (!growing) throw new Error('expected one growing row');
+  expect(growing.preview?.amount).toBe('10 → 50');
+  expect(numeralLabels(growing, 0, 30)).toEqual(['CLEAN REPS', 'BUILD UP']);
+  const tested = {
+    ...build,
+    parts: [
+      {
+        rounds: 1,
+        steps: [{ exercise: 'pushup', goal: { type: 'reps', n: 10, last: 50 }, test: true }],
+      },
+    ],
+  } as const;
+  const row = planView(tested).single;
+  if (!row) throw new Error('expected one tested row');
+  expect(row.preview).toEqual({ amount: '10 → 50', note: 'LAST DAY: MAX' });
+  expect(numeralLabels(row, 0, 30)).toEqual(['CLEAN REPS', 'LAST DAY: MAX']);
+  expect(planView(tested, 30).single).toMatchObject({ goal: { type: 'max' } });
+  expect(planView(tested, 30).single).not.toHaveProperty('preview');
 });

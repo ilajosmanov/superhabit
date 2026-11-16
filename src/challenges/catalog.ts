@@ -1,10 +1,10 @@
-import { restLabel } from './plan-view';
+import { planView, restLabel } from './plan-view';
 import { SUGGESTED_CHALLENGES, SUGGESTED_GROUPS } from './suggested';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 
-import { expand, goalLabel, type Challenge } from '@/workout/plan/plan';
-import { scheduleLabel } from '@/workout/plan/schedule';
+import { expand, sessionOn, goalLabel, type Challenge } from '@/workout/plan/plan';
+import { firstTrainingDay, scheduleLabel } from '@/workout/plan/schedule';
 
 /** One line on a challenge card: the step's goal in its own unit ("×25", "60S", "MAX"). */
 export type CatalogStep = { exercise: ExerciseId; name: string; goal: string };
@@ -27,17 +27,28 @@ const entries = new WeakMap<Challenge, CatalogEntry>();
 export function toEntry(id: string, challenge: Challenge): CatalogEntry {
   const kept = entries.get(challenge);
   if (kept?.id === id) return kept;
-  const { name, days, session, schedule } = challenge;
+  const { name, days, schedule } = challenge;
+  const session = sessionOn(challenge, firstTrainingDay(challenge));
   const steps: CatalogStep[] = [];
   const note: string[] = [];
-  for (const block of session) {
+  const preview = planView(challenge);
+  for (const [i, block] of session.entries()) {
+    let row = 0;
     if (block.rounds > 1) note.push(`${block.rounds} ROUNDS`);
     for (const { exercise, goal } of block.steps) {
       if (exercise === 'rest') {
         note.push(restLabel(goal));
         continue;
       }
-      steps.push({ exercise, name: capitalise(EXERCISES[exercise].name), goal: goalLabel(goal) });
+      const authored = preview.parts[i].rows[row++].preview;
+      const label = authored
+        ? `${goal.type === 'reps' ? '×' : ''}${authored.amount}${goal.type === 'seconds' ? 'S' : ''}`
+        : goalLabel(goal);
+      steps.push({
+        exercise,
+        name: capitalise(EXERCISES[exercise].name),
+        goal: [label, authored?.note].filter(Boolean).join(' · '),
+      });
     }
   }
   const sets = days === 1 ? expand(session).filter((step) => step.exercise !== 'rest') : [];

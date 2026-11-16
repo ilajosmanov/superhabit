@@ -28,5 +28,5 @@ export const oneGo = (exercise: ExerciseId) =>
     days: 1,
     restartOnMiss: false,
     dailyTotal: false,
-    session: [{ steps: [{ exercise, goal: MAX }], rounds: 1 }],
+    parts: [{ steps: [{ exercise, goal: MAX }], rounds: 1 }],
   });

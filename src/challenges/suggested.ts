@@ -1,6 +1,11 @@
-import { EARLIER_SUGGESTIONS, PREVIOUS_SUGGESTIONS } from './suggested-history';
+import {
+  EARLIER_SUGGESTIONS,
+  PREVIOUS_SUGGESTIONS,
+  EXPLICIT_LADDER_SUGGESTIONS,
+  PREVIOUS_PYRAMID,
+} from './suggested-history';
 import { defineChallenge, type Challenge } from '@/workout/plan/plan';
-import { circuit, exerciseSet, ladder } from '@/workout/plan/structures';
+import { circuit, exerciseSet, ladderPart } from '@/workout/plan/structures';
 
 export const OURS = 'reprepgo';
 
@@ -11,10 +16,24 @@ type Group = (typeof SUGGESTED_GROUPS)[number];
 type Guidance = { group: Group; description: string };
 
 const revisions: Record<string, { versionId: string; changes: Partial<Challenge> }> = {
+  'Push-up squat crossover': {
+    versionId: 'ae0c8e93-6e59-43ff-a7f3-20e1568128f5',
+    changes: {
+      parts: ladderPart({
+        shape: 'down',
+        top: 10,
+        exercises: [
+          { exercise: 'pushup', goal: { type: 'rung', step: 1 } },
+          { exercise: 'squat', goal: { type: 'opposite', step: 1 } },
+        ],
+        restBetweenRungs: 20,
+      }),
+    },
+  },
   'Floor circuit': {
     versionId: '9d10c725-4dcb-45ca-8580-31641a4f1a14',
     changes: {
-      session: circuit({
+      parts: circuit({
         exercises: [
           exerciseSet('pushup', 10),
           exerciseSet('situp', 15),
@@ -29,7 +48,7 @@ const revisions: Record<string, { versionId: string; changes: Partial<Challenge>
   'Standing circuit': {
     versionId: 'edbd6c69-4c15-41c8-92d1-85a6ea88fd34',
     changes: {
-      session: circuit({
+      parts: circuit({
         exercises: [exerciseSet('squat', 15), exerciseSet('jumping-jack', 20)],
         rounds: 3,
         restBetweenRounds: 30,
@@ -37,11 +56,15 @@ const revisions: Record<string, { versionId: string; changes: Partial<Challenge>
     },
   },
   'Floor ladder': {
-    versionId: '5b6df25b-8adb-45f9-a429-1bbf295cb92c',
+    versionId: '46da0bfb-6797-4760-be12-e088baf6d2a9',
     changes: {
-      session: ladder({
-        rungs: [1, 2, 3, 2, 1],
-        exercises: (n) => [exerciseSet('pushup', 3 * n), exerciseSet('situp', 4 * n)],
+      parts: ladderPart({
+        shape: 'updown',
+        top: 3,
+        exercises: [
+          { exercise: 'pushup', goal: { type: 'rung', step: 3 } },
+          { exercise: 'situp', goal: { type: 'rung', step: 4 } },
+        ],
         restBetweenRungs: 30,
       }),
     },
@@ -50,7 +73,7 @@ const revisions: Record<string, { versionId: string; changes: Partial<Challenge>
     versionId: '5fc0d783-cc5c-4a71-9cb6-5d086c8610ae',
     changes: {
       name: 'Push-up squat rounds',
-      session: circuit({
+      parts: circuit({
         exercises: [exerciseSet('pushup', 10), exerciseSet('squat', 15)],
         rounds: 5,
         restBetweenRounds: 30,
@@ -58,25 +81,30 @@ const revisions: Record<string, { versionId: string; changes: Partial<Challenge>
     },
   },
   'Down the ladder': {
-    versionId: 'bc2bfcae-dd5f-48b3-8469-2a707e04c348',
+    versionId: 'fe78585b-37b9-41e8-968a-0b0d3684b36c',
     changes: {
-      session: ladder({
-        rungs: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
-        exercises: (n) => [
-          exerciseSet('burpee', n),
-          exerciseSet('squat', n),
-          exerciseSet('pushup', n),
+      parts: ladderPart({
+        shape: 'down',
+        top: 10,
+        exercises: [
+          { exercise: 'burpee', goal: { type: 'rung', step: 1 } },
+          { exercise: 'squat', goal: { type: 'rung', step: 1 } },
+          { exercise: 'pushup', goal: { type: 'rung', step: 1 } },
         ],
         restBetweenRungs: 20,
       }),
     },
   },
   'Squat burpee ladder': {
-    versionId: '6318aa48-fb27-41f2-b965-b6712fbc0521',
+    versionId: 'ef0eb7bc-e0ec-42b4-8478-9b80f5d6de14',
     changes: {
-      session: ladder({
-        rungs: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
-        exercises: (n) => [exerciseSet('squat', n), exerciseSet('burpee', n)],
+      parts: ladderPart({
+        shape: 'down',
+        top: 10,
+        exercises: [
+          { exercise: 'squat', goal: { type: 'rung', step: 1 } },
+          { exercise: 'burpee', goal: { type: 'rung', step: 1 } },
+        ],
         restBetweenRungs: 20,
       }),
     },
@@ -216,8 +244,20 @@ const pyramid = PREVIOUS_SUGGESTIONS.find(
 if (!pyramid) throw new Error('Missing original squat burpee pyramid');
 current.splice(current.findIndex(({ id }) => id === pyramid.id) + 1, 0, {
   id: 'c5f8246e-17f0-44f5-855a-9113d622b78c',
-  versionId: '2a644e92-47e7-48f8-a7db-01c4099fc72f',
-  challenge: defineChallenge({ ...pyramid.challenge, name: 'Squat burpee pyramid' }),
+  versionId: 'c1c1bdcc-7cb4-420e-8c45-96c3ead74820',
+  challenge: defineChallenge({
+    ...pyramid.challenge,
+    name: 'Squat burpee pyramid',
+    parts: ladderPart({
+      shape: 'updown',
+      top: 10,
+      exercises: [
+        { exercise: 'squat', goal: { type: 'rung', step: 1 } },
+        { exercise: 'burpee', goal: { type: 'rung', step: 1 } },
+      ],
+      restBetweenRungs: 20,
+    }),
+  }),
 });
 
 export const SUGGESTED_CHALLENGES: readonly (Suggested & Guidance)[] = current.map((entry) => {
@@ -229,5 +269,7 @@ export const SUGGESTED_CHALLENGES: readonly (Suggested & Guidance)[] = current.m
 /** Old names, workloads and calendars must remain readable on a fresh install. */
 export const SUGGESTED_HISTORY: readonly Suggested[] = [
   ...EARLIER_SUGGESTIONS,
+  ...EXPLICIT_LADDER_SUGGESTIONS,
+  PREVIOUS_PYRAMID,
   ...PREVIOUS_SUGGESTIONS.filter(({ challenge }) => revisions[challenge.name]),
 ];

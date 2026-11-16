@@ -21,7 +21,7 @@ import { useColors } from '@/components/colors';
 
 /**
  * A challenge. Not running: the preview teaches it, and a tap joins it from today (again, once a run is
- * over), or Change numbers opens Your numbers first on a suggested one. Running: how each day went,
+ * over), or Customize opens a suggested one in the builder. Running: how each day went,
  * and hold to start today's session; the pencil in the toolbar edits one you made. The red disc in the
  * footer leaves the run. Archive permanently removes your challenge from the library; its page stays
  * readable. A plan from a newer app asks for an update.
@@ -123,10 +123,10 @@ export default function ChallengeDetailScreen() {
           {!joined && page.suggested && (
             <IconButton
               icon="tune"
-              label="Change numbers"
+              label="Customize"
               fill={colors.line}
               diameter={60}
-              onPress={() => router.push({ pathname: '/tune', params: { id } })}
+              onPress={() => router.push({ pathname: '/build', params: { copy: id } })}
             />
           )}
           {joined && <LeaveButton runId={joined.runId} />}

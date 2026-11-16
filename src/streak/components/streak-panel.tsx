@@ -9,7 +9,7 @@ import { haptic } from '@/components/haptics';
 import { dayAt, dayWords, weeks } from './streak-grid';
 import { EARN_EVERY, FREEZES, HOLD, type DayKind, type Streak } from '@/streak/streak';
 import { useColors } from '@/components/colors';
-import { addDays, dayLabel, type Day } from '@/lib/day';
+import { addDays, dateParts, type Day } from '@/lib/day';
 
 const STATUS: Record<Streak['status'], string> = {
   atRisk: 'Do any set today to keep it.',
@@ -76,7 +76,7 @@ function Grid({
 }) {
   const colors = useColors();
   const columns = weeks(today);
-  const month = (week: Day[]) => dayLabel(week[0]).slice(-3);
+  const month = (week: Day[]) => dateParts(week[0]).month;
   const size = useRef({ width: 1, height: 1 });
   const pick = (day: Day | null) => {
     if (!day || day === picked) return;

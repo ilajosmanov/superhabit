@@ -64,7 +64,7 @@ describe('keepFreezes', () => {
       days: 10,
       dailyTotal: false,
       restartOnMiss: false,
-      session: [{ rounds: 1, steps: [{ exercise: 'squat', goal: reps(10) }] }],
+      parts: [{ rounds: 1, steps: [{ exercise: 'squat', goal: reps(10) }] }],
       schedule: [
         'training',
         'training',

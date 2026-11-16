@@ -37,7 +37,7 @@ import { roomToFilm } from '@/storage/set-files';
 import { appAway, type AwayEvent } from './app-away';
 import { workoutLog } from '@/workout/log';
 import type { LogTarget } from '@/workout/store';
-import { done, expand, type Challenge } from '@/workout/plan/plan';
+import { done, expand, sessionOn, type Challenge } from '@/workout/plan/plan';
 
 type Events =
   | { type: 'ready'; landmarker: PoseLandmarker }
@@ -75,6 +75,7 @@ type OnPose = (result: PoseDetection, live: Live, drawSkeleton: boolean) => void
 /** `video`: the camera's video output (also passed to PoseCamera); without it nothing is filmed. */
 type Input = {
   challenge: Challenge;
+  day: number;
   /** Known before the session starts, to tell this workout from one an earlier session left open. */
   workoutId: string;
   /** What the workout counts toward; the log keeps it with the workout. */
@@ -387,7 +388,7 @@ const ADVANCE = [
 
 export const workoutSession = session.createMachine({
   context: ({ input }) => {
-    const steps = expand(input.challenge.session);
+    const steps = expand(sessionOn(input.challenge, input.day));
     const lowSpace = input.video !== undefined && !roomToFilm();
     return {
       ...freshSet(),

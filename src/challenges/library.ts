@@ -83,7 +83,11 @@ function joinIn(tx: Transaction, challengeId: string) {
     .sync();
   if (!challenge) throw new Error(`No challenge ${challengeId}`);
   if (challenge.retiredAt !== null) throw new Error(`${challengeId} is archived`);
-  const plan = readChallengePlan(challenge.current?.plan, challenge.current?.days ?? 0);
+  const plan = readChallengePlan(
+    challenge.current?.plan,
+    challenge.current?.days ?? 0,
+    challenge.current?.dailyTotal ?? false,
+  );
   if (!plan) throw new Error(`Can't run ${challengeId}: update the app`);
   const run = {
     id: uuid.v4(),
@@ -184,7 +188,10 @@ export const edit = (challengeId: string, challenge: Challenge) =>
     if (!row || row.owner === OURS) throw new Error(`${challengeId} isn't yours to edit`);
     if (row.retiredAt !== null) throw new Error(`${challengeId} is archived`);
     const versions = versionsOf(tx, challengeId);
-    if (challenge.schedule && versions.some((v) => !readChallengePlan(v.plan, v.days)?.schedule)) {
+    if (
+      challenge.schedule &&
+      versions.some((v) => !readChallengePlan(v.plan, v.days, v.dailyTotal)?.schedule)
+    ) {
       throw new Error('Create a new challenge to add a calendar to a daily plan');
     }
     const number = Math.max(0, ...versions.map((v) => v.number)) + 1;

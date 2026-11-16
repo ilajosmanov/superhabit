@@ -1,10 +1,10 @@
 import { readSets } from '@/workout/plan/logged-set';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { counting, dayResult, type ProgressInput } from './progress';
+import { counting, runCalendar, type ProgressInput } from './progress';
 import { MAX, reps, seconds } from '@/workout/plan/plan';
 
-import { input, set, workout } from './__fixtures__/progress';
+import { input, set, workout, editedGrowth } from './__fixtures__/progress';
 
 const daily: ProgressInput = { ...input, version: { ...input.version, dailyTotal: true } };
 
@@ -13,7 +13,7 @@ const circuit: ProgressInput = {
   ...input,
   version: {
     ...input.version,
-    session: [
+    parts: [
       {
         steps: [
           { exercise: 'pushup', goal: reps(10) },
@@ -34,10 +34,10 @@ const circuit: ProgressInput = {
   ]),
 };
 
-describe('dayResult', () => {
+describe('recorded day results', () => {
   it('adds 250 + 250 toward 500, then caps extra reps at one complete day', () => {
     const first = { ...daily, workouts: [workout('a', 1)], sets: readSets([set('a', 250)]) };
-    expect(dayResult(first, '2026-11-01')).toMatchObject({
+    expect(runCalendar(first, '2026-11-01').days[0].result).toMatchObject({
       done: false,
       share: 0.5,
       shown: { id: 'a' },
@@ -47,7 +47,7 @@ describe('dayResult', () => {
       workouts: [...first.workouts, workout('b', 2)],
       sets: readSets([...Array.from(first.sets.values()).flat(), set('b', 250)]),
     };
-    expect(dayResult(both, '2026-11-01')).toMatchObject({
+    expect(runCalendar(both, '2026-11-01').days[0].result).toMatchObject({
       done: true,
       share: 1,
       shown: { id: 'b' },
@@ -55,7 +55,8 @@ describe('dayResult', () => {
       sets: [{ workoutId: 'a' }, { workoutId: 'b' }],
     });
     expect(
-      dayResult({ ...both, sets: readSets([set('a', 750), set('b', 250)]) }, '2026-11-01').share,
+      runCalendar({ ...both, sets: readSets([set('a', 750), set('b', 250)]) }, '2026-11-01').days[0]
+        .result.share,
     ).toBe(1);
   });
 
@@ -80,7 +81,7 @@ describe('dayResult', () => {
         set('mine', 500, { exercise: 'squat' }),
       ]),
     };
-    expect(dayResult(data, '2026-11-01')).toMatchObject({
+    expect(runCalendar(data, '2026-11-01').days[0].result).toMatchObject({
       done: false,
       share: 0.2,
       shown: { id: 'mine' },
@@ -92,7 +93,7 @@ describe('dayResult', () => {
       ...daily,
       version: {
         ...daily.version,
-        session: [
+        parts: [
           {
             steps: [{ exercise: 'plank', goal: seconds(30) }],
             rounds: 1,
@@ -105,15 +106,17 @@ describe('dayResult', () => {
         set('b', 0, { exercise: 'plank', goal: seconds(30), heldMs: 15_000 }),
       ]),
     };
-    expect(dayResult({ ...data, workouts: [workout('a', 1)] }, '2026-11-01')).toMatchObject({
+    expect(
+      runCalendar({ ...data, workouts: [workout('a', 1)] }, '2026-11-01').days[0].result,
+    ).toMatchObject({
       done: false,
       share: 0.5,
     });
-    expect(dayResult(data, '2026-11-01')).toMatchObject({ done: true, share: 1 });
+    expect(runCalendar(data, '2026-11-01').days[0].result).toMatchObject({ done: true, share: 1 });
   });
 
   it('shows the latest completed try despite a later partial redo', () => {
-    const day = dayResult(circuit, '2026-11-01');
+    const day = runCalendar(circuit, '2026-11-01').days[0].result;
     expect(day).toMatchObject({ done: true, share: 1, shown: { id: 'full' } });
     // Its sets alone: the page plays the try it shows.
     expect(new Set(day.sets.map(({ workoutId }) => workoutId))).toEqual(new Set(['full']));
@@ -124,7 +127,7 @@ describe('dayResult', () => {
       ...input,
       version: {
         ...input.version,
-        session: [
+        parts: [
           {
             steps: [
               { exercise: 'pushup', goal: reps(10) },
@@ -138,7 +141,10 @@ describe('dayResult', () => {
       workouts: [workout('a', 1)],
       sets: readSets([set('a', 10, { planStep: 2, goal: reps(40) })]),
     };
-    expect(dayResult(data, '2026-11-01')).toMatchObject({ done: false, share: 0.125 });
+    expect(runCalendar(data, '2026-11-01').days[0].result).toMatchObject({
+      done: false,
+      share: 0.125,
+    });
   });
 
   it('shows the latest partial, not the best, and never combines circuit tries', () => {
@@ -151,13 +157,14 @@ describe('dayResult', () => {
         set('latest', 0, { planStep: 2, exercise: 'plank', goal: seconds(30), heldMs: 30_000 }),
       ]),
     };
-    expect(dayResult(data, '2026-11-01')).toMatchObject({
+    expect(runCalendar(data, '2026-11-01').days[0].result).toMatchObject({
       done: false,
       share: 0.5,
       shown: { id: 'latest' },
     });
     expect(
-      dayResult({ ...data, workouts: [workout('open', 30, { status: 'open' })] }, '2026-11-01'),
+      runCalendar({ ...data, workouts: [workout('open', 30, { status: 'open' })] }, '2026-11-01')
+        .days[0].result,
     ).toEqual({ done: false, share: 0, shown: null, sets: [] });
   });
 
@@ -166,7 +173,7 @@ describe('dayResult', () => {
       ...input,
       version: {
         ...input.version,
-        session: [
+        parts: [
           {
             steps: [{ exercise: 'plank', goal: MAX }],
             rounds: 1,
@@ -176,8 +183,10 @@ describe('dayResult', () => {
       workouts: [workout('a', 1)],
       sets: readSets([set('a', 0, { exercise: 'plank', goal: MAX, heldMs: 500 })]),
     };
-    expect(dayResult(data, '2026-11-01').done).toBe(true);
-    expect(dayResult({ ...data, sets: readSets([]) }, '2026-11-01').done).toBe(false);
+    expect(runCalendar(data, '2026-11-01').days[0].result.done).toBe(true);
+    expect(runCalendar({ ...data, sets: readSets([]) }, '2026-11-01').days[0].result.done).toBe(
+      false,
+    );
   });
 
   it('keeps a workout against its recorded version and preserves a completed daily total after an edit', () => {
@@ -186,7 +195,7 @@ describe('dayResult', () => {
       version: {
         ...input.version,
         id: 'v2',
-        session: [
+        parts: [
           {
             steps: [{ exercise: 'pushup', goal: reps(1000) }],
             rounds: 1,
@@ -197,7 +206,7 @@ describe('dayResult', () => {
       workouts: [workout('old', new Date(2026, 10, 1, 8).getTime())],
       sets: readSets([set('old', 500)]),
     };
-    expect(dayResult(data, '2026-11-01')).toMatchObject({
+    expect(runCalendar(data, '2026-11-01').days[0].result).toMatchObject({
       done: true,
       share: 1,
       shown: { id: 'old' },
@@ -207,9 +216,9 @@ describe('dayResult', () => {
       version: { ...data.version, dailyTotal: true },
       versions: [daily.version],
     };
-    expect(dayResult(total, '2026-11-01').done).toBe(true);
+    expect(runCalendar(total, '2026-11-01').days[0].result.done).toBe(true);
     expect(
-      dayResult(
+      runCalendar(
         {
           ...total,
           workouts: [
@@ -222,7 +231,7 @@ describe('dayResult', () => {
           ]),
         },
         '2026-11-01',
-      ),
+      ).days[0].result,
     ).toMatchObject({ done: true, share: 1, shown: { id: 'new' } });
   });
 
@@ -232,7 +241,10 @@ describe('dayResult', () => {
       workouts: [workout('b', 1), workout('a', 1)],
       sets: readSets([set('a', 400), set('b', 100)]),
     };
-    expect(dayResult(data, '2026-11-01')).toMatchObject({ share: 0.2, shown: { id: 'b' } });
+    expect(runCalendar(data, '2026-11-01').days[0].result).toMatchObject({
+      share: 0.2,
+      shown: { id: 'b' },
+    });
   });
 });
 
@@ -245,14 +257,14 @@ describe('counting an open try as if it were Done', () => {
   });
 
   it('adds it to a daily total: 250 saved and 250 now make 500 of 500', () => {
-    expect(dayResult(counting(tries(daily, 250, 250), 'now'), day)).toMatchObject({
+    expect(runCalendar(counting(tries(daily, 250, 250), 'now'), day).days[0].result).toMatchObject({
       done: true,
       share: 1,
     });
   });
 
   it('shows it as the latest partial try: 400 of 500 earlier, 100 now shows 20%', () => {
-    expect(dayResult(counting(tries(input, 400, 100), 'now'), day)).toMatchObject({
+    expect(runCalendar(counting(tries(input, 400, 100), 'now'), day).days[0].result).toMatchObject({
       done: false,
       share: 0.2,
       shown: { id: 'now' },
@@ -260,10 +272,200 @@ describe('counting an open try as if it were Done', () => {
   });
 
   it('keeps a day an earlier try completed', () => {
-    expect(dayResult(counting(tries(input, 500, 100), 'now'), day)).toMatchObject({
+    expect(runCalendar(counting(tries(input, 500, 100), 'now'), day).days[0].result).toMatchObject({
       done: true,
       share: 1,
       shown: { id: 'earlier' },
     });
   });
+});
+
+it.each([false, true])(
+  'scores historical growing targets on their own training day (daily total: %s)',
+  (dailyTotal) => {
+    const data: ProgressInput = {
+      ...input,
+      version: {
+        ...input.version,
+        days: 5,
+        dailyTotal,
+        restartOnMiss: false,
+        schedule: ['training', 'rest', 'training', 'rest', 'training'],
+        parts: [
+          { rounds: 1, steps: [{ exercise: 'pushup', goal: { type: 'reps', n: 10, last: 30 } }] },
+        ],
+      },
+      workouts: [
+        workout('first', 1),
+        workout('middle', 2, { day: '2026-11-03' }),
+        workout('last', 3, { day: '2026-11-05' }),
+      ],
+      sets: readSets([
+        set('first', 10, { goal: reps(10) }),
+        set('middle', 10, { goal: reps(20) }),
+        set('last', 15, { goal: reps(30) }),
+      ]),
+    };
+    expect(runCalendar(data, '2026-11-05').days.map(({ result }) => result.share)).toEqual([
+      1, 0, 0.5, 0, 0.5,
+    ]);
+    expect(runCalendar(data, '2026-11-03').days[2].result).toMatchObject({
+      share: 0.5,
+      done: false,
+    });
+    expect(runCalendar(data, '2026-11-01').days[0].result).toMatchObject({ share: 1, done: true });
+  },
+);
+
+it('restarts a growing goal after a missed training day, retaining the earlier days targets', () => {
+  const data: ProgressInput = {
+    ...input,
+    version: {
+      ...input.version,
+      parts: [
+        { rounds: 1, steps: [{ exercise: 'pushup', goal: { type: 'reps', n: 10, last: 30 } }] },
+      ],
+    },
+    workouts: [
+      workout('first', 1),
+      workout('restart', 2, { day: '2026-11-03' }),
+      workout('next', 3, { day: '2026-11-04' }),
+    ],
+    sets: readSets([
+      set('first', 10, { goal: reps(10) }),
+      set('restart', 10, { goal: reps(10) }),
+      set('next', 10, { goal: reps(20) }),
+    ]),
+  };
+  expect(
+    runCalendar(data, '2026-11-04').days.map(({ number, result }) => [number, result.share]),
+  ).toEqual([
+    [1, 1],
+    [2, 0],
+    [1, 1],
+    [2, 0.5],
+  ]);
+  expect(runCalendar(data, '2026-11-04').days[3].result).toMatchObject({ share: 0.5 });
+});
+
+it('keeps logged growing targets after an edit removes restarts and renumbers a past try beyond its version', () => {
+  const old = editedGrowth.versions[0];
+  expect(
+    runCalendar({ ...editedGrowth, version: old }, '2026-11-12').days.map((d) => d.number),
+  ).toEqual([1, 2, 1, 2]);
+  expect(
+    runCalendar(editedGrowth, '2026-11-13').days.map(({ number, result }) => [
+      number,
+      result.share,
+    ]),
+  ).toEqual([
+    [1, 1],
+    [2, 0],
+    [3, 1],
+    [4, 0.5],
+    [5, 0],
+  ]);
+});
+
+it.each([false, true])(
+  'scores every same-day try with logged goals when its old calendar calls that date rest (daily total: %s)',
+  (dailyTotal) => {
+    const old: ProgressInput['version'] = {
+      ...input.version,
+      dailyTotal,
+      schedule: ['training', 'rest', 'training'],
+    };
+    const data: ProgressInput = {
+      ...input,
+      version: { ...input.version, id: 'v2', dailyTotal, restartOnMiss: false },
+      versions: [old],
+      workouts: [
+        workout('old', 1, { day: '2026-11-02' }),
+        workout('new', 2, { day: '2026-11-02', versionId: 'v2' }),
+      ],
+      sets: readSets([set('old', 10, { goal: reps(10) }), set('new', 5, { goal: reps(30) })]),
+    };
+    expect(runCalendar(data, '2026-11-02').days[1].result).toMatchObject({
+      done: true,
+      share: 1,
+      shown: { id: dailyTotal ? 'new' : 'old' },
+    });
+  },
+);
+
+it.each([
+  ['daily total turned off', true, false, 60, 40, 100, 1, undefined],
+  ['daily total turned on', false, true, 60, 40, 100, 0.01, 1],
+  // The raised goal reads the whole day's sum: 151 of 200.
+  ['daily goal raised between tries', true, true, 50, 100, 200, 0.755, 151],
+  // 60 of the old 100, then 1 under the lowered 50: the sum meets it.
+  ['daily goal lowered between tries', true, true, 60, 0, 50, 1, 61],
+  ['completed standalone then daily total', false, true, 100, 0, 100, 1, 1],
+] as const)(
+  'keeps each try scoring mode after an edit: %s',
+  (_name, wasDaily, nowDaily, first, second, secondGoal, share, total) => {
+    const done = share === 1;
+    const old: ProgressInput['version'] = {
+      ...input.version,
+      dailyTotal: wasDaily,
+      parts: [{ rounds: 1, steps: [{ exercise: 'pushup', goal: reps(100) }] }],
+    };
+    const middle: ProgressInput['version'] = {
+      ...old,
+      id: 'v2',
+      parts: [{ rounds: 1, steps: [{ exercise: 'pushup', goal: reps(secondGoal) }] }],
+    };
+    const current = { ...middle, id: 'v3', dailyTotal: nowDaily };
+    const data: ProgressInput = {
+      ...input,
+      version: current,
+      versions: [old, middle],
+      workouts: [
+        workout('morning', 1),
+        workout('noon', 2, { versionId: 'v2' }),
+        workout('evening', 3, { versionId: 'v3' }),
+      ],
+      sets: readSets([
+        set('morning', first, { goal: reps(100) }),
+        set('noon', second, { goal: reps(secondGoal) }),
+        set('evening', 1, { goal: reps(secondGoal) }),
+      ]),
+    };
+    const calendar = runCalendar(data, '2026-11-02');
+    expect(calendar.days[0].result).toMatchObject({
+      done,
+      share,
+      shown: { id: 'evening' },
+    });
+    expect(calendar.days[0].result.total).toBe(total);
+    expect(calendar.days[0].result.sets.map(({ workoutId }) => workoutId)).toEqual(
+      nowDaily ? (wasDaily ? ['morning', 'noon', 'evening'] : ['evening']) : ['evening'],
+    );
+    expect(calendar.state.day).toBe(done ? 2 : 1);
+  },
+);
+
+it('completes a daily total in ten small tries', () => {
+  const workouts = Array.from({ length: 10 }, (_, i) => workout(String(i), i));
+  const data = { ...daily, workouts, sets: readSets(workouts.map(({ id }) => set(id, 50))) };
+  expect(runCalendar(data, '2026-11-02').state.day).toBe(2);
+});
+
+it('starts a new daily sum when an edit swaps the exercise: 30 s of plank are not 30000 push-ups', () => {
+  const plank = {
+    ...daily.version,
+    parts: [{ rounds: 1, steps: [{ exercise: 'plank', goal: seconds(60) }] }],
+  } satisfies ProgressInput['version'];
+  const pushups = { ...daily.version, id: 'v2' };
+  const data: ProgressInput = {
+    ...daily,
+    version: pushups,
+    versions: [plank, pushups],
+    workouts: [workout('morning', 1), workout('evening', 2, { versionId: 'v2' })],
+    sets: readSets([
+      set('morning', 0, { exercise: 'plank', goal: seconds(60), heldMs: 30_000 }),
+      set('evening', 10),
+    ]),
+  };
+  expect(runCalendar(data, '2026-11-02').days[0].result).toMatchObject({ done: false, total: 10 });
 });

@@ -5,7 +5,9 @@ import { Numeral } from './numeral';
 import { OVER_VIDEO } from './reel-player';
 import { SessionLoop } from './session-reel';
 import { WorkoutFeedback } from './workout-feedback';
-import { numeralLabels, SessionPlan } from './session-plan';
+import { numeralLabels } from '@/challenges/plan-view';
+
+import { SessionPlan } from './session-plan';
 import { isHold } from '@/challenges/hold';
 import { planView } from '@/challenges/plan-view';
 import { dayWord, type RunView } from '@/challenges/run-view';
@@ -15,7 +17,7 @@ import { ExerciseFigure } from '@/components/illustrations';
 import { PrimaryButton } from '@/components/primary-button';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { Night, useColors } from '@/components/colors';
-import { expand, type Challenge } from '@/workout/plan/plan';
+import { expand, sessionOn, type Challenge } from '@/workout/plan/plan';
 import { setAmounts, shareDone } from '@/workout/plan/results';
 import type { SessionView } from '@/workout/session/session-view';
 
@@ -31,17 +33,19 @@ const HERO = 0.59;
 export function ChallengeDone({
   view,
   challenge,
+  day,
   run,
   onClose,
 }: {
   view: SessionView;
   challenge: Challenge;
+  day: number;
   run: RunView | null;
   onClose: () => void;
 }) {
   const { top, bottom, left, right } = useSafeAreaInsets();
-  const session = planView(challenge);
-  const steps = expand(challenge.session);
+  const session = planView(challenge, day);
+  const steps = expand(sessionOn(challenge, day));
   const done = setAmounts(steps, view.results);
   const onlyHolds = view.results.length > 0 && view.results.every((set) => isHold(set.exercise));
   // One exercise done once reads as that set against its goal; anything more as the session's total.
@@ -54,7 +58,7 @@ export function ChallengeDone({
         }
       : { n: view.results.reduce((n, set) => n + set.reps, 0), labels: ['CLEAN', 'REPS'] };
   const share = shareDone(steps, view.results);
-  const day = run ? [`DAY ${run.day} OF ${run.days}`, dayWord(run, run.day - 1)] : ['ONE GO'];
+  const dayLabels = run ? [`DAY ${run.day} OF ${run.days}`, dayWord(run, run.day - 1)] : ['ONE GO'];
 
   return (
     <View
@@ -71,7 +75,9 @@ export function ChallengeDone({
           top={top}
         />
         <View className="gap-7 px-6 pt-5 pb-4">
-          <Text className="font-mono text-xs tracking-widest text-muted">{day.join(' · ')}</Text>
+          <Text className="font-mono text-xs tracking-widest text-muted">
+            {dayLabels.join(' · ')}
+          </Text>
           <Numbers view={view} onlyHolds={onlyHolds} />
           {!session.single && (
             <SessionPlan plan={session} days={challenge.days} day={{ done, next: -1 }} />

@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { MAX, readPlan, reps, seconds, type Session } from './plan';
+import {
+  MAX,
+  defineChallenge,
+  expand,
+  sessionOn,
+  readGoal,
+  readPlan,
+  readChallengePlan,
+  reps,
+  seconds,
+  type Session,
+} from './plan';
 
 describe('readPlan', () => {
   it('reads stored rounds, reps, holds and MAX rests without changing the plan', () => {
@@ -28,4 +39,162 @@ describe('readPlan', () => {
   )('returns null for a plan from a newer app: $stored', ({ stored }) => {
     expect(readPlan(stored)).toBeNull();
   });
+});
+
+const row = { exercise: 'pushup', goal: { type: 'reps', n: 10 } };
+const rest = { exercise: 'rest', goal: seconds(30) };
+const part = { rounds: 1, steps: [row] };
+const ladder = { ladder: { shape: 'up', top: 2 }, steps: [row] };
+const growing = { ...row, goal: { type: 'reps', n: 10, last: 20 } };
+
+it.each([
+  ['empty parts', []],
+  ['unknown exercise', [{ ...part, steps: [{ ...row, exercise: 'new' }] }]],
+  ['wrong hold unit', [{ ...part, steps: [{ exercise: 'plank', goal: reps(10) }] }]],
+  ['wrong counted unit', [{ ...part, steps: [{ ...row, goal: seconds(10) }] }]],
+  ['zero rounds', [{ ...part, rounds: 0 }]],
+  ['too many sets after resolving', [{ ...ladder, ladder: { shape: 'updown', top: 101 } }]],
+  ['rest first', [{ ...part, steps: [rest, row] }]],
+  ['rest last', [{ ...part, steps: [row, rest] }]],
+  ['adjacent rests', [{ ...part, steps: [row, rest, rest, row] }]],
+  [
+    'rest across parts',
+    [
+      { rounds: 2, steps: [row, rest] },
+      { rounds: 1, steps: [rest, row] },
+    ],
+  ],
+  ['max growth', [{ ...part, steps: [{ ...row, goal: { type: 'max', last: 20 } }] }]],
+  [
+    'zero growth endpoint',
+    [{ ...part, steps: [{ ...row, goal: { type: 'reps', n: 10, last: 0 } }] }],
+  ],
+  [
+    'fractional growth endpoint',
+    [{ ...part, steps: [{ ...row, goal: { type: 'reps', n: 10, last: 1.5 } }] }],
+  ],
+  ['growth with one training day', [{ ...part, steps: [growing] }], 1],
+  [
+    'growth with only one scheduled training day',
+    {
+      type: 'scheduled',
+      session: [{ ...part, steps: [growing] }],
+      schedule: ['rest', 'training', 'rest'],
+    },
+  ],
+  [
+    'test with only one scheduled training day',
+    {
+      type: 'scheduled',
+      session: [{ ...part, steps: [{ ...row, test: true }] }],
+      schedule: ['rest', 'training', 'rest'],
+    },
+  ],
+  [
+    'growth and test with only two scheduled training days',
+    {
+      type: 'scheduled',
+      session: [{ ...part, steps: [{ ...growing, test: true }] }],
+      schedule: ['training', 'rest', 'training'],
+    },
+  ],
+  ['test with one training day', [{ ...part, steps: [{ ...row, test: true }] }], 1],
+  [
+    'growth and test with only two training days',
+    [{ ...part, steps: [{ ...growing, test: true }] }],
+    2,
+  ],
+  ['test inside ladder', [{ ...ladder, steps: [{ ...row, test: true }] }]],
+  ['rung outside ladder', [{ ...part, steps: [{ ...row, goal: { type: 'rung', step: 1 } }] }]],
+  [
+    'opposite outside ladder',
+    [{ ...part, steps: [{ ...row, goal: { type: 'opposite', step: 1 } }] }],
+  ],
+  ['rung growth', [{ ...ladder, steps: [{ ...row, goal: { type: 'rung', step: 1, last: 5 } }] }]],
+  ['zero rung multiplier', [{ ...ladder, steps: [{ ...row, goal: { type: 'rung', step: 0 } }] }]],
+  [
+    'fractional opposite multiplier',
+    [{ ...ladder, steps: [{ ...row, goal: { type: 'opposite', step: 1.5 } }] }],
+  ],
+  ['ladder and rounds', [{ ...ladder, rounds: 1 }]],
+  ['ladder without shape', [{ ...ladder, ladder: { top: 2 } }]],
+  ['unknown ladder shape', [{ ...ladder, ladder: { shape: 'sideways', top: 2 } }]],
+  ['ladder top below two', [{ ...ladder, ladder: { shape: 'up', top: 1 } }]],
+  ['fractional ladder top', [{ ...ladder, ladder: { shape: 'down', top: 2.5 } }]],
+  ['unbounded rest-only ladder', [{ ...ladder, ladder: { shape: 'up', top: 1e9 }, steps: [rest] }]],
+  ['days above limit', [part], 366],
+  ['zero days', [part], 0],
+  ['calendar length', { type: 'scheduled', session: [part], schedule: ['training'] }],
+  ['all rest calendar', { type: 'scheduled', session: [part], schedule: ['rest', 'rest', 'rest'] }],
+  ['daily total ladder', [ladder], 3, true],
+  ['daily total rounds', [{ ...part, rounds: 2 }], 3, true],
+  ['daily total multiple parts', [part, part], 3, true],
+  ['daily total multiple rows', [{ ...part, steps: [row, row] }], 3, true],
+  ['daily total rest', [{ ...part, steps: [row, rest, row] }], 3, true],
+  ['daily total max', [{ ...part, steps: [{ ...row, goal: MAX }] }], 3, true],
+  ['daily total test', [{ ...part, steps: [{ ...row, test: true }] }], 3, true],
+] as const)(
+  'the whole-challenge reader refuses %s',
+  (_name, json, days: number = 3, dailyTotal: boolean = false) => {
+    expect(readChallengePlan(json, days, dailyTotal)).toBeNull();
+  },
+);
+
+it('reads authored growth, tests and ladders through the existing array and scheduled envelope', () => {
+  const parts = [
+    { ...part, steps: [{ ...growing, test: true }] },
+    {
+      ...ladder,
+      steps: [
+        { ...row, goal: { type: 'opposite', step: 2 } },
+        { ...row, goal: { type: 'rung', step: 1 } },
+        growing,
+        rest,
+      ],
+    },
+  ];
+  expect(readChallengePlan(parts, 3, false)).toEqual({ parts });
+  const schedule = ['training', 'rest', 'training', 'rest', 'training'];
+  expect(readChallengePlan({ type: 'scheduled', session: parts, schedule }, 5, false)).toEqual({
+    parts,
+    schedule,
+  });
+});
+
+it('bounds fixed goals, growth endpoints and the largest resolved rung, so every logged goal is readable', () => {
+  const settings = { name: 'Bounded', days: 3, dailyTotal: false, restartOnMiss: false };
+  for (const type of ['reps', 'seconds'] as const) {
+    const exercise = type === 'seconds' ? 'plank' : 'pushup';
+    for (const goal of [
+      { type, n: 10_001 },
+      { type, n: 10, last: 10_001 },
+    ]) {
+      const parts = [{ rounds: 1, steps: [{ exercise, goal }] }];
+      expect(readChallengePlan(parts, 3, false)).toBeNull();
+      expect(() =>
+        defineChallenge({ ...settings, parts: [{ rounds: 1, steps: [{ exercise, goal }] }] }),
+      ).toThrow();
+    }
+  }
+  for (const type of ['rung', 'opposite'] as const) {
+    for (const step of [5001, 5e15]) {
+      const parts = [
+        { ladder: { shape: 'up', top: 2 }, steps: [{ exercise: 'pushup', goal: { type, step } }] },
+      ] as const;
+      expect(readChallengePlan(parts, 3, false)).toBeNull();
+      expect(() => defineChallenge({ ...settings, parts })).toThrow();
+    }
+    const c = defineChallenge({
+      ...settings,
+      parts: [
+        {
+          ladder: { shape: 'up', top: 2 },
+          steps: [{ exercise: 'pushup', goal: { type, step: 5000 } }],
+        },
+      ],
+    });
+    expect(expand(sessionOn(c, 1)).map((s) => readGoal(s.goal))).toEqual(
+      type === 'rung' ? [reps(5000), reps(10000)] : [reps(10000), reps(5000)],
+    );
+  }
 });
