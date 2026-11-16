@@ -1,14 +1,13 @@
 import { Link, router } from 'expo-router';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
-import { ExerciseRow } from './exercise-row';
 import { ExerciseStack } from './exercise-stack';
 import { UnavailableCard } from './unavailable-card';
-import { Fill } from './session-plan';
 import { useNow } from '@/components/today';
 import type { TodayPlan, TodayRow } from '@/challenges/today-plan';
 import { useColors } from '@/components/colors';
 import { ReadyScene, RestingScene } from '@/components/illustrations';
+import { Icon } from '@/components/icon';
 import { GUTTER } from '@/components/screen';
 import { TextButton } from '@/components/text-button';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
@@ -66,7 +65,7 @@ function Count({ plan }: { plan: TodayPlan }) {
       <View className="flex-row items-baseline gap-3">
         <Text
           maxFontSizeMultiplier={1}
-          className="font-sans text-6xl font-thin leading-none tracking-tighter text-chalk"
+          className="font-sans text-6xl font-thin leading-none ios:leading-[1.15] tracking-tighter text-chalk"
         >
           {plan.left}
         </Text>
@@ -95,33 +94,90 @@ function Count({ plan }: { plan: TodayPlan }) {
   );
 }
 
+/** The icon closing a row, by today's state: due or started goes on, done is ticked, rest is a dash. */
+const STATE_ICON = {
+  due: 'arrow_forward',
+  started: 'arrow_forward',
+  done: 'check',
+  rest: 'remove',
+} as const;
+
+/**
+ * Today's sets as bars (8 px, a step up from the design's 6 for reading): a finished set is amber, the
+ * one you're on is outlined amber and fills as you go, the rest wait on the line colour.
+ */
+function SetBars({ sets }: { sets: readonly number[] }) {
+  const colors = useColors();
+  const current = sets.findIndex((share) => share < 1);
+  return (
+    <View className="flex-row gap-1" aria-hidden>
+      {sets.map((share, i) => (
+        <View
+          key={i}
+          className="h-2 flex-1 overflow-hidden rounded-full"
+          style={
+            share >= 1
+              ? { backgroundColor: colors.accent }
+              : i === current
+                ? { borderWidth: 1, borderColor: colors.accent }
+                : { backgroundColor: colors.line }
+          }
+        >
+          {i === current && share > 0 && (
+            <View className="h-full bg-accent" style={{ width: `${share * 100}%` }} />
+          )}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * A run on Home (board HomeList): the whole card opens the challenge, so it carries no button. What today asks leads ("20 reps today"), a trailing icon says the
+ * state, done and resting runs dim, then today's sets and the day of the run, small.
+ */
 function Row({ row }: { row: TodayRow }) {
+  const colors = useColors();
+  const open = row.state === 'due' || row.state === 'started';
+  const line =
+    row.state === 'rest' ? 'Rest day' : row.state === 'done' ? 'Done today' : `${row.task} today`;
   return (
     // The run too: several runs of one challenge each open their own.
     <Link
       href={{ pathname: '/challenge/[id]', params: { id: row.challengeId, run: row.runId } }}
       asChild
     >
-      <ExerciseRow
+      <Pressable
         accessibilityRole="link"
-        accessibilityLabel={`${row.name}, day ${row.day} of ${row.days}, ${row.status.toLowerCase()}`}
-        name={row.name}
-        line={row.status}
-        icon={row.state === 'done' ? 'check' : undefined}
-        steps={steps(row.exercises)}
-        amount={row.day}
-        unit={`OF ${row.days}`}
+        accessibilityLabel={`${row.name}, ${line}, day ${row.day} of ${row.days}`}
+        android_ripple={{ color: colors.line }}
+        className="gap-4 overflow-hidden rounded-2xl border border-line px-4 py-4 ios:active:opacity-70"
+        style={{ backgroundColor: open ? colors.surface : undefined }}
       >
-        {row.sets.length > 0 && (
-          <View className="flex-row gap-1">
-            {row.sets.map((share, i) => (
-              <View key={i} className="flex-1">
-                <Fill share={share} height={6} />
-              </View>
-            ))}
+        <View className="flex-row items-center gap-4">
+          <ExerciseStack steps={steps(row.exercises)} />
+          <View className="min-w-0 flex-1 gap-1">
+            <Text
+              numberOfLines={1}
+              className="font-sans text-lg tracking-tight"
+              style={{ color: open ? colors.chalk : colors.muted }}
+            >
+              {row.name}
+            </Text>
+            <Text
+              className="font-sans text-base"
+              style={{ color: open ? colors.soft : colors.muted }}
+            >
+              {line}
+            </Text>
           </View>
-        )}
-      </ExerciseRow>
+          <Icon name={STATE_ICON[row.state]} size={20} color={open ? colors.chalk : colors.muted} />
+        </View>
+        {open && row.sets.length > 0 && <SetBars sets={row.sets} />}
+        <Text className="font-mono text-xs tracking-widest text-muted">
+          DAY {row.day} OF {row.days}
+        </Text>
+      </Pressable>
     </Link>
   );
 }

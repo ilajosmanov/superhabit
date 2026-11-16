@@ -52,7 +52,7 @@ export function SessionPlan({
               numberOfLines={1}
               adjustsFontSizeToFit
               maxFontSizeMultiplier={1}
-              className="font-sans text-8xl font-extralight leading-none tracking-tighter text-chalk"
+              className="font-sans text-8xl font-extralight leading-none ios:leading-[1.15] tracking-tighter text-chalk"
             >
               {numeral}
             </Text>
@@ -194,7 +194,7 @@ function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: 
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
-          className="w-full text-right font-sans text-5xl font-extralight leading-none tracking-tighter text-chalk"
+          className="w-full text-right font-sans text-5xl font-extralight leading-none ios:leading-[1.15] tracking-tighter text-chalk"
         >
           {row.preview?.amount ?? amount(row.goal)}
         </Text>

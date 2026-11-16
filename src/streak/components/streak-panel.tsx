@@ -204,7 +204,7 @@ export function StreakPanel({
         >
           <Text
             maxFontSizeMultiplier={1}
-            className={`font-sans text-6xl font-thin leading-none tracking-tighter ${
+            className={`font-sans text-6xl font-thin leading-none ios:leading-[1.15] tracking-tighter ${
               status === 'done' ? 'text-mark' : current > 0 ? 'text-chalk' : 'text-faint'
             }`}
           >

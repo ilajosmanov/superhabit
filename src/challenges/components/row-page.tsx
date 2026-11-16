@@ -131,7 +131,7 @@ export function RowPage({
       {climbs ? (
         <>
           <View className="flex-row items-end justify-between border-b border-dashed border-edge pb-1">
-            <Text className="-ml-1.5 font-sans text-9xl font-extralight leading-none tracking-tighter text-chalk">
+            <Text className="-ml-1.5 font-sans text-9xl font-extralight leading-none ios:leading-[1.15] tracking-tighter text-chalk">
               ×{climbs.step}
             </Text>
             <Text className={`${mono} pb-4`}>{unitWord} A RUNG</Text>

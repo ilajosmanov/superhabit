@@ -49,7 +49,7 @@ export function LiveView(props: PlatterProps) {
             <View className="items-center gap-2.5">
               <Text
                 accessibilityRole="header"
-                className="font-sans text-6xl font-extralight leading-none tracking-tight text-chalk"
+                className="font-sans text-6xl font-extralight leading-none ios:leading-[1.15] tracking-tight text-chalk"
               >
                 Paused
               </Text>

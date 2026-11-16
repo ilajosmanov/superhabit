@@ -1,5 +1,8 @@
 import type { ExerciseId } from '@/exercises/registry';
+import { mss } from '@/lib/duration';
 import { expand } from '@/workout/plan/plan';
+import type { Goal, Session } from '@/workout/plan/prescription';
+import { sessionOn } from '@/workout/plan/resolve';
 import { setShare } from '@/workout/plan/results';
 import type { Unavailable, Yours } from './library-view';
 import { planView, trackedSets } from './plan-view';
@@ -24,7 +27,49 @@ export type TodayRow = {
    * [] on a rest day.
    */
   sets: readonly number[];
+  /** What today asks, in words: "20 reps", "45 sec hold", "3 × 10 reps", "3 rounds", "6 sets". '' on a rest day. */
+  task: string;
 };
+
+const goalWords = (goal: Goal) =>
+  goal.type === 'reps'
+    ? `${goal.n} ${goal.n === 1 ? 'rep' : 'reps'}`
+    : goal.type === 'seconds'
+      ? goal.n < 60
+        ? `${goal.n} sec hold`
+        : goal.n % 60 === 0
+          ? `${goal.n / 60} min hold`
+          : `${mss(goal.n)} hold`
+      : 'Max';
+
+/** A session in a few words: one set as its goal, repeats of one set as "3 × 10 reps", else its rounds or sets. */
+export function taskOf(session: Session | null): string {
+  if (!session) return '';
+  const sets = expand(session).filter((step) => step.exercise !== 'rest');
+  const [first] = sets;
+  if (!first) return '';
+  if (sets.length === 1) return goalWords(first.goal);
+  const words = goalWords(first.goal);
+  if (sets.every((step) => step.exercise === first.exercise && goalWords(step.goal) === words))
+    return `${sets.length} × ${words}`;
+  const [block] = session;
+  if (session.length === 1 && block.rounds > 1) return `${block.rounds} rounds`;
+  return `${sets.length} sets`;
+}
+
+/** Today's session for the words on a row: today's try's, else the run's day on its current version. */
+function todaySession(
+  session: Session | undefined,
+  challenge: Parameters<typeof sessionOn>[0],
+  day: number,
+) {
+  if (session) return session;
+  try {
+    return sessionOn(challenge, day);
+  } catch {
+    return null;
+  }
+}
 
 export type TodayPlan = {
   /** started, then due, then done, then rest; yourRuns' order kept within each group. */
@@ -71,6 +116,8 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
             : expand(today.session)
                 .filter((step) => step.exercise !== 'rest')
                 .map(({ goal }, i) => setShare(goal, today.done[i] ?? 0)),
+        task:
+          state === 'rest' ? '' : taskOf(todaySession(today?.session ?? undefined, shown, run.day)),
       };
       kept.set(entry, row);
       return [{ row, run, challenge }];

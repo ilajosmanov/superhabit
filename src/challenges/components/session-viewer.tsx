@@ -164,7 +164,7 @@ export function SessionViewer({
                   </View>
                   <View className="flex-row items-baseline gap-1">
                     <Text
-                      className="font-sans text-6xl font-extralight leading-none tracking-tighter"
+                      className="font-sans text-6xl font-extralight leading-none ios:leading-[1.15] tracking-tighter"
                       style={{
                         color: setShare(result.goal, got) >= 1 ? colors.accent : colors.chalk,
                       }}

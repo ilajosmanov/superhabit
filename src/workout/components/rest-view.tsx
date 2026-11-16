@@ -91,7 +91,7 @@ export function RestView({
               (!timed ? (
                 <Text
                   maxFontSizeMultiplier={1}
-                  className="font-sans text-9xl font-extralight leading-none tracking-tighter text-chalk"
+                  className="font-sans text-9xl font-extralight leading-none ios:leading-[1.15] tracking-tighter text-chalk"
                 >
                   Rest
                 </Text>
