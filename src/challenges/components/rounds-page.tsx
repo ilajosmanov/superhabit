@@ -2,20 +2,24 @@ import { Pressable, Text, View } from 'react-native';
 
 import {
   canBuildUp,
+  canPartTest,
+  defaultsOf,
+  differs,
   ladderTable,
   partPlacement,
-  partGrows,
   phoneWay,
   roundRest,
-  enterLadder,
-  leaveLadder,
+  ROUNDS_MAX,
   setBuildUp,
-  setLadder,
+  setOrder,
+  setPartClimbs,
+  setPartTest,
   setRoundRest,
   setRounds,
   type At,
   type Draft,
 } from '@/challenges/builder';
+import { SwitchRow } from '@/components/switch-row';
 import type { Part } from '@/workout/plan/plan';
 import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
@@ -28,17 +32,17 @@ import { rungs } from '@/workout/plan/resolve';
 import { AmountSlider } from './amount-slider';
 
 const mono = 'font-mono text-xs tracking-widest text-muted';
-const KINDS = ['sets', 'ladder'] as const;
+const EACH = ['same', 'climbs'] as const;
 const DAYS = ['steady', 'buildup'] as const;
 const SHAPES = ['up', 'updown', 'down'] as const;
 // Short: M3 draws a tick in the picked segment, and three must fit a 360dp phone.
 const SHAPE_NAME = { up: 'Up', updown: 'Up-down', down: 'Down' } as const;
 
 /**
- * Design 25d: a part's rounds, in the welcome cards' words. Each day: sets (or a circuit's rounds) the same
- * every time, or a ladder (up, up and down, or down) drawn to scale. Over the days: steady, or building up.
- * Then a coach's table (a row per exercise, a number per round in the same columns), the count, the rest
- * between them, remove the part.
+ * Design 25d: a part's rounds. What its exercises share (how many rounds, their order, the rest between)
+ * and its defaults (each round the same or climbing, steady or building up over the days, a last-day
+ * test), which every exercise takes unless its own page changes it. Then a coach's table (a row per
+ * exercise, a number per round in the same columns), the count, the rest, remove the part.
  */
 export function RoundsPage({
   draft,
@@ -57,7 +61,7 @@ export function RoundsPage({
   /** About to become a ladder, from this part. */
   onLadder: (before: Part) => void;
   onRow: (at: At) => void;
-  /** Sets or Ladder, whichever it isn't, shows but is off (the free limit). */
+  /** Same or Climbs, whichever it isn't, shows but is off (the free limit counts ladders). */
   kindLocked?: boolean;
 }) {
   const colors = useColors();
@@ -77,12 +81,13 @@ export function RoundsPage({
   const gap = columns.length > 12 ? 1 : 4;
   // One exercise repeats as sets; several go round as a circuit.
   const unit = ladder ? 'RUNG' : rows.length > 1 ? 'ROUND' : 'SET';
-  const grows = partGrows(draft, p);
+  const defaults = defaultsOf(part);
   const once = !ladder && part.rounds === 1;
+  const kind = ladder ? 'climbs' : 'same';
 
   const setValue = (n: number) => {
     if (n === value) return false;
-    onChange((d) => (ladder ? setLadder(d, p, { ...ladder, top: n }) : setRounds(d, p, n)));
+    onChange((d) => (ladder ? setOrder(d, p, { ...ladder, top: n }) : setRounds(d, p, n)));
     return true;
   };
   const setRest = (n: number) => {
@@ -106,15 +111,15 @@ export function RoundsPage({
       </View>
 
       <View className="gap-2">
-        <Text className={mono}>EACH DAY</Text>
+        <Text className={mono}>EACH {unit}</Text>
         <Segments
-          choices={KINDS}
-          value={ladder ? 'ladder' : 'sets'}
-          label={(k) => (k === 'ladder' ? 'Ladder' : rows.length > 1 ? 'Rounds' : 'Sets')}
-          disabled={kindLocked ? KINDS.filter((k) => k !== (ladder ? 'ladder' : 'sets')) : []}
+          choices={EACH}
+          value={defaults.climbs ? 'climbs' : 'same'}
+          label={(k) => (k === 'climbs' ? 'Climbs' : 'Same')}
+          disabled={kindLocked ? EACH.filter((k) => k !== kind) : []}
           onChange={(k) => {
-            if (k === 'ladder') onLadder(part);
-            onChange((d) => (k === 'ladder' ? enterLadder(d, p) : leaveLadder(d, p, before)));
+            if (k === 'climbs' && !ladder) onLadder(part);
+            onChange((d) => setPartClimbs(d, p, k === 'climbs', before));
           }}
         />
       </View>
@@ -125,11 +130,11 @@ export function RoundsPage({
             choices={SHAPES}
             value={ladder.shape}
             label={(s) => SHAPE_NAME[s]}
-            onChange={(shape) => onChange((d) => setLadder(d, p, { ...ladder, shape }))}
+            onChange={(shape) => onChange((d) => setOrder(d, p, { ...ladder, shape }))}
           />
           <View
             accessible
-            accessibilityLabel={`Rungs: ${columns.join(', ')}`}
+            accessibilityLabel={`${columns.length} rungs, ${SHAPE_NAME[ladder.shape].toLowerCase()}`}
             className="h-32 flex-row items-end border-b border-line pb-1.5"
             style={{ gap }}
           >
@@ -143,24 +148,37 @@ export function RoundsPage({
                     opacity: 0.35 + 0.6 * (n / peak),
                   }}
                 />
-                <Text className="font-mono text-[11px] text-muted">{n}</Text>
               </View>
             ))}
           </View>
         </>
       )}
 
-      {/* Ladders don't grow yet; a part that can't, for want of training days, isn't offered it. */}
-      {!ladder && (grows || canBuildUp(draft, p)) && (
+      {/* A part that can't build up, for want of training days, isn't offered it. A ladder builds up by
+          moving its first rung; the climb stays. */}
+      {(defaults.grows || canBuildUp(draft, p)) && (
         <View className="gap-2">
           <Text className={mono}>OVER THE DAYS</Text>
           <Segments
             choices={DAYS}
-            value={grows ? 'buildup' : 'steady'}
+            value={defaults.grows ? 'buildup' : 'steady'}
             label={(k) => (k === 'buildup' ? 'Build up' : 'Steady')}
             onChange={(k) => onChange((d) => setBuildUp(d, p, k === 'buildup'))}
           />
         </View>
+      )}
+
+      {(defaults.test || canPartTest(draft, p)) && !draft.dailyTotal && (
+        <SwitchRow
+          label="Last day: as many as you can"
+          note={
+            defaults.test
+              ? `The last training day is a test for every exercise that ${ladder ? 'stays the same' : 'can take one'}.`
+              : 'The last day has a target like every other day.'
+          }
+          value={defaults.test === true}
+          onChange={(on) => onChange((d) => setPartTest(d, p, on))}
+        />
       )}
 
       <View>
@@ -168,16 +186,18 @@ export function RoundsPage({
           const goal = row.goal;
           // Only a ladder's numbers change from round to round; sets repeat what the label says.
           const cells = table?.[r];
-          const label =
-            goal.type === 'rung'
-              ? `RUNG × ${goal.step}`
-              : goal.type === 'opposite'
-                ? `OPPOSITE × ${goal.step}`
-                : goal.type === 'max'
-                  ? 'MAX EVERY ROUND'
-                  : goal.last !== undefined
-                    ? `${goal.n} → ${goal.last} BY THE END`
-                    : `${goal.n} EVERY ${unit}`;
+          const label = [
+            goal.type === 'max'
+              ? `MAX EVERY ${unit}`
+              : goal.climb !== undefined
+                ? `${goal.n}${goal.last !== undefined ? ` → ${goal.last}` : ''} +${goal.climb} A RUNG`
+                : goal.last !== undefined
+                  ? `${goal.n} → ${goal.last} BY THE END`
+                  : `${goal.n} EVERY ${unit}`,
+            differs(draft, at) ? 'EXCEPTION' : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
           const name = capitalise(EXERCISES[row.exercise].name);
           return (
             <Pressable
@@ -220,19 +240,23 @@ export function RoundsPage({
 
       <View className="gap-1">
         <View className="flex-row justify-between">
-          <Text className={mono}>{ladder ? 'TOP RUNG' : `${unit}S`}</Text>
+          {/* Up and down, the slider sets the top: the part does the rungs up and back down again. */}
+          <Text className={mono}>
+            {ladder?.shape === 'updown' ? 'RUNGS TO THE TOP' : `${unit}S`}
+          </Text>
           <Text className={mono} style={{ color: colors.chalk }}>
-            {value}
+            {ladder?.shape === 'updown' ? `${value} · ${columns.length} IN ALL` : value}
           </Text>
         </View>
         <AmountSlider
           // Two controls on two scales: one slider moved between them would glide to its new place.
           key={ladder ? 'top' : 'rounds'}
-          name={ladder ? 'Top rung' : `${capitalise(unit.toLowerCase())}s`}
+          name={
+            ladder?.shape === 'updown' ? 'Rungs to the top' : `${capitalise(unit.toLowerCase())}s`
+          }
           value={value}
           min={min}
-          // shortcut: 20 rounds holds the longest of ours; widen it (or type rounds) if people ask for more.
-          max={ladder ? 10 : 20}
+          max={ROUNDS_MAX}
           step={1}
           onChange={(next) => setValue(Math.round(next))}
         />

@@ -84,7 +84,7 @@ const SHAPES: readonly { key: Shape; name: string; line: string }[] = [
   { key: 'one', name: 'One exercise', line: 'ONE SET A DAY' },
   { key: 'sets', name: 'Sets', line: '5 × 20 · REST BETWEEN' },
   { key: 'circuit', name: 'Circuit', line: 'A → B → C, ROUNDS' },
-  { key: 'ladder', name: 'Ladder', line: '1 · 2 · 3 · 4 · 3 · 2 · 1' },
+  { key: 'ladder', name: 'Ladder', line: '5 · 6 · 7 · 8 · 7 · 6 · 5' },
   { key: 'buildup', name: 'Build up', line: '10 → 50 IN 30 DAYS' },
 ];
 

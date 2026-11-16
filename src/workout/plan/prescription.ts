@@ -7,19 +7,20 @@ type RestStep = { exercise: 'rest'; goal: RestGoal };
 export type Step = ExerciseStep | RestStep;
 export type Block = { steps: readonly [Step, ...Step[]]; rounds: number };
 export type Session = readonly [Block, ...Block[]];
-/** Authored targets; only fixed numeric goals can grow. */
-export type FixedGoal =
-  | { type: 'reps'; n: number; last?: number }
-  | { type: 'seconds'; n: number; last?: number }
-  | { type: 'max' };
+/**
+ * Authored targets. A number may grow over the training days to `last`, and in a ladder climb by
+ * `climb` each rung: n = first rung on the day + climb × (rung − 1). Max neither grows nor climbs.
+ */
 export type PartGoal =
-  | FixedGoal
-  | { type: 'rung'; step: number }
-  | { type: 'opposite'; step: number };
+  | { type: 'reps'; n: number; last?: number; climb?: number }
+  | { type: 'seconds'; n: number; last?: number; climb?: number }
+  | { type: 'max' };
 export type PartExercise = { exercise: ExerciseId; goal: PartGoal; test?: true };
 export type PartStep = PartExercise | RestStep;
 export type Ladder = { shape: 'up' | 'updown' | 'down'; top: number };
-export type Part = { steps: readonly [PartStep, ...PartStep[]] } & (
+/** What the builder gives the part's exercises unless one differs; running a part never reads it. */
+export type PartDefaults = { climbs?: true; grows?: true; test?: true };
+export type Part = { steps: readonly [PartStep, ...PartStep[]]; defaults?: PartDefaults } & (
   | { rounds: number; ladder?: never }
   | { ladder: Ladder; rounds?: never }
 );
