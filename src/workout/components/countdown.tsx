@@ -41,7 +41,7 @@ export function Countdown({
           <Text
             importantForAccessibility="no"
             maxFontSizeMultiplier={1}
-            className={`absolute top-0 right-4 font-sans font-extralight leading-none tracking-tighter text-accent ${landscape ? 'text-8xl' : 'text-9xl'}`}
+            className={`absolute top-0 right-4 font-sans font-extralight leading-none ios:leading-[1.15] tracking-tighter text-accent ${landscape ? 'text-8xl' : 'text-9xl'}`}
           >
             {countdown}
           </Text>
@@ -64,7 +64,7 @@ export function Countdown({
                   <View className="pr-16">{line}</View>
                   <Text
                     maxFontSizeMultiplier={1}
-                    className="font-sans text-6xl font-light leading-none tracking-tight text-chalk"
+                    className="font-sans text-6xl font-light leading-none ios:leading-[1.15] tracking-tight text-chalk"
                   >
                     {name}
                   </Text>

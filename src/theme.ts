@@ -11,7 +11,7 @@ export const dark = {
   edge: '#3a3c33',
   chalk: '#f2f0e8',
   soft: '#c9c8bc',
-  muted: '#a3a396',
+  muted: '#b0afa3',
   subtle: '#8c8d80',
   faint: '#7a7b70',
   accent: '#f2b544',

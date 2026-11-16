@@ -51,7 +51,7 @@ export function ExerciseRow({
           {children}
         </View>
         <View className="items-end gap-1">
-          <Text className="font-sans text-5xl font-extralight leading-none tracking-tighter text-chalk">
+          <Text className="font-sans text-5xl font-extralight leading-none ios:leading-[1.15] tracking-tighter text-chalk">
             {amount}
           </Text>
           <Text className="font-mono text-xs tracking-widest text-muted">{unit}</Text>
