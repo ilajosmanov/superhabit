@@ -9,18 +9,14 @@ type FreezeEvent = { id: string; day: Day; kind: 'earned' | 'used' };
 /** Alive days in a row that earn a freeze, and the most you can hold. */
 export const EARN_EVERY = 7;
 export const HOLD = 2;
-/**
- * Freezes are paid (Monetization Plan), and there is no paid tier yet: off, nobody earns one, so no day is
- * frozen and no event is written. The rules stay; turn this on per person when the tier exists.
- */
-export const FREEZES: boolean = false;
-
 export type Streak = {
   /** Alive or frozen days in the current streak; scheduled recovery bridges without adding. */
   current: number;
   best: number;
   /** Any alive day ever, even one after today (the phone's clock went back): not your first time. */
   trained: boolean;
+  /** Freezes are on (paid): without them none is earned, no day is frozen and no event is written. */
+  freezes: boolean;
   /** Freezes held now. */
   held: number;
   /** Alive days still to do for the next freeze; null while both are held. */
@@ -52,7 +48,7 @@ export function aliveDays(
 export function streak(
   alive: Iterable<Day>,
   today: Day,
-  freezes = FREEZES,
+  freezes = false,
   rest: Iterable<Day> = [],
 ): Streak {
   const done = new Set(alive);
@@ -121,6 +117,7 @@ export function streak(
   return {
     current,
     best,
+    freezes,
     trained: done.size > 0,
     held,
     toNext: held === HOLD ? null : EARN_EVERY - count,

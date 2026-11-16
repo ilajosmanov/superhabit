@@ -13,7 +13,7 @@ import type { Part } from '@/workout/plan/plan';
 export default function PartScreen() {
   const p = Number(useLocalSearchParams<{ part: string }>().part);
   const router = useRouter();
-  const { draft, change, removing } = useScreenDraft();
+  const { draft, change, removing, locked, fixed } = useScreenDraft();
   // The part as it was before a tap made it a ladder, so tapping Sets gives it back.
   const [before, setBefore] = useState<Part>();
   return (
@@ -21,7 +21,7 @@ export default function PartScreen() {
       footer={
         <PageFooter
           remove={
-            canRemovePart(draft, p)
+            !fixed && canRemovePart(draft, p)
               ? { label: `Remove part ${p + 1}`, onPress: () => removing(removePart(draft, p)) }
               : undefined
           }
@@ -36,6 +36,7 @@ export default function PartScreen() {
           before={before}
           onChange={change}
           onLadder={setBefore}
+          kindLocked={locked}
           onRow={(at) => router.push(BUILD.row(at))}
         />
       </View>

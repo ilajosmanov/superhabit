@@ -47,6 +47,7 @@ export function RoundsPage({
   onChange,
   onLadder,
   onRow,
+  kindLocked = false,
 }: {
   draft: Draft;
   part: number;
@@ -56,6 +57,8 @@ export function RoundsPage({
   /** About to become a ladder, from this part. */
   onLadder: (before: Part) => void;
   onRow: (at: At) => void;
+  /** Sets or Ladder, whichever it isn't, shows but is off (the free limit). */
+  kindLocked?: boolean;
 }) {
   const colors = useColors();
   const part = draft.parts[p];
@@ -108,6 +111,7 @@ export function RoundsPage({
           choices={KINDS}
           value={ladder ? 'ladder' : 'sets'}
           label={(k) => (k === 'ladder' ? 'Ladder' : rows.length > 1 ? 'Rounds' : 'Sets')}
+          disabled={kindLocked ? KINDS.filter((k) => k !== (ladder ? 'ladder' : 'sets')) : []}
           onChange={(k) => {
             if (k === 'ladder') onLadder(part);
             onChange((d) => (k === 'ladder' ? enterLadder(d, p) : leaveLadder(d, p, before)));

@@ -40,7 +40,7 @@ export function TonalButton({
           buttonStyle('bordered'),
           controlSize('extraLarge'),
           tint(colors.line),
-          foregroundStyle(colors.chalk),
+          foregroundStyle(disabled ? colors.muted : colors.chalk),
           font({ family: 'Geist', size: 17, weight: 'medium' }),
           ...(wide ? [frame({ maxWidth: 10_000 })] : []),
           off(disabled),

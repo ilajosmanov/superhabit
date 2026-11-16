@@ -3,14 +3,16 @@ import { CommonActions } from 'expo-router/react-navigation';
 import { useState } from 'react';
 
 import {
+  countsToLimit,
   fromChallenge,
+  overFreeLimit,
   fromShape,
   pickedFor,
   sameAs,
   toChallenge,
   type Shape,
 } from '@/challenges/builder';
-import { BuildFlow, type BuildSetup } from '@/challenges/components/build-flow';
+import { BuildFlow, useComplexTaken, type BuildSetup } from '@/challenges/components/build-flow';
 import { create, edit, join } from '@/challenges/library';
 import { useLibrary } from '@/challenges/library-live';
 import { challengePage } from '@/challenges/library-view';
@@ -42,6 +44,8 @@ export default function BuildLayout() {
   const navigation = useNavigation();
   const library = useLibrary();
   const day = useToday();
+  // The one being edited counts as itself, not as another.
+  const others = useComplexTaken(id);
 
   /**
    * The new challenge (or run) on its page; back from it goes to the tabs. One step, so the page slides
@@ -75,7 +79,10 @@ export default function BuildLayout() {
       initial: fromShape(fresh, picked),
       from: day,
       action: 'Create challenge',
+      taken: others,
       onSave: (draft) => {
+        // Only a link starts one that counts: `BuildFlow` keeps the rest within the limit as they change.
+        if (overFreeLimit(others, draft.parts)) return 'limit';
         const made = create(toChallenge(draft));
         return made ? show(made) : null;
       },
@@ -92,6 +99,7 @@ export default function BuildLayout() {
       initial: fromChallenge(ours),
       from: day,
       action: 'Join',
+      taken: others,
       onSave: (draft) => {
         if (sameAs(draft, ours)) {
           // Unchanged and already in it: its page, not a second run.
@@ -99,6 +107,7 @@ export default function BuildLayout() {
           const run = join(copy);
           return run ? show(copy, run) : null;
         }
+        // Changed, it becomes yours.
         const made = create(toChallenge(draft));
         return made ? show(made) : null;
       },
@@ -113,6 +122,8 @@ export default function BuildLayout() {
     // The calendar's day 1: your run's start when it follows the edit, else the next join's, today.
     from: (!now.schedule && page.joined?.run.from) || day,
     action: 'Save',
+    // One that counts is counted already: its edits are free.
+    taken: countsToLimit(now.parts) ? null : others,
     restLocked: !now.schedule,
     // Nothing changed: no new version to sync.
     onSave: (draft) =>

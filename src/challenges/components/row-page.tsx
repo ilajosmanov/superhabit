@@ -52,8 +52,8 @@ export function RowPage({
   draft: Draft;
   at: At;
   onChange: (next: (d: Draft) => Draft) => void;
-  /** Opens the exercises to swap this row's for. */
-  onSwap: () => void;
+  /** Opens the exercises to swap this row's for; null when the free limit keeps them. */
+  onSwap: (() => void) | null;
 }) {
   const colors = useColors();
   const [end, setEnd] = useState<'from' | 'to'>('to');
@@ -104,7 +104,12 @@ export function RowPage({
             <ExerciseFigure exercise={exercise} size={26} />
           </View>
           <Text className="flex-1 font-sans text-[22px] tracking-tight text-chalk">{name}</Text>
-          <TonalButton label="Swap" icon="swap_horiz" onPress={onSwap} />
+          <TonalButton
+            label="Swap"
+            icon="swap_horiz"
+            disabled={!onSwap}
+            onPress={() => onSwap?.()}
+          />
         </View>
         {/* Under the row, full width: beside the Swap button it wrapped to three lines. */}
         <Text className={mono}>{where}</Text>

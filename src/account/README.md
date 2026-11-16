@@ -17,7 +17,8 @@ Who the phone's data belongs to, signing in with Google (optional), and the sess
 | `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored`, `syncTurn`; what sign-out would lose       |
 | `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                         |
 | `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer     |
-| `account-live.tsx`                | `AccountProvider`: the kept account and sharing answer in memory, current as each write returns          |
+| `paid.ts`                         | `isPaid`/`setPaid`: the one switch paid features read, and the list of what it unlocks                   |
+| `account-live.tsx`                | `AccountProvider`: the kept account, sharing answer and `paid` in memory, current as each write returns  |
 | `components/sign-in-card.tsx`     | the sign-in card at the top of Profile and in place of League's board: why, Google's dark button         |
 | `components/consent-sheet.tsx`    | the question after the first saved workout that recorded a trace                                         |
 | `components/sharing-facts.tsx`    | what you share, what stays, how to stop (`SHARING_FACTS`); the privacy policy link                       |

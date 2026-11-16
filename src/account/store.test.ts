@@ -12,6 +12,7 @@ import {
   keepWithdrawal,
   markSignedOut,
 } from './store';
+import { setPaid } from './paid';
 import { account, inAccountFolder, LOCAL, userId } from '@/storage/account';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { subscribeVideos } from '@/storage/set-files';
@@ -168,7 +169,7 @@ describe('deleting the account', () => {
   });
 });
 
-it('shows the screens each change to the account and the sharing answer by the time its write returns', async () => {
+it('shows the screens each change to the account, the sharing answer and paid by the time its write returns', async () => {
   keepAccount(LOCAL);
   const actor = createActor(accountSnapshot).start();
   const kept = () => actor.getSnapshot().context.value;
@@ -180,6 +181,11 @@ it('shows the screens each change to the account and the sharing answer by the t
   expect(kept()?.sharing?.traces).toBe(false);
   keepGrant('p2');
   expect(kept()?.sharing).toEqual({ traces: true, policyVersion: 'p2' });
+
+  // Profile's test switch: what it unlocks shows as it returns.
+  expect(kept()?.paid).toBe(false);
+  setPaid(true);
+  expect(kept()?.paid).toBe(true);
 
   keepAccount(ann);
   expect(kept()?.account).toMatchObject(ann);

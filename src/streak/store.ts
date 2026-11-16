@@ -1,4 +1,5 @@
-import { aliveDays, FREEZES, streak } from './streak';
+import { aliveDays, streak } from './streak';
+import { isPaid } from '@/account/paid';
 import { transact } from '@/storage/changes';
 import type { Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
@@ -13,9 +14,9 @@ import { restDays } from '@/challenges/rest-days';
  * Writes the freezes the rules gave days already over, each new one with its outbox row. Run at launch and
  * at each new day; a second run adds nothing, and an event another phone wrote for the same day is the same row.
  * Waits while a workout is open: one started at 23:58 may still make yesterday alive. Writes nothing while
- * freezes are off.
+ * freezes are off (not paid).
  */
-export function keepFreezes(today: Day, freezes = FREEZES) {
+export function keepFreezes(today: Day, freezes = isPaid()) {
   if (!freezes || findOpenWorkout()) return;
   const library = {
     challenges: challengeRows().sync(),

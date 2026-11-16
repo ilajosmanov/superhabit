@@ -6,7 +6,9 @@ import { accountSnapshot } from './store';
 import type { Account } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
 
-const Shared = createContext<{ account: Account; sharing: Sharing | null } | null>(null);
+const Shared = createContext<{ account: Account; sharing: Sharing | null; paid: boolean } | null>(
+  null,
+);
 const SharedId = createContext<string | null>(null);
 
 /** Settings read once before the library mounts, independently of its workout tables. */
@@ -25,7 +27,7 @@ export function AccountProvider({
   if (error) return <View className="flex-1" onLayout={() => onError(error)} />;
   // Startup keeps the local placeholder before mounting these reads.
   if (!kept?.account) return null;
-  const value = { account: kept.account, sharing: kept.sharing };
+  const value = { account: kept.account, sharing: kept.sharing, paid: kept.paid };
   return (
     <Shared value={value}>
       <SharedId value={kept.account.id}>{children}</SharedId>
