@@ -1,8 +1,10 @@
+import * as plan from '@/workout/plan/plan';
+import { editedGrowth } from './__fixtures__/progress';
 import { readSets } from '@/workout/plan/logged-set';
-import { expect, it } from 'vite-plus/test';
+import { expect, it, vi } from 'vite-plus/test';
 
-import { dayLog, sessionChallenge, type Library } from './library-view';
-import { reps } from '@/workout/plan/plan';
+import { challengePage, dayLog, sessionChallenge, yourRuns, type Library } from './library-view';
+import { reps, storedPlan } from '@/workout/plan/plan';
 
 const version = (id: string, name: string, days: number) => ({
   id,
@@ -79,7 +81,7 @@ it("lists a day's saved workouts oldest first, with their names, run days and th
     workoutId,
     planStep: 0,
     exercise,
-    goal: { type: 'max' },
+    goal: exercise === 'pushup' ? { type: 'reps', n: 10 } : { type: 'max' },
     reps,
     noReps: 0,
     heldMs,
@@ -158,4 +160,154 @@ it("lists a day's saved workouts oldest first, with their names, run days and th
   expect(rows[3]).toMatchObject({ name: 'Strict', runDay: { number: 1, of: 3 } });
   // A version this app can't read: named, but no run day and no plan to play it by.
   expect(rows[4]).toMatchObject({ name: 'Newer', runDay: null, steps: null });
+});
+
+it('keeps zero amounts for unstarted training sets and resolves history and the day log on their own growing target', () => {
+  const schedule = ['training', 'rest', 'training', 'rest', 'training'];
+  const library: Library = {
+    challenges: [
+      { id: 'c', owner: 'local', visibility: 'private', currentVersionId: 'v1', retiredAt: null },
+    ],
+    versions: [
+      {
+        ...version('v1', 'Growing', 5),
+        plan: {
+          type: 'scheduled',
+          schedule,
+          session: [
+            {
+              rounds: 1,
+              steps: [
+                { exercise: 'pushup', goal: { type: 'reps', n: 10, last: 30 } },
+                { exercise: 'squat', goal: reps(30) },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+    runs: [
+      {
+        id: 'r',
+        challengeId: 'c',
+        pinnedVersionId: 'v1',
+        groupChallengeId: null,
+        startedOn: '2026-11-09',
+        endedOn: null,
+        endReason: null,
+      },
+    ],
+    workouts: [
+      {
+        id: 'w',
+        runId: 'r',
+        versionId: 'v1',
+        day: '2026-11-11',
+        status: 'done',
+        startedAt: 1,
+        endedAt: 2,
+        tzOffsetMin: 120,
+        tz: 'Europe/Tallinn',
+        appVersion: '1',
+      },
+    ],
+    sets: readSets([
+      {
+        id: 's',
+        workoutId: 'w',
+        planStep: 0,
+        exercise: 'pushup',
+        goal: reps(20),
+        reps: 10,
+        heldMs: 0,
+        startedAt: 1,
+        endedAt: 2,
+      },
+    ]),
+  };
+  const joined = challengePage(library, 'c', '2026-11-13')?.joined;
+  if (!joined) throw new Error('expected a readable challenge');
+  expect(joined.amounts.map(({ done }) => done)).toEqual([[0, 0], [], [10, 0], [], [0, 0]]);
+  expect(joined.run.progress[2]).toBe(0.25);
+  expect(dayLog(library, '2026-11-11', '2026-11-13')[0].steps?.[0].goal).toEqual(reps(20));
+});
+
+it('keeps Home, joined history and the day log readable after editing a growing run that restarted', () => {
+  const versions = [editedGrowth.version, ...editedGrowth.versions];
+  const library: Library = {
+    challenges: [
+      { id: 'c', owner: 'local', visibility: 'private', currentVersionId: 'v2', retiredAt: null },
+    ],
+    versions: versions.map((v) => ({
+      ...version(v.id, 'Growing', v.days),
+      restartOnMiss: v.restartOnMiss,
+      plan: storedPlan(v),
+    })),
+    runs: [{ ...editedGrowth.run, challengeId: 'c', groupChallengeId: null }],
+    workouts: editedGrowth.workouts.map((w) => ({
+      ...w,
+      endedAt: w.startedAt + 1,
+      tzOffsetMin: 120,
+      tz: 'Europe/Tallinn',
+      appVersion: '1',
+    })),
+    sets: editedGrowth.sets,
+  };
+  const joined = challengePage(library, 'c', '2026-11-13')?.joined;
+  if (!joined) throw new Error('expected a readable challenge');
+  expect(joined.run.progress).toEqual([1, 0, 1, 0.5, 0]);
+  const history = joined.amounts[3];
+  expect(history.done).toEqual([10]);
+  expect(history.session?.[0].steps[0].goal).toEqual(reps(20));
+  expect(dayLog(library, '2026-11-12', '2026-11-13')[0].steps?.[0].goal).toEqual(reps(20));
+});
+
+it('does not offer a session before a run starts, including day zero after timezone travel', () => {
+  const library: Library = {
+    challenges: [
+      { id: 'c', owner: 'local', visibility: 'private', currentVersionId: 'v1', retiredAt: null },
+    ],
+    versions: [version('v1', 'Tomorrow', 3)],
+    runs: [
+      { ...editedGrowth.run, startedOn: '2026-11-10', challengeId: 'c', groupChallengeId: null },
+    ],
+    workouts: [],
+    sets: readSets([]),
+  };
+  expect(sessionChallenge(library, 'run', '2026-11-09')).toMatchObject({
+    challenge: null,
+    run: { day: 0 },
+  });
+});
+
+it('keeps a year of 200-set workouts light on Home and builds amounts only on its challenge page', () => {
+  const library: Library = {
+    challenges: [
+      { id: 'c', owner: 'local', visibility: 'private', currentVersionId: 'v1', retiredAt: null },
+    ],
+    versions: [
+      {
+        ...version('v1', 'A year of training', 365),
+        plan: [{ rounds: 200, steps: [{ exercise: 'pushup', goal: reps(10) }] }],
+      },
+    ],
+    runs: [
+      { ...editedGrowth.run, challengeId: 'c', groupChallengeId: null, startedOn: '2026-01-01' },
+    ],
+    workouts: [],
+    sets: readSets([]),
+  };
+  const resolve = vi.spyOn(plan, 'sessionOn');
+  try {
+    const [home] = yourRuns(library, '2026-12-31');
+    expect(home.challenge && home.run.progress).toHaveLength(365);
+    expect(home).not.toHaveProperty('amounts');
+    // Today only: one resolved day, not 365.
+    expect(resolve).toHaveBeenCalledTimes(1);
+    const page = challengePage(library, 'c', '2026-12-31')?.joined;
+    expect(page?.amounts).toHaveLength(365);
+    expect(page?.amounts[364].done).toEqual(Array(200).fill(0));
+  } finally {
+    resolve.mockRestore();
+  }
 });

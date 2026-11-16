@@ -1,6 +1,5 @@
 import { toEntry, type CatalogEntry } from './catalog';
 import { ONE_GO, oneGo } from './one-go';
-import { draftOf } from './draft';
 import { isHold } from './hold';
 import { counting, runCalendar, versionOf, type DayResult, type Version } from './progress';
 import { doneToday, restingToday, type RunView } from './run-view';
@@ -12,7 +11,14 @@ import type { Day } from '@/lib/day';
 import { isRestDay } from '@/workout/plan/schedule';
 import type { LoggedSet } from '@/workout/plan/logged-set';
 import type { LogTarget } from '@/workout/store';
-import { expand, readChallengePlan, type FlatSteps } from '@/workout/plan/plan';
+import {
+  expand,
+  sessionOn,
+  readChallengePlan,
+  type FlatSteps,
+  type Session,
+} from '@/workout/plan/plan';
+import { recordedSession } from '@/workout/plan/recorded';
 import { countedWorkouts, setAmounts, workoutResults } from '@/workout/plan/results';
 
 /** The library's rows as the screens read them. */
@@ -27,29 +33,42 @@ export type Library = {
 /** A version this app can run; it is also the `Challenge` the plan, cards and session take. */
 type Readable = Version & { name: string };
 
-export type Joined = {
+/**
+ * What each exercise set got on a day, on the try the day shows (a daily total: the day's sum), against
+ * the version that try was done on; nothing done on a day with no try. `session` is that day's (null on a
+ * rest day). `sets`: the kept sets the day shows (`DayResult.sets`), whose videos the page plays.
+ */
+type DayAmounts = {
+  version: Readable;
+  done: readonly number[];
+  sets: readonly LoggedSet[];
+  session: Session | null;
+};
+
+type ActiveRun = {
   challengeId: string;
   runId: string;
   /** The version the run follows. */
   challenge: Readable;
   run: RunView;
-  /**
-   * What each exercise set got on each day of `progress`, on the try the day shows (a daily total: the
-   * day's sum), against the version that try was done on; nothing done on a day with no try. `sets`: the
-   * kept sets the day shows (`DayResult.sets`), whose videos the page plays.
-   */
-  amounts: readonly { version: Readable; done: readonly number[]; sets: readonly LoggedSet[] }[];
+  /** Today's amounts, for Home's today: one day, so Home never resolves the run's past. Null before day 1. */
+  today: DayAmounts | null;
+};
+
+export type Joined = ActiveRun & {
+  /** Every day of `progress`, as `today`. */
+  amounts: readonly DayAmounts[];
 };
 /** A run whose version is from a newer app: shown with "Update the app", never with another version. */
 export type Unavailable = { challengeId: string; runId: string; name: string; challenge: null };
-export type Yours = Joined | Unavailable;
+export type Yours = ActiveRun | Unavailable;
 
 /** Null for a plan from a newer app (an exercise or shape this one doesn't know). */
 export function readVersion(row: Library['versions'][number]): Readable | null {
   // Parsed once per row: a snapshot's rows live until their table changes, and every screen reads them.
   const kept = parsed.get(row);
   if (kept !== undefined) return kept;
-  const plan = readChallengePlan(row.plan, row.days);
+  const plan = readChallengePlan(row.plan, row.days, row.dailyTotal);
   const { id, name, days, dailyTotal, restartOnMiss } = row;
   const version = plan && { id, name, days, dailyTotal, restartOnMiss, ...plan };
   parsed.set(row, version);
@@ -61,13 +80,17 @@ function amountsOn(
   versions: readonly Readable[],
   version: Readable,
   { shown, total, sets: day }: DayResult,
-) {
+  number: number,
+): DayAmounts {
   // An edit never rescores a try: it reads against the version it was done on.
   const at = versions.find(({ id }) => id === shown?.versionId) ?? version;
-  if (total !== undefined) return { version: at, done: [total], sets: day };
-  const steps = expand(at.session);
-  const done = setAmounts(steps, workoutResults(steps, day));
-  return { version: at, done, sets: day };
+  if (!shown && isRestDay(at, number)) return { version: at, done: [], sets: day, session: null };
+  const session = shown
+    ? recordedSession(at, total === undefined ? day : day.slice(-1), number)
+    : sessionOn(at, number);
+  const steps = expand(session);
+  const done = total !== undefined ? [total] : setAmounts(steps, workoutResults(steps, day));
+  return { version: at, done, sets: day, session };
 }
 
 /** Readable versions over the snapshot's already parsed set index. */
@@ -135,6 +158,7 @@ function yours(
   );
   if (state.state !== 'active') return null;
   const stretch = days.filter(({ from }) => from === state.from);
+  const now = stretch[stretch.length - 1];
   return {
     challengeId: challenge.id,
     runId: run.id,
@@ -149,7 +173,7 @@ function yours(
         restDays: version.schedule.flatMap((day, i) => (day === 'rest' ? [i] : [])),
       }),
     },
-    amounts: stretch.map(({ result }) => amountsOn(versions, version, result)),
+    today: now ? amountsOn(versions, version, now.result, now.number) : null,
   };
 }
 
@@ -192,7 +216,7 @@ export function catalog(library: Library, running: readonly Yours[]): CatalogEnt
 /**
  * A challenge as its page shows it, with one of your runs: `runId`'s (none if that run is over: a stale
  * link never shows another run), or without `runId` the latest still going. `challenge` is that run's version (never another one), else the current version; null when
- * this app can't run it. Only a one-exercise challenge you made is `editable`.
+ * this app can't run it. Only a challenge you made is `editable`.
  */
 export function challengePage(library: Library, id: string, today: Day, runId?: string) {
   const row = library.challenges.find((c) => c.id === id);
@@ -207,20 +231,36 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
   const challenge = mine ? mine.challenge : current(library, row);
   const length = challenge?.days === 1 ? 'ONE GO' : `${challenge?.days} DAYS · DAY 1 IS TODAY`;
   const archived = row.retiredAt !== null;
+  let joined: Joined | null = null;
+  if (mine?.challenge) {
+    const run = runs.find(({ id }) => id === mine.runId);
+    const at = run && runInput(stored, run);
+    if (at?.version) {
+      const { days, state } = runCalendar({ ...at.input, version: at.version }, today);
+      joined = {
+        ...mine,
+        amounts: days
+          .filter(({ from }) => from === state.from)
+          .map(({ result, number }) => amountsOn(at.versions, mine.challenge, result, number)),
+      };
+    }
+  }
   return {
     name: mine?.challenge
       ? mine.challenge.name
       : (mine?.name ?? library.versions.find(({ id }) => id === row.currentVersionId)?.name ?? ''),
     challenge,
+    /** The challenge as it stands now, whatever version your run is pinned to: what an edit starts from. */
+    current: current(library, row),
     guidance: SUGGESTED_CHALLENGES.find(({ versionId }) => versionId === challenge?.id),
     /** Your run on this page; with `challenge` null it needs an app update. */
     runId: mine?.runId ?? null,
-    joined: mine?.challenge ? mine : null,
+    joined,
     ranBefore: runs.length > 0,
     archived,
     archivable: row.owner !== OURS && !archived,
-    editable: row.owner !== OURS && !archived && challenge !== null && draftOf(challenge) !== null,
-    /** Ours: its numbers can change before you join (Your numbers). */
+    editable: row.owner !== OURS && !archived && challenge !== null,
+    /** Ours: Customize opens a copy in the builder before you join. */
     suggested: row.owner === OURS,
     /** The line under the title before you join. */
     status: archived ? 'ARCHIVED' : `${row.owner === OURS ? 'SUGGESTED · ' : ''}${length}`,
@@ -240,7 +280,10 @@ export function sessionChallenge(library: Library, id: string, day: Day, during?
   const entry = runById(library, id, day, during);
   const joined = entry?.challenge ? entry : null;
   return {
-    challenge: joined && !isRestDay(joined.challenge, joined.run.day) ? joined.challenge : null,
+    challenge:
+      joined && joined.run.day >= 1 && !isRestDay(joined.challenge, joined.run.day)
+        ? joined.challenge
+        : null,
     run: joined?.run ?? null,
     target: { runId: id, versionId: joined?.challenge.id ?? null },
   };
@@ -311,7 +354,7 @@ export function dayLog(library: Library, day: Day, today: Day): LogRow[] {
         name: exercise ? capitalise(EXERCISES[exercise].name) : '',
         free: true,
         runDay: null,
-        steps: exercise ? expand(oneGo(exercise).session) : null,
+        steps: exercise ? expand(sessionOn(oneGo(exercise), 1)) : null,
       };
     }
     const tried = stored.versions.find(({ row }) => row.id === workout.versionId);
@@ -322,7 +365,7 @@ export function dayLog(library: Library, day: Day, today: Day): LogRow[] {
       name: tried?.row.name ?? '',
       free: false,
       runDay: number && tried?.version ? { number, of: tried.version.days } : null,
-      steps: tried?.version ? expand(tried.version.session) : null,
+      steps: tried?.version ? expand(recordedSession(tried.version, sets, number ?? 0)) : null,
     };
   });
 }

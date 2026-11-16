@@ -1,7 +1,7 @@
 import { addDays, type Day } from '@/lib/day';
 import { type LoggedSet } from '@/workout/plan/logged-set';
-import { expand, type Session, type ScheduledDay } from '@/workout/plan/plan';
-import { isRestDay } from '@/workout/plan/schedule';
+import { expand, sessionOn, type Parts, type ScheduledDay } from '@/workout/plan/plan';
+import { firstTrainingDay, isRestDay } from '@/workout/plan/schedule';
 import { setShare, shareDone, workoutResults } from '@/workout/plan/results';
 
 export type Workout = {
@@ -24,7 +24,7 @@ export type Version = {
   days: number;
   dailyTotal: boolean;
   restartOnMiss: boolean;
-  session: Session;
+  parts: Parts;
   schedule?: readonly ScheduledDay[];
 };
 export type ProgressInput = {
@@ -64,7 +64,8 @@ function workoutVersion(input: ProgressInput, workout: Workout) {
 }
 
 function workoutShare(input: ProgressInput, workout: Workout, sets: readonly LoggedSet[]) {
-  const steps = expand(workoutVersion(input, workout).session);
+  const version = workoutVersion(input, workout);
+  const steps = expand(sessionOn(version, firstTrainingDay(version)));
   return shareDone(steps, workoutResults(steps, sets));
 }
 
@@ -79,8 +80,8 @@ export const counting = (input: ProgressInput, workoutId: string): ProgressInput
   workouts: input.workouts.map((w) => (w.id === workoutId ? { ...w, status: 'done' } : w)),
 });
 
-/** Only saved (Done) workouts count. A completed try survives a later partial redo. */
-export function dayResult(input: ProgressInput, day: Day): DayResult {
+/** Score while walking the calendar, which owns run numbering and restarts. */
+function resultOn(input: ProgressInput, day: Day): DayResult {
   const grouped = input.sets;
   const tries = input.workouts
     .filter((w) => w.runId === input.run.id && w.day === day && w.status === 'done')
@@ -88,39 +89,43 @@ export function dayResult(input: ProgressInput, day: Day): DayResult {
   const latest = tries.at(-1);
   if (!latest) return { done: false, share: 0, shown: null, sets: [] };
 
-  // An edit takes effect at the next workout, never by reinterpreting a saved try with a new plan.
-  const version = workoutVersion(input, latest);
-  if (version.dailyTotal) {
-    let amount = 0;
-    let done = false;
-    let finalShare = 0;
-    const counted: LoggedSet[] = [];
-    for (const workout of tries) {
-      const steps = expand(workoutVersion(input, workout).session);
-      const target = steps[0];
-      for (const set of grouped.get(workout.id) ?? []) {
-        const step = steps[set.planStep];
-        if (set.exercise !== target.exercise || step?.exercise !== set.exercise) continue;
-        amount += target.goal.type === 'seconds' ? set.heldMs / 1000 : set.reps;
-        counted.push(set);
-      }
-      finalShare = setShare(target.goal, amount);
-      // A later try under an edited target cannot undo an already completed day.
-      done ||= finalShare >= 1;
+  // Each try keeps its own scoring mode. A daily total adds every daily try's amount and reads the sum
+  // against each set's own logged goal: an edit takes effect from the next set, and a day once complete
+  // stays done (`complete` below). Holds add in milliseconds, so the sum is exact.
+  let dailyShare = 0;
+  // One running sum per exercise: an edit that swaps the exercise starts a new sum, not reps + ms.
+  const amounts = new Map<string, number>();
+  let amount = 0;
+  const counted: LoggedSet[] = [];
+  const results = tries.map((workout) => {
+    const prescribed = workoutVersion(input, workout);
+    const sets = grouped.get(workout.id) ?? [];
+    if (!prescribed.dailyTotal) return { workout, share: workoutShare(input, workout, sets) };
+    const steps = expand(sessionOn(prescribed, firstTrainingDay(prescribed)));
+    for (const set of sets) {
+      if (set.exercise !== steps[0].exercise || steps[set.planStep]?.exercise !== set.exercise)
+        continue;
+      amount =
+        (amounts.get(set.exercise) ?? 0) + (set.goal.type === 'seconds' ? set.heldMs : set.reps);
+      amounts.set(set.exercise, amount);
+      dailyShare = setShare(set.goal, set.goal.type === 'seconds' ? amount / 1000 : amount);
+      counted.push(set);
     }
-    return { done, share: done ? 1 : finalShare, shown: latest, total: amount, sets: counted };
-  }
-
-  const results = tries.map((workout) => ({
-    workout,
-    share: workoutShare(input, workout, grouped.get(workout.id) ?? []),
-  }));
-  const shown = results.findLast(({ share }) => share >= 1) ?? results[results.length - 1];
+    return { workout, share: dailyShare };
+  });
+  const complete = results.findLast(({ share }) => share >= 1);
+  const daily = workoutVersion(input, latest).dailyTotal;
+  const shown = daily
+    ? results[results.length - 1]
+    : (results.findLast(
+        ({ workout, share }) => share >= 1 && !workoutVersion(input, workout).dailyTotal,
+      ) ?? results[results.length - 1]);
   return {
-    done: shown.share >= 1,
-    share: shown.share,
+    done: !!complete,
+    share: complete ? 1 : shown.share,
     shown: shown.workout,
-    sets: grouped.get(shown.workout.id) ?? [],
+    ...(daily && { total: counted.at(-1)?.goal.type === 'seconds' ? amount / 1000 : amount }),
+    sets: daily ? counted : (grouped.get(shown.workout.id) ?? []),
   };
 }
 
@@ -149,7 +154,7 @@ export function runCalendar(input: ProgressInput, today: Day): { days: RunDay[];
       break;
     }
     number += 1;
-    const result = dayResult({ ...input, workouts: workoutsByDay.get(day) ?? [] }, day);
+    const result = resultOn({ ...input, workouts: workoutsByDay.get(day) ?? [] }, day);
     if (isRestDay(version, number)) result.rest = true;
     days.push({ day, number, from, result });
     // Only a closed calendar day can be missed. A leave freezes the run on its final day.

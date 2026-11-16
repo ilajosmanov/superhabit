@@ -128,6 +128,7 @@ export const modules = {
 export const NOW = Date.UTC(2026, 10, 6, 7);
 /** The session's workout: a free log started at NOW. */
 export const LOG = {
+  day: 1,
   workoutId: 'w',
   target: { runId: null, versionId: null },
   start: new Date(NOW),
@@ -164,7 +165,7 @@ export const plan = (...steps: [Step, ...Step[]]) =>
     days: 1,
     restartOnMiss: false,
     dailyTotal: false,
-    session: [{ steps, rounds: 1 }],
+    parts: [{ steps, rounds: 1 }],
   });
 export const squatTest = plan({ exercise: 'squat', goal: MAX });
 export const challenge = plan(

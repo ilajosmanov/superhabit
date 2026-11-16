@@ -125,12 +125,15 @@ export function setAmounts(steps: FlatSteps, results: readonly SetAmount[]) {
 
 /**
  * How much of the day's session was done, 0 to 1: each exercise set's share of its goal, averaged over
- * every set, so one skipped or never reached is 0. 1 means every goal was met.
+ * every set, using its recorded goal. A skipped or never reached set is 0; 1 means every goal was met.
  */
-export function shareDone(steps: FlatSteps, results: readonly SetAmount[]) {
+export function shareDone(steps: FlatSteps, results: readonly (SetAmount & { goal: Goal })[]) {
   const sets = steps.filter((step) => step.exercise !== 'rest');
   const amounts = setAmounts(steps, results);
-  return sets.reduce((sum, { goal }, i) => sum + setShare(goal, amounts[i]), 0) / sets.length;
+  return (
+    sets.reduce((sum, _, i) => sum + (results[i] ? setShare(results[i].goal, amounts[i]) : 0), 0) /
+    sets.length
+  );
 }
 
 /** One workout's kept sets in plan order; an exercise step with no set got nothing. */
@@ -144,6 +147,13 @@ export function workoutResults(steps: FlatSteps, sets: readonly LoggedSet[]) {
   return steps.flatMap((step, planStep) => {
     if (step.exercise === 'rest') return [];
     const set = byStep.get(planStep);
-    return [{ exercise: step.exercise, reps: set?.reps ?? 0, heldMs: set?.heldMs ?? 0 }];
+    return [
+      {
+        exercise: step.exercise,
+        goal: set?.goal ?? step.goal,
+        reps: set?.reps ?? 0,
+        heldMs: set?.heldMs ?? 0,
+      },
+    ];
   });
 }

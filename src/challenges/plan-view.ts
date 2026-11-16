@@ -1,7 +1,9 @@
+import { firstTrainingDay } from '@/workout/plan/schedule';
 import { isHold } from './hold';
+import { rungCount } from '@/workout/plan/resolve';
 import { EXERCISES, type ExerciseId, type Placement } from '@/exercises/registry';
 
-import { expand, type Challenge, type Goal } from '@/workout/plan/plan';
+import { expand, sessionOn, type Challenge, type Goal, type Session } from '@/workout/plan/plan';
 
 /** A rest step in mono labels: "30S REST". */
 export const restLabel = (goal: Goal) => (goal.type === 'seconds' ? `${goal.n}S REST` : 'REST');
@@ -10,7 +12,9 @@ export type TrackedSets = ReturnType<typeof trackedSets>;
 
 /** A challenge's exercise sets in session order, and how the camera tracks them, as the page says it. */
 export function trackedSets(challenge: Challenge) {
-  const sets = expand(challenge.session).filter((step) => step.exercise !== 'rest');
+  const sets = expand(sessionOn(challenge, firstTrainingDay(challenge))).filter(
+    (step) => step.exercise !== 'rest',
+  );
   const holds = sets.filter((set) => isHold(set.exercise)).length;
   const tracking =
     holds === sets.length
@@ -22,7 +26,31 @@ export function trackedSets(challenge: Challenge) {
 }
 
 /** An exercise step as the plan lists it, goal per round; `move` is where the phone goes first, when it moves. */
-export type PlanRow = { exercise: ExerciseId; goal: Goal; move?: string };
+export type PlanRow = {
+  exercise: ExerciseId;
+  goal: Goal;
+  move?: string;
+  /** Authored endpoints and test day, shown before joining instead of one resolved day's number. */
+  preview?: { amount: string; note?: string };
+};
+
+/** The unit and meaning beside a one-exercise session's numeral. */
+export function numeralLabels(row: PlanRow, got: number, days: number, scheduled = false) {
+  const unit = isHold(row.exercise) ? 'SECONDS' : 'CLEAN REPS';
+  if (got === 0)
+    return [
+      unit,
+      row.preview?.note ??
+        (row.preview
+          ? 'BUILD UP'
+          : scheduled
+            ? 'TRAINING DAYS'
+            : days > 1
+              ? 'EVERY DAY'
+              : 'IN ONE GO'),
+    ];
+  return row.goal.type === 'max' ? [unit, 'YOUR MAX'] : [`OF ${row.goal.n}`, unit];
+}
 
 export type PlanView = ReturnType<typeof planView>;
 
@@ -34,7 +62,34 @@ const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1
  * a phone line wherever the phone moves. `single` is the one row of a
  * one-exercise, one-round session, which the page shows as a numeral.
  */
-export function planView({ session }: Challenge) {
+export function planView(challenge: Challenge, day?: number) {
+  const view = planViewOf(sessionOn(challenge, day ?? firstTrainingDay(challenge)));
+  if (day !== undefined) return view;
+  let block = 0;
+  for (const part of challenge.parts) {
+    const rows = part.steps.filter((row) => row.exercise !== 'rest');
+    const count = part.ladder ? rungCount(part.ladder) : 1;
+    for (let i = 0; i < count; i++) {
+      view.parts[block++].rows.forEach((row, j) => {
+        const { goal, test } = rows[j];
+        const grows = (goal.type === 'reps' || goal.type === 'seconds') && goal.last !== undefined;
+        if (grows || test)
+          row.preview = {
+            amount: grows
+              ? `${goal.n} → ${goal.last}`
+              : row.goal.type === 'max'
+                ? 'Max'
+                : String(row.goal.n),
+            ...(test && { note: 'LAST DAY: MAX' }),
+          };
+      });
+    }
+  }
+  return view;
+}
+
+/** A resolved plan, including recorded goals on historical tries. */
+export function planViewOf(session: Session) {
   let placement: Placement | null = null;
   const parts = session.map((block, i) => {
     const rests = new Set(

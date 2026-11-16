@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import { SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
-import { knobsOf, tuned } from './tune';
-import { expand, readPlan } from '@/workout/plan/plan';
+import { fromChallenge, setDays, setGoal, toChallenge } from './builder';
+import { sessionOn, expand } from '@/workout/plan/plan';
 
 function suggested(name: string) {
   const entry = SUGGESTED_CHALLENGES.find(({ challenge }) => challenge.name === name);
@@ -12,7 +12,7 @@ function suggested(name: string) {
 
 describe('suggested workout prescriptions', () => {
   it('alternates push-ups and squats in every round, resting after the pair', () => {
-    const steps = expand(suggested('Push-up squat rounds').session);
+    const steps = expand(sessionOn(suggested('Push-up squat rounds'), 1));
     expect(steps.slice(0, 6).map(({ exercise, goal }) => [exercise, goal])).toEqual([
       ['pushup', { type: 'reps', n: 10 }],
       ['squat', { type: 'reps', n: 15 }],
@@ -25,7 +25,7 @@ describe('suggested workout prescriptions', () => {
   });
 
   it('starts and ends the descending ladder with squats between burpees and push-ups', () => {
-    const steps = expand(suggested('Down the ladder').session);
+    const steps = expand(sessionOn(suggested('Down the ladder'), 1));
     expect(steps.slice(0, 4).map(({ exercise }) => exercise)).toEqual([
       'burpee',
       'squat',
@@ -45,7 +45,7 @@ describe('suggested workout prescriptions', () => {
     ['Squat burpee ladder', 'squat', [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]],
     ['Squat burpee pyramid', 'squat', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]],
   ] as const)('%s follows its prescribed %s progression', (name, exercise, targets) => {
-    const steps = expand(suggested(name).session);
+    const steps = expand(sessionOn(suggested(name), 1));
     expect(
       steps
         .filter((step) => step.exercise === exercise)
@@ -74,7 +74,9 @@ describe('suggested workout prescriptions', () => {
     ['Lunges and squats', 6, 180, 0],
     ['100/100/100', 3, 300, 0],
   ] as const)('%s ships the requested workload', (name, count, reps, seconds) => {
-    const steps = expand(suggested(name).session).filter(({ exercise }) => exercise !== 'rest');
+    const steps = expand(sessionOn(suggested(name), 1)).filter(
+      ({ exercise }) => exercise !== 'rest',
+    );
     expect(steps).toHaveLength(count);
     expect(steps.reduce((sum, { goal }) => sum + (goal.type === 'reps' ? goal.n : 0), 0)).toBe(
       reps,
@@ -91,25 +93,17 @@ describe('suggested workout prescriptions', () => {
   ] as const)('%s supports smaller daily totals', (name, exercise, amount, days) => {
     const original = suggested(name);
     expect(original).toMatchObject({ dailyTotal: true, days });
-    const [knob] = knobsOf(original);
-    expect(knob).toMatchObject({ exercise, ours: amount });
-    const changed = tuned(original, { [knob.key]: 5, days: 7 });
+    expect(expand(sessionOn(original, 1))).toMatchObject([
+      { exercise, goal: { type: 'reps', n: amount } },
+    ]);
+    const at = { part: 0, step: 0 };
+    const changed = toChallenge(
+      setDays(setGoal(fromChallenge(original), at, { type: 'reps', n: 5 }), 7),
+    );
     expect(changed).toMatchObject({ dailyTotal: true, days: 7 });
-    expect(expand(changed.session)).toMatchObject([{ exercise, goal: { type: 'reps', n: 5 } }]);
-  });
-
-  it('keeps every suggestion tunable and readable after lowering all targets and rounds', () => {
-    for (const { challenge } of SUGGESTED_CHALLENGES) {
-      const values = Object.fromEntries(knobsOf(challenge).map(({ key }) => [key, 1]));
-      const changed = tuned(challenge, values);
-      // The persisted form must remain playable, including ladders and formerly repeated final rests.
-      expect(readPlan(JSON.parse(JSON.stringify(changed.session))), challenge.name).not.toBeNull();
-      expect(
-        expand(changed.session)
-          .filter(({ exercise }) => exercise !== 'rest')
-          .every(({ goal }) => goal.type !== 'max' && goal.n === 1),
-      ).toBe(true);
-    }
+    expect(expand(sessionOn(changed, 1))).toMatchObject([
+      { exercise, goal: { type: 'reps', n: 5 } },
+    ]);
   });
 
   it('has unique seed identities and avoids duplicate sessions and untuned side planks', () => {
@@ -119,7 +113,7 @@ describe('suggested workout prescriptions', () => {
     const versions = [...SUGGESTED_HISTORY, ...SUGGESTED_CHALLENGES];
     expect(new Set(versions.map(({ versionId }) => versionId)).size).toBe(versions.length);
     const routines = SUGGESTED_CHALLENGES.map(({ challenge }) => {
-      const steps = expand(challenge.session).filter(({ exercise }) => exercise !== 'rest');
+      const steps = expand(sessionOn(challenge, 1)).filter(({ exercise }) => exercise !== 'rest');
       expect(steps.some(({ exercise }) => exercise === 'side-plank')).toBe(false);
       return JSON.stringify(steps.map(({ exercise, goal }) => [exercise, goal]));
     });

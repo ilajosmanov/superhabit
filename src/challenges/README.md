@@ -18,8 +18,8 @@ The challenge catalog, the challenges and runs kept on the phone, progress rules
 | `hold.ts`              | `isHold`: an exercise timed in seconds, not counted in reps                                                                |
 | `plan-view.ts`         | how a challenge's plan reads on its page: parts and rows (`planView`), sets and tracking line (`trackedSets`), `restLabel` |
 | `catalog.ts`           | a challenge as its card shows it; the catalog's filter chips (`filterCatalog`)                                             |
-| `draft.ts`             | what the builder edits; shared `Amount` and slider ranges                                                                  |
-| `tune.ts`              | a suggested challenge's editable numbers, slider ranges, and tuned plan for joining                                        |
+| `builder.ts`           | what the builder edits (`Draft`): shapes, every edit (each returns a valid draft or the same one), slider ranges           |
+| `builder-view.ts`      | what the builder shows: the day set by set (`ribbon`), phone placement per part, a ladder's table, a row's growth bars     |
 | `reel.ts`              | sets with video as one reel: the session just done (`reelOf`), or a day's (`dayReel`)                                      |
 | `reel-playback.ts`     | the machine that plays a reel's files back to back on two players that take turns                                          |
 | `set-detail.ts`        | a set up close (`setDetail`): totals, every attempt, deepest clean rep, median tempo, each no-rep by number                |
@@ -32,40 +32,42 @@ They cannot be edited, joined or restored; doing one again means creating a new 
 `retiredAt` stops all its runs, including runs arriving later from an offline phone, without rewriting
 their history. Archiving syncs through the outbox like other library changes.
 
-| File                                                             | What it is                                                                                                                                    |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `catalog.tsx`                                                    | the catalog: Create and a filter chip per kind (pinned), then a card each, and last a card asking which exercise to build (the feedback form) |
-| `your-challenges.tsx`, `joined-card.tsx`, `unavailable-card.tsx` | the swipe row of your runs and their cards (Home's today shows the unavailable card too)                                                      |
-| `surprise-card.tsx`, `surprise-button.tsx`, `surprise-sheet.tsx` | a random one go: the card, Home's die, the sheet before the camera                                                                            |
-| `challenge-preview.tsx`                                          | a challenge's page before you join: its plan and how it counts                                                                                |
-| `joined-challenge.tsx`                                           | a challenge's page while you are in: today, the day strip, the day's plan and videos                                                          |
-| `today-plan.tsx`                                                 | Home's today: what's left with set bars (`TodayList`), the day done (`AllDone`), `NothingPlanned`                                             |
-| `session-plan.tsx`, `numeral.tsx`                                | what a day asks for and got; a one-exercise day as the giant numeral                                                                          |
-| `day-strip.tsx`                                                  | every day of a run as a bar to pick a day on                                                                                                  |
-| `watch-day.tsx`                                                  | a picked day's sets as frames: a tap opens the set, the disc plays its video                                                                  |
-| `set-sheet.tsx`, `rep-chart.tsx`                                 | one set up close (32b): a bar per rep to tap for that rep, tempo, each no-rep's call                                                          |
-| `day-log.tsx`                                                    | Home's list of a day's saved workouts; a row with videos plays them                                                                           |
-| `rolling-lines.tsx`                                              | lines that take turns, for the day log's empty state                                                                                          |
-| `how-it-counts.tsx`                                              | a card per exercise: the figure doing a rep, and the rep in steps                                                                             |
-| `exercise-stack.tsx`                                             | a challenge's exercise figures in a row, and (i) for all its steps                                                                            |
-| `exercise-row.tsx`                                               | the filled row of the catalog, the day log and Home's today: name, exercises under it, a number                                               |
-| `hold-to-start.tsx`, `leave-button.tsx`                          | the footer: hold to start today's session; leave the run, after asking                                                                        |
-| `challenge-done.tsx`                                             | the Done page after a session: its reel, the numbers, the run                                                                                 |
-| `workout-feedback.tsx` (`workout-feedback.ts`)                   | Done's check-in: how well it tracked you, whether it counted right (which answers apply and combine), and the feedback it sends               |
-| `session-reel.tsx`, `session-viewer.tsx`, `reel-player.tsx`      | the reel on a loop, full screen like stories, and the players under both                                                                      |
-| `exercise-picker.tsx`, `builder.tsx`                             | making a challenge: pick the exercise, then name it and set its numbers                                                                       |
-| `amount-input.tsx`                                               | the shared editable numeral, dashed underline and `AmountSlider`; optional Max stop                                                           |
-| `amount-slider.tsx`                                              | its slider: M3 on Android, SwiftUI's in `amount-slider.ios.tsx`                                                                               |
-| `tune-numbers.tsx`                                               | Your numbers: a suggested challenge's numbers, changed before you join                                                                        |
-| `swipe-row.tsx`                                                  | a row of cards that snaps card by card                                                                                                        |
+| File                                                               | What it is                                                                                                                                    |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalog.tsx`                                                      | the catalog: Create and a filter chip per kind (pinned), then a card each, and last a card asking which exercise to build (the feedback form) |
+| `your-challenges.tsx`, `joined-card.tsx`, `unavailable-card.tsx`   | the swipe row of your runs and their cards (Home's today shows the unavailable card too)                                                      |
+| `surprise-card.tsx`, `surprise-button.tsx`, `surprise-sheet.tsx`   | a random one go: the card, Home's die, the sheet before the camera                                                                            |
+| `challenge-preview.tsx`                                            | a challenge's page before you join: its plan and how it counts                                                                                |
+| `joined-challenge.tsx`                                             | a challenge's page while you are in: today, the day strip, the day's plan and videos                                                          |
+| `today-plan.tsx`                                                   | Home's today: what's left with set bars (`TodayList`), the day done (`AllDone`), `NothingPlanned`                                             |
+| `session-plan.tsx`, `numeral.tsx`                                  | what a day asks for and got; a one-exercise day as the giant numeral                                                                          |
+| `day-strip.tsx`                                                    | every day of a run as a bar to pick a day on                                                                                                  |
+| `watch-day.tsx`                                                    | a picked day's sets as frames: a tap opens the set, the disc plays its video                                                                  |
+| `set-sheet.tsx`, `rep-chart.tsx`                                   | one set up close (32b): a bar per rep to tap for that rep, tempo, each no-rep's call                                                          |
+| `day-log.tsx`                                                      | Home's list of a day's saved workouts; a row with videos plays them                                                                           |
+| `rolling-lines.tsx`                                                | lines that take turns, for the day log's empty state                                                                                          |
+| `how-it-counts.tsx`                                                | a card per exercise: the figure doing a rep, and the rep in steps                                                                             |
+| `exercise-stack.tsx`                                               | a challenge's exercise figures in a row, and (i) for all its steps                                                                            |
+| `exercise-row.tsx`                                                 | the filled row of the catalog, the day log and Home's today: name, exercises under it, a number                                               |
+| `hold-to-start.tsx`, `leave-button.tsx`                            | the footer: hold to start today's session; leave the run, after asking                                                                        |
+| `challenge-done.tsx`                                               | the Done page after a session: its reel, the numbers, the run                                                                                 |
+| `workout-feedback.tsx` (`workout-feedback.ts`)                     | Done's check-in: how well it tracked you, whether it counted right (which answers apply and combine), and the feedback it sends               |
+| `session-reel.tsx`, `session-viewer.tsx`, `reel-player.tsx`        | the reel on a loop, full screen like stories, and the players under both                                                                      |
+| `shape-picker.tsx`                                                 | New challenge (25a): a tile per shape, drawn to scale, that asks for its exercises (a circuit's in order), and From ours; + Part reuses them  |
+| `challenge-builder.tsx`, `name-field.tsx`                          | the builder (25b): name, the day set by set, the parts, days, rest days, restart rule; one sheet whose page changes; asks before discarding   |
+| `builder-ribbon.tsx`, `builder-part.tsx`, `builder-days.tsx`       | its ribbon, a part's card (rows and rests on a spine, a + per seam), days and the dated calendar (tap a day or a weekday to rest)             |
+| `row-page.tsx`, `rounds-page.tsx`, `add-page.tsx`, `rest-page.tsx` | the sheet's pages: a row (25c), a part's sets or ladder and build up (25d), the + at a seam, a new part or a swap, a rest's seconds (25e)     |
+| `page-footer.tsx`                                                  | a page's foot, pinned under the sheet's scroll: Done, after a remove                                                                          |
+| `amount-input.tsx`                                                 | the shared editable numeral, dashed underline and `AmountSlider`; optional Max stop                                                           |
+| `exercise-tile.tsx`                                                | an exercise to pick, its figure over its name, numbered when picked in order (the builder's sheets, a new challenge)                          |
+| `amount-slider.tsx`                                                | its slider: M3 on Android, SwiftUI's in `amount-slider.ios.tsx`                                                                               |
+| `swipe-row.tsx`                                                    | a row of cards that snaps card by card                                                                                                        |
 
 Suggested workouts are authored in `suggested.ts` using `workout/plan/structures.ts` and `schedule.ts`.
 Changing a prescription needs a new version; `SUGGESTED_HISTORY` keeps replaced versions seeded for
 pinned runs restored onto another phone. `suggested-history.ts` keeps earlier payloads unchanged,
-including testing workloads. The original four now have release workloads. Your numbers edits
-exercise targets, rounds, existing timed recovery intervals, calendar length and, on a scheduled
-plan, which days are workouts or rest (tap a day) before joining. It does not add new rests within a
-session or change exercise order. Catalog groups separate Training, Advanced
+including testing workloads. The original four now have release workloads. Customize opens one
+in the builder: joined unchanged it stays ours, any change makes it yours. Catalog groups separate Training, Advanced
 challenges and Daily goals. Preview guidance is matched by version, so a pinned old plan never
 receives instructions for a newer prescription.
 
@@ -76,12 +78,12 @@ not a claim that coaches prescribe these exact adapted routines for these durati
 500-rep (Push-up squat twenty), and 100/100/100 benchmarks stay one session; their cards lead with
 workload rather than `1 DAY`. The explicitly daily favourites keep their original durations.
 
-Scheduled rest has a separate status and marker in the preview, tuning screen, joined cards and day
+Scheduled rest has a separate status and marker in the preview, builder, joined cards and day
 strip. It advances the run without workout credit or a restart. No challenge workout starts on rest;
 optional standalone activity still counts toward the personal streak. Scheduled runs, including ones
 you customize, pin their version at join. Edits affect new joins, never that run's past calendar.
 Adding a schedule to an existing daily challenge requires creating a new challenge, because its older
-unpinned runs follow edits. The current simple builder hides Edit for scheduled plans.
+unpinned runs follow edits. Editing one of those in the builder leaves its rest days locked.
 
 `rest-days.ts` keeps ended and archived runs in the historical calculation through their closing day.
 Rest protects the personal streak only when at least one run is active and every active run prescribes
@@ -164,5 +166,20 @@ notification; batching those notifications and incremental reads remain future w
 
 `rest-days.ts` owns the shared phone/server date rule: archive and publication timestamps use the
 latest workout's IANA zone. Without a workout they use the runtime zone (phone locally, server UTC);
-an invalid stored zone falls back to UTC on both. Tuning budgets each block's rounds from `setsIn`
-and `MAX_SETS`; builder and tuning durations obey `MAX_DAYS`, including typed input.
+an invalid stored zone falls back to UTC on both. The builder's
+durations obey `MAX_DAYS`, including typed input.
+
+Builder calendars omit `schedule` when no day rests, retaining draft-only weekday choices across
+shorter durations. Removing an exercise between rests keeps the later closing recovery. Choosing Max
+clears the row's test flag, so hidden test settings cannot prevent duration edits. Growing goals never
+taper: the endpoint must be at least the starting target (equal endpoints are allowed).
+
+Cards and unjoined previews show authored growth endpoints, such as `10 → 50`, and label tested rows
+`LAST DAY: MAX`. A growing numeral says `BUILD UP`, rather than `EVERY DAY`; joined days and saved
+tries continue to show their resolved or recorded goals. Every try keeps its recorded scoring mode:
+a daily total adds the day's amounts of one exercise (an exercise swap starts a new sum) and reads
+the running sum against each set's own logged goal, so 50 of 100 then 100 under a raised 200 is 150
+of 200; standalone tries score independently, and completion survives subsequent edits and partial
+tries. Displayed totals include only daily-total tries.
+Home's run summaries derive progress without resolving per-day amounts; only `challengePage` builds
+those amounts and recorded sessions for the selected run.

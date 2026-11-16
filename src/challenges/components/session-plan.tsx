@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 
 import { Numeral } from './numeral';
 import { isHold } from '@/challenges/hold';
-import type { PlanRow, PlanView } from '@/challenges/plan-view';
+import { numeralLabels, type PlanRow, type PlanView } from '@/challenges/plan-view';
 import { Icon } from '@/components/icon';
 import { ExerciseFigure } from '@/components/illustrations';
 import { EXERCISES, orientation } from '@/exercises/registry';
@@ -41,11 +41,28 @@ export function SessionPlan({
     const got = day?.done[0] ?? 0;
     const share = setShare(single.goal, got);
     const labels = numeralLabels(single, got, days, scheduled);
-    const numeral = got === 0 ? amount(single.goal) : String(Math.floor(got));
+    const numeral =
+      got === 0 ? (single.preview?.amount ?? amount(single.goal)) : String(Math.floor(got));
     return (
       <View className="gap-5">
         {single.move && <Move row={single} />}
-        <Numeral n={numeral} labels={labels} met={share >= 1} />
+        {single.preview ? (
+          <View accessible accessibilityLabel={`${numeral} ${labels.join(' ')}`} className="gap-2">
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1}
+              className="font-sans text-8xl font-extralight leading-none tracking-tighter text-chalk"
+            >
+              {numeral}
+            </Text>
+            <Text className="font-mono text-xs tracking-widest text-muted">
+              {labels.join(' · ')}
+            </Text>
+          </View>
+        ) : (
+          <Numeral n={numeral} labels={labels} met={share >= 1} />
+        )}
         {day && <Fill share={share} height={6} />}
       </View>
     );
@@ -92,13 +109,6 @@ export function SessionPlan({
   );
 }
 
-/** The two words beside a one-exercise session's numeral: its unit and what the number is. */
-export function numeralLabels(row: PlanRow, got: number, days: number, scheduled = false) {
-  const unit = isHold(row.exercise) ? 'SECONDS' : 'CLEAN REPS';
-  if (got === 0) return [unit, scheduled ? 'TRAINING DAYS' : days > 1 ? 'EVERY DAY' : 'IN ONE GO'];
-  return row.goal.type === 'max' ? [unit, 'YOUR MAX'] : [`OF ${row.goal.n}`, unit];
-}
-
 /** A track filled from the left by `share`. */
 export function Fill({ share, height }: { share: number; height: number }) {
   return (
@@ -131,8 +141,9 @@ function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: 
   const colors = useColors();
   const name = capitalise(EXERCISES[row.exercise].name);
   const unit = isHold(row.exercise) ? 'SEC' : 'REPS';
-  const spoken =
-    row.goal.type === 'max'
+  const spoken = row.preview
+    ? `${row.preview.amount} ${isHold(row.exercise) ? 'seconds' : 'reps'}${row.preview.note ? `, ${row.preview.note}` : ''}`
+    : row.goal.type === 'max'
       ? `as ${isHold(row.exercise) ? 'long' : 'many'} as you can`
       : `${row.goal.n} ${isHold(row.exercise) ? 'seconds' : 'reps'}`;
   // Held seconds are kept exact; the page shows whole ones.
@@ -175,7 +186,7 @@ function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: 
           </View>
         ) : (
           <Text className="font-mono text-xs tracking-widest text-muted">
-            {isHold(row.exercise) ? 'TIMED HOLD' : 'CLEAN REPS'}
+            {row.preview?.note ?? (isHold(row.exercise) ? 'TIMED HOLD' : 'CLEAN REPS')}
           </Text>
         )}
       </View>
@@ -185,7 +196,7 @@ function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: 
           adjustsFontSizeToFit
           className="w-full text-right font-sans text-5xl font-extralight leading-none tracking-tighter text-chalk"
         >
-          {amount(row.goal)}
+          {row.preview?.amount ?? amount(row.goal)}
         </Text>
         <Text className="font-mono text-xs tracking-widest text-muted">{unit}</Text>
       </View>

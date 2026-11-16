@@ -20,7 +20,7 @@ const suggested: Suggested[] = [
       days: 14,
       restartOnMiss: false,
       dailyTotal: false,
-      session: circuit({
+      parts: circuit({
         exercises: [
           exerciseSet('pushup', 3),
           exerciseSet('situp', 3),
@@ -40,7 +40,7 @@ const suggested: Suggested[] = [
       days: 14,
       restartOnMiss: false,
       dailyTotal: false,
-      session: circuit({
+      parts: circuit({
         exercises: [exerciseSet('squat', 3), exerciseSet('jumping-jack', 5)],
         rounds: 2,
         restBetweenRounds: 10,
@@ -56,7 +56,7 @@ const suggested: Suggested[] = [
       restartOnMiss: false,
       dailyTotal: false,
       // Climbs to 2 push-ups and 2 sit-ups and back down.
-      session: ladder({
+      parts: ladder({
         rungs: [1, 2, 1],
         exercises: (n) => [exerciseSet('pushup', n), exerciseSet('situp', n)],
         restBetweenRungs: 10,
@@ -72,7 +72,7 @@ const suggested: Suggested[] = [
       days: 14,
       restartOnMiss: false,
       dailyTotal: false,
-      session: session(
+      parts: session(
         sets({ exercise: exerciseSet('pushup', 3), rounds: 2, restBetweenSets: 10 }),
         sets({ exercise: exerciseSet('squat', 3), rounds: 2, restBetweenSets: 10 }),
       ),
@@ -87,7 +87,7 @@ const suggested: Suggested[] = [
       days: 14,
       restartOnMiss: false,
       dailyTotal: false,
-      session: circuit({
+      parts: circuit({
         exercises: [
           exerciseSet('squat', 50),
           exerciseSet('lunge', 50),
@@ -107,7 +107,7 @@ const suggested: Suggested[] = [
       days: 14,
       restartOnMiss: false,
       dailyTotal: false,
-      session: circuit({
+      parts: circuit({
         exercises: [
           exerciseSet('jumping-jack', 15),
           exerciseSet('wall-sit', 30),
@@ -130,7 +130,7 @@ const suggested: Suggested[] = [
       days: 1,
       restartOnMiss: false,
       dailyTotal: false,
-      session: circuit({
+      parts: circuit({
         exercises: [
           exerciseSet('pushup', 20),
           exerciseSet('squat', 20),
@@ -150,7 +150,7 @@ const suggested: Suggested[] = [
       days: 1,
       restartOnMiss: false,
       dailyTotal: false,
-      session: ladder({
+      parts: ladder({
         rungs: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
         exercises: (n) => [exerciseSet('pushup', n), exerciseSet('squat', 11 - n)],
         restBetweenRungs: 20,
@@ -166,7 +166,7 @@ const suggested: Suggested[] = [
       days: 1,
       restartOnMiss: false,
       dailyTotal: false,
-      session: ladder({
+      parts: ladder({
         rungs: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
         exercises: (n) => [
           exerciseSet('burpee', n),
@@ -186,7 +186,7 @@ const suggested: Suggested[] = [
       days: 1,
       restartOnMiss: false,
       dailyTotal: false,
-      session: ladder({
+      parts: ladder({
         rungs: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
         exercises: (n) => [exerciseSet('squat', n), exerciseSet('burpee', n)],
         restBetweenRungs: 20,
@@ -202,7 +202,7 @@ const suggested: Suggested[] = [
       days: 1,
       restartOnMiss: false,
       dailyTotal: false,
-      session: ladder({
+      parts: ladder({
         rungs: [21, 15, 9],
         exercises: (n) => [exerciseSet('squat', n), exerciseSet('pushup', n)],
         restBetweenRungs: 30,
@@ -218,7 +218,7 @@ const suggested: Suggested[] = [
       days: 1,
       restartOnMiss: false,
       dailyTotal: false,
-      session: circuit({
+      parts: circuit({
         exercises: [exerciseSet('burpee', 5), exerciseSet('situp', 10), exerciseSet('squat', 15)],
         rounds: 8,
         restBetweenRounds: 30,
@@ -234,7 +234,7 @@ const suggested: Suggested[] = [
       days: 1,
       restartOnMiss: false,
       dailyTotal: false,
-      session: circuit({
+      parts: circuit({
         exercises: [exerciseSet('pushup', 10), exerciseSet('squat', 15)],
         rounds: 20,
         restBetweenRounds: 30,
@@ -249,7 +249,7 @@ const suggested: Suggested[] = [
       days: 1,
       restartOnMiss: false,
       dailyTotal: false,
-      session: circuit({
+      parts: circuit({
         exercises: [
           exerciseSet('plank', 60),
           exerciseSet('squat', 50),
@@ -270,7 +270,7 @@ const suggested: Suggested[] = [
       days: 14,
       restartOnMiss: false,
       dailyTotal: false,
-      session: circuit({
+      parts: circuit({
         exercises: [
           exerciseSet('situp', 15),
           exerciseSet('leg-raise', 15),
@@ -290,7 +290,7 @@ const suggested: Suggested[] = [
       days: 1,
       restartOnMiss: false,
       dailyTotal: false,
-      session: circuit({
+      parts: circuit({
         exercises: [exerciseSet('pushup', 20), exerciseSet('situp', 40), exerciseSet('plank', 60)],
         rounds: 5,
         restBetweenRounds: 60,
@@ -306,7 +306,7 @@ const suggested: Suggested[] = [
       days: 1,
       restartOnMiss: false,
       dailyTotal: false,
-      session: circuit({
+      parts: circuit({
         exercises: [exerciseSet('lunge', 40), exerciseSet('squat', 20)],
         rounds: 3,
         restBetweenRounds: 30,
@@ -321,7 +321,7 @@ const suggested: Suggested[] = [
       days: 30,
       restartOnMiss: false,
       dailyTotal: true,
-      session: sets({ exercise: exerciseSet('pushup', 100) }),
+      parts: sets({ exercise: exerciseSet('pushup', 100) }),
     },
   },
   {
@@ -332,7 +332,7 @@ const suggested: Suggested[] = [
       days: 30,
       restartOnMiss: false,
       dailyTotal: true,
-      session: sets({ exercise: exerciseSet('squat', 100) }),
+      parts: sets({ exercise: exerciseSet('squat', 100) }),
     },
   },
   {
@@ -343,7 +343,7 @@ const suggested: Suggested[] = [
       days: 22,
       restartOnMiss: false,
       dailyTotal: true,
-      session: sets({ exercise: exerciseSet('pushup', 22) }),
+      parts: sets({ exercise: exerciseSet('pushup', 22) }),
     },
   },
   // One session. Multi-exercise totals accumulated across separate workouts are not supported.
@@ -355,7 +355,7 @@ const suggested: Suggested[] = [
       days: 1,
       restartOnMiss: false,
       dailyTotal: false,
-      session: circuit({
+      parts: circuit({
         exercises: [
           exerciseSet('pushup', 100),
           exerciseSet('squat', 100),
@@ -461,3 +461,65 @@ export const PREVIOUS_SUGGESTIONS: readonly Suggested[] = suggested.map((entry) 
 export const EARLIER_SUGGESTIONS: readonly Suggested[] = suggested.filter(
   (entry) => calendars[entry.challenge.name],
 );
+
+/** Last explicit-rung versions, before the authored ladder format. */
+const explicitLadderRevisions: Record<string, { versionId: string; changes: Partial<Challenge> }> =
+  {
+    'Floor ladder': {
+      versionId: '5b6df25b-8adb-45f9-a429-1bbf295cb92c',
+      changes: {
+        parts: ladder({
+          rungs: [1, 2, 3, 2, 1],
+          exercises: (n) => [exerciseSet('pushup', 3 * n), exerciseSet('situp', 4 * n)],
+          restBetweenRungs: 30,
+        }),
+      },
+    },
+    'Down the ladder': {
+      versionId: 'bc2bfcae-dd5f-48b3-8469-2a707e04c348',
+      changes: {
+        parts: ladder({
+          rungs: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+          exercises: (n) => [
+            exerciseSet('burpee', n),
+            exerciseSet('squat', n),
+            exerciseSet('pushup', n),
+          ],
+          restBetweenRungs: 20,
+        }),
+      },
+    },
+    'Squat burpee ladder': {
+      versionId: '6318aa48-fb27-41f2-b965-b6712fbc0521',
+      changes: {
+        parts: ladder({
+          rungs: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+          exercises: (n) => [exerciseSet('squat', n), exerciseSet('burpee', n)],
+          restBetweenRungs: 20,
+        }),
+      },
+    },
+  };
+export const EXPLICIT_LADDER_SUGGESTIONS: readonly Suggested[] = PREVIOUS_SUGGESTIONS.flatMap(
+  (entry) => {
+    const revision = explicitLadderRevisions[entry.challenge.name];
+    return revision
+      ? [
+          {
+            ...entry,
+            versionId: revision.versionId,
+            challenge: defineChallenge({ ...entry.challenge, ...revision.changes }),
+          },
+        ]
+      : [];
+  },
+);
+const originalPyramid = PREVIOUS_SUGGESTIONS.find(
+  ({ challenge }) => challenge.name === 'Squat burpee ladder',
+);
+if (!originalPyramid) throw new Error('Missing original squat burpee pyramid');
+export const PREVIOUS_PYRAMID: Suggested = {
+  id: 'c5f8246e-17f0-44f5-855a-9113d622b78c',
+  versionId: '2a644e92-47e7-48f8-a7db-01c4099fc72f',
+  challenge: defineChallenge({ ...originalPyramid.challenge, name: 'Squat burpee pyramid' }),
+};

@@ -22,10 +22,20 @@ export const daysBetween = (from: Day, to: Day) => dayNumber(to) - dayNumber(fro
 
 const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+/** A calendar cell's parts: the day of the month and its month, "NOV". */
+export function dateParts(day: Day) {
+  const date = new Date(dayNumber(day) * DAY_MS);
+  return {
+    weekday: WEEKDAYS[date.getUTCDay()],
+    date: date.getUTCDate(),
+    month: MONTHS[date.getUTCMonth()],
+  };
+}
+
 /** "SAT 7 NOV", for mono labels. */
 export function dayLabel(day: Day) {
-  const date = new Date(dayNumber(day) * DAY_MS);
-  return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+  const { weekday, date, month } = dateParts(day);
+  return `${weekday} ${date} ${month}`;
 }
 
 /** The next local midnight after `now`, when today turns into tomorrow (a DST night included). */

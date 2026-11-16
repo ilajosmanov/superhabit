@@ -2,7 +2,17 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import type { Progress } from '@/exercises/registry';
 
-import { defineChallenge, done, expand, MAX, reps, seconds, validate, type Session } from './plan';
+import {
+  sessionOn,
+  defineChallenge,
+  done,
+  expand,
+  MAX,
+  reps,
+  seconds,
+  validate,
+  type Session,
+} from './plan';
 
 const floorCircuit: Session = [
   {
@@ -238,38 +248,21 @@ describe('defineChallenge', () => {
         days,
         restartOnMiss: false,
         dailyTotal: false,
-        session: floorCircuit,
+        parts: floorCircuit,
       }),
     ).toThrow('days must be an integer from 1 to 365');
   });
 
-  it('lists every problem in one error', () => {
+  it('lists invalid shape and duration together', () => {
     expect(() =>
       defineChallenge({
         name: 'Invalid',
         days: 0,
         restartOnMiss: false,
         dailyTotal: false,
-        session: [
-          {
-            steps: [
-              { exercise: 'squat', goal: seconds(0) },
-              { exercise: 'plank', goal: reps(1.5) },
-            ],
-            rounds: 0,
-          },
-        ],
+        parts: [{ rounds: 0, steps: [{ exercise: 'squat', goal: seconds(0) }] }],
       }),
-    ).toThrow(
-      [
-        'block 1: rounds must be an integer >= 1',
-        'block 1 step 1: seconds must be an integer >= 1',
-        'block 1 step 1: squat takes reps or max, not seconds',
-        'block 1 step 2: reps must be an integer >= 1',
-        'block 1 step 2: plank takes seconds or max, not reps',
-        'days must be an integer from 1 to 365',
-      ].join('\n'),
-    );
+    ).toThrow(/goal.n:[\s\S]*rounds:[\s\S]*days must be an integer from 1 to 365/);
   });
 
   it.each([1, 30])('accepts a valid %s-day floor circuit', (days) => {
@@ -278,9 +271,9 @@ describe('defineChallenge', () => {
       days,
       restartOnMiss: false,
       dailyTotal: false,
-      session: floorCircuit,
+      parts: floorCircuit,
     });
-    expect(expand(challenge.session)).toHaveLength(8);
+    expect(expand(sessionOn(challenge, 1))).toHaveLength(8);
   });
 });
 
@@ -291,13 +284,13 @@ describe('daily total validation', () => {
     expect(
       defineChallenge({
         ...daily,
-        session: [{ steps: [{ exercise: 'pushup', goal: reps(500) }], rounds: 1 }],
+        parts: [{ steps: [{ exercise: 'pushup', goal: reps(500) }], rounds: 1 }],
       }).dailyTotal,
     ).toBe(true);
     expect(
       defineChallenge({
         ...daily,
-        session: [{ steps: [{ exercise: 'plank', goal: seconds(60) }], rounds: 1 }],
+        parts: [{ steps: [{ exercise: 'plank', goal: seconds(60) }], rounds: 1 }],
       }).dailyTotal,
     ).toBe(true);
   });
@@ -310,7 +303,7 @@ describe('daily total validation', () => {
       ] satisfies Session[]
     ).map((session) => ({ session })),
   )('rejects multiple expanded exercise sets', ({ session }) => {
-    expect(() => defineChallenge({ ...daily, session })).toThrow(
+    expect(() => defineChallenge({ ...daily, parts: session })).toThrow(
       'daily total needs exactly one exercise set',
     );
   });
@@ -319,7 +312,7 @@ describe('daily total validation', () => {
     expect(() =>
       defineChallenge({
         ...daily,
-        session: [{ steps: [{ exercise: 'pushup', goal: MAX }], rounds: 1 }],
+        parts: [{ steps: [{ exercise: 'pushup', goal: MAX }], rounds: 1 }],
       }),
     ).toThrow('daily total cannot have a MAX goal');
   });

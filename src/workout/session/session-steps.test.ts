@@ -222,7 +222,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     vi.useFakeTimers({ now: NOW });
     const repeated = defineChallenge({
       ...plan({ exercise: 'squat', goal: reps(1) }),
-      session: session(
+      parts: session(
         repeatedSets({ exercise: exerciseSet('squat', 1), rounds: 2 }),
         ladder({ rungs: [2, 1], exercises: (n) => [exerciseSet('pushup', n)] }),
       ),

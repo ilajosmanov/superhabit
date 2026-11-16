@@ -99,6 +99,8 @@ type Props = {
   workoutId: string;
   /** What the session runs, fixed as it started; null when there is nothing to run. */
   challenge: Challenge | null;
+  /** The run day it trains, 1-based: picks that day's numbers from a growing plan. */
+  day: number;
   target: LogTarget;
   start: Date;
   /** The Done page: `onClose` is Done. */
@@ -116,6 +118,7 @@ export function SessionScreen({ challenge, ...props }: Props) {
 function Session({
   workoutId,
   challenge,
+  day,
   target,
   start,
   done,
@@ -134,7 +137,7 @@ function Session({
   });
   // Done keeps the workout; leaving without it discards it.
   const session = useActorRef(workoutSession, {
-    input: { challenge, workoutId, target, start, video, onPose, onFailure: saveFailed },
+    input: { challenge, day, workoutId, target, start, video, onPose, onFailure: saveFailed },
   });
   const landmarker = useSelector(session, (s) => s.context.landmarker);
   // Only discrete counter changes re-render; per-frame data stays out of React state.

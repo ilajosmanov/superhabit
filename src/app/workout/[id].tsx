@@ -30,7 +30,7 @@ export default function WorkoutScreen() {
 
 function Session({ id, library, workoutId }: { id: string; library: Library; workoutId: string }) {
   const router = useRouter();
-  const { start, challenge, target, run } = useSessionStart(library, id, workoutId);
+  const { start, challenge, target, run, day } = useSessionStart(library, id, workoutId);
   // Saved with a trace that waits for your answer: the one question comes before leaving.
   const [asking, setAsking] = useState(false);
   const leave = () => (asksAfterSave() ? setAsking(true) : router.back());
@@ -42,7 +42,8 @@ function Session({ id, library, workoutId }: { id: string; library: Library; wor
         challenge={challenge}
         target={target}
         start={start}
-        done={(page) => <ChallengeDone {...page} run={run} />}
+        day={day}
+        done={(page) => <ChallengeDone {...page} day={day} run={run} />}
         onLeave={leave}
       />
       {asking && <ConsentSheet reps={reps} onClose={() => router.back()} />}

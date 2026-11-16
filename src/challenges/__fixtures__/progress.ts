@@ -16,7 +16,7 @@ export const input: ProgressInput = {
     days: 3,
     dailyTotal: false,
     restartOnMiss: true,
-    session: [{ steps: [{ exercise: 'pushup', goal: reps(500) }], rounds: 1 }],
+    parts: [{ steps: [{ exercise: 'pushup', goal: reps(500) }], rounds: 1 }],
   },
   versions: [],
   workouts: [],
@@ -47,3 +47,25 @@ export const set = (workoutId: string, n: number, changes: Partial<LoggedSet> = 
   endedAt: 0,
   ...changes,
 });
+
+/** Mon done, Tue missed, Wed restarted, Thu partial; Friday's edit changes calendar numbering. */
+const growingVersion: ProgressInput['version'] = {
+  ...input.version,
+  parts: [{ rounds: 1, steps: [{ exercise: 'pushup', goal: { type: 'reps', n: 10, last: 30 } }] }],
+};
+export const editedGrowth: ProgressInput = {
+  ...input,
+  run: { ...input.run, startedOn: '2026-11-09' },
+  version: { ...growingVersion, id: 'v2', days: 7, restartOnMiss: false },
+  versions: [growingVersion],
+  workouts: [
+    workout('mon', 1, { day: '2026-11-09' }),
+    workout('wed', 2, { day: '2026-11-11' }),
+    workout('thu', 3, { day: '2026-11-12' }),
+  ],
+  sets: readSets([
+    set('mon', 10, { goal: reps(10) }),
+    set('wed', 10, { goal: reps(10) }),
+    set('thu', 10, { goal: reps(20) }),
+  ]),
+};

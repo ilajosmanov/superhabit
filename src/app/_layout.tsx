@@ -92,7 +92,6 @@ function RootLayout() {
                           <Stack.Screen name="challenge/[id]" options={pushed} />
                           <Stack.Screen name="create" options={pushed} />
                           <Stack.Screen name="build" options={pushed} />
-                          <Stack.Screen name="tune" options={pushed} />
                           {/* The camera stays dark in either theme; only its Done page wears the theme. */}
                           <Stack.Screen
                             name="workout/[id]"

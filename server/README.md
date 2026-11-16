@@ -10,6 +10,8 @@ the streak bonus without increasing it or earning points. A second active challe
 blocks recovery. Custom calendars and pinned versions sync as the existing plan JSON; no new database
 columns are required. Suggested versions are bundled, not written to the server's challenge tables.
 Deploy the Worker alongside the app when updating these schedules or rules.
+Sync validates complete challenge prescriptions (including growth, tests and daily totals), and its
+validation error describes a challenge prescription with at most 200 sets per workout.
 
 Bonus calculation reads historical workout amounts and calendars (not videos or pose traces), because
 recovery can stretch the 11 counted days across more than 11 calendar days. Archive/version instants

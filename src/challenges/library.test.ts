@@ -76,7 +76,7 @@ const squats = (days: number) =>
     days,
     restartOnMiss: false,
     dailyTotal: false,
-    session: [{ steps: [{ exercise: 'squat', goal: reps(20) }], rounds: 1 }],
+    parts: [{ steps: [{ exercise: 'squat', goal: reps(20) }], rounds: 1 }],
   });
 const [floor] = SUGGESTED_CHALLENGES;
 
@@ -124,8 +124,8 @@ describe('seed', () => {
     for (const { id, versionId, challenge } of SUGGESTED_CHALLENGES) {
       const version = versions.find((v) => v.id === versionId);
       expect(version?.challengeId).toBe(id);
-      expect(readChallengePlan(version?.plan, challenge.days)).toEqual({
-        session: challenge.session,
+      expect(readChallengePlan(version?.plan, challenge.days, challenge.dailyTotal)).toEqual({
+        parts: challenge.parts,
         ...(challenge.schedule && { schedule: challenge.schedule }),
       });
     }
@@ -253,7 +253,7 @@ describe('scheduled recovery', () => {
     expect(sessionChallenge(library(), run.id, '2026-11-11').challenge).not.toBeNull();
     const page = challengePage(library(), id, '2026-11-12');
     expect(page?.joined?.run).toMatchObject({ day: 2, restDays: [1, 3, 5, 6], progress: [0, 0] });
-    expect(page?.editable).toBe(false);
+    expect(page?.editable).toBe(true);
     expect(sessionChallenge(library(), run.id, '2026-11-12').challenge).toBeNull();
     expect(restDays(library(), '2026-11-12', readVersion)).toEqual(['2026-11-12']);
     expect(sessionChallenge(library(), run.id, '2026-11-13').challenge).not.toBeNull();
@@ -341,12 +341,12 @@ describe('writes', () => {
       create({
         ...squats(21),
         name: 'Morning push-ups',
-        session: [{ steps: [{ exercise: 'pushup', goal: reps(20) }], rounds: 1 }],
+        parts: [{ steps: [{ exercise: 'pushup', goal: reps(20) }], rounds: 1 }],
       }) ?? '';
     const [{ runId }] = yourRuns(library(), today());
     const other = join(id) ?? '';
     const versionId = library().challenges.find((c) => c.id === id)?.currentVersionId ?? '';
-    pushups(runId, versionId, 20);
+    pushups(runId, versionId, 20, new Date(), reps(20));
     const history = library();
 
     expect(archive(id)).toBe(id);
@@ -471,7 +471,7 @@ describe('writes', () => {
   it('lets you edit only a one-exercise challenge you made', () => {
     const id = create(squats(21)) ?? '';
     expect(challengePage(library(), id, today())?.editable).toBe(true);
-    theirs('theirs', squats(21).session); // the same plan, one of our suggestions
+    theirs('theirs', squats(21).parts); // the same plan, one of our suggestions
     expect(challengePage(library(), 'theirs', today())?.editable).toBe(false);
     expect(challengePage(library(), floor.id, today())?.editable).toBe(false);
   });
@@ -511,7 +511,7 @@ describe('writes', () => {
   });
 
   it("won't edit or archive a challenge that isn't yours", () => {
-    theirs('theirs', squats(21).session);
+    theirs('theirs', squats(21).parts);
     const before = library();
     expect(edit(floor.id, squats(30))).toBeNull();
     for (const id of [floor.id, 'theirs', 'missing']) expect(archive(id)).toBeNull();
@@ -529,7 +529,7 @@ describe('a plan from a newer app', () => {
   });
 
   it('keeps a run on it as one to update the app for, never shown with another version', () => {
-    theirs('newer', squats(21).session);
+    theirs('newer', squats(21).parts);
     const runId = join('newer') ?? '';
     addVersion('newer', 'newer-2', NEWER);
     db().update(schema.runs).set({ pinnedVersionId: 'newer-2' }).run();
@@ -551,7 +551,7 @@ describe('a daily total', () => {
       create({
         ...squats(30),
         dailyTotal: true,
-        session: [{ steps: [{ exercise: 'pushup', goal: reps(500) }], rounds: 1 }],
+        parts: [{ steps: [{ exercise: 'pushup', goal: reps(500) }], rounds: 1 }],
       }) ?? '';
     const [{ runId }] = yourRuns(library(), today());
     const other = join(id) ?? '';
@@ -561,7 +561,7 @@ describe('a daily total', () => {
     pushups(other, versionId, 300);
     pushups(null, null, 400);
 
-    const mine = yourRuns(library(), today()).find((entry) => entry.runId === runId);
+    const mine = challengePage(library(), id, today(), runId)?.joined;
     expect(mine?.challenge && mine.amounts.at(-1)?.done).toEqual([500]);
     expect(mine?.challenge && mine.run.progress.at(-1)).toBe(1);
   });
@@ -570,7 +570,7 @@ describe('a daily total', () => {
     const daily = (n: number): Challenge => ({
       ...squats(30),
       dailyTotal: true,
-      session: [{ steps: [{ exercise: 'pushup', goal: reps(n) }], rounds: 1 }],
+      parts: [{ steps: [{ exercise: 'pushup', goal: reps(n) }], rounds: 1 }],
     });
     const id = create(daily(500)) ?? '';
     const [{ runId }] = yourRuns(library(), today());
@@ -578,11 +578,11 @@ describe('a daily total', () => {
 
     edit(id, daily(1000));
 
-    const [mine] = yourRuns(library(), today());
-    expect(mine.challenge && mine.run.progress.at(-1)).toBe(1);
+    const mine = challengePage(library(), id, today(), runId)?.joined;
+    expect(mine?.run.progress.at(-1)).toBe(1);
     // The day shows 500 against the 500 it was done for, not against the new 1000.
-    expect(mine.challenge && mine.amounts.at(-1)).toMatchObject({
-      version: { session: daily(500).session },
+    expect(mine?.amounts.at(-1)).toMatchObject({
+      version: { parts: daily(500).parts },
       done: [500],
     });
   });
@@ -594,7 +594,7 @@ describe('restart on miss', () => {
       create({
         ...squats(5),
         restartOnMiss: true,
-        session: [{ steps: [{ exercise: 'pushup', goal: reps(20) }], rounds: 1 }],
+        parts: [{ steps: [{ exercise: 'pushup', goal: reps(20) }], rounds: 1 }],
       }) ?? '';
     const [{ runId }] = yourRuns(library(), today());
     // Joined two days ago, missed that day, did the next one.
@@ -603,7 +603,7 @@ describe('restart on miss', () => {
       .set({ startedOn: addDays(today(), -2) })
       .run();
     const versionId = library().challenges.find((c) => c.id === id)?.currentVersionId ?? '';
-    pushups(runId, versionId, 20, noonDaysAgo(1));
+    pushups(runId, versionId, 20, noonDaysAgo(1), reps(20));
 
     const restarted = { from: addDays(today(), -1), day: 2, days: 5, progress: [1, 0] };
     const [mine] = yourRuns(library(), today());
@@ -620,7 +620,13 @@ const noonDaysAgo = (n: number) => {
 };
 
 /** A done workout of `n` push-ups toward `runId`, through the workout log, started `at`. */
-function pushups(runId: string | null, versionId: string | null, n: number, at = new Date()) {
+function pushups(
+  runId: string | null,
+  versionId: string | null,
+  n: number,
+  at = new Date(),
+  goal = reps(500),
+) {
   const workoutId = crypto.randomUUID();
   logSet(workoutStart(workoutId, { runId, versionId }, at), {
     id: crypto.randomUUID(),
@@ -631,7 +637,7 @@ function pushups(runId: string | null, versionId: string | null, n: number, at =
     round: 1,
     startedAt: 0,
     endedAt: 1,
-    goal: reps(500),
+    goal,
     reps: n,
     noReps: 0,
     heldMs: 0,

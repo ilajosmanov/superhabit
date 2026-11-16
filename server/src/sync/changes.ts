@@ -31,8 +31,8 @@ const version = z
     createdAt: instant,
   })
   .refine(
-    (v) => readChallengePlan(v.plan, v.days) !== null,
-    `plan must be a valid session of at most ${MAX_SETS} sets`,
+    (v) => readChallengePlan(v.plan, v.days, v.dailyTotal) !== null,
+    `plan must be a valid challenge prescription with at most ${MAX_SETS} sets per workout`,
   );
 
 const run = z.object({
