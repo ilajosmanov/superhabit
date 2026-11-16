@@ -9,8 +9,9 @@ const KEY = 'paid';
  * Whether you pay (Monetization Plan). The one switch every paid feature reads: screens through
  * `useAccount().paid`, startup through `isPaid()`. What it unlocks:
  * - streak freezes: earned only when paid (`streak/streak.ts`, `streak/store.ts`);
- * - complex challenges (more than one exercise or part, or a ladder): `FREE_COMPLEX_CHALLENGES` at a time
- *   free, unlimited paid (`isComplex` in `challenges/builder.ts`; see `complex-limit.tsx`);
+ * - complex challenges (more than one exercise or part, or a ladder; ours retuned don't count):
+ *   `FREE_COMPLEX_CHALLENGES` at a time free, unlimited paid (`countsToLimit` in `challenges/builder.ts`;
+ *   see `complex-limit.tsx`);
  * - shared clips without a watermark: not built (`shareTake` in `challenges/components/session-viewer.tsx`);
  * - the skeleton drawn over a replayed video: not built.
  * shortcut: a row on this phone, flipped by Profile's test switch (dev app only); replace with the store's

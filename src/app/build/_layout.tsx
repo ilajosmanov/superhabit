@@ -3,8 +3,8 @@ import { StackActions } from 'expo-router/react-navigation';
 import { useState } from 'react';
 
 import {
+  countsToLimit,
   fromChallenge,
-  isComplex,
   overFreeLimit,
   fromShape,
   pickedFor,
@@ -79,6 +79,7 @@ export default function BuildLayout() {
       action: 'Create challenge',
       taken: others,
       onSave: (draft) => {
+        // Only a link starts one that counts: `BuildFlow` keeps the rest within the limit as they change.
         if (overFreeLimit(others, draft.parts)) return 'limit';
         const made = create(toChallenge(draft));
         return made ? show(made) : null;
@@ -104,8 +105,7 @@ export default function BuildLayout() {
           const run = join(copy);
           return run ? show(copy, run) : null;
         }
-        // Changed, it becomes yours: one complex challenge more if it is complex.
-        if (overFreeLimit(others, draft.parts)) return 'limit';
+        // Changed, it becomes yours.
         const made = create(toChallenge(draft));
         return made ? show(made) : null;
       },
@@ -120,15 +120,11 @@ export default function BuildLayout() {
     // The calendar's day 1: your run's start when it follows the edit, else the next join's, today.
     from: (!now.schedule && page.joined?.run.from) || day,
     action: 'Save',
-    // One already complex is counted already: its edits are free.
-    taken: isComplex(now.parts) ? null : others,
+    // One that counts is counted already: its edits are free.
+    taken: countsToLimit(now.parts) ? null : others,
     restLocked: !now.schedule,
     // Nothing changed: no new version to sync.
     onSave: (draft) =>
-      !isComplex(now.parts) && overFreeLimit(others, draft.parts)
-        ? 'limit'
-        : sameAs(draft, now) || edit(id ?? '', toChallenge(draft))
-          ? () => navigation.goBack()
-          : null,
+      sameAs(draft, now) || edit(id ?? '', toChallenge(draft)) ? () => navigation.goBack() : null,
   });
 }

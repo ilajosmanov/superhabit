@@ -12,6 +12,8 @@ import {
   CIRCUIT_MAX,
   canRemove,
   canRemovePart,
+  countsToLimit,
+  isOurs,
   dailyTotalAllowed,
   enterLadder,
   exerciseChoices,
@@ -933,4 +935,21 @@ it('counts as complex, for the free limit, anything past one exercise with rests
   expect(overFreeLimit(2, fromShape('ladder', ['pushup']).parts)).toBe(true);
   expect(overFreeLimit(2, sets.parts)).toBe(false);
   expect(overFreeLimit(null, fromShape('ladder', ['pushup']).parts)).toBe(false);
+});
+
+it('keeps ours a template: other numbers stay ours and free; other exercises, order, parts or ladders count', () => {
+  const floor = SUGGESTED_CHALLENGES.find(({ challenge }) => challenge.name === 'Floor circuit');
+  if (!floor) throw new Error('Floor circuit is one of ours');
+  const ours = fromChallenge(floor.challenge);
+  const first = { part: 0, step: 0 };
+  expect(isOurs(ours.parts)).toBe(true);
+  expect(countsToLimit(ours.parts)).toBe(false);
+  expect(countsToLimit(setRounds(setGoal(ours, first, { type: 'reps', n: 25 }), 0, 5).parts)).toBe(
+    false,
+  );
+  expect(countsToLimit(swap(ours, first, 'squat').parts)).toBe(true);
+  expect(countsToLimit(remove(ours, first).parts)).toBe(true);
+  expect(countsToLimit(enterLadder(ours, 0).parts)).toBe(true);
+  expect(countsToLimit(addPart(ours, 'sets', ['pushup']).parts)).toBe(true);
+  expect(overFreeLimit(2, swap(ours, first, 'squat').parts)).toBe(true);
 });

@@ -284,13 +284,13 @@ export function ShapePicker({ ours, taken }: { ours: readonly string[]; taken: n
             {FREE_COMPLEX_CHALLENGES} complex challenges is the free limit
           </Text>
           <Text className="font-sans text-sm text-muted">
-            One exercise, Sets and Build up stay free. Archive one to build a circuit or ladder
-            again. Unlimited comes with the paid plan, soon.
+            One exercise, Sets, Build up and ours with your numbers stay free. Archive one to build
+            a circuit or ladder again. Unlimited comes with the paid plan, soon.
           </Text>
           <TextButton
             label="My challenges"
             icon="arrow_forward"
-            onPress={() => router.navigate('/challenges')}
+            onPress={() => router.dismissTo('/challenges')}
           />
         </View>
       )}
