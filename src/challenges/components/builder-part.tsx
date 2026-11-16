@@ -19,7 +19,7 @@ import { capitalise } from '@/lib/text';
 import type { PartExercise } from '@/workout/plan/plan';
 import { rungCount } from '@/workout/plan/resolve';
 
-const mono = 'font-mono text-xs tracking-widest text-muted';
+const mono = 'font-label text-xs tracking-widest text-muted';
 
 /**
  * A row's number as its part shows it (a climbing row's first rung, its climb under it), and a note under

@@ -71,7 +71,7 @@ export function ProfileScreen({
               <Text numberOfLines={1} className="font-sans text-2xl font-light text-chalk">
                 {account.name}
               </Text>
-              <Text className="font-mono text-xs tracking-widest text-muted">
+              <Text className="font-label text-xs tracking-widest text-muted">
                 {account.signedOut ? 'SIGNED OUT' : 'SIGNED IN WITH GOOGLE'}
               </Text>
             </View>
@@ -96,7 +96,7 @@ export function ProfileScreen({
       {anonymous && account.id !== LOCAL_ID && (
         <View className="items-start gap-2 border-t border-line pt-4">
           <Text className="font-sans text-base text-chalk">Your deletion code</Text>
-          <Text selectable className="font-mono text-sm text-chalk">
+          <Text selectable className="font-label text-sm text-chalk">
             {account.id}
           </Text>
           <Text className="font-sans text-sm text-muted">

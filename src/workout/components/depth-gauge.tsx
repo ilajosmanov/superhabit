@@ -87,7 +87,7 @@ export function DepthGauge({
         </View>
         <View className="absolute right-0 left-8.5 h-0.5 bg-chalk" style={{ top: tick }} />
         <Text
-          className="absolute right-5.5 -mt-2 font-mono text-xs leading-4 text-muted"
+          className="absolute right-5.5 -mt-2 font-label text-xs leading-4 text-muted"
           style={{ top: tick }}
         >
           {depthText(gauge.down)}

@@ -36,7 +36,7 @@ import { firstTrainingDay } from '@/workout/plan/schedule';
 
 import { AmountInput } from './amount-input';
 
-const mono = 'font-mono text-xs tracking-widest text-muted';
+const mono = 'font-label text-xs tracking-widest text-muted';
 const EACH = ['same', 'climbs'] as const;
 const DAYS = ['steady', 'buildup'] as const;
 /** Climb a rung: slider stops; a typed climb may go past them. */
@@ -244,7 +244,7 @@ export function RowPage({
             <Text className={mono}>EVERY RUNG{growing ? ` ON DAY ${firstDay}` : ''}</Text>
             <View className="flex-row flex-wrap" style={{ gap: 6 }}>
               {climbValues.map((v, i) => (
-                <Text key={i} className="min-w-7 font-mono text-sm text-soft">
+                <Text key={i} className="min-w-7 font-label text-sm text-soft">
                   {v === 'max' ? 'MAX' : v}
                 </Text>
               ))}

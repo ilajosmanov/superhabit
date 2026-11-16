@@ -52,11 +52,11 @@ export function SessionPlan({
               numberOfLines={1}
               adjustsFontSizeToFit
               maxFontSizeMultiplier={1}
-              className="font-sans text-8xl font-extralight leading-none ios:leading-[1.15] tracking-tighter text-chalk"
+              className="font-sans text-8xl font-extralight leading-numeral tracking-tighter text-chalk"
             >
               {numeral}
             </Text>
-            <Text className="font-mono text-xs tracking-widest text-muted">
+            <Text className="font-label text-xs tracking-widest text-muted">
               {labels.join(' · ')}
             </Text>
           </View>
@@ -83,9 +83,11 @@ export function SessionPlan({
             {rows[0]?.move && <Move row={rows[0]} />}
             {(label !== '' || here) && (
               <View className="flex-row justify-between gap-4 pb-2.5">
-                <Text className="flex-1 font-mono text-xs tracking-widest text-muted">{label}</Text>
+                <Text className="flex-1 font-label text-xs tracking-widest text-muted">
+                  {label}
+                </Text>
                 {here && rounds > 1 && (
-                  <Text className="font-mono text-xs tracking-widest text-mark">
+                  <Text className="font-label text-xs tracking-widest text-mark">
                     {`ROUND ${Math.floor(next / rows.length) + 1} OF ${rounds}`}
                   </Text>
                 )}
@@ -182,10 +184,10 @@ function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: 
                 </View>
               ))}
             </View>
-            <Text className="font-mono text-xs tracking-wider text-muted">{tally}</Text>
+            <Text className="font-label text-xs tracking-wider text-muted">{tally}</Text>
           </View>
         ) : (
-          <Text className="font-mono text-xs tracking-widest text-muted">
+          <Text className="font-label text-xs tracking-widest text-muted">
             {row.preview?.note ?? (isHold(row.exercise) ? 'TIMED HOLD' : 'CLEAN REPS')}
           </Text>
         )}
@@ -194,11 +196,11 @@ function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: 
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
-          className="w-full text-right font-sans text-5xl font-extralight leading-none ios:leading-[1.15] tracking-tighter text-chalk"
+          className="w-full text-right font-sans text-5xl font-extralight leading-numeral tracking-tighter text-chalk"
         >
           {row.preview?.amount ?? amount(row.goal)}
         </Text>
-        <Text className="font-mono text-xs tracking-widest text-muted">{unit}</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">{unit}</Text>
       </View>
     </View>
   );

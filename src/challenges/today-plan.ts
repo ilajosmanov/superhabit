@@ -2,7 +2,6 @@ import type { ExerciseId } from '@/exercises/registry';
 import { mss } from '@/lib/duration';
 import { expand } from '@/workout/plan/plan';
 import type { Goal, Session } from '@/workout/plan/prescription';
-import { sessionOn } from '@/workout/plan/resolve';
 import { setShare } from '@/workout/plan/results';
 import type { Unavailable, Yours } from './library-view';
 import { planView, trackedSets } from './plan-view';
@@ -43,8 +42,7 @@ const goalWords = (goal: Goal) =>
       : 'Max';
 
 /** A session in a few words: one set as its goal, repeats of one set as "3 × 10 reps", else its rounds or sets. */
-export function taskOf(session: Session | null): string {
-  if (!session) return '';
+export function taskOf(session: Session): string {
   const sets = expand(session).filter((step) => step.exercise !== 'rest');
   const [first] = sets;
   if (!first) return '';
@@ -55,20 +53,6 @@ export function taskOf(session: Session | null): string {
   const [block] = session;
   if (session.length === 1 && block.rounds > 1) return `${block.rounds} rounds`;
   return `${sets.length} sets`;
-}
-
-/** Today's session for the words on a row: today's try's, else the run's day on its current version. */
-function todaySession(
-  session: Session | undefined,
-  challenge: Parameters<typeof sessionOn>[0],
-  day: number,
-) {
-  if (session) return session;
-  try {
-    return sessionOn(challenge, day);
-  } catch {
-    return null;
-  }
 }
 
 export type TodayPlan = {
@@ -101,6 +85,9 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
       // Today's try keeps the version it was done on (as the challenge page shows it); tomorrow takes the current one.
       const shown = today?.version ?? challenge;
       const state = todayState(run);
+      // yourRuns resolves every training day's session; a gap here is a bug upstream, not a row without words.
+      if (run.day > 0 && state !== 'rest' && !today?.session)
+        throw new Error(`run ${entry.runId} has no session on day ${run.day}`);
       const row: TodayRow = kept.get(entry) ?? {
         runId: entry.runId,
         challengeId: entry.challengeId,
@@ -116,14 +103,14 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
             : expand(today.session)
                 .filter((step) => step.exercise !== 'rest')
                 .map(({ goal }, i) => setShare(goal, today.done[i] ?? 0)),
-        task:
-          state === 'rest' ? '' : taskOf(todaySession(today?.session ?? undefined, shown, run.day)),
+        task: state === 'rest' || !today?.session ? '' : taskOf(today.session),
       };
       kept.set(entry, row);
       return [{ row, run, challenge }];
     })
     .sort((a, b) => order[a.row.state] - order[b.row.state]);
-  const rows = entries.map(({ row }) => row);
+  // A run before its first day (the clock moved back across midnight) owes nothing today; it still counts for tomorrow.
+  const rows = entries.filter(({ run }) => run.day > 0).map(({ row }) => row);
   const left = rows.filter(({ state }) => state === 'started' || state === 'due').length;
   const following = entries.filter(({ run }) => run.day < run.days);
   const training = following.filter(({ run }) => !run.restDays?.includes(run.day));

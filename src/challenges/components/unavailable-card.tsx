@@ -22,7 +22,7 @@ export function UnavailableCard({ entry, style }: { entry: Unavailable; style?: 
           className="grow gap-5 p-5 ios:active:opacity-70"
         >
           <View className="flex-row items-center justify-between">
-            <Text className="font-mono text-xs tracking-widest text-muted">UPDATE THE APP</Text>
+            <Text className="font-label text-xs tracking-widest text-muted">UPDATE THE APP</Text>
             <Icon name="arrow_forward" size={20} />
           </View>
           <Text className="font-sans text-3xl font-light leading-none tracking-tight text-chalk">

@@ -19,7 +19,7 @@ import { trainingDays } from '@/workout/plan/schedule';
 
 import { AmountInput } from './amount-input';
 
-const mono = 'font-mono text-xs tracking-widest text-muted';
+const mono = 'font-label text-xs tracking-widest text-muted';
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 const NAMES = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
@@ -156,7 +156,7 @@ export function BuilderDays({
                     }}
                   >
                     <Text
-                      className="font-mono text-[13px]"
+                      className="font-label text-[13px]"
                       style={{ color: rest ? colors.faint : first ? colors.mark : colors.chalk }}
                     >
                       {date}
@@ -164,7 +164,7 @@ export function BuilderDays({
                     {/* One second line: a rest says so; else the month on day 1 and each 1st. */}
                     {(rest || named) && (
                       <Text
-                        className="font-mono text-[9px] tracking-widest"
+                        className="font-label text-[9px] tracking-widest"
                         style={{ color: rest ? colors.faint : first ? colors.mark : colors.muted }}
                       >
                         {rest ? 'REST' : month}
@@ -172,7 +172,7 @@ export function BuilderDays({
                     )}
                   </Pressable>
                 ) : (
-                  <Text className="px-[7px] py-1.5 font-mono text-[13px] text-faint">{date}</Text>
+                  <Text className="px-[7px] py-1.5 font-label text-[13px] text-faint">{date}</Text>
                 )}
               </View>
             );

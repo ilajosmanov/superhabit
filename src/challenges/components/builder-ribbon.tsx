@@ -5,7 +5,7 @@ import { useColors } from '@/components/colors';
 import { ExerciseFigure } from '@/components/illustrations';
 import { GUTTER } from '@/components/screen';
 
-const label = 'font-mono text-xs tracking-widest text-muted';
+const label = 'font-label text-xs tracking-widest text-muted';
 
 /**
  * Design 25b's ribbon: the day set by set, a bar each with its figure, a dot for a rest, a hairline where

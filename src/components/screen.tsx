@@ -77,7 +77,7 @@ export function Screen({
       {label && (
         <View className="px-6" style={{ paddingTop: top + 20 }}>
           <View className="h-11 flex-row items-center justify-between border-b border-line">
-            <Text className="font-mono text-xs tracking-widest text-muted">{label}</Text>
+            <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
             {action}
           </View>
         </View>

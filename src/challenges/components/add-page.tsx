@@ -21,7 +21,7 @@ import { ExerciseTile } from './exercise-tile';
 import { RESTS } from './rest-page';
 import { ExercisePicker, ShapeTiles } from './shape-picker';
 
-const mono = 'font-mono text-xs tracking-widest text-muted';
+const mono = 'font-label text-xs tracking-widest text-muted';
 
 /**
  * Where the exercise goes: a seam on a part's spine, in place of a row (a swap), or a new part: its shape,

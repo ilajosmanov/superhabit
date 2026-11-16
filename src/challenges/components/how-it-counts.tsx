@@ -24,7 +24,7 @@ export function HowItCounts({ exercises }: { exercises: readonly ExerciseId[] })
   ));
   return (
     <View className="gap-3">
-      <Text className="font-mono text-xs tracking-widest text-muted">HOW IT COUNTS</Text>
+      <Text className="font-label text-xs tracking-widest text-muted">HOW IT COUNTS</Text>
       {one ? cards : <SwipeRow itemWidth={CARD}>{cards}</SwipeRow>}
     </View>
   );
@@ -64,7 +64,7 @@ function Card({ exercise, width }: { exercise: ExerciseId; width: number }) {
         <View className="gap-1.5">
           {steps.map((step, i) => (
             <View key={step} className="flex-row gap-2.5">
-              <Text className="w-4 pt-0.5 font-mono text-xs text-muted">{`0${i + 1}`}</Text>
+              <Text className="w-4 pt-0.5 font-label text-xs text-muted">{`0${i + 1}`}</Text>
               <Text className="flex-1 font-sans text-sm leading-snug text-soft">{step}</Text>
             </View>
           ))}

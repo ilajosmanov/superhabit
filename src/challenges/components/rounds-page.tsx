@@ -31,7 +31,7 @@ import { rungs } from '@/workout/plan/resolve';
 
 import { AmountSlider } from './amount-slider';
 
-const mono = 'font-mono text-xs tracking-widest text-muted';
+const mono = 'font-label text-xs tracking-widest text-muted';
 const EACH = ['same', 'climbs'] as const;
 const DAYS = ['steady', 'buildup'] as const;
 const SHAPES = ['up', 'updown', 'down'] as const;
@@ -224,7 +224,7 @@ export function RoundsPage({
                       numberOfLines={1}
                       adjustsFontSizeToFit
                       minimumFontScale={0.6}
-                      className="flex-1 text-center font-mono text-soft"
+                      className="flex-1 text-center font-label text-soft"
                       // Pinned: a size that changes with the rung count moves what's under it.
                       style={{ fontSize: 11, lineHeight: 14 }}
                     >

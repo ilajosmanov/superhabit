@@ -73,7 +73,7 @@ export function SetSheet({
       }
     >
       <View className="gap-2">
-        <Text className="font-mono text-xs tracking-widest text-muted">{kicker}</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">{kicker}</Text>
         <Text accessibilityRole="header" className="font-sans text-3xl font-light text-chalk">
           {capitalise(EXERCISES[exercise].name)}
         </Text>
@@ -88,8 +88,8 @@ export function SetSheet({
       {charted && (
         <View className="gap-2.5">
           <View className="flex-row justify-between">
-            <Text className="font-mono text-xs tracking-widest text-muted">DEPTH, REP BY REP</Text>
-            <Text className="font-mono text-xs tracking-widest text-muted">
+            <Text className="font-label text-xs tracking-widest text-muted">DEPTH, REP BY REP</Text>
+            <Text className="font-label text-xs tracking-widest text-muted">
               {`${countsAt(gauge)} COUNTS`}
             </Text>
           </View>
@@ -103,7 +103,7 @@ export function SetSheet({
           <View accessibilityLiveRegion="polite" className="min-h-12 gap-1">
             {rep && picked !== null ? (
               <>
-                <Text className="font-mono text-xs tracking-widest text-chalk">
+                <Text className="font-label text-xs tracking-widest text-chalk">
                   <Text style={{ color: rep.counted ? colors.mark : colors.warn }}>
                     {`REP ${picked + 1}`}
                   </Text>
@@ -121,7 +121,7 @@ export function SetSheet({
                 </Text>
               </>
             ) : (
-              <Text className="font-mono text-xs tracking-widest text-muted">
+              <Text className="font-label text-xs tracking-widest text-muted">
                 TAP A BAR FOR ITS REP
               </Text>
             )}
@@ -139,7 +139,7 @@ export function SetSheet({
               >
                 {n}
               </Text>
-              <Text className="font-mono text-xs tracking-widest text-muted">{label}</Text>
+              <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
             </View>
           ))}
         </View>
@@ -147,7 +147,7 @@ export function SetSheet({
 
       {!hold && detail.misses.length > 0 && (
         <View>
-          <Text className="pb-2 font-mono text-xs tracking-widest" style={{ color: colors.warn }}>
+          <Text className="pb-2 font-label text-xs tracking-widest" style={{ color: colors.warn }}>
             {`${detail.misses.length} ${detail.misses.length === 1 ? 'NO-REP' : 'NO-REPS'}`}
           </Text>
           {detail.misses.map(({ n, cue, depth }) => (
@@ -158,14 +158,14 @@ export function SetSheet({
               className="flex-row items-baseline gap-3 border-t border-line py-3"
             >
               <Text
-                className="w-14 font-mono text-xs tracking-widest"
+                className="w-14 font-label text-xs tracking-widest"
                 style={{ color: colors.warn }}
               >
                 {`REP ${n}`}
               </Text>
               <Text className="flex-1 font-sans text-base text-soft">{cue ?? 'Not counted'}</Text>
               {depth !== null && (
-                <Text className="font-mono text-xs tracking-wide text-muted">
+                <Text className="font-label text-xs tracking-wide text-muted">
                   {depthText(depth)}
                 </Text>
               )}

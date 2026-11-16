@@ -15,7 +15,7 @@
   --color-edge: #3a3c33; /* outlined buttons and chips, future ticks */
   --color-chalk: #f2f0e8; /* primary text */
   --color-soft: #c9c8bc; /* body copy */
-  --color-muted: #b0afa3; /* labels, secondary text */
+  --color-muted: #a3a396; /* labels, secondary text */
   --color-subtle: #8c8d80; /* table headers, footnotes */
   --color-faint: #7a7b70; /* large denominators ("/ 30") only; too dim for small text */
   --color-accent: #f2b544; /* amber as a fill: the key, bars, dots */
@@ -23,11 +23,8 @@
   --color-ink: #0d0e0b; /* the label on amber, in either theme */
   --color-warn: #ff6a55; /* no-reps, missed days */
 
-  /* The small caps labels ("DUE TODAY", "OF 21"): a step up from Tailwind's 12px, and spaced half as wide,
-     so a label reads as words rather than loose letters. Every text-xs and tracking-widest is such a label. */
-  --text-xs: 13px;
-  --text-xs--line-height: calc(18 / 13);
-  --tracking-widest: 0.05em;
+  /* The small caps labels ("DUE TODAY", "OF 21"), every `font-label`: Geist Mono, set in Geist on iOS below. */
+  --font-label: 'Geist Mono';
 }
 
 /* The same roles on paper. Text tokens keep 4.5:1 on ground and surface, faint and edge 3:1 (theme.test.ts).
@@ -56,7 +53,24 @@
 :root {
   font-size: 16px;
   --font-sans: Geist;
-  /* The small caps labels set in the sans too: Geist Mono's wide letter cells read as loose letters at
-     label size. `font-mono` stays the labels' class; chip and depth gauge still name Geist Mono. */
-  --font-mono: Geist;
+
+  /* iOS only: Geist Mono's wide letter cells read as loose letters at label size there, so labels take the
+     sans, and every text-xs (labels, avatar initials, a footnote) a step up to 13px, tracking-widest half
+     as wide. Android keeps the approved look.
+     Stating each again keeps it a variable (a value stated once is inlined). */
+  @media ios {
+    --font-label: Geist;
+    --text-xs: 13px;
+    --text-xs--line-height: calc(18 / 13);
+    --tracking-widest: 0.05em;
+  }
+}
+
+/* The giant thin numerals: one line tall, as designed. iOS clips Geist's digits at that height, so it gets
+   a little more there. */
+@utility leading-numeral {
+  line-height: 1;
+  @media ios {
+    line-height: 1.15;
+  }
 }
