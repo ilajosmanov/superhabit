@@ -82,7 +82,7 @@ export function RestView({
               <Icon name="check" size={16} color={colors.accent} />
               <Text
                 numberOfLines={1}
-                className="shrink font-mono text-sm font-medium tracking-widest text-soft"
+                className="shrink font-label text-sm font-medium tracking-widest text-soft"
               >
                 {amount} {view.name.toUpperCase()} DONE · REST
               </Text>
@@ -91,7 +91,7 @@ export function RestView({
               (!timed ? (
                 <Text
                   maxFontSizeMultiplier={1}
-                  className="font-sans text-9xl font-extralight leading-none ios:leading-[1.15] tracking-tighter text-chalk"
+                  className="font-sans text-9xl font-extralight leading-numeral tracking-tighter text-chalk"
                 >
                   Rest
                 </Text>

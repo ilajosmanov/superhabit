@@ -75,7 +75,7 @@ export function ChallengeDone({
           top={top}
         />
         <View className="gap-7 px-6 pt-5 pb-4">
-          <Text className="font-mono text-xs tracking-widest text-muted">
+          <Text className="font-label text-xs tracking-widest text-muted">
             {dayLabels.join(' · ')}
           </Text>
           <Numbers view={view} onlyHolds={onlyHolds} />
@@ -132,11 +132,11 @@ function Hero({
       className="absolute right-20 left-6 gap-1.5"
       style={{ top: top + 20 }}
     >
-      <Text numberOfLines={1} className="font-mono text-xs font-medium tracking-widest text-chalk">
+      <Text numberOfLines={1} className="font-label text-xs font-medium tracking-widest text-chalk">
         {name.toUpperCase()}
       </Text>
       {playing && (
-        <Text numberOfLines={1} className="font-mono text-xs tracking-widest text-soft uppercase">
+        <Text numberOfLines={1} className="font-label text-xs tracking-widest text-soft uppercase">
           {`Set ${playing.set + 1} of ${view.sets} · ${EXERCISES[playing.result.exercise].name}`}
         </Text>
       )}
@@ -205,7 +205,7 @@ function Numbers({ view, onlyHolds }: { view: SessionView; onlyHolds: boolean })
           >
             {n}
           </Text>
-          <Text className="font-mono text-xs tracking-widest text-muted">{label}</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
         </View>
       ))}
     </View>

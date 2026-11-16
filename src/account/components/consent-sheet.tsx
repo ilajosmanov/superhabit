@@ -64,7 +64,7 @@ export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => v
       }
     >
       <View className="gap-2.5">
-        <Text className="font-mono text-xs tracking-widest text-mark">ONE QUESTION</Text>
+        <Text className="font-label text-xs tracking-widest text-mark">ONE QUESTION</Text>
         <Text
           accessibilityRole="header"
           className="font-sans text-3xl font-light leading-tight tracking-tight text-chalk"

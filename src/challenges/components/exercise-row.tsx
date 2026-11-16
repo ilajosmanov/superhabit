@@ -44,17 +44,17 @@ export function ExerciseRow({
             <Text className="font-sans text-lg tracking-tight text-chalk">{name}</Text>
             <View className="flex-row items-center gap-1.5">
               {icon && <Icon name={icon} size={14} color={colors.muted} />}
-              <Text className="font-mono text-xs tracking-wide text-muted">{line}</Text>
+              <Text className="font-label text-xs tracking-wide text-muted">{line}</Text>
             </View>
           </View>
           <ExerciseStack steps={steps} />
           {children}
         </View>
         <View className="items-end gap-1">
-          <Text className="font-sans text-5xl font-extralight leading-none ios:leading-[1.15] tracking-tighter text-chalk">
+          <Text className="font-sans text-5xl font-extralight leading-numeral tracking-tighter text-chalk">
             {amount}
           </Text>
-          <Text className="font-mono text-xs tracking-widest text-muted">{unit}</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">{unit}</Text>
         </View>
       </Pressable>
     </View>

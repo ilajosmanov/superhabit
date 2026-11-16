@@ -97,7 +97,7 @@ function Grid({
           <View key={week[0]} className="flex-1">
             {i > 0 && month(week) !== month(columns[i - 1]) && (
               // Wider than its week column, so the label spans the next one instead of wrapping.
-              <Text className="absolute w-10 font-mono text-xs tracking-widest text-muted">
+              <Text className="absolute w-10 font-label text-xs tracking-widest text-muted">
                 {month(week)}
               </Text>
             )}
@@ -166,7 +166,7 @@ function Grid({
           .map(([label, cell]) => (
             <View key={label} className="flex-row items-center gap-1.5">
               <View className={`size-2.5 rounded-sm ${cell}`} />
-              <Text className="font-mono text-xs tracking-widest text-muted">{label}</Text>
+              <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
             </View>
           ))}
       </View>
@@ -204,13 +204,13 @@ export function StreakPanel({
         >
           <Text
             maxFontSizeMultiplier={1}
-            className={`font-sans text-6xl font-thin leading-none ios:leading-[1.15] tracking-tighter ${
+            className={`font-sans text-6xl font-thin leading-numeral tracking-tighter ${
               status === 'done' ? 'text-mark' : current > 0 ? 'text-chalk' : 'text-faint'
             }`}
           >
             {current}
           </Text>
-          <Text className="font-mono text-xs tracking-widest text-muted">
+          <Text className="font-label text-xs tracking-widest text-muted">
             DAY STREAK
             {best > current ? ` · BEST ${best}` : ''}
           </Text>
@@ -229,7 +229,7 @@ export function StreakPanel({
 
       {freezes && (
         <View className="h-14 flex-row items-center justify-between border-t border-line">
-          <Text className="font-mono text-xs tracking-widest text-muted">FREEZES</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">FREEZES</Text>
           <View className="flex-row items-center gap-3">
             <Text className="font-sans text-sm text-muted">{hint}</Text>
             <View

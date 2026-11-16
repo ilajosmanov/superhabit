@@ -70,7 +70,7 @@ export function WatchDay({
   if (filmed.length === 0) return null;
   return (
     <View className="gap-3">
-      <Text className="font-mono text-xs tracking-widest text-muted">{label}</Text>
+      <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
       <SwipeRow itemWidth={CARD}>
         {filmed.map(({ set, got, i }) => {
           const clip = clips.findIndex((c) => c.set === i);
@@ -161,7 +161,7 @@ function Frame({
       >
         <View className="h-48 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface">
           <ExerciseFigure exercise={set.exercise} size={112} weight={0.9} color={colors.faint} />
-          <Text className="absolute left-3 top-3 font-mono text-xs tracking-widest text-muted">
+          <Text className="absolute left-3 top-3 font-label text-xs tracking-widest text-muted">
             {`SET ${n}`}
           </Text>
         </View>
@@ -169,7 +169,7 @@ function Frame({
           <Text numberOfLines={1} className="font-sans text-base text-chalk">
             {capitalise(name)}
           </Text>
-          <Text className="font-mono text-xs tracking-widest text-muted">{`${amount}${round}`}</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">{`${amount}${round}`}</Text>
         </View>
       </Pressable>
       {/* Over the card's picture, not inside its Pressable: a native button nested in it could fire both.

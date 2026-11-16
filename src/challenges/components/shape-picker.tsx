@@ -118,7 +118,7 @@ function Tile({
       </View>
       <View className="gap-1.5">
         <Text className="font-sans text-lg tracking-tight text-chalk">{name}</Text>
-        <Text className="font-mono text-xs tracking-widest text-muted">{line}</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">{line}</Text>
       </View>
     </Pressable>
   );
@@ -178,7 +178,7 @@ export function ExercisePicker({
         <Text className="font-sans text-[22px] tracking-tight text-chalk">
           {circuit ? 'Which exercises, in order?' : 'Which exercise?'}
         </Text>
-        <Text className="font-mono text-xs tracking-widest text-muted">
+        <Text className="font-label text-xs tracking-widest text-muted">
           {!circuit
             ? 'YOU SET ITS NUMBER NEXT'
             : `UP TO ${CIRCUIT_MAX}${moves > 0 ? ` · PHONE MOVES ${moves}×` : ' · TAP AGAIN TO DROP'}`}

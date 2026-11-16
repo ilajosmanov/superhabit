@@ -152,7 +152,7 @@ export function SessionViewer({
               >
                 <View className="flex-row items-end justify-between gap-4">
                   <View className="shrink gap-1.5">
-                    <Text className="font-mono text-xs tracking-widest text-soft">
+                    <Text className="font-label text-xs tracking-widest text-soft">
                       {`SET ${set + 1} OF ${sets}${rounds ? ` · ROUND ${result.round}` : ''}`}
                     </Text>
                     <Text
@@ -164,14 +164,14 @@ export function SessionViewer({
                   </View>
                   <View className="flex-row items-baseline gap-1">
                     <Text
-                      className="font-sans text-6xl font-extralight leading-none ios:leading-[1.15] tracking-tighter"
+                      className="font-sans text-6xl font-extralight leading-numeral tracking-tighter"
                       style={{
                         color: setShare(result.goal, got) >= 1 ? colors.accent : colors.chalk,
                       }}
                     >
                       {Math.floor(got)}
                     </Text>
-                    <Text className="font-mono text-xs tracking-widest text-soft">{goal}</Text>
+                    <Text className="font-label text-xs tracking-widest text-soft">{goal}</Text>
                   </View>
                 </View>
                 <SetBar clips={clips} now={spot.clip} progress={progress} onScrub={scrub} />

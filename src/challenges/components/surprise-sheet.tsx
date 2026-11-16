@@ -29,7 +29,7 @@ function SurpriseSheet({
   return (
     <Sheet open={open} onDismiss={onDismiss}>
       <View className="gap-4">
-        <Text className="font-mono text-xs tracking-widest text-muted">SURPRISE · ONE GO</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">SURPRISE · ONE GO</Text>
         <View className="flex-row items-center gap-4">
           <View className="size-16 items-center justify-center rounded-2xl border border-edge bg-ground">
             <ExerciseFigure exercise={id} size={36} />
@@ -50,7 +50,7 @@ function SurpriseSheet({
         Just this once: nothing to keep up tomorrow.
       </Text>
 
-      <Text className="font-mono text-xs tracking-widest text-muted">
+      <Text className="font-label text-xs tracking-widest text-muted">
         {exercise.place.toUpperCase()}
       </Text>
 

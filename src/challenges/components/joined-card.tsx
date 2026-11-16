@@ -76,7 +76,7 @@ export function JoinedCard({
           ) : (
             <View className="size-1.5 rounded-full bg-accent" />
           )}
-          <Text className="font-mono text-xs tracking-widest text-muted">{status}</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">{status}</Text>
         </View>
         <Icon name="arrow_forward" size={20} />
       </View>
@@ -91,11 +91,11 @@ export function JoinedCard({
         <View className="items-end gap-1">
           <Text
             maxFontSizeMultiplier={1}
-            className="font-sans text-8xl font-extralight leading-none ios:leading-[1.15] tracking-tighter text-chalk"
+            className="font-sans text-8xl font-extralight leading-numeral tracking-tighter text-chalk"
           >
             {run.day}
           </Text>
-          <Text className="font-mono text-xs tracking-widest text-muted">OF {run.days}</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">OF {run.days}</Text>
         </View>
       </View>
 

@@ -107,7 +107,7 @@ export function WorkoutFeedback({
 
         {reaction && (
           <View className="gap-3">
-            <Text className="font-mono text-xs tracking-widest text-muted">
+            <Text className="font-label text-xs tracking-widest text-muted">
               DID IT COUNT RIGHT?
             </Text>
             <ChipRow>

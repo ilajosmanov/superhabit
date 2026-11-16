@@ -65,11 +65,11 @@ function Count({ plan }: { plan: TodayPlan }) {
       <View className="flex-row items-baseline gap-3">
         <Text
           maxFontSizeMultiplier={1}
-          className="font-sans text-6xl font-thin leading-none ios:leading-[1.15] tracking-tighter text-chalk"
+          className="font-sans text-6xl font-thin leading-numeral tracking-tighter text-chalk"
         >
           {plan.left}
         </Text>
-        <Text className="font-mono text-xs tracking-widest text-muted">
+        <Text className="font-label text-xs tracking-widest text-muted">
           OF {plan.counted} LEFT TODAY
         </Text>
       </View>
@@ -88,7 +88,7 @@ function Count({ plan }: { plan: TodayPlan }) {
         >
           {h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`}
         </Text>
-        <Text className="font-mono text-xs tracking-widest text-muted">TO MIDNIGHT</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">TO MIDNIGHT</Text>
       </View>
     </View>
   );
@@ -174,7 +174,7 @@ function Row({ row }: { row: TodayRow }) {
           <Icon name={STATE_ICON[row.state]} size={20} color={open ? colors.chalk : colors.muted} />
         </View>
         {open && row.sets.length > 0 && <SetBars sets={row.sets} />}
-        <Text className="font-mono text-xs tracking-widest text-muted">
+        <Text className="font-label text-xs tracking-widest text-muted">
           DAY {row.day} OF {row.days}
         </Text>
       </Pressable>
@@ -222,7 +222,7 @@ export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
           }
           className="h-16 flex-row items-center gap-4 border-y border-line"
         >
-          <Text className="flex-1 font-mono text-xs tracking-widest text-muted">TOMORROW</Text>
+          <Text className="flex-1 font-label text-xs tracking-widest text-muted">TOMORROW</Text>
           {tomorrow.sets > 0 ? (
             <>
               <ExerciseStack steps={steps(tomorrow.exercises)} />
