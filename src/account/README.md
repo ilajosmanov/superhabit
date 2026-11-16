@@ -3,27 +3,27 @@
 Who the phone's data belongs to, signing in with Google (optional), and the session with our server
 (`server/`).
 
-| File                              | Holds                                                                                                    |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `server.ts`                       | the server's address (`EXPO_PUBLIC_SERVER_URL`), our Google Web client ID, `SessionGone`                 |
-| `call.ts`                         | `call`: every call to our server; `sessionEnded` (a 401); `whyCallFailed`, its words                     |
-| `auth-client.ts`                  | Better Auth's client (cookie in secure storage, anonymous plugin); `cookieTurn`                          |
-| `adopt.ts`                        | `adopt(from, to)`: the phone's files and data become another account's; `finishAdopting`                 |
-| `anonymous.ts`                    | `becomeAnonymous`: Share before signing in makes (or takes) the anonymous user                           |
-| `sign-in.ts`                      | `signIn`: the Google button's machine. Google's sheet, the server's session, the ask, adopt              |
-| `session.ts`                      | `checkSession` at launch (renews; name and photo); `signOut`, from Profile; `endSession`                 |
-| `consent.ts`                      | `consent`: the sheet's question; `asksAfterSave`, `setSharing`, `shares` (in force)                      |
-| `me.ts`                           | `me`: Profile's sharing switch (`sharingShown`), Sign out and Delete account / Delete my data            |
-| `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored`, `syncTurn`; what sign-out would lose       |
-| `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                         |
-| `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer     |
-| `paid.ts`                         | `isPaid`/`setPaid`: the one switch paid features read, and the list of what it unlocks                   |
-| `account-live.tsx`                | `AccountProvider`: the kept account, sharing answer and `paid` in memory, current as each write returns  |
-| `components/sign-in-card.tsx`     | the sign-in card at the top of Profile and in place of League's board: why, Google's dark button         |
-| `components/consent-sheet.tsx`    | the question after the first saved workout that recorded a trace                                         |
-| `components/sharing-facts.tsx`    | what you share, what stays, how to stop (`SHARING_FACTS`); the privacy policy link                       |
-| `components/profile-screen.tsx`   | Profile (board 23): the card or your name and photo, the sharing switch, deletion code, Sign out, Delete |
-| `components/profile-feedback.tsx` | Profile's Share feedback: its button and the shared feedback form                                        |
+| File                              | Holds                                                                                                       |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `server.ts`                       | the server's address (by app variant, or `EXPO_PUBLIC_SERVER_URL`), our Google Web client ID, `SessionGone` |
+| `call.ts`                         | `call`: every call to our server; `sessionEnded` (a 401); `whyCallFailed`, its words                        |
+| `auth-client.ts`                  | Better Auth's client (cookie in secure storage, anonymous plugin); `cookieTurn`                             |
+| `adopt.ts`                        | `adopt(from, to)`: the phone's files and data become another account's; `finishAdopting`                    |
+| `anonymous.ts`                    | `becomeAnonymous`: Share before signing in makes (or takes) the anonymous user                              |
+| `sign-in.ts`                      | `signIn`: the Google button's machine. Google's sheet, the server's session, the ask, adopt                 |
+| `session.ts`                      | `checkSession` at launch (renews; name and photo); `signOut`, from Profile; `endSession`                    |
+| `consent.ts`                      | `consent`: the sheet's question; `asksAfterSave`, `setSharing`, `shares` (in force)                         |
+| `me.ts`                           | `me`: Profile's sharing switch (`sharingShown`), Sign out and Delete account / Delete my data               |
+| `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored`, `syncTurn`; what sign-out would lose          |
+| `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                            |
+| `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer        |
+| `paid.ts`                         | `isPaid`/`setPaid`: the one switch paid features read, and the list of what it unlocks                      |
+| `account-live.tsx`                | `AccountProvider`: the kept account, sharing answer and `paid` in memory, current as each write returns     |
+| `components/sign-in-card.tsx`     | the sign-in card at the top of Profile and in place of League's board: why, Google's dark button            |
+| `components/consent-sheet.tsx`    | the question after the first saved workout that recorded a trace                                            |
+| `components/sharing-facts.tsx`    | what you share, what stays, how to stop (`SHARING_FACTS`); the privacy policy link                          |
+| `components/profile-screen.tsx`   | Profile (board 23): the card or your name and photo, the sharing switch, deletion code, Sign out, Delete    |
+| `components/profile-feedback.tsx` | Profile's Share feedback: its button and the shared feedback form                                           |
 
 There is always a kept account (`storage/account.ts`). A first launch keeps the `local` placeholder
 (`anonymous: true`), so the app opens straight to Home and works offline; nothing reaches the server and
@@ -134,5 +134,10 @@ pull cursor in one transaction, and `sync.ts`'s pull writes every feature's tabl
 outbox to send it. Other files read the kept account (`storage/account.ts`) and the sharing answer
 (`storage/consent.ts`) through storage's readers.
 
-`SERVER_URL` is production unless `EXPO_PUBLIC_SERVER_URL` is set when Metro starts or the release is built
-(Expo inlines it into the bundle then): point a dev build at your own Worker with it.
+`SERVER_URL` follows the app variant (`extra.production`, set by `app.config.ts`): the store app
+(`APP_VARIANT=production`, eas.json's production profile) talks to https://reprepgo.app, the dev app
+(app.reprepgo.dev, every local build) to https://staging.reprepgo.app. `EXPO_PUBLIC_SERVER_URL`, set when
+Metro starts or the release is built (Expo inlines it into the bundle then), overrides both: point a dev
+build at your own Worker (`http://localhost:8787`) or, for a local release build, at production:
+`EXPO_PUBLIC_SERVER_URL=https://reprepgo.app vp run android:preprod`. A dev app switched between servers
+keeps the other server's session and rows: clear its data first.

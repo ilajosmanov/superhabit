@@ -21,6 +21,7 @@ const fake = vi.hoisted(() => {
   vi.stubGlobal('fetch', fetch);
   return { fetch, cookies: new Map<string, string>() };
 });
+vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('@better-auth/expo/client', () => {
   const header = () => [...fake.cookies].map(([name, value]) => `${name}=${value}`).join('; ');
   return {

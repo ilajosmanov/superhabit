@@ -19,6 +19,7 @@ type Init = {
   body?: { changes?: { entityId: string }[]; granted?: boolean };
 };
 const fake = vi.hoisted(() => ({ fetch: vi.fn<(url: string, init?: Init) => Promise<unknown>>() }));
+vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('./auth-client', () => ({ authClient: { $fetch: fake.fetch } }));
 // No folders: nothing recorded on this phone.
 vi.mock('expo-file-system', () => ({

@@ -131,14 +131,23 @@ Reaching Cloudflare needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` fro
 `.env`. Run such a command in bash with the file loaded, which works from fish too:
 `bash -ac '. ../.env && vp run deploy'`. This also supplies Sentry's upload token.
 
-- `vp run deploy`: to https://reprepgo.app. It bundles to `dist/`, gives the
+Two Workers, one `wrangler.jsonc`: **production** (`reprepgo`, https://reprepgo.app, the store app) and
+**staging** (`reprepgo-staging`, https://staging.reprepgo.app, every dev build), each with its own D1, R2
+bucket, secrets and rate-limit counters. `CLOUDFLARE_ENV=staging` in front of a command below aims it at
+staging (wrangler and `drizzle.config.ts` both read it); without it, production. Ship a change to staging
+first, try it with a dev build, then production; staging's data can be wiped, production's can't.
+
+- `vp run deploy`: to https://reprepgo.app (`CLOUDFLARE_ENV=staging vp run deploy`: staging). It bundles to `dist/`, gives the
   bundle and its source map a debug ID and uploads the map to Sentry (the `sentry` CLI's login: `vp exec
   sentry auth login` once), then deploys that same bundle, so Sentry's stack traces show our files.
 - `vp exec drizzle-kit generate` after a schema change (no credentials), then
-  `bash -ac '. ../.env && vp exec drizzle-kit migrate'` for the D1 in Cloudflare.
+  `bash -ac '. ../.env && vp exec drizzle-kit migrate'` for the D1 in Cloudflare (staging's first:
+  `CLOUDFLARE_ENV=staging` in front).
 - Secrets (`vp exec wrangler secret put <name>`): `BETTER_AUTH_SECRET`; `GOOGLE_CLIENT_SECRET` (from
   the root `.env`), which `POST /delete/google` uses for the `/delete` page's Google sign-in; `SENTRY_DSN`
   (project reprepgo-server), without which errors and the Cron's check-ins aren't sent.
+  Each Worker has its own (`CLOUDFLARE_ENV=staging` for staging's): staging has its own
+  `BETTER_AUTH_SECRET` and no `SENTRY_DSN`, so its errors go nowhere but the Worker's logs.
   Production secrets remain stored in Cloudflare; editing `.env` does not upload or rotate them.
   Keep the local `BETTER_AUTH_SECRET` separate from production. Do not bulk-upload the whole `.env`:
   it also contains credentials for deployment tools.
