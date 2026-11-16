@@ -320,7 +320,7 @@ it('keeps a year of 200-set workouts light on Home and builds amounts only on it
   }
 });
 
-it('counts toward the free limit your complex challenges still kept: two exercises or two parts', () => {
+it('counts toward the free limit your complex challenges still kept, but not ours retuned', () => {
   const one = (exercise: 'pushup' | 'squat' | 'rest') => ({
     exercise,
     goal: exercise === 'rest' ? { type: 'seconds' as const, n: 60 } : reps(10),
@@ -337,7 +337,9 @@ it('counts toward the free limit your complex challenges still kept: two exercis
     version: { ...version(`v-${id}`, id, 7), challengeId: id, plan },
   });
   const all = [
-    made('circuit', [part(one('pushup'), one('rest'), one('squat'))]),
+    made('circuit', [part(one('squat'), one('rest'), one('pushup'), one('squat'))]),
+    // Push-up squat rounds' exercises, with your numbers.
+    made('ours tuned', [part(one('pushup'), one('rest'), one('squat'))]),
     made('two parts', [part(one('pushup')), part(one('pushup'))]),
     made('sets with rests', [part(one('pushup'), one('rest'), one('pushup'))]),
     made('archived', [part(one('pushup'), one('squat'))], 'local', 1),

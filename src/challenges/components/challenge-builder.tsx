@@ -5,7 +5,6 @@ import { Text, View } from 'react-native';
 import {
   autoName,
   FREE_COMPLEX_CHALLENGES,
-  isComplex,
   partPlacement,
   sameAs,
   setName,
@@ -44,6 +43,8 @@ export function ChallengeBuilder() {
     action,
     restLocked,
     taken,
+    locked,
+    fixed,
     onSave,
   } = useBuild();
   const router = useRouter();
@@ -54,10 +55,6 @@ export function ChallengeBuilder() {
   // Saved once: the screen still takes taps while it slides away, and a second would write again.
   const saved = useRef(false);
   const [asking, setAsking] = useState<(() => void) | null>(null);
-  // The free ones are taken: the + buttons that would make this one complex are off (`BuildFlow` checks
-  // every other change). One already complex (a copy of ours) keeps them; saving it is refused instead.
-  const full = taken !== null && taken >= FREE_COMPLEX_CHALLENGES;
-  const locked = full && !isComplex(draft.parts);
   const allowLeave = usePreventRemove(
     !leaving && !sameAs(draft, toChallenge(initial)),
     ({ repeat }) => setAsking(() => repeat),
@@ -125,12 +122,18 @@ export function ChallengeBuilder() {
           disabled={locked}
           onPress={() => router.push(BUILD.newPart)}
         />
-        {taken !== null && (
+        {fixed ? (
           <Text className="text-center font-sans text-sm text-muted">
-            Free: {FREE_COMPLEX_CHALLENGES} complex challenges at a time · {taken} used
-            {locked && '. Archive one to add exercises or parts.'}
-            {locked && '. Archive one to add exercises or parts.'}
+            One of ours: its exercises stay as they are. Change the numbers to make it harder or
+            easier.
           </Text>
+        ) : (
+          taken !== null && (
+            <Text className="text-center font-sans text-sm text-muted">
+              Free: {FREE_COMPLEX_CHALLENGES} complex challenges at a time · {taken} used
+              {locked && '. Archive one to add exercises, parts or a ladder.'}
+            </Text>
+          )
         )}
       </View>
 

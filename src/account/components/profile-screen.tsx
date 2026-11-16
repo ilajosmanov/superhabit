@@ -130,7 +130,7 @@ export function ProfileScreen({
         <View className="border-t border-line pt-4">
           <SwitchRow
             label="Paid (testing)"
-            note="Plays a paying account: freezes, unlimited multi-part challenges. Dev app only."
+            note="Plays a paying account: freezes, unlimited complex challenges. Dev app only."
             value={paid}
             onChange={setPaid}
           />

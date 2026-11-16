@@ -9,13 +9,15 @@ export function ComplexLimit({ onClose }: { onClose: () => void }) {
   return (
     <ConfirmDialog
       title={`${FREE_COMPLEX_CHALLENGES} complex challenges is the free limit`}
-      text="Archive one to build another with more exercises, parts or a ladder. One exercise with rests stays free, growing or not. Unlimited comes with the paid plan, soon."
+      text="Archive one to build another with more exercises, parts or a ladder. One exercise with rests stays free, growing or not, and so do ours with your numbers. Unlimited comes with the paid plan, soon."
       action="My challenges"
       warn={false}
       cancel="Not now"
       onConfirm={() => {
         onClose();
-        router.navigate('/challenges');
+        // Back to the tabs, closing the builder: navigate would push the tabs over it, and a later
+        // /build link would wake that stale builder.
+        router.dismissTo('/challenges');
       }}
       onCancel={onClose}
     />

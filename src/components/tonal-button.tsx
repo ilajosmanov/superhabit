@@ -26,6 +26,8 @@ export function TonalButton({
   disabled?: boolean;
 }) {
   const colors = useColors();
+  // Compose dims a disabled button's own colours, not these set by hand: the label says it instead.
+  const content = disabled ? colors.muted : colors.chalk;
   return (
     <Host matchContents={wide ? { vertical: true } : true}>
       <FilledTonalButton
@@ -37,11 +39,11 @@ export function TonalButton({
       >
         {icon && (
           <RNHostView matchContents>
-            <Icon name={icon} size={20} />
+            <Icon name={icon} size={20} color={content} />
           </RNHostView>
         )}
         {icon && <Spacer modifiers={[width(BUTTON_ICON_GAP)]} />}
-        <Text color={colors.chalk} style={{ ...COMPOSE_LABEL, fontSize: 17 }}>
+        <Text color={content} style={{ ...COMPOSE_LABEL, fontSize: 17 }}>
           {label}
         </Text>
       </FilledTonalButton>

@@ -1,5 +1,6 @@
 import { isHold } from './hold';
 import { ONE_GO } from './one-go';
+import { SUGGESTED_CHALLENGES } from './suggested';
 import { daysBetween, type Day } from '@/lib/day';
 import { capitalise } from '@/lib/text';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
@@ -195,9 +196,30 @@ export const isComplex = ([part, ...more]: Parts) =>
 /** Complex challenges a free account may have at a time; paid has no limit. */
 export const FREE_COMPLEX_CHALLENGES = 2;
 
+/** Each part's exercises in order (rests aside) and whether it's a ladder: what tuning one of ours keeps. */
+const layoutOf = (parts: Parts) =>
+  parts
+    .map(
+      ({ ladder, steps }) =>
+        `${ladder ? 'ladder' : 'sets'}:${steps.flatMap(({ exercise }) => (exercise === 'rest' ? [] : [exercise])).join()}`,
+    )
+    .join('|');
+const OURS_LAYOUTS = new Set(
+  SUGGESTED_CHALLENGES.map(({ challenge }) => layoutOf(challenge.parts)),
+);
+
+/**
+ * Laid out like one of ours (complex): a template, paid or not, so its exercises, their order, its parts
+ * and ladders stay; only how hard it is changes.
+ */
+export const isOurs = (parts: Parts) => isComplex(parts) && OURS_LAYOUTS.has(layoutOf(parts));
+
+/** What the free limit counts: complex, and not one of ours. */
+export const countsToLimit = (parts: Parts) => isComplex(parts) && !isOurs(parts);
+
 /** `parts` would be one complex challenge too many: `taken` counts your others, null when there's no limit. */
 export const overFreeLimit = (taken: number | null, parts: Parts) =>
-  taken !== null && taken >= FREE_COMPLEX_CHALLENGES && isComplex(parts);
+  taken !== null && taken >= FREE_COMPLEX_CHALLENGES && countsToLimit(parts);
 
 /** Compare authored meaning, ignoring object key order and an explicit all-training calendar. */
 export function sameAs(d: Draft, c: Challenge): boolean {

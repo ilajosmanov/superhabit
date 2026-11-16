@@ -2,7 +2,15 @@ import { useRouter } from 'expo-router';
 import { createContext, use, useState, type ReactNode } from 'react';
 
 import { useAccount } from '@/account/account-live';
-import { overFreeLimit, type At, type Draft, type Seam } from '@/challenges/builder';
+import {
+  FREE_COMPLEX_CHALLENGES,
+  isComplex,
+  isOurs,
+  overFreeLimit,
+  type At,
+  type Draft,
+  type Seam,
+} from '@/challenges/builder';
 import { useLibrary } from '@/challenges/library-live';
 import { complexOnes } from '@/challenges/library-view';
 import type { Day } from '@/lib/day';
@@ -30,6 +38,10 @@ type Build = BuildSetup & {
   change: (edit: (d: Draft) => Draft) => boolean;
   /** Says the free limit stops what was asked. */
   refuse: () => void;
+  /** One of ours (`isOurs`): only its numbers change, so swap and remove are off too. */
+  fixed: boolean;
+  /** Fixed, or simple with the free complex challenges taken: + and Sets or Ladder are off. */
+  locked: boolean;
 };
 
 const Shared = createContext<Build | null>(null);
@@ -41,9 +53,11 @@ const Shared = createContext<Build | null>(null);
 export function BuildFlow({ setup, children }: { setup: BuildSetup; children: ReactNode }) {
   const [draft, setDraft] = useState(setup.initial);
   const [limited, setLimited] = useState(false);
+  const fixed = isOurs(setup.initial.parts);
+  const full = setup.taken !== null && setup.taken >= FREE_COMPLEX_CHALLENGES;
   const change = (edit: (d: Draft) => Draft) => {
     const next = edit(draft);
-    // One already complex (a copy of ours) may change; saving it is refused instead.
+    // One that counts already (made from a link) may change; saving it is refused instead.
     const refused =
       overFreeLimit(setup.taken, next.parts) && !overFreeLimit(setup.taken, draft.parts);
     if (refused) setLimited(true);
@@ -51,7 +65,16 @@ export function BuildFlow({ setup, children }: { setup: BuildSetup; children: Re
     return !refused;
   };
   return (
-    <Shared value={{ ...setup, draft, change, refuse: () => setLimited(true) }}>
+    <Shared
+      value={{
+        ...setup,
+        draft,
+        change,
+        refuse: () => setLimited(true),
+        fixed,
+        locked: fixed || (full && !isComplex(draft.parts)),
+      }}
+    >
       {children}
       {limited && <ComplexLimit onClose={() => setLimited(false)} />}
     </Shared>
