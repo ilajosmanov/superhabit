@@ -29,12 +29,6 @@ export const pushedHeader = (colors: Colors) =>
 export const GUTTER = 24;
 
 /**
- * How far the floating iOS tab bar reaches above the bottom safe area, in points: measured on an iPhone 13
- * (iOS 27), the bar's top sits 82 pt above the screen's bottom edge, 34 of them the safe area.
- */
-const TAB_BAR = 48;
-
-/**
  * Every screen's skeleton: 48px title, 32px between sections.
  * Tab screens pass a `label` (44px hairline row pinned under the status bar; content scrolls beneath it). Pushed screens omit it: they sit
  * under the native stack header, which already clears the status bar, and may pin a `footer`.
@@ -73,16 +67,17 @@ export function Screen({
 }) {
   const colors = useColors();
   const { top, bottom } = useSafeAreaInsets();
-  // iOS's tab bar floats over the screen (Android's sits below it). The scroll clears it by itself (the tab
-  // insets its content automatically); a pinned footer doesn't, so it clears the bar here.
-  const overTabs = label && Platform.OS === 'ios' ? bottom + TAB_BAR : 0;
+  // iOS's tab bar floats over the screen (Android's sits below it). The tab already ends the screen most of
+  // the way up the bar; the safe area's height again leaves a footer 16 pt clear of the bar's top (measured on
+  // an iPhone 13, iOS 27).
+  const overTabs = label && Platform.OS === 'ios' ? bottom : 0;
   return (
     // Under a label it is a tab: the hairline is the tab bar's top edge (Material's bar draws none).
     <View className={`flex-1 bg-ground ${label ? 'border-b border-line' : ''}`}>
       {label && (
         <View className="px-6" style={{ paddingTop: top + 20 }}>
           <View className="h-11 flex-row items-center justify-between border-b border-line">
-            <Text className="font-mono text-xs tracking-widest text-muted">{label}</Text>
+            <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
             {action}
           </View>
         </View>

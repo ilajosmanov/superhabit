@@ -29,7 +29,7 @@ export function Numeral({
         <Text
           // Already giant: a larger system font would only push it off the screen.
           maxFontSizeMultiplier={1}
-          className="font-sans text-9xl font-extralight leading-none tracking-tighter ios:leading-[1.15]"
+          className="font-sans text-9xl font-extralight leading-numeral tracking-tighter"
           style={{ color: met ? colors.mark : colors.chalk }}
         >
           {n}
@@ -37,7 +37,7 @@ export function Numeral({
       </Animated.View>
       <View className="items-end gap-1 pb-4">
         {labels.map((label) => (
-          <Text key={label} className="font-mono text-xs tracking-widest text-muted">
+          <Text key={label} className="font-label text-xs tracking-widest text-muted">
             {label}
           </Text>
         ))}

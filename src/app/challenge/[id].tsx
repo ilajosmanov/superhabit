@@ -91,7 +91,7 @@ export default function ChallengeDetailScreen() {
     return (
       <Screen title={page.name}>
         {toolbar}
-        <Text className="-mt-5 font-mono text-xs tracking-widest text-muted">ARCHIVED</Text>
+        <Text className="-mt-5 font-label text-xs tracking-widest text-muted">ARCHIVED</Text>
         <Text className="font-sans text-base text-soft">
           Your workouts are kept. To do this challenge again, create a new one.
         </Text>
@@ -109,7 +109,7 @@ export default function ChallengeDetailScreen() {
     return (
       <Screen title={page.name} footer={runId && <LeaveButton runId={runId} />}>
         {toolbar}
-        <Text className="-mt-5 font-mono text-xs tracking-widest text-muted">
+        <Text className="-mt-5 font-label text-xs tracking-widest text-muted">
           UPDATE THE APP TO DO THIS CHALLENGE
         </Text>
       </Screen>
@@ -168,10 +168,10 @@ export default function ChallengeDetailScreen() {
         />
       ) : (
         <>
-          <Text className="-mt-5 font-mono text-xs tracking-widest text-muted">{page.status}</Text>
+          <Text className="-mt-5 font-label text-xs tracking-widest text-muted">{page.status}</Text>
           {page.guidance && (
             <View className="gap-2">
-              <Text className="font-mono text-xs tracking-widest text-muted">
+              <Text className="font-label text-xs tracking-widest text-muted">
                 {page.guidance.group.toUpperCase()}
               </Text>
               <Text className="font-sans text-base text-muted">{page.guidance.description}</Text>

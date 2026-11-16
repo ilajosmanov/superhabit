@@ -9,7 +9,7 @@ import { AmountSlider } from './amount-slider';
 /** A number to set, or Max: one stop past the slider's top. */
 export type Amount = number | 'max';
 
-const label = 'font-mono text-xs tracking-widest text-muted';
+const label = 'font-label text-xs tracking-widest text-muted';
 
 /**
  * A number to set, as the builder shows it (design 05b): the giant numeral is a field (type any whole
@@ -88,10 +88,10 @@ export function AmountInput({
             selectionHandleColor={colors.mark}
             placeholder={shown}
             placeholderTextColor={colors.faint}
-            // One line's height (text-9xl × leading-none), pinned, so a larger system font would clip: empty,
+            // One line's height (text-9xl × leading-numeral), pinned, so a larger system font would clip: empty,
             // Android measures by the font's taller metrics and the field would grow.
             maxFontSizeMultiplier={1}
-            className="-ml-1.5 h-32 flex-1 p-0 font-sans text-9xl font-extralight leading-none tracking-tighter text-chalk ios:h-37 ios:leading-[1.15]"
+            className="-ml-1.5 h-32 flex-1 p-0 font-sans text-9xl font-extralight leading-numeral tracking-tighter text-chalk ios:h-37"
           />
           <View className="items-end gap-1 pb-4">
             {labels.map((words) => (

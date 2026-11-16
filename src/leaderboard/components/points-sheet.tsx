@@ -48,8 +48,8 @@ export function PointsSheet({
 
       <View>
         <View className="h-7 flex-row items-center justify-between">
-          <Text className="font-mono text-xs tracking-widest text-muted">EXERCISE</Text>
-          <Text className="font-mono text-xs tracking-widest text-muted">POINTS A REP</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">EXERCISE</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">POINTS A REP</Text>
         </View>
         <View className="border-t border-line">
           {rows.map(({ id, per, points }) => (
@@ -74,7 +74,7 @@ export function PointsSheet({
               </View>
               <View className="flex-row items-baseline gap-1.5">
                 <Text className="font-sans text-lg font-light text-chalk">{points.toFixed(1)}</Text>
-                <Text className="w-10 font-mono text-xs tracking-widest text-muted">
+                <Text className="w-10 font-label text-xs tracking-widest text-muted">
                   {per === 'rep' ? '' : '/10S'}
                 </Text>
               </View>

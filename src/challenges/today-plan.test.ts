@@ -3,9 +3,9 @@ import { expect, it } from 'vite-plus/test';
 // Each logged set carries the goal it was done against, as the session saves it.
 import { set } from './__fixtures__/progress';
 import { yourRuns, type Library } from './library-view';
-import { todayPlan } from './today-plan';
+import { taskOf, todayPlan } from './today-plan';
 import { readSets, type LoggedSet } from '@/workout/plan/logged-set';
-import { reps, seconds, type Session } from '@/workout/plan/plan';
+import { MAX, reps, seconds, type Session } from '@/workout/plan/plan';
 
 const today = '2026-11-09';
 const pushups: Session = [{ steps: [{ exercise: 'pushup', goal: reps(10) }], rounds: 1 }];
@@ -306,4 +306,65 @@ it("fills a growing goal against today's number, not day 1's", () => {
 
   expect(todayPlan(yourRuns(data, today)).rows[0]).toMatchObject({ day: 3, state: 'started' });
   expect(todayPlan(yourRuns(data, today)).rows[0].sets[0]).toBeCloseTo(2 / 3);
+});
+
+it('words what today asks the way Home reads it', () => {
+  const rest = { exercise: 'rest', goal: seconds(60) } as const;
+  const cases: [Session, string][] = [
+    [[{ steps: [{ exercise: 'pushup', goal: reps(1) }], rounds: 1 }], '1 rep'],
+    [[{ steps: [{ exercise: 'plank', goal: seconds(45) }], rounds: 1 }], '45 sec hold'],
+    [[{ steps: [{ exercise: 'plank', goal: seconds(120) }], rounds: 1 }], '2 min hold'],
+    [[{ steps: [{ exercise: 'plank', goal: seconds(90) }], rounds: 1 }], '1:30 hold'],
+    [[{ steps: [{ exercise: 'pushup', goal: MAX }], rounds: 1 }], 'Max'],
+    // Rests between repeats aren't sets.
+    [[{ steps: [{ exercise: 'pushup', goal: reps(10) }, rest], rounds: 3 }], '3 × 10 reps'],
+    // The same number on different exercises is a circuit, not one set repeated.
+    [
+      [
+        {
+          steps: [
+            { exercise: 'pushup', goal: reps(10) },
+            { exercise: 'squat', goal: reps(10) },
+          ],
+          rounds: 3,
+        },
+      ],
+      '3 rounds',
+    ],
+    [
+      [
+        { steps: [{ exercise: 'pushup', goal: reps(10) }], rounds: 2 },
+        { steps: [{ exercise: 'squat', goal: reps(20) }], rounds: 2 },
+      ],
+      '4 sets',
+    ],
+  ];
+  expect(cases.map(([session]) => taskOf(session))).toEqual(cases.map(([, words]) => words));
+});
+
+it("words a growing goal at today's number, and leaves a run that hasn't started out of today", () => {
+  const data = library(
+    [
+      version('v1', {
+        days: 5,
+        plan: [
+          { steps: [{ exercise: 'pushup', goal: { type: 'reps', n: 10, last: 30 } }], rounds: 1 },
+        ],
+      }),
+    ],
+    // The clock moved back across midnight: one run starts tomorrow, on its day 0.
+    [run('growing', { startedOn: '2026-11-07' }), run('early', { startedOn: '2026-11-10' })],
+  );
+
+  const plan = todayPlan(yourRuns(data, today));
+
+  expect(plan.rows.map(({ runId, task }) => ({ runId, task }))).toEqual([
+    { runId: 'growing', task: '20 reps' },
+  ]);
+  expect(plan).toMatchObject({ left: 1, counted: 1, tomorrow: { exercises: ['pushup'], sets: 2 } });
+  // Alone it still has a tomorrow, so Home doesn't take you for someone who joined nothing.
+  expect(todayPlan(yourRuns({ ...data, runs: data.runs.slice(1) }, today))).toMatchObject({
+    rows: [],
+    tomorrow: { exercises: ['pushup'], sets: 1 },
+  });
 });

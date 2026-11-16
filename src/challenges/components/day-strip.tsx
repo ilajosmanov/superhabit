@@ -53,9 +53,9 @@ export function DayStrip({
   return (
     <View className="gap-1">
       <View className="flex-row justify-between">
-        <Text className="font-mono text-xs tracking-widest text-chalk">{label}</Text>
+        <Text className="font-label text-xs tracking-widest text-chalk">{label}</Text>
         <Text
-          className="font-mono text-xs tracking-widest"
+          className="font-label text-xs tracking-widest"
           style={{ color: tried ? colors.mark : colors.muted }}
         >
           {word}

@@ -69,7 +69,7 @@ function SuggestExercise() {
             <Text className="font-sans text-lg tracking-tight text-chalk">
               Missing an exercise?
             </Text>
-            <Text className="font-mono text-xs tracking-wide text-muted">
+            <Text className="font-label text-xs tracking-wide text-muted">
               TELL US WHAT TO BUILD
             </Text>
           </View>

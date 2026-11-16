@@ -20,12 +20,12 @@ function StepLines({ entry }: { entry: CatalogEntry }) {
           <View key={`${i}-${step.name}`} className="flex-row items-center gap-2.5">
             <ExerciseFigure exercise={step.exercise} size={20} />
             <Text className="font-sans text-base text-soft">{step.name}</Text>
-            <Text className="font-mono text-xs text-muted">{step.goal}</Text>
+            <Text className="font-label text-xs text-muted">{step.goal}</Text>
           </View>
         ))}
       </View>
       {entry.note && (
-        <Text className="font-mono text-xs tracking-widest text-muted">{entry.note}</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">{entry.note}</Text>
       )}
     </View>
   );
@@ -49,7 +49,7 @@ export function StepsButton({ entry }: { entry: CatalogEntry }) {
       />
       <Sheet open={open} onDismiss={() => setOpen(false)}>
         <View className="gap-2">
-          <Text className="font-mono text-xs tracking-widest text-muted">
+          <Text className="font-label text-xs tracking-widest text-muted">
             EVERY DAY · {entry.days} DAYS
           </Text>
           <Text
@@ -98,7 +98,7 @@ export function ExerciseStack({
       ))}
       {extra > 0 && (
         <View className={`${tile} -ml-2`}>
-          <Text className="font-mono text-xs text-muted">+{extra}</Text>
+          <Text className="font-label text-xs text-muted">+{extra}</Text>
         </View>
       )}
     </View>

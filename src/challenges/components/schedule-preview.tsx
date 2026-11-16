@@ -9,7 +9,9 @@ import { scheduleLabel } from '@/workout/plan/schedule';
 export function SchedulePreview({ challenge }: { challenge: Challenge }) {
   if (!challenge.schedule) return null;
   const heading = (
-    <Text className="font-mono text-xs tracking-widest text-muted">{scheduleLabel(challenge)}</Text>
+    <Text className="font-label text-xs tracking-widest text-muted">
+      {scheduleLabel(challenge)}
+    </Text>
   );
   return (
     <View

@@ -31,7 +31,7 @@ export function PausedSet(props: PlatterProps) {
     <>
       <Text
         numberOfLines={1}
-        className="shrink font-mono text-xs font-medium tracking-widest text-muted"
+        className="shrink font-label text-xs font-medium tracking-widest text-muted"
       >
         {setLabel(view)} · {mss(elapsedS)}
       </Text>
@@ -45,7 +45,7 @@ export function PausedSet(props: PlatterProps) {
         {view.gauge && view.attempts.length > 0 && (
           <View className="items-end gap-1.5 pb-2">
             <RepStrip attempts={view.attempts} gauge={view.gauge} bar={9} />
-            <Text className="font-mono text-xs tracking-widest text-muted">THIS SET</Text>
+            <Text className="font-label text-xs tracking-widest text-muted">THIS SET</Text>
           </View>
         )}
       </View>

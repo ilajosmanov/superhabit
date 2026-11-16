@@ -43,8 +43,8 @@ export function SurpriseCard({ style }: { style?: ViewStyle }) {
         className="grow gap-5 p-5 ios:active:opacity-70"
       >
         <View className="flex-row justify-between">
-          <Text className="font-mono text-xs tracking-widest text-muted">SURPRISE ME</Text>
-          <Text className="font-mono text-xs tracking-widest text-muted">ONE GO</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">SURPRISE ME</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">ONE GO</Text>
         </View>
 
         <View className="grow flex-row items-end justify-between gap-3">

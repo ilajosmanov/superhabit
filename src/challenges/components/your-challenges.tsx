@@ -21,9 +21,9 @@ export function YourChallenges({ joined }: { joined: readonly Yours[] }) {
   return (
     <View className="gap-3">
       <View className="flex-row justify-between">
-        <Text className="font-mono uppercase text-xs tracking-widest text-muted">yours</Text>
+        <Text className="font-label uppercase text-xs tracking-widest text-muted">yours</Text>
         {joined.length > 1 && (
-          <Text className="font-mono uppercase text-xs tracking-widest text-muted">
+          <Text className="font-label uppercase text-xs tracking-widest text-muted">
             {joined.length} active
           </Text>
         )}

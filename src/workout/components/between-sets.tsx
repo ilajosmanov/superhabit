@@ -58,7 +58,7 @@ export function BetweenSets({
           >
             <View className="flex-row items-center gap-2">
               <Icon name="check" size={16} color={colors.accent} />
-              <Text className="font-mono text-xs font-medium tracking-widest text-soft">
+              <Text className="font-label text-xs font-medium tracking-widest text-soft">
                 {view.name.toUpperCase()} · SET {view.set} OF {view.sets} DONE
               </Text>
             </View>
@@ -74,7 +74,7 @@ export function BetweenSets({
           className={`gap-4 rounded-4xl p-5 ${GLASS} ${landscape ? 'w-96 self-end' : 'mt-auto'}`}
         >
           <View className="gap-1.5">
-            <Text className="font-mono text-xs font-medium tracking-widest text-muted">
+            <Text className="font-label text-xs font-medium tracking-widest text-muted">
               NEXT ·{' '}
               {view.nextGoal?.type === 'reps'
                 ? `${view.nextGoal.n} `

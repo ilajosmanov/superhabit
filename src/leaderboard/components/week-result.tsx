@@ -58,7 +58,7 @@ function Stairs({ from, to }: { from: League; to: League }) {
           }}
         >
           <Text
-            className="font-mono text-xs tracking-widest"
+            className="font-label text-xs tracking-widest"
             style={{ color: i === is ? colors.chalk : colors.faint }}
           >
             {league.toUpperCase()}
@@ -117,7 +117,7 @@ export function WeekResult({
       <View className="gap-10 pt-4">
         <Stairs from={last.league} to={league} />
         <View className="gap-3">
-          <Text className="font-mono text-xs tracking-widest text-muted">{words.finished}</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">{words.finished}</Text>
           <Text
             accessibilityRole="header"
             maxFontSizeMultiplier={1.3}
