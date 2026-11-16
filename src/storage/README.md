@@ -33,8 +33,8 @@ listen, read once at their start, and on each change read only the written table
 so a screen opened right after a save has it on its first frame. SQLite's own change hook is too late for
 that (it answers after the write returned, once per row); only `bootstrap/keep-synced.ts` still uses it,
 to notice the outbox and the kept account changing.
-Screens never subscribe themselves: `AccountProvider` (`account/account-live.tsx`) keeps the account row
-and your sharing answer, and `LibraryProvider` (`challenges/library-live.tsx`) under it keeps five
+Screens never subscribe themselves: `AccountProvider` (`account/account-live.tsx`) keeps the account row,
+your sharing answer and `paid`, and `LibraryProvider` (`challenges/library-live.tsx`) under it keeps five
 tables (challenges, challenge versions, runs, workouts, sets); each shares its snapshot, so a settings
 write doesn't rebuild the library (see "Reading data on screens" in CODING_STANDARDS.md).
 `streak_events`, `outbox`, `sync_cursors` and the rest of `settings` aren't kept in memory: their

@@ -12,11 +12,15 @@ import {
   CIRCUIT_MAX,
   canRemove,
   canRemovePart,
+  countsToLimit,
+  isOurs,
   dailyTotalAllowed,
   enterLadder,
   exerciseChoices,
   fromChallenge,
   fromShape,
+  isComplex,
+  overFreeLimit,
   pickedFor,
   growthBars,
   leaveLadder,
@@ -54,7 +58,7 @@ import {
 } from './builder';
 import { SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
 import { ONE_GO } from './one-go';
-import { EXERCISES } from '@/exercises/registry';
+import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { defineChallenge, sessionOn, validateChallenge, type Parts } from '@/workout/plan/plan';
 
 const at = { part: 0, step: 0 };
@@ -915,4 +919,37 @@ describe('a part from a shape card', () => {
     expect(canBuildUp(oneDay, 0)).toBe(false);
     expect(canBuildUp(fromShape('sets'), 0)).toBe(true);
   });
+});
+
+it('counts as complex, for the free limit, anything past one exercise with rests', () => {
+  const complex = (shape: Shape, exercises: [ExerciseId, ...ExerciseId[]]) =>
+    isComplex(fromShape(shape, exercises).parts);
+  expect(complex('one', ['pushup'])).toBe(false);
+  expect(complex('sets', ['pushup'])).toBe(false);
+  expect(complex('circuit', ['pushup', 'squat'])).toBe(true);
+  expect(complex('ladder', ['pushup'])).toBe(true);
+  expect(complex('buildup', ['pushup'])).toBe(false);
+  const sets = fromShape('sets', ['pushup']);
+  expect(isComplex(addPart(sets, 'sets', ['pushup']).parts)).toBe(true);
+  expect(overFreeLimit(1, fromShape('ladder', ['pushup']).parts)).toBe(false);
+  expect(overFreeLimit(2, fromShape('ladder', ['pushup']).parts)).toBe(true);
+  expect(overFreeLimit(2, sets.parts)).toBe(false);
+  expect(overFreeLimit(null, fromShape('ladder', ['pushup']).parts)).toBe(false);
+});
+
+it('keeps ours a template: other numbers stay ours and free; other exercises, order, parts or ladders count', () => {
+  const floor = SUGGESTED_CHALLENGES.find(({ challenge }) => challenge.name === 'Floor circuit');
+  if (!floor) throw new Error('Floor circuit is one of ours');
+  const ours = fromChallenge(floor.challenge);
+  const first = { part: 0, step: 0 };
+  expect(isOurs(ours.parts)).toBe(true);
+  expect(countsToLimit(ours.parts)).toBe(false);
+  expect(countsToLimit(setRounds(setGoal(ours, first, { type: 'reps', n: 25 }), 0, 5).parts)).toBe(
+    false,
+  );
+  expect(countsToLimit(swap(ours, first, 'squat').parts)).toBe(true);
+  expect(countsToLimit(remove(ours, first).parts)).toBe(true);
+  expect(countsToLimit(enterLadder(ours, 0).parts)).toBe(true);
+  expect(countsToLimit(addPart(ours, 'sets', ['pushup']).parts)).toBe(true);
+  expect(overFreeLimit(2, swap(ours, first, 'squat').parts)).toBe(true);
 });

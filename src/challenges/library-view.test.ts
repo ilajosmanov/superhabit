@@ -3,7 +3,15 @@ import { editedGrowth } from './__fixtures__/progress';
 import { readSets } from '@/workout/plan/logged-set';
 import { expect, it, vi } from 'vite-plus/test';
 
-import { challengePage, dayLog, sessionChallenge, yourRuns, type Library } from './library-view';
+import {
+  challengePage,
+  dayLog,
+  complexOnes,
+  sessionChallenge,
+  yourRuns,
+  type Library,
+} from './library-view';
+import { OURS } from './suggested';
 import { reps, storedPlan } from '@/workout/plan/plan';
 
 const version = (id: string, name: string, days: number) => ({
@@ -310,4 +318,39 @@ it('keeps a year of 200-set workouts light on Home and builds amounts only on it
   } finally {
     resolve.mockRestore();
   }
+});
+
+it('counts toward the free limit your complex challenges still kept, but not ours retuned', () => {
+  const one = (exercise: 'pushup' | 'squat' | 'rest') => ({
+    exercise,
+    goal: exercise === 'rest' ? { type: 'seconds' as const, n: 60 } : reps(10),
+  });
+  const part = (...steps: ReturnType<typeof one>[]) => ({ steps, rounds: 3 });
+  const made = (id: string, plan: unknown[], owner = 'local', retiredAt: number | null = null) => ({
+    challenge: {
+      id,
+      owner,
+      visibility: 'private' as const,
+      currentVersionId: `v-${id}`,
+      retiredAt,
+    },
+    version: { ...version(`v-${id}`, id, 7), challengeId: id, plan },
+  });
+  const all = [
+    made('circuit', [part(one('squat'), one('rest'), one('pushup'), one('squat'))]),
+    // Push-up squat rounds' exercises, with your numbers.
+    made('ours tuned', [part(one('pushup'), one('rest'), one('squat'))]),
+    made('two parts', [part(one('pushup')), part(one('pushup'))]),
+    made('sets with rests', [part(one('pushup'), one('rest'), one('pushup'))]),
+    made('archived', [part(one('pushup'), one('squat'))], 'local', 1),
+    made('ours', [part(one('pushup'), one('squat'))], OURS),
+  ];
+  const library: Library = {
+    challenges: all.map(({ challenge }) => challenge),
+    versions: all.map(({ version }) => version),
+    runs: [],
+    workouts: [],
+    sets: readSets([]),
+  };
+  expect(complexOnes(library)).toEqual(['circuit', 'two parts']);
 });

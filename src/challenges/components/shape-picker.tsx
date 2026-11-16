@@ -2,10 +2,17 @@ import { Link, useRouter, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { CIRCUIT_MAX, fromShape, summary, type Shape } from '@/challenges/builder';
+import {
+  CIRCUIT_MAX,
+  FREE_COMPLEX_CHALLENGES,
+  fromShape,
+  summary,
+  type Shape,
+} from '@/challenges/builder';
 import { ONE_GO } from '@/challenges/one-go';
 import { useColors } from '@/components/colors';
 import { PrimaryButton } from '@/components/primary-button';
+import { TextButton } from '@/components/text-button';
 import { Sheet } from '@/components/sheet';
 import type { ExerciseId } from '@/exercises/registry';
 
@@ -87,10 +94,13 @@ function Tile({
   name,
   line,
   plot,
+  disabled = false,
 }: {
   name: string;
   line: string;
   plot: ReactNode;
+  /** Dimmed and not tappable: the free limit is reached. */
+  disabled?: boolean;
 } & ({ href: Href; onPress?: never } | { href?: never; onPress: () => void })) {
   const colors = useColors();
   const tile = (
@@ -98,6 +108,8 @@ function Tile({
       accessibilityRole={href ? 'link' : 'button'}
       accessibilityLabel={`${name}: ${line.toLowerCase()}`}
       onPress={onPress}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       android_ripple={{ color: colors.surface }}
       className="h-[172px] justify-between p-4 ios:active:opacity-70"
     >
@@ -112,7 +124,10 @@ function Tile({
   );
   return (
     // Half the row less half the gap: two a row, like the catalog.
-    <View className="overflow-hidden rounded-[20px] border border-line" style={{ width: '48.4%' }}>
+    <View
+      className="overflow-hidden rounded-[20px] border border-line"
+      style={{ width: '48.4%', opacity: disabled ? 0.4 : 1 }}
+    >
       {href ? (
         // push: From ours is this same screen with a parameter, which navigating would swap in place.
         <Link href={href} push asChild>
@@ -205,16 +220,26 @@ export function CircuitButton({
 export function ShapeTiles({
   onPick,
   except,
+  locked = [],
   children,
 }: {
   onPick: (shape: Shape) => void;
   except?: Shape;
+  /** Shapes shown dimmed and not tappable. */
+  locked?: readonly Shape[];
   children?: ReactNode;
 }) {
   return (
     <View className="flex-row flex-wrap justify-between" style={{ rowGap: 12 }}>
       {SHAPES.filter(({ key }) => key !== except).map(({ key, name, line }) => (
-        <Tile key={key} onPress={() => onPick(key)} name={name} line={line} plot={PLOTS[key]} />
+        <Tile
+          key={key}
+          onPress={() => onPick(key)}
+          name={name}
+          line={line}
+          plot={PLOTS[key]}
+          disabled={locked.includes(key)}
+        />
       ))}
       {children}
     </View>
@@ -240,33 +265,56 @@ function ExercisesSheet({ shape, onClose }: { shape: Shape; onClose: () => void 
   );
 }
 
+/** The shapes that start a complex challenge (`isComplex`), refused once the free ones are taken. */
+const COMPLEX_SHAPES: readonly Shape[] = ['circuit', 'ladder'];
+
 /**
  * Design 25a: a shape asks for its exercises, then fills the builder with a starting challenge; "From ours"
- * copies a suggested one.
+ * copies a suggested one. `taken` counts your complex challenges, null when you pay.
  */
-export function ShapePicker({ ours }: { ours: readonly string[] }) {
+export function ShapePicker({ ours, taken }: { ours: readonly string[]; taken: number | null }) {
   const [shape, setShape] = useState<Shape | null>(null);
+  const router = useRouter();
+  const full = taken !== null && taken >= FREE_COMPLEX_CHALLENGES;
   return (
-    <ShapeTiles onPick={setShape}>
-      {shape && <ExercisesSheet key={shape} shape={shape} onClose={() => setShape(null)} />}
-      <Tile
-        href={{ pathname: '/create', params: { from: 'ours' } }}
-        name="From ours"
-        line="COPY, THEN CHANGE"
-        plot={
-          <View className="gap-1.5">
-            {ours.slice(0, 2).map((name, i) => (
-              <Text
-                key={name}
-                numberOfLines={1}
-                className={`border-b border-line pb-1 font-sans text-[13px] ${i === 0 ? 'text-faint' : 'text-soft'}`}
-              >
-                {name}
-              </Text>
-            ))}
-          </View>
-        }
-      />
-    </ShapeTiles>
+    <View className="gap-4">
+      {full && (
+        <View className="items-start gap-1 rounded-2xl bg-surface p-4">
+          <Text className="font-sans text-base text-chalk">
+            {FREE_COMPLEX_CHALLENGES} complex challenges is the free limit
+          </Text>
+          <Text className="font-sans text-sm text-muted">
+            One exercise, Sets, Build up and ours with your numbers stay free. Archive one to build
+            a circuit or ladder again. Unlimited comes with the paid plan, soon.
+          </Text>
+          <TextButton
+            label="My challenges"
+            icon="arrow_forward"
+            onPress={() => router.dismissTo('/challenges')}
+          />
+        </View>
+      )}
+      <ShapeTiles onPick={setShape} locked={full ? COMPLEX_SHAPES : []}>
+        {shape && <ExercisesSheet key={shape} shape={shape} onClose={() => setShape(null)} />}
+        <Tile
+          href={{ pathname: '/create', params: { from: 'ours' } }}
+          name="From ours"
+          line="COPY, THEN CHANGE"
+          plot={
+            <View className="gap-1.5">
+              {ours.slice(0, 2).map((name, i) => (
+                <Text
+                  key={name}
+                  numberOfLines={1}
+                  className={`border-b border-line pb-1 font-sans text-[13px] ${i === 0 ? 'text-faint' : 'text-soft'}`}
+                >
+                  {name}
+                </Text>
+              ))}
+            </View>
+          }
+        />
+      </ShapeTiles>
+    </View>
   );
 }

@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 
 import { adopt } from './adopt';
+import { isPaid } from './paid';
 import {
   account,
   inAccountFolder,
@@ -18,12 +19,17 @@ import { enqueue } from '@/storage/outbox';
 import { outbox, runs, workouts } from '@/storage/schema';
 
 /**
- * The kept account and your sharing answer in memory, for the screens (`AccountProvider`): read again by
- * each write to `settings` below, before it returns.
+ * The kept account, your sharing answer and `paid` in memory, for the screens (`AccountProvider`): read again by
+ * each write to `settings`, before it returns.
  */
-export const accountSnapshot = live<{ account: Account | null; sharing: Sharing | null }>(
-  (was, { tables }) =>
-    was && !tables.includes('settings') ? was : { account: account(), sharing: sharing() },
+export const accountSnapshot = live<{
+  account: Account | null;
+  sharing: Sharing | null;
+  paid: boolean;
+}>((was, { tables }) =>
+  was && !tables.includes('settings')
+    ? was
+    : { account: account(), sharing: sharing(), paid: isPaid() },
 );
 
 /** The kept account's name and photo as the server has them now (the session check), same id. */

@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 
 import {
   autoName,
+  FREE_COMPLEX_CHALLENGES,
   partPlacement,
   sameAs,
   setName,
@@ -33,7 +34,19 @@ import { NameField } from './name-field';
  * is day 1: today for a new challenge, the run's start when editing.
  */
 export function ChallengeBuilder() {
-  const { draft, change: setDraft, initial, from, action, restLocked, onSave } = useBuild();
+  const {
+    draft,
+    change: setDraft,
+    refuse,
+    initial,
+    from,
+    action,
+    restLocked,
+    taken,
+    locked,
+    fixed,
+    onSave,
+  } = useBuild();
   const router = useRouter();
   const colors = useColors();
   // Back with unsaved changes asks first. Leaving (saved or discarded) turns the guard off in the same
@@ -55,6 +68,7 @@ export function ChallengeBuilder() {
           onPress={() => {
             if (saved.current) return;
             const go = onSave(draft);
+            if (go === 'limit') return refuse();
             if (!go) return saveFailed();
             saved.current = true;
             setLeaving(true);
@@ -92,7 +106,7 @@ export function ChallengeBuilder() {
                 part={p}
                 onRow={(at) => router.push(BUILD.row(at))}
                 onRest={(at) => router.push(BUILD.rest(at))}
-                onSeam={(seam) => router.push(BUILD.seam(seam))}
+                onSeam={locked ? null : (seam) => router.push(BUILD.seam(seam))}
                 onRounds={(part) => router.push(BUILD.part(part))}
               />
             </View>
@@ -100,7 +114,28 @@ export function ChallengeBuilder() {
         })}
       </View>
 
-      <TonalButton label="Part" icon="add" wide onPress={() => router.push(BUILD.newPart)} />
+      <View className="gap-2">
+        <TonalButton
+          label="Part"
+          icon="add"
+          wide
+          disabled={locked}
+          onPress={() => router.push(BUILD.newPart)}
+        />
+        {fixed ? (
+          <Text className="text-center font-sans text-sm text-muted">
+            One of ours: its exercises stay as they are. Change the numbers to make it harder or
+            easier.
+          </Text>
+        ) : (
+          taken !== null && (
+            <Text className="text-center font-sans text-sm text-muted">
+              Free: {FREE_COMPLEX_CHALLENGES} complex challenges at a time · {taken} used
+              {locked && '. Archive one to add exercises, parts or a ladder.'}
+            </Text>
+          )
+        )}
+      </View>
 
       <BuilderDays draft={draft} from={from} restLocked={restLocked} onChange={setDraft} />
 
