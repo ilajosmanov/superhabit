@@ -13,7 +13,6 @@ import { GUTTER } from '@/components/screen';
 import { TextButton } from '@/components/text-button';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { minutesToMidnight } from '@/lib/day';
-import { hoursMinutes } from '@/lib/duration';
 
 // Under three hours to midnight the time left turns amber: the evening is when a day slips.
 const LATE = 180;
@@ -62,7 +61,7 @@ function Count({ plan }: { plan: TodayPlan }) {
     <View
       accessible
       accessibilityLabel={`${plan.left} of ${plan.counted} left today, ${h > 0 ? `${h} ${h === 1 ? 'hour' : 'hours'} ` : ''}${m} ${m === 1 ? 'minute' : 'minutes'} to midnight`}
-      className="flex-row items-baseline justify-between gap-3"
+      className="flex-row items-end justify-between gap-3"
     >
       <View className="flex-row items-baseline gap-3">
         <Text
@@ -75,13 +74,23 @@ function Count({ plan }: { plan: TodayPlan }) {
           OF {plan.counted} LEFT TODAY
         </Text>
       </View>
-      {/* Colour by style: swapping classes remounts the view (NativeWind). */}
-      <Text
-        className="font-mono text-xs tracking-widest"
-        style={{ color: minutes < LATE ? colors.mark : colors.muted }}
-      >
-        {hoursMinutes(minutes)} LEFT
-      </Text>
+      {/* The time is a value, not a label: read at a glance in the sans voice, its unit tight to the number
+          ("7h 08m"), the words under it in the label voice. Colour by style: swapping classes remounts the
+          view (NativeWind). */}
+      {/* Lifted by the numeral's descent, so "TO MIDNIGHT" shares a line with "LEFT TODAY". */}
+      <View className="items-end gap-1 pb-3">
+        <Text
+          maxFontSizeMultiplier={1.3}
+          className="font-sans text-xl font-light tracking-tight"
+          style={{
+            color: minutes < LATE ? colors.mark : colors.chalk,
+            fontVariant: ['tabular-nums'],
+          }}
+        >
+          {h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`}
+        </Text>
+        <Text className="font-mono text-xs tracking-widest text-muted">TO MIDNIGHT</Text>
+      </View>
     </View>
   );
 }
