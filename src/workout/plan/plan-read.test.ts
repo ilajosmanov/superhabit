@@ -44,7 +44,9 @@ describe('readPlan', () => {
 const row = { exercise: 'pushup', goal: { type: 'reps', n: 10 } };
 const rest = { exercise: 'rest', goal: seconds(30) };
 const part = { rounds: 1, steps: [row] };
-const ladder = { ladder: { shape: 'up', top: 2 }, steps: [row] };
+const climbing = { ...row, goal: { type: 'rung', step: 1 } };
+const ladder = { ladder: { shape: 'up', top: 2 }, steps: [climbing] };
+const hold = { exercise: 'plank', goal: seconds(30) };
 const growing = { ...row, goal: { type: 'reps', n: 10, last: 20 } };
 
 it.each([
@@ -127,6 +129,13 @@ it.each([
   ['calendar length', { type: 'scheduled', session: [part], schedule: ['training'] }],
   ['all rest calendar', { type: 'scheduled', session: [part], schedule: ['rest', 'rest', 'rest'] }],
   ['daily total ladder', [ladder], 3, true],
+  ['fixed reps in a ladder', [{ ...ladder, steps: [climbing, row] }]],
+  ['Max in a ladder', [{ ...ladder, steps: [climbing, { ...row, goal: MAX }] }]],
+  [
+    'a growing hold in a ladder',
+    [{ ...ladder, steps: [climbing, { ...hold, goal: { type: 'seconds', n: 30, last: 60 } }] }],
+  ],
+  ['a ladder where nothing follows the rung', [{ ...ladder, steps: [hold] }]],
   ['daily total rounds', [{ ...part, rounds: 2 }], 3, true],
   ['daily total multiple parts', [part, part], 3, true],
   ['daily total multiple rows', [{ ...part, steps: [row, row] }], 3, true],
@@ -145,12 +154,7 @@ it('reads authored growth, tests and ladders through the existing array and sche
     { ...part, steps: [{ ...growing, test: true }] },
     {
       ...ladder,
-      steps: [
-        { ...row, goal: { type: 'opposite', step: 2 } },
-        { ...row, goal: { type: 'rung', step: 1 } },
-        growing,
-        rest,
-      ],
+      steps: [{ ...row, goal: { type: 'opposite', step: 2 } }, climbing, hold, rest],
     },
   ];
   expect(readChallengePlan(parts, 3, false)).toEqual({ parts });

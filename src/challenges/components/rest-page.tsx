@@ -7,7 +7,7 @@ const mono = 'font-mono text-xs tracking-widest text-muted';
 /** A rest's seconds to pick, here and on the + page. */
 export const RESTS = [10, 20, 30, 60, 90] as const;
 
-/** A rest on a part's spine (design 25e): its seconds. A page of the builder's one sheet. */
+/** A rest on a part's spine (design 25e): its seconds. Its screen is `app/build/rest.tsx`. */
 export function RestPage({
   draft,
   at,

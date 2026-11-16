@@ -39,7 +39,7 @@ const FOLLOWS = ['rung', 'opposite', 'fixed'] as const;
 const FOLLOW_LABEL = { rung: 'Rung', opposite: 'Opposite', fixed: 'Fixed' } as const;
 
 /**
- * Design 25c: a row's page of the builder's sheet. Its number (or, in a ladder, how it follows the rung),
+ * Design 25c: a row's page in the builder. Its number (or, in a ladder, how it follows the rung),
  * whether it grows, a test on the last day, a daily total when it's the whole challenge, swap (the + page's
  * exercises) and remove.
  */
@@ -114,7 +114,8 @@ export function RowPage({
         <View className="gap-2">
           <Text className={mono}>EACH RUNG</Text>
           <Segments
-            choices={FOLLOWS}
+            // What the plan allows: reps always follow the rung; a hold may stay fixed while another row climbs.
+            choices={FOLLOWS.filter((f) => f === follow || setFollow(draft, at, f) !== draft)}
             value={follow}
             label={(f) => FOLLOW_LABEL[f]}
             onChange={(f) => onChange((d) => setFollow(d, at, f))}
@@ -195,7 +196,7 @@ export function RowPage({
           <AmountInput
             value={shown}
             range={range}
-            max={!growing && !draft.dailyTotal}
+            max={!growing && !draft.dailyTotal && !ladder}
             labels={[
               unit === 'seconds' ? 'SECONDS' : 'CLEAN REPS',
               growing

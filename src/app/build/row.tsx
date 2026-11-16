@@ -1,0 +1,43 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { View } from 'react-native';
+
+import { canRemove, remove } from '@/challenges/builder';
+import { atOf, BUILD, useScreenDraft } from '@/challenges/components/build-flow';
+import { PageFooter } from '@/challenges/components/page-footer';
+import { RowPage } from '@/challenges/components/row-page';
+import { Screen } from '@/components/screen';
+import { EXERCISES } from '@/exercises/registry';
+
+/** `?part=&step=`: a row (design 25c), its number, growth, test, swap and remove. */
+export default function RowScreen() {
+  const at = atOf(useLocalSearchParams<{ part: string; step: string }>());
+  const router = useRouter();
+  const { draft, change, removing } = useScreenDraft();
+  const row = draft.parts[at.part]?.steps[at.step];
+  return (
+    <Screen
+      footer={
+        <PageFooter
+          remove={
+            row && row.exercise !== 'rest' && canRemove(draft, at)
+              ? {
+                  label: `Remove ${EXERCISES[row.exercise].name}`,
+                  onPress: () => removing(remove(draft, at)),
+                }
+              : undefined
+          }
+          onDone={() => router.back()}
+        />
+      }
+    >
+      <View className="gap-6">
+        <RowPage
+          draft={draft}
+          at={at}
+          onChange={change}
+          onSwap={() => router.push(BUILD.swap(at))}
+        />
+      </View>
+    </Screen>
+  );
+}

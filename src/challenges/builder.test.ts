@@ -525,12 +525,12 @@ describe('editing the spine', () => {
 });
 
 describe('goals, rounds, ladders, and daily totals', () => {
-  it('builds push-ups 1–2–3–4–5–4–3–2–1 with squats fixed at 30 on every rung', () => {
+  it('builds push-ups 1–2–3–4–5–4–3–2–1 with a wall sit fixed at 30 s on every rung', () => {
     let d = setLadder(fromShape('ladder'), 0, { shape: 'updown', top: 5 });
     d = setGoal(
-      addExercise(d, { part: 0, index: 1 }, 'squat'),
+      addExercise(d, { part: 0, index: 1 }, 'wall-sit'),
       { part: 0, step: 1 },
-      { type: 'reps', n: 30 },
+      { type: 'seconds', n: 30 },
     );
     expect(ladderTable(d, 0)).toEqual([
       [1, 2, 3, 4, 5, 4, 3, 2, 1],
@@ -543,7 +543,7 @@ describe('goals, rounds, ladders, and daily totals', () => {
       ribbon(d)
         .filter((s) => s.kind === 'set')
         .at(-1),
-    ).toEqual({ kind: 'set', at: { part: 0, step: 1 }, round: 9, exercise: 'squat' });
+    ).toEqual({ kind: 'set', at: { part: 0, step: 1 }, round: 9, exercise: 'wall-sit' });
     valid(d);
     expect(
       ladderTable(setGoal(d, { part: 0, step: 1 }, { type: 'opposite', step: 2 }), 0)[1],
@@ -616,7 +616,7 @@ describe('goals, rounds, ladders, and daily totals', () => {
     valid(next);
   });
 
-  it('uses ten-second rungs for holds and preserves Max when entering a ladder', () => {
+  it('uses ten-second rungs for holds and turns Max into the exercise rung step when entering a ladder', () => {
     let d = addExercise(fromShape('sets'), { part: 0, index: 1 }, 'plank');
     d = addExercise(d, { part: 0, index: 2 }, 'squat');
     d = setGoal(d, { part: 0, step: 2 }, { type: 'max' });
@@ -624,18 +624,19 @@ describe('goals, rounds, ladders, and daily totals', () => {
     expect(next.parts[0].steps.slice(0, 3).map((row) => row.goal)).toEqual([
       { type: 'rung', step: 5 },
       { type: 'rung', step: 10 },
-      { type: 'max' },
+      { type: 'rung', step: 1 },
     ]);
     expect(ladderTable(next, 0)).toEqual([
       [5, 10, 15, 20, 25],
       [10, 20, 30, 40, 50],
-      ['max', 'max', 'max', 'max', 'max'],
+      [1, 2, 3, 4, 5],
     ]);
+    valid(next);
   });
 
   it('preserves fixed and formula goals already authored inside a ladder when its top changes', () => {
-    let d = addExercise(fromShape('ladder'), { part: 0, index: 1 }, 'squat');
-    d = setGoal(d, { part: 0, step: 1 }, { type: 'reps', n: 30 });
+    let d = addExercise(fromShape('ladder'), { part: 0, index: 1 }, 'plank');
+    d = setGoal(d, { part: 0, step: 1 }, { type: 'seconds', n: 30 });
     const next = setLadder(d, 0, { shape: 'down', top: 3 });
     expect(ladderTable(next, 0)).toEqual([
       [3, 2, 1],
@@ -653,11 +654,16 @@ describe('goals, rounds, ladders, and daily totals', () => {
 
   it('switches how a ladder row follows the rungs and starts growth from the exercise defaults', () => {
     const ladder = fromShape('ladder');
-    const fixed = setFollow(ladder, at, 'fixed');
-    expect(fixed.parts[0].steps[0].goal).toEqual({ type: 'reps', n: 20 });
-    expect(setFollow(fixed, at, 'opposite').parts[0].steps[0].goal).toEqual({
+    // Reps always follow the rung; a hold may stay fixed while another row climbs.
+    expect(setFollow(ladder, at, 'fixed')).toBe(ladder);
+    const lone = fromShape('ladder', ['plank']);
+    expect(setFollow(lone, at, 'fixed')).toBe(lone);
+    const plank = { part: 0, step: 1 };
+    const fixed = setFollow(addExercise(ladder, { part: 0, index: 1 }, 'plank'), plank, 'fixed');
+    expect(fixed.parts[0].steps[1].goal).toEqual({ type: 'seconds', n: 60 });
+    expect(setFollow(fixed, plank, 'opposite').parts[0].steps[1].goal).toEqual({
       type: 'opposite',
-      step: 1,
+      step: 10,
     });
     const five = setGoal(ladder, at, { type: 'rung', step: 5 });
     expect(setFollow(five, at, 'opposite').parts[0].steps[0].goal).toEqual({
@@ -726,12 +732,24 @@ describe('goals, rounds, ladders, and daily totals', () => {
     valid(reps);
   });
 
-  it.each<Shape>(['one', 'ladder'])('keeps Max across exercise units in a %s', (shape) => {
-    const max = setGoal(fromShape(shape), at, { type: 'max' });
+  it('keeps Max across exercise units', () => {
+    const max = setGoal(fromShape('one'), at, { type: 'max' });
     const hold = swap(max, at, 'plank');
     expect(hold.parts[0].steps[0].goal).toEqual({ type: 'max' });
     expect(swap(hold, at, 'squat').parts[0].steps[0].goal).toEqual({ type: 'max' });
     valid(hold);
+  });
+
+  it('swaps a fixed hold in a ladder for reps that follow the rung', () => {
+    const plank = { part: 0, step: 1 };
+    const d = setFollow(
+      addExercise(fromShape('ladder'), { part: 0, index: 1 }, 'plank'),
+      plank,
+      'fixed',
+    );
+    const squats = swap(d, plank, 'squat');
+    expect(squats.parts[0].steps[1].goal).toEqual({ type: 'rung', step: 1 });
+    valid(squats);
   });
 
   it('returns the same draft when a row edit changes nothing', () => {

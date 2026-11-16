@@ -375,6 +375,7 @@ export function removePart(d: Draft, p: number): Draft {
   return withParts(d, cleanRests(d.parts.filter((_, i) => i !== p)));
 }
 
+/** A row's new exercise keeps its number when the unit matches; in a ladder, a fixed hold swapped for reps climbs. */
 export const swap = (d: Draft, at: At, exercise: ExerciseId): Draft =>
   editRow(d, at, (row) => ({
     ...row,
@@ -384,7 +385,9 @@ export const swap = (d: Draft, at: At, exercise: ExerciseId): Draft =>
         ? row.goal
         : row.goal.type === 'rung' || row.goal.type === 'opposite'
           ? { type: row.goal.type, step: defaultStep(exercise) }
-          : defaultGoal(exercise),
+          : d.parts[at.part]?.ladder
+            ? formula(exercise)
+            : defaultGoal(exercise),
   }));
 export const setGoal = (d: Draft, at: At, goal: PartGoal): Draft =>
   editRow(d, at, ({ test, ...row }) => ({
@@ -447,6 +450,8 @@ export function canGrow(d: Draft, at: At): boolean {
   return (
     !!row &&
     row.exercise !== 'rest' &&
+    // A ladder is the same every day.
+    !d.parts[at.part]?.ladder &&
     trainingDays(d) >= trainingDaysNeeded(true, row.test === true)
   );
 }
@@ -528,7 +533,9 @@ export function setLadder(d: Draft, p: number, ladder: Ladder | null): Draft {
       if (row.exercise === 'rest') return row;
       if (ladder) {
         const { test: _test, ...fixed } = row;
-        if (part.ladder || (row.goal.type !== 'reps' && row.goal.type !== 'seconds')) return fixed;
+        if (part.ladder || row.goal.type === 'rung' || row.goal.type === 'opposite') return fixed;
+        // A ladder has no Max: the exercise's own rung step.
+        if (row.goal.type === 'max') return { ...fixed, goal: formula(row.exercise) };
         const target = row.goal.n / ladder.top;
         const step = isHold(row.exercise)
           ? 10
