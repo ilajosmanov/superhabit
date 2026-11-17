@@ -3,7 +3,13 @@ import {
   getValidEncoderConfigurations,
   type FrameDrawer,
 } from '@azzapp/react-native-skia-video';
-import { loadData, Skia, type SkFont, type SkImage } from '@shopify/react-native-skia';
+import {
+  loadData,
+  Skia,
+  type SkCanvas,
+  type SkFont,
+  type SkImage,
+} from '@shopify/react-native-skia';
 import { createVideoPlayer } from 'expo-video';
 import geist from '@assets/fonts/Geist.ttf';
 import splashIcon from '@assets/images/splash-icon.png';
@@ -16,19 +22,28 @@ const BIT_RATE = 3_000_000;
 /** The push-up line inside the splash icon's 288 px square: the icon without its padding. */
 const ICON_CROP = Skia.XYWHRect(48, 99, 192, 110);
 
+/** What the copy is: with the mark or without (paid), and only the take's last `keep` seconds, if set. */
+export type CopyOptions = { mark: boolean; keep?: number };
+
 // shortcut: relies on patches/@azzapp__react-native-skia-video@0.10.1.patch (glFinish, or every frame comes out one
 // late and the first black); drop it once upstream fixes the Android frame handoff.
-/** The take's file again, upright, with the mark in its top-left corner; resolves to the new file's uri. */
-export async function makeMarked(
+/**
+ * The take's file again, upright, with the mark in its top-left corner unless `mark` is off, cut to its last
+ * `keep` seconds when it runs longer; resolves to the new file's uri.
+ */
+export async function makeShareCopy(
   path: string,
+  { mark, keep }: CopyOptions,
   signal: AbortSignal,
   onDone: (done: number) => void,
 ) {
-  const { duration, width, height } = await measure(path, signal);
+  const { duration: whole, width, height } = await measure(path, signal);
+  // The end of the take: its last reps and the final count.
+  const duration = keep !== undefined && whole > keep ? keep : whole;
   let size = { width, height, frameRate: FPS, bitRate: BIT_RATE };
   let encoderName: string | undefined;
   if (process.env.EXPO_OS === 'android') ({ encoderName, ...size } = encoderFor(width, height));
-  const drawFrame = drawMarked(await loadMark(Math.min(size.width, size.height)));
+  const drawFrame = drawCopy(mark ? await loadMark(Math.min(size.width, size.height)) : undefined);
   // Cancelled while it prepared: start no export (and no file) nobody waits for.
   signal.throwIfAborted();
   const out = freshSharedClip();
@@ -40,7 +55,7 @@ export async function makeMarked(
           id: 'take',
           path: filePath(path),
           compositionStartTime: 0,
-          startTime: 0,
+          startTime: whole - duration,
           duration,
         },
       ],
@@ -130,31 +145,10 @@ async function loadMark(unit: number): Promise<Mark> {
   return { icon, font: Skia.Font(typeface, unit * 0.034), unit };
 }
 
-/** Draws each frame upright, then the mark: a dark capsule holding the push-up line and our address. */
-function drawMarked({ icon, font, unit }: Mark): FrameDrawer {
-  const NAME = 'reprepgo.app';
-  const iconHeight = unit * 0.04;
-  const iconWidth = (iconHeight * ICON_CROP.width) / ICON_CROP.height;
-  const pad = unit * 0.016;
-  const gap = unit * 0.01;
-  const nameWidth = font.measureText(NAME).width;
-  const height = iconHeight + 2 * pad;
-  const capsule = Skia.RRectXY(
-    Skia.XYWHRect(unit * 0.04, unit * 0.04, pad + iconWidth + gap + nameWidth + pad * 1.4, height),
-    height / 2,
-    height / 2,
-  );
-  const iconAt = Skia.XYWHRect(capsule.rect.x + pad, capsule.rect.y + pad, iconWidth, iconHeight);
-  const { ascent, descent } = font.getMetrics();
-  const nameX = iconAt.x + iconWidth + gap;
-  // Centred on the capsule by the font's own height (ascent is negative).
-  const nameY = capsule.rect.y + height / 2 - (ascent + descent) / 2;
+/** Draws each frame upright, then the mark if given: a dark capsule holding the push-up line and our address. */
+function drawCopy(mark: Mark | undefined): FrameDrawer {
+  const stamp = mark && stamper(mark);
   const plain = Skia.Paint();
-  const shade = Skia.Paint();
-  shade.setColor(Skia.Color('rgba(13, 14, 11, 0.6)'));
-  const chalk = Skia.Paint();
-  chalk.setColor(Skia.Color('#F2F0E8'));
-
   return ({ canvas, frames, width, height: tall }) => {
     'worklet';
     const frame = frames.take;
@@ -181,6 +175,36 @@ function drawMarked({ icon, font, unit }: Mark): FrameDrawer {
       // A new wrapper each frame over the same texture: free it now, not at the export runtime's GC.
       image.dispose();
     }
+    stamp?.(canvas);
+  };
+}
+
+/** Draws the mark, laid out once for the video's size. */
+function stamper({ icon, font, unit }: Mark) {
+  const NAME = 'reprepgo.app';
+  const iconHeight = unit * 0.04;
+  const iconWidth = (iconHeight * ICON_CROP.width) / ICON_CROP.height;
+  const pad = unit * 0.016;
+  const gap = unit * 0.01;
+  const nameWidth = font.measureText(NAME).width;
+  const height = iconHeight + 2 * pad;
+  const capsule = Skia.RRectXY(
+    Skia.XYWHRect(unit * 0.04, unit * 0.04, pad + iconWidth + gap + nameWidth + pad * 1.4, height),
+    height / 2,
+    height / 2,
+  );
+  const iconAt = Skia.XYWHRect(capsule.rect.x + pad, capsule.rect.y + pad, iconWidth, iconHeight);
+  const { ascent, descent } = font.getMetrics();
+  const nameX = iconAt.x + iconWidth + gap;
+  // Centred on the capsule by the font's own height (ascent is negative).
+  const nameY = capsule.rect.y + height / 2 - (ascent + descent) / 2;
+  const plain = Skia.Paint();
+  const shade = Skia.Paint();
+  shade.setColor(Skia.Color('rgba(13, 14, 11, 0.6)'));
+  const chalk = Skia.Paint();
+  chalk.setColor(Skia.Color('#F2F0E8'));
+  return (canvas: SkCanvas) => {
+    'worklet';
     canvas.drawRRect(capsule, shade);
     canvas.drawImageRect(icon, ICON_CROP, iconAt, plain);
     canvas.drawText(NAME, nameX, nameY, chalk, font);
