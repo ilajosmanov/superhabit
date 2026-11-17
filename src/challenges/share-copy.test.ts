@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { makeMarked } from './marked-clip';
+import { makeShareCopy } from './share-copy';
 
 // The native boundaries: the take's own player, Skia, the encoder, and the cache folder.
 type Listener = (payload: { duration?: number; status?: string }) => void;
@@ -60,6 +60,7 @@ vi.mock('expo-file-system', () => {
 vi.mock('@/storage/account', () => ({ userId: () => 'local' }));
 
 const TAKE = 'file:///documents/local/videos/set-1-0.mp4';
+const MARKED = { mark: true };
 
 afterEach(() => {
   player.listeners.clear();
@@ -67,10 +68,10 @@ afterEach(() => {
   delete process.env.EXPO_OS;
 });
 
-describe('making a marked take', () => {
+describe('making a copy of a take to share', () => {
   it('encodes the take at its own length and upright size, with an encoder named on Android', async () => {
     process.env.EXPO_OS = 'android';
-    const made = makeMarked(TAKE, new AbortController().signal, () => {});
+    const made = makeShareCopy(TAKE, MARKED, new AbortController().signal, () => {});
     loaded(12);
     const uri = await made;
     expect(createVideoPlayer).toHaveBeenCalledWith(TAKE);
@@ -95,7 +96,7 @@ describe('making a marked take', () => {
 
   it('makes no file when cancelled while it prepares', async () => {
     const abort = new AbortController();
-    const made = makeMarked(TAKE, abort.signal, () => {});
+    const made = makeShareCopy(TAKE, MARKED, abort.signal, () => {});
     // Closed once the take has loaded, while the mark is still being prepared.
     loaded(12);
     abort.abort();
@@ -106,16 +107,70 @@ describe('making a marked take', () => {
 
   it('measures a take that was ready before it was asked', async () => {
     Object.assign(player, { status: 'readyToPlay', duration: 9 });
-    await makeMarked(TAKE, new AbortController().signal, () => {});
+    await makeShareCopy(TAKE, MARKED, new AbortController().signal, () => {});
     expect(exportVideoComposition).toHaveBeenCalledWith(
       expect.objectContaining({ videoComposition: expect.objectContaining({ duration: 9 }) }),
     );
   });
 
   it('gives up on a take that fails to load', async () => {
-    const made = makeMarked(TAKE, new AbortController().signal, () => {});
+    const made = makeShareCopy(TAKE, MARKED, new AbortController().signal, () => {});
     player.listeners.get('statusChange')?.({ status: 'error' });
     await expect(made).rejects.toThrow();
     expect(exportVideoComposition).not.toHaveBeenCalled();
+  });
+
+  it('keeps only the last seconds asked for, from the take as measured', async () => {
+    const made = makeShareCopy(
+      TAKE,
+      { mark: true, keep: 20 },
+      new AbortController().signal,
+      () => {},
+    );
+    loaded(43.2);
+    await made;
+    expect(exportVideoComposition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        videoComposition: {
+          duration: 20,
+          items: [expect.objectContaining({ startTime: expect.closeTo(23.2), duration: 20 })],
+        },
+      }),
+    );
+  });
+
+  it('sends a take shorter than the limit whole', async () => {
+    const made = makeShareCopy(
+      TAKE,
+      { mark: false, keep: 60 },
+      new AbortController().signal,
+      () => {},
+    );
+    loaded(12);
+    await made;
+    expect(exportVideoComposition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        videoComposition: {
+          duration: 12,
+          items: [expect.objectContaining({ startTime: 0, duration: 12 })],
+        },
+      }),
+    );
+  });
+
+  it('draws the mark on a free copy and none on a paid one', async () => {
+    const drawn = async (mark: boolean) => {
+      const made = makeShareCopy(TAKE, { mark }, new AbortController().signal, () => {});
+      loaded(12);
+      await made;
+      const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
+      const canvas = { drawRRect: vi.fn(), drawImageRect: vi.fn(), drawText: vi.fn() };
+      // No frame decoded: only what is drawn over the video. A fake canvas, so called without its types.
+      if (drawFrame)
+        Reflect.apply(drawFrame, undefined, [{ canvas, frames: {}, width: 720, height: 1280 }]);
+      return canvas.drawText.mock.calls.map(([text]) => text);
+    };
+    expect(await drawn(true)).toEqual(['reprepgo.app']);
+    expect(await drawn(false)).toEqual([]);
   });
 });

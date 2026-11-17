@@ -165,6 +165,9 @@ importers:
       reprepgo-gzip-file:
         specifier: link:./modules/gzip-file
         version: link:modules/gzip-file
+      reprepgo-instagram-share:
+        specifier: link:./modules/instagram-share
+        version: link:modules/instagram-share
       reprepgo-pose:
         specifier: link:./modules/pose
         version: link:modules/pose
