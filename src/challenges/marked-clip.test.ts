@@ -1,0 +1,121 @@
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+
+import { makeMarked } from './marked-clip';
+
+// The native boundaries: the take's own player, Skia, the encoder, and the cache folder.
+type Listener = (payload: { duration?: number; status?: string }) => void;
+// Shared with the hoisted module fakes below.
+const { player } = vi.hoisted(() => {
+  const listeners = new Map<string, Listener>();
+  return {
+    player: {
+      listeners,
+      addListener(name: string, listener: Listener) {
+        listeners.set(name, listener);
+        return { remove: () => listeners.delete(name) };
+      },
+      status: 'loading',
+      duration: 0,
+      generateThumbnailsAsync: async () => [{ width: 720, height: 1280 }],
+      release: vi.fn(),
+    },
+  };
+});
+const loaded = (duration: number) => player.listeners.get('sourceLoad')?.({ duration });
+vi.mock('expo-video', () => ({ createVideoPlayer: vi.fn(() => player) }));
+const { createVideoPlayer } = await import('expo-video');
+
+vi.mock('@azzapp/react-native-skia-video', () => ({
+  exportVideoComposition: vi.fn(async () => {}),
+  getValidEncoderConfigurations: vi.fn(() => [
+    { encoderName: 'c2.qti.avc.encoder', width: 704, height: 1264, frameRate: 30, bitRate: 6e6 },
+  ]),
+}));
+const { exportVideoComposition } = await import('@azzapp/react-native-skia-video');
+
+vi.mock('@shopify/react-native-skia', () => ({
+  loadData: async () => ({}),
+  Skia: {
+    XYWHRect: (x: number, y: number, width: number, height: number) => ({ x, y, width, height }),
+    RRectXY: (rect: unknown) => ({ rect }),
+    Font: () => ({
+      measureText: () => ({ width: 100 }),
+      getMetrics: () => ({ ascent: -8, descent: 2 }),
+    }),
+    Paint: () => ({ setColor: () => {} }),
+    Color: () => 0,
+  },
+}));
+
+vi.mock('expo-file-system', () => {
+  class Directory {
+    readonly uri: string;
+    constructor(...parts: (string | { uri: string })[]) {
+      this.uri = parts.map((part) => (typeof part === 'string' ? part : part.uri)).join('/');
+    }
+    create() {}
+  }
+  return { Paths: { cache: { uri: 'file:///cache' } }, Directory, File: Directory };
+});
+vi.mock('@/storage/account', () => ({ userId: () => 'local' }));
+
+const TAKE = 'file:///documents/local/videos/set-1-0.mp4';
+
+afterEach(() => {
+  player.listeners.clear();
+  player.status = 'loading';
+  delete process.env.EXPO_OS;
+});
+
+describe('making a marked take', () => {
+  it('encodes the take at its own length and upright size, with an encoder named on Android', async () => {
+    process.env.EXPO_OS = 'android';
+    const made = makeMarked(TAKE, new AbortController().signal, () => {});
+    loaded(12);
+    const uri = await made;
+    expect(createVideoPlayer).toHaveBeenCalledWith(TAKE);
+    expect(exportVideoComposition).toHaveBeenCalledWith(
+      expect.objectContaining({
+        videoComposition: expect.objectContaining({
+          duration: 12,
+          items: [
+            expect.objectContaining({ path: '/documents/local/videos/set-1-0.mp4', duration: 12 }),
+          ],
+        }),
+        // The size the encoder takes, not the thumbnail's.
+        width: 704,
+        height: 1264,
+        // Without it the library crashes natively (its issue #73).
+        encoderName: 'c2.qti.avc.encoder',
+        outPath: uri.replace('file://', ''),
+      }),
+    );
+    expect(player.release).toHaveBeenCalled();
+  });
+
+  it('makes no file when cancelled while it prepares', async () => {
+    const abort = new AbortController();
+    const made = makeMarked(TAKE, abort.signal, () => {});
+    // Closed once the take has loaded, while the mark is still being prepared.
+    loaded(12);
+    abort.abort();
+    await expect(made).rejects.toThrow();
+    expect(exportVideoComposition).not.toHaveBeenCalled();
+    expect(player.release).toHaveBeenCalled();
+  });
+
+  it('measures a take that was ready before it was asked', async () => {
+    Object.assign(player, { status: 'readyToPlay', duration: 9 });
+    await makeMarked(TAKE, new AbortController().signal, () => {});
+    expect(exportVideoComposition).toHaveBeenCalledWith(
+      expect.objectContaining({ videoComposition: expect.objectContaining({ duration: 9 }) }),
+    );
+  });
+
+  it('gives up on a take that fails to load', async () => {
+    const made = makeMarked(TAKE, new AbortController().signal, () => {});
+    player.listeners.get('statusChange')?.({ status: 'error' });
+    await expect(made).rejects.toThrow();
+    expect(exportVideoComposition).not.toHaveBeenCalled();
+  });
+});

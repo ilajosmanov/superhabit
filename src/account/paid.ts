@@ -13,7 +13,7 @@ const KEY = 'paid';
  * - complex challenges (more than one exercise or part, or a ladder; ours retuned don't count):
  *   `FREE_COMPLEX_CHALLENGES` at a time free, unlimited paid (`countsToLimit` in `challenges/builder.ts`;
  *   see `complex-limit.tsx`);
- * - shared clips without a watermark: not built (`shareTake` in `challenges/components/session-viewer.tsx`);
+ * - shared clips without the RepRepGo mark: free shares are made again with it (`challenges/shared-clip.ts`);
  * - the skeleton drawn over a replayed video: not built.
  * shortcut: a row on this phone, flipped by Profile's test switch (dev app only); replace with the store's
  * entitlement (and the server's check) when payments come.

@@ -102,6 +102,30 @@ export function reserveVideo(setId: string, take: number) {
   };
 }
 
+/** Clips made to share stay a day: some apps read a shared file only when they send it (a mail draft). */
+const SHARED_FOR = 24 * 60 * 60 * 1000;
+const sharedFolder = () => new Directory(Paths.cache, 'shared');
+
+/**
+ * A new file for a clip made to share, in the cache, named by when it was made. A new name each time,
+ * because a cancelled make can still be writing for a moment.
+ */
+export function freshSharedClip(now = Date.now()) {
+  const folder = sharedFolder();
+  folder.create({ intermediates: true, idempotent: true });
+  // The share sheet and the receiving app show this name.
+  return new File(folder, `reprepgo-${now}.mp4`);
+}
+
+/** Deletes the clips made to share over a day ago, cancelled makes' leftovers included. */
+export function sweepSharedClips(now = Date.now()) {
+  const folder = sharedFolder();
+  if (!folder.exists) return;
+  for (const old of folder.list())
+    if (old instanceof File && Number(/(\d+)\.mp4$/.exec(old.name)?.[1]) < now - SHARED_FOR)
+      remove(old);
+}
+
 /** Deletes one file; false when it wasn't there or couldn't be deleted. Tells nobody. */
 function remove(file: File) {
   try {

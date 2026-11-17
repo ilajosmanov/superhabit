@@ -10,6 +10,7 @@ overrides:
   vitest@*: 5.0.5
 
 patchedDependencies:
+  '@azzapp/react-native-skia-video@0.10.1': 616599be67165ca13d287e7646d1353dc9730d6c609a8c25640bd5f4a54a1ff5
   expo-symbols@58.0.5: c2ad752bde4edc4041fc65dd6af7553bbbfad360307a6afff21de1eb38e80acc
   react-native-css@3.1.0-rc.1: fdfbc84ee1dffe4c56b79ed4405a44cb7976889ed60932d20e9ff15826564bde
 
@@ -17,6 +18,9 @@ importers:
 
   .:
     dependencies:
+      '@azzapp/react-native-skia-video':
+        specifier: 0.10.1
+        version: 0.10.1(patch_hash=616599be67165ca13d287e7646d1353dc9730d6c609a8c25640bd5f4a54a1ff5)(94cb301dfa0243af9c1008809d944f1e)
       '@better-auth/expo':
         specifier: 1.7.20
         version: 1.7.20(a7e49eff2bf8ce061bf6acca26fda148)
@@ -262,6 +266,15 @@ packages:
   '@alloc/quick-lru@5.3.0':
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
+
+  '@azzapp/react-native-skia-video@0.10.1':
+    resolution: {integrity: sha512-9rbGrtjRvhHoIBNoz9d38Ry2/EKh8ZJiWhw5CV9CjCsJeWOpK/dQi1SfQvv6M1xmIWlxDmBGScMJCQvwE/6Myw==}
+    peerDependencies:
+      '@shopify/react-native-skia': '>= 2.0.0'
+      react: '*'
+      react-native: '*'
+      react-native-reanimated: '>= 4.0.0'
+      react-native-worklets: '>= 0.10.0'
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -5375,6 +5388,14 @@ snapshots:
       typescript: 6.0.3
 
   '@alloc/quick-lru@5.3.0': {}
+
+  '@azzapp/react-native-skia-video@0.10.1(patch_hash=616599be67165ca13d287e7646d1353dc9730d6c609a8c25640bd5f4a54a1ff5)(94cb301dfa0243af9c1008809d944f1e)':
+    dependencies:
+      '@shopify/react-native-skia': 2.14.0(3b0d24e1f879855e4286f09f19860dff)
+      react: 19.3.0
+      react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
+      react-native-reanimated: 4.7.1(react-native-worklets@0.13.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+      react-native-worklets: 0.13.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
 
   '@babel/code-frame@7.29.7':
     dependencies:

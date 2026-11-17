@@ -11,7 +11,7 @@ import { seed } from '@/challenges/library';
 import { account, LOCAL, type Account } from '@/storage/account';
 import { answerNow } from '@/storage/consent';
 import { migrateDatabase } from '@/storage/database';
-import { settleUnasked } from '@/storage/set-files';
+import { settleUnasked, sweepSharedClips } from '@/storage/set-files';
 import { keepFreezes } from '@/streak/store';
 import { today, type Day } from '@/lib/day';
 import { recovery } from '@/workout/recovery';
@@ -105,7 +105,7 @@ export const startup = setup<
       enqueue.assign({ splashHidden: true });
     }),
     fail: assign({ error: ({ event }) => ('error' in event ? String(event.error) : '') }),
-    // At launch and each new day: the freezes of days that are over, and videos past 30 days.
+    // At launch and each new day: the freezes of days that are over, videos past 30 days, shared clips past a day.
     newDay: ({ context }) => {
       try {
         keepFreezes(context.today);
@@ -117,6 +117,11 @@ export const startup = setup<
         deleteOldVideos(context.today);
       } catch (error) {
         console.warn('[videos] could not delete old videos', error);
+      }
+      try {
+        sweepSharedClips();
+      } catch (error) {
+        console.warn('[videos] could not delete old shared clips', error);
       }
     },
   },
