@@ -13,6 +13,15 @@ import type { StepResult } from '@/workout/plan/results';
 
 vi.mock('expo-file-system', () => modules['expo-file-system']);
 vi.mock('@/storage/account', () => ({ userId: () => 'local' }));
+const app: { onChange: (state: string) => void } = vi.hoisted(() => ({ onChange: () => {} }));
+vi.mock('react-native', () => ({
+  AppState: {
+    addEventListener: (_: string, listener: (state: string) => void) => {
+      app.onChange = listener;
+      return { remove: () => {} };
+    },
+  },
+}));
 afterEach(() => files.clear());
 
 const set = (takes: string[]): StepResult => ({
@@ -211,6 +220,16 @@ describe('the reel playback', () => {
     expect(players.some(({ playing }) => playing)).toBe(false);
     // Each of the three files tried about once, not ten times.
     expect(players[0].loads + players[1].loads).toBeLessThanOrEqual(4);
+  });
+
+  it('plays the file on screen again when the app comes back from the background', () => {
+    const { players, on } = reel();
+    players[0].end();
+    app.onChange('background');
+    // expo-video pauses every player in the background and leaves resuming to the app.
+    for (const player of players) player.pause();
+    app.onChange('active');
+    expect(on()).toBe('(c) b');
   });
 
   it('stops listening to the players when it stops', () => {

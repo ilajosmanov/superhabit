@@ -1,4 +1,4 @@
-import * as Sharing from 'expo-sharing';
+import { useMachine } from '@xstate/react';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   GestureDetector,
@@ -17,6 +17,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useRef } from 'react';
 
 import { OVER_VIDEO, Screens, useReel } from './reel-player';
+import { useAccount } from '@/account/account-live';
 import { IconButton } from '@/components/icon-button';
 import { haptic } from '@/components/haptics';
 import { EXERCISES } from '@/exercises/registry';
@@ -24,6 +25,7 @@ import { Night } from '@/components/colors';
 import { dark as colors } from '@/theme';
 import { isHold } from '@/challenges/hold';
 import { pointAt, weight, type Clip, type Spot } from '@/challenges/reel';
+import { shareClip } from '@/challenges/shared-clip';
 import { setShare } from '@/workout/plan/results';
 
 /**
@@ -46,6 +48,9 @@ export function SessionViewer({
   const { top, bottom } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { clips, players, front, shown, spot, go, progress } = useReel(available, start, onClose);
+  const { paid } = useAccount();
+  // Closing the viewer stops it, which cancels a video still being made.
+  const [sharing, send] = useMachine(shareClip);
   const close = () => onClose(spot);
   const last = spot.clip === clips.length - 1;
   // Stories: the next set, or the one before; on the first set, back to its start.
@@ -139,9 +144,23 @@ export function SessionViewer({
                   icon="share"
                   label="Send this set"
                   fill={OVER_VIDEO}
-                  onPress={() => void shareTake(clips[spot.clip].takes[spot.part])}
+                  disabled={!sharing.matches('idle')}
+                  onPress={() =>
+                    send({ type: 'share', path: clips[spot.clip].takes[spot.part], marked: !paid })
+                  }
                 />
               </View>
+              {(sharing.matches('making') || sharing.context.failed) && (
+                // The machine announces making and failing; a screen reader can still read the percent here.
+                <Text
+                  className="absolute right-5 font-label text-xs tracking-widest text-soft"
+                  style={{ top: top + 64 }}
+                >
+                  {sharing.context.failed
+                    ? "COULDN'T MAKE THE VIDEO · TRY AGAIN"
+                    : `MAKING THE VIDEO · ${Math.round(sharing.context.done * 100)}%`}
+                </Text>
+              )}
               <View
                 className="absolute inset-x-0 gap-4 px-5 pt-16"
                 style={{
@@ -255,19 +274,4 @@ function Segment({
       <Animated.View className="h-full bg-chalk" style={fill} />
     </View>
   );
-}
-
-/** Opens the system share sheet with one of the session's files. */
-// shortcut: shares the file as filmed, with no watermark; the Monetization Plan marks free clips, so add
-// it before pilots share any (it needs a re-encode step, and its own plan).
-async function shareTake(uri: string) {
-  try {
-    if (await Sharing.isAvailableAsync())
-      await Sharing.shareAsync(uri, {
-        mimeType: uri.endsWith('.mov') ? 'video/quicktime' : 'video/mp4',
-        dialogTitle: 'Send this set',
-      });
-  } catch (error) {
-    console.warn('[share] could not share a set', error);
-  }
 }
