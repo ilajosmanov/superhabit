@@ -56,7 +56,8 @@
         {
           "android": {
             "minSdkVersion": 26,
-            "kotlinVersion": "2.2.10"
+            "kotlinVersion": "2.2.10",
+            "extraProguardRules": "-keep class com.azzapp.rnskv.** { *; }"
           },
           "ios": {
             "extraPods": [
