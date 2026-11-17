@@ -29,6 +29,10 @@ vi.mock('@/storage/database', async () => {
 });
 vi.mock('@/challenges/library', () => ({ seed: () => {} }));
 vi.mock('@/streak/store', () => ({ keepFreezes: () => {} }));
+vi.mock('@/account/purchases', async () => {
+  const { fromCallback } = await import('xstate');
+  return { keepPurchases: fromCallback(() => {}) };
+});
 vi.mock('./keep-synced', async () => {
   const { fromCallback } = await import('xstate');
   return { keepSynced: fromCallback(() => {}) };

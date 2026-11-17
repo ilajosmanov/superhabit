@@ -1,11 +1,12 @@
-import { useIsFocused } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useRef } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Icon } from '@/components/icon';
 import { haptic } from '@/components/haptics';
+import { Tag } from '@/components/tag';
 import { dayAt, dayWords, weeks } from './streak-grid';
 import { EARN_EVERY, HOLD, type DayKind, type Streak } from '@/streak/streak';
 import { useColors } from '@/components/colors';
@@ -174,7 +175,10 @@ function Grid({
   );
 }
 
-/** Today's streak: days in a row, how today stands, the grid to pick a day on, and the freezes held. */
+/**
+ * Today's streak: days in a row, how today stands, the grid to pick a day on, and the freezes held (free:
+ * the row that offers them).
+ */
 export function StreakPanel({
   streak,
   today,
@@ -187,7 +191,7 @@ export function StreakPanel({
   onPick: (day: Day) => void;
 }) {
   const colors = useColors();
-  const { current, best, trained, freezes, held, toNext, status, kind } = streak;
+  const { current, best, trained, freezes, held, toNext, lost, status, kind } = streak;
   const hint =
     toNext === null
       ? 'Both held'
@@ -227,7 +231,7 @@ export function StreakPanel({
 
       <Grid today={today} kind={kind} freezes={freezes} picked={picked} onPick={onPick} />
 
-      {freezes && (
+      {freezes ? (
         <View className="h-14 flex-row items-center justify-between border-t border-line">
           <Text className="font-label text-xs tracking-widest text-muted">FREEZES</Text>
           <View className="flex-row items-center gap-3">
@@ -249,7 +253,42 @@ export function StreakPanel({
             </View>
           </View>
         </View>
+      ) : (
+        <FreeFreezes lost={lost} />
       )}
     </View>
+  );
+}
+
+/** Free: the freezes row with nothing held and a PRO tag; the whole row opens the paywall (board 34c). */
+function FreeFreezes({ lost }: { lost: number }) {
+  const colors = useColors();
+  const router = useRouter();
+  const hint =
+    lost > 0
+      ? `A freeze would have kept your ${lost} ${lost === 1 ? 'day' : 'days'}.`
+      : 'Save your streak on a missed day.';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Freezes, Pro. ${hint}`}
+      android_ripple={{ color: colors.line }}
+      onPress={() => router.push({ pathname: '/pro', params: { from: 'freezes' } })}
+      className="min-h-16 flex-row items-center justify-between gap-3 border-t border-line ios:active:opacity-70"
+    >
+      <View className="shrink gap-1">
+        <View className="flex-row items-center gap-2">
+          <Text className="font-label text-xs tracking-widest text-muted">FREEZES</Text>
+          <Tag label="PRO" />
+        </View>
+        <Text className="font-sans text-sm text-muted">{hint}</Text>
+      </View>
+      <View className="flex-row items-center gap-1">
+        {Array.from({ length: HOLD }, (_, i) => (
+          <Icon key={i} name="ac_unit" size={20} color={colors.edge} />
+        ))}
+        <Icon name="chevron_right" size={20} color={colors.muted} />
+      </View>
+    </Pressable>
   );
 }

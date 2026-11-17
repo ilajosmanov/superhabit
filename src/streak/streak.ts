@@ -21,6 +21,8 @@ export type Streak = {
   held: number;
   /** Alive days still to do for the next freeze; null while both are held. */
   toNext: number | null;
+  /** The days yesterday's miss took: the streak it broke, 0 unless one broke yesterday. */
+  lost: number;
   /** Today: done, keeping a streak, broken yesterday, or nothing to lose. */
   status: 'done' | 'rest' | 'atRisk' | 'slipped' | 'start';
   kind: (day: Day) => DayKind;
@@ -63,7 +65,7 @@ export function streak(
   let held = 0;
   // Alive days since the last break, frozen day or earned freeze.
   let count = 0;
-  let slipped = false;
+  let lost = 0;
 
   // A day after today (the phone's clock went back) waits until it comes.
   const first = [...done].filter((day) => day <= today).sort()[0];
@@ -93,7 +95,7 @@ export function streak(
     } else {
       kinds.set(day, 'missed');
       // Rest bridges a streak of 0 too, so only the count says whether yesterday broke one.
-      if (day === addDays(today, -1)) slipped = current > 0;
+      if (day === addDays(today, -1)) lost = current;
       current = 0;
       count = 0;
     }
@@ -111,7 +113,7 @@ export function streak(
         ? 'rest'
         : current > 0
           ? 'atRisk'
-          : slipped
+          : lost > 0
             ? 'slipped'
             : 'start';
   return {
@@ -121,6 +123,7 @@ export function streak(
     trained: done.size > 0,
     held,
     toNext: held === HOLD ? null : EARN_EVERY - count,
+    lost,
     status,
     kind,
     events,

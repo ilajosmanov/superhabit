@@ -1,0 +1,255 @@
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { createActor, waitFor } from 'xstate';
+
+import {
+  actors,
+  lifetime,
+  offers,
+  openPaywall,
+  push,
+  settled,
+  startPurchases,
+  store,
+  subscribed,
+} from '@/account/__fixtures__/purchases';
+import { isPaid, pro } from './paid';
+import { paywall } from './paywall';
+import { accountSnapshot, keepAccount } from './store';
+import { LOCAL } from '@/storage/account';
+
+describe('store purchases and paywall results', () => {
+  const completions: { request: 'BUY' | 'RESTORE'; listenerFirst: boolean }[] = [
+    { request: 'BUY', listenerFirst: true },
+    { request: 'BUY', listenerFirst: false },
+    { request: 'RESTORE', listenerFirst: true },
+    { request: 'RESTORE', listenerFirst: false },
+  ];
+  it.each(completions)(
+    '$request completes when the listener is first: $listenerFirst',
+    async ({ request, listenerFirst }) => {
+      startPurchases();
+      const screen = await openPaywall();
+      const info = subscribed();
+      const call = request === 'BUY' ? store.purchasePackage : store.restorePurchases;
+      call.mockImplementationOnce(async () => {
+        if (listenerFirst) push(info);
+        else setImmediate(() => push(info));
+        return request === 'BUY' ? { customerInfo: info } : info;
+      });
+      screen.send({ type: request });
+      await waitFor(screen, (s) => s.matches('done') || s.matches('ready'));
+      await settled();
+      expect(screen.getSnapshot().matches('done')).toBe(true);
+      expect(isPaid()).toBe(true);
+    },
+  );
+
+  it('a yearly trial uses store prices and enables paid readers and the shared snapshot immediately', async () => {
+    startPurchases();
+    const snapshot = createActor(accountSnapshot).start();
+    actors.push(snapshot);
+    const screen = await openPaywall();
+    expect(screen.getSnapshot().context).toMatchObject({
+      picked: 'yearly',
+      plans: [
+        { id: 'monthly', price: '£6.99', perMonth: null, trialDays: null },
+        { id: 'yearly', price: '£34.99', perMonth: '£2.92', trialDays: 7 },
+      ],
+    });
+    screen.send({ type: 'BUY' });
+    await waitFor(screen, (s) => s.matches('done'));
+    expect(isPaid()).toBe(true);
+    expect(pro()).toEqual({
+      plan: 'yearly',
+      trial: true,
+      until: '2026-12-01T12:00:00Z',
+      renews: true,
+      manage: 'https://play.google.com/store/account/subscriptions',
+    });
+    expect(snapshot.getSnapshot().context.value).toMatchObject({
+      paid: true,
+      pro: { trial: true },
+    });
+  });
+
+  it('cancelling the store sheet returns ready without an error or paid access', async () => {
+    store.purchasePackage.mockRejectedValueOnce({ userCancelled: true });
+    const screen = await openPaywall();
+    screen.send({ type: 'BUY' });
+    await waitFor(screen, (s) => s.matches('ready'));
+    expect(screen.getSnapshot().context.problem).toBeNull();
+    expect(isPaid()).toBe(false);
+  });
+
+  it('a guaranteed pre-payment rejection is declined and retry buys the selected monthly plan', async () => {
+    store.purchasePackage.mockRejectedValueOnce({ code: '3' });
+    const screen = await openPaywall();
+    screen.send({ type: 'PICK', plan: 'monthly' });
+    screen.send({ type: 'BUY' });
+    await waitFor(screen, (s) => s.matches('ready'));
+    expect(screen.getSnapshot().context.problem).toBe('declined');
+    expect(isPaid()).toBe(false);
+    screen.send({ type: 'BUY' });
+    await waitFor(screen, (s) => s.matches('done'));
+    expect(pro()).toMatchObject({ plan: 'monthly', trial: false });
+  });
+
+  it('an uncertain payment failure never promises nothing was charged', async () => {
+    store.purchasePackage.mockRejectedValueOnce({ code: '2' });
+    const screen = await openPaywall();
+    screen.send({ type: 'BUY' });
+    await waitFor(screen, (s) => s.matches('ready'));
+    expect(screen.getSnapshot().context.problem).toBe('store');
+    expect(isPaid()).toBe(false);
+  });
+
+  it('a pending payment can unlock Pro later through the listener', async () => {
+    startPurchases();
+    store.purchasePackage.mockRejectedValueOnce({ code: '20' });
+    const screen = await openPaywall();
+    screen.send({ type: 'BUY' });
+    await waitFor(screen, (s) => s.matches('ready'));
+    expect(screen.getSnapshot().context.problem).toBe('pending');
+    expect(isPaid()).toBe(false);
+    push(subscribed());
+    expect(isPaid()).toBe(true);
+  });
+
+  it('a successful purchase without the entitlement is unconfirmed and grants no access', async () => {
+    store.purchasePackage.mockResolvedValueOnce({ customerInfo: store.free });
+    const screen = await openPaywall();
+    screen.send({ type: 'BUY' });
+    await waitFor(screen, (s) => s.matches('ready') || s.matches('done'));
+    expect(screen.getSnapshot().matches('ready')).toBe(true);
+    expect(screen.getSnapshot().context.problem).toBe('unconfirmed');
+    expect(isPaid()).toBe(false);
+  });
+
+  it('Retry after an offline offering reloads the plans and allows a purchase', async () => {
+    store.getOfferings.mockRejectedValueOnce({ code: '10' });
+    const screen = await openPaywall();
+    expect(screen.getSnapshot().context.problem).toBe('offline');
+    screen.send({ type: 'RETRY' });
+    await waitFor(screen, (s) => s.matches('ready'));
+    expect(screen.getSnapshot().context.problem).toBeNull();
+    screen.send({ type: 'BUY' });
+    await waitFor(screen, (s) => s.matches('done'));
+    expect(isPaid()).toBe(true);
+  });
+
+  it('Restore works after a store offering failure without needing plans, including lifetime access', async () => {
+    store.getOfferings.mockRejectedValueOnce({ code: '2' });
+    const screen = await openPaywall();
+    expect(screen.getSnapshot().context.problem).toBe('store');
+    store.restorePurchases.mockRejectedValueOnce({ code: '2' });
+    screen.send({ type: 'RESTORE' });
+    await waitFor(screen, (s) => s.matches('problem'));
+    expect(screen.getSnapshot().context.problem).toBe('store');
+    store.restorePurchases.mockResolvedValueOnce(lifetime);
+    screen.send({ type: 'RESTORE' });
+    await waitFor(screen, (s) => s.matches('done'));
+    expect(pro()).toEqual({ plan: null, trial: false, until: null, renews: false, manage: null });
+    expect(store.getOfferings).toHaveBeenCalledTimes(1);
+  });
+
+  it('an empty restore stays open and an active restore finishes', async () => {
+    const screen = await openPaywall();
+    screen.send({ type: 'RESTORE' });
+    await waitFor(screen, (s) => s.matches('ready'));
+    expect(screen.getSnapshot().context.problem).toBe('nothing to restore');
+    store.restorePurchases.mockResolvedValueOnce(subscribed('short', false));
+    screen.send({ type: 'RESTORE' });
+    await waitFor(screen, (s) => s.matches('done'));
+    expect(pro()).toMatchObject({ plan: 'monthly' });
+  });
+
+  it('a slow offering load from a closed paywall cannot revoke a later purchase', async () => {
+    startPurchases();
+    await openPaywall();
+    store.getOfferings.mockClear();
+    let finish = (_value: unknown) => {};
+    store.getOfferings.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const closed = createActor(paywall).start();
+    actors.push(closed);
+    await vi.waitFor(() => expect(store.getOfferings).toHaveBeenCalledTimes(1));
+    closed.stop();
+    const screen = await openPaywall();
+    screen.send({ type: 'BUY' });
+    await waitFor(screen, (s) => s.matches('done'));
+    finish(offers());
+    await settled();
+    expect(isPaid()).toBe(true);
+    expect(pro()?.trial).toBe(true);
+  });
+
+  it.each([false, true])(
+    'sign-out mid-purchase ignores the old account result without claiming a declined payment (rejected: %s)',
+    async (rejected) => {
+      keepAccount({ id: 'ann', name: 'Ann', image: null });
+      const lifecycle = startPurchases();
+      const screen = await openPaywall();
+      let finish = (_value: unknown) => {};
+      store.purchasePackage.mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            finish = rejected ? reject : resolve;
+          }),
+      );
+      screen.send({ type: 'BUY' });
+      await vi.waitFor(() => expect(store.purchasePackage).toHaveBeenCalled());
+      lifecycle.stop();
+      keepAccount(LOCAL);
+      finish(rejected ? { code: '3' } : { customerInfo: subscribed() });
+      await waitFor(screen, (s) => s.matches('ready'));
+      expect(isPaid()).toBe(false);
+      expect(screen.getSnapshot().context.problem).toBeNull();
+    },
+  );
+
+  const requests: ('BUY' | 'RESTORE')[] = ['BUY', 'RESTORE'];
+  it.each(requests)(
+    'an old %s response cannot overwrite a newer listener entitlement',
+    async (request) => {
+      startPurchases();
+      const screen = await openPaywall();
+      let finish = (_value: unknown) => {};
+      const call = request === 'BUY' ? store.purchasePackage : store.restorePurchases;
+      call.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      screen.send({ type: request });
+      await vi.waitFor(() => expect(call).toHaveBeenCalled());
+      push(subscribed());
+      finish(request === 'BUY' ? { customerInfo: store.free } : store.free);
+      await waitFor(screen, (s) => s.matches('done'));
+      expect(isPaid()).toBe(true);
+      expect(screen.getSnapshot().context.problem).toBeNull();
+    },
+  );
+
+  it.each(requests)('a %s result from a stopped paywall cannot update the row', async (request) => {
+    const screen = await openPaywall();
+    let finish = (_value: unknown) => {};
+    const call = request === 'BUY' ? store.purchasePackage : store.restorePurchases;
+    call.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    screen.send({ type: request });
+    await vi.waitFor(() => expect(call).toHaveBeenCalled());
+    screen.stop();
+    finish(request === 'BUY' ? { customerInfo: subscribed() } : subscribed());
+    await settled();
+    expect(isPaid()).toBe(false);
+  });
+});

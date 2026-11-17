@@ -3,27 +3,33 @@
 Who the phone's data belongs to, signing in with Google (optional), and the session with our server
 (`server/`).
 
-| File                              | Holds                                                                                                       |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `server.ts`                       | the server's address (by app variant, or `EXPO_PUBLIC_SERVER_URL`), our Google Web client ID, `SessionGone` |
-| `call.ts`                         | `call`: every call to our server; `sessionEnded` (a 401); `whyCallFailed`, its words                        |
-| `auth-client.ts`                  | Better Auth's client (cookie in secure storage, anonymous plugin); `cookieTurn`                             |
-| `adopt.ts`                        | `adopt(from, to)`: the phone's files and data become another account's; `finishAdopting`                    |
-| `anonymous.ts`                    | `becomeAnonymous`: Share before signing in makes (or takes) the anonymous user                              |
-| `sign-in.ts`                      | `signIn`: the Google button's machine. Google's sheet, the server's session, the ask, adopt                 |
-| `session.ts`                      | `checkSession` at launch (renews; name and photo); `signOut`, from Profile; `endSession`                    |
-| `consent.ts`                      | `consent`: the sheet's question; `asksAfterSave`, `setSharing`, `shares` (in force)                         |
-| `me.ts`                           | `me`: Profile's sharing switch (`sharingShown`), Sign out and Delete account / Delete my data               |
-| `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored`, `syncTurn`; what sign-out would lose          |
-| `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                            |
-| `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer        |
-| `paid.ts`                         | `isPaid`/`setPaid`: the one switch paid features read, and the list of what it unlocks                      |
-| `account-live.tsx`                | `AccountProvider`: the kept account, sharing answer and `paid` in memory, current as each write returns     |
-| `components/sign-in-card.tsx`     | the sign-in card at the top of Profile and in place of League's board: why, Google's dark button            |
-| `components/consent-sheet.tsx`    | the question after the first saved workout that recorded a trace                                            |
-| `components/sharing-facts.tsx`    | what you share, what stays, how to stop (`SHARING_FACTS`); the privacy policy link                          |
-| `components/profile-screen.tsx`   | Profile (board 23): the card or your name and photo, the sharing switch, deletion code, Sign out, Delete    |
-| `components/profile-feedback.tsx` | Profile's Share feedback: its button and the shared feedback form                                           |
+| File                              | Holds                                                                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `server.ts`                       | the server's address (by app variant, or `EXPO_PUBLIC_SERVER_URL`), our Google Web client ID, `SessionGone`            |
+| `call.ts`                         | `call`: every call to our server; `sessionEnded` (a 401); `whyCallFailed`, its words                                   |
+| `auth-client.ts`                  | Better Auth's client (cookie in secure storage, anonymous plugin); `cookieTurn`                                        |
+| `adopt.ts`                        | `adopt(from, to)`: the phone's files and data become another account's; `finishAdopting`                               |
+| `anonymous.ts`                    | `becomeAnonymous`: Share before signing in makes (or takes) the anonymous user                                         |
+| `sign-in.ts`                      | `signIn`: the Google button's machine. Google's sheet, the server's session, the ask, adopt                            |
+| `session.ts`                      | `checkSession` at launch (renews; name and photo); `signOut`, from Profile; `endSession`                               |
+| `consent.ts`                      | `consent`: the sheet's question; `asksAfterSave`, `setSharing`, `shares` (in force)                                    |
+| `me.ts`                           | `me`: Profile's sharing switch (`sharingShown`), Sign out and Delete account / Delete my data                          |
+| `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored`, `syncTurn`; what sign-out would lose                     |
+| `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                                       |
+| `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer                   |
+| `paid.ts`                         | `isPaid`, `pro`, `keepPro`: the cached entitlement                                                                     |
+| `purchases.ts`                    | the RevenueCat boundary: build key, SDK lifecycle, kept-account identity, offering, buy and restore actors             |
+| `paywall.ts`                      | `paywall`: loading, plan selection, purchase, restore, cancellation and retry                                          |
+| `account-live.tsx`                | `AccountProvider`: the kept account, sharing answer, `paid` and `pro` in memory, current as each write returns         |
+| `components/sign-in-card.tsx`     | the sign-in card at the top of Profile and in place of League's board: why, Google's dark button                       |
+| `components/consent-sheet.tsx`    | the question after the first saved workout that recorded a trace                                                       |
+| `components/sharing-facts.tsx`    | what you share, what stays, how to stop (`SHARING_FACTS`); the privacy policy link                                     |
+| `components/profile-screen.tsx`   | Profile (board 23): the card or your name and photo, the Pro card, the sharing switch, deletion code, Sign out, Delete |
+| `components/pro-card.tsx`         | Profile's Pro card (34d): free, what Pro adds and See Pro; on Pro, the plan, when it renews or ends, Manage            |
+| `components/paywall-screen.tsx`   | Pro's paywall (34a), the `/pro` modal: title and perks by where it opened, the key, problems, Restore, links           |
+| `components/paywall-plans.tsx`    | the paywall's plan cards (the store's prices) and what the picked one charges, when, and that it renews                |
+| `components/radio.tsx`            | the plan's radio: Material's (Compose), drawn only; `radio.ios.tsx`, iOS's check circle                                |
+| `components/profile-feedback.tsx` | Profile's Share feedback: its button and the shared feedback form                                                      |
 
 There is always a kept account (`storage/account.ts`). A first launch keeps the `local` placeholder
 (`anonymous: true`), so the app opens straight to Home and works offline; nothing reaches the server and
@@ -141,3 +147,34 @@ Metro starts or the release is built (Expo inlines it into the bundle then), ove
 build at your own Worker (`http://localhost:8787`) or, for a local release build, at production:
 `EXPO_PUBLIC_SERVER_URL=https://reprepgo.app vp run android:preprod`. A dev app switched between servers
 keeps the other server's session and rows: clear its data first.
+
+Pro is RevenueCat's `reprepgo_pro` entitlement, kept in the `paid` settings row. One SDK update path
+handles listener pushes, identity reads, purchases and restores: requests older than the last applied
+update, stopped actors and stale accounts cannot overwrite it. A superseded purchase or restore still
+answers from the current entitlement; only a changed session discards the operation. Identical values
+do not write again.
+Startup's data migration deletes the old boolean testing row and preserves real entitlements.
+`isPaid()` means `pro() !== null`; promotional, retired and lifetime products grant access too. Identity
+jobs try the cached offering for a plan label without waiting on it to grant access. A missing label or
+period end never removes Pro; loading offerings alone never writes an entitlement.
+
+Startup owns the listener and observes only the kept account ID. RevenueCat starts anonymously; every
+real server ID goes through `logIn`, including Better Auth's anonymous users. Receipt transfer is limited
+to a phone that already held Pro before the identity job and whose new customer info lacks the active
+entitlement. Adoption preserves that row; completed sign-out and replacement clear it, so an ordinary
+sign-in cannot take the previous person's subscription. An offline transfer leaves the row intact and
+is retried by the next identity job even when the SDK ID already matches. Listener writes for the new
+customer start only after reconciliation succeeds. Returning to `local` logs out
+only an identified SDK user and never syncs the receipt back.
+
+The production Android app uses the Play app's public Google SDK key (`goog_…`) from RevenueCat › API keys.
+The dev app uses its Test Store key only with `__DEV__`; dev release builds, missing keys and iOS without
+an Apple key leave purchases off.
+Server-side enforcement is deferred: add a RevenueCat webhook to the Worker when the server needs to know.
+
+Pro is offered only where you reach for a Pro thing: the builder at the free limit (its banner, a locked
+Circuit or Ladder tile, the limit dialog), Home's freezes row and Profile's card, each opening `/pro?from=`
+`builder`, `freezes` or `profile`; never unprompted, never on a camera screen. The paywall lists only what
+Pro does today and takes its plans and prices from the store (`paywall`'s `plans`); once you are on Pro it
+closes onto where you came from, with a "You're on Pro" snackbar, and what you reached for is unlocked
+because `paid` flipped.

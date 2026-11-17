@@ -10,7 +10,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // app.json holds the store app; slug and name are restated only because ExpoConfig requires them.
   const base = { ...config, slug: 'reprepgo', name: 'RepRepGo' };
   if (production) {
-    return { ...base, extra: { ...base.extra, production } };
+    return {
+      ...base,
+      extra: { ...base.extra, production, revenueCat: 'goog_GjXQflBjFITFdYthfqxqoxRbUyl' },
+    };
   }
   return {
     ...base,
@@ -29,6 +32,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         foregroundImage: './assets/images/dev/android-icon-foreground.png',
       },
     },
-    extra: { ...base.extra, production },
+    extra: { ...base.extra, production, revenueCat: 'test_pWsJNmsHxkKtnpUdrOPRTohPrBE' },
   };
 };

@@ -14,14 +14,16 @@ also uses it for the leaderboard bonus, including the bundled current and histor
 
 | File                          | Holds                                                                                        |
 | ----------------------------- | -------------------------------------------------------------------------------------------- |
-| `streak.ts`                   | the rules: alive, frozen and missed days, freezes earned and used                            |
+| `streak.ts`                   | the rules: alive, frozen and missed days, freezes earned and used, the run yesterday broke   |
 | `store.ts`                    | `keepFreezes`: writes the freezes of days that are over, with outbox rows                    |
 | `streak-live.tsx`             | `StreakProvider` derives the daily streak once; `useStreak()` reads it                       |
 | `components/streak-panel.tsx` | the Home panel: days in a row, today's status, 13 weeks of squares to pick a day on, freezes |
 | `components/streak-grid.ts`   | the 13-week grid layout, picked-day wording and the day under a tap                          |
 
-Freezes are paid (`account/paid.ts`): free, nobody earns one, no day is frozen, no event is written and
-the panel hides its FREEZES row. The rules below are tested with freezes on.
+Freezes are paid (`account/paid.ts`): free, nobody earns one, no day is frozen and no event is written.
+The panel's FREEZES row then shows empty snowflakes and a PRO tag, and the whole row opens the paywall
+(`/pro?from=freezes`, board 34c); on the day after a streak broke it says how many days a freeze would have
+kept (`lost`). The rules below are tested with freezes on.
 
 A day is alive when a done workout started on it has a counted rep or hold, from any challenge or a free
 log. Every 7 alive days in a row earn a freeze (hold 2); a missed day with one held is frozen. The streak

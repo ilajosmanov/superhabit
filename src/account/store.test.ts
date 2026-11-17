@@ -12,7 +12,7 @@ import {
   keepWithdrawal,
   markSignedOut,
 } from './store';
-import { setPaid } from './paid';
+import { keepPro } from './paid';
 import { account, inAccountFolder, LOCAL, userId } from '@/storage/account';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { subscribeVideos } from '@/storage/set-files';
@@ -182,9 +182,15 @@ it('shows the screens each change to the account, the sharing answer and paid by
   keepGrant('p2');
   expect(kept()?.sharing).toEqual({ traces: true, policyVersion: 'p2' });
 
-  // Profile's test switch: what it unlocks shows as it returns.
+  // A purchase: what it unlocks shows as it returns.
   expect(kept()?.paid).toBe(false);
-  setPaid(true);
+  keepPro({
+    plan: 'yearly',
+    trial: false,
+    until: '2027-11-17T00:00:00Z',
+    renews: true,
+    manage: null,
+  });
   expect(kept()?.paid).toBe(true);
 
   keepAccount(ann);

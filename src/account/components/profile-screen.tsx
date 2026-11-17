@@ -1,14 +1,14 @@
 import { useMachine } from '@xstate/react';
-import Constants from 'expo-constants';
 import { useState } from 'react';
 import { Share, Text, View } from 'react-native';
 
 import { FAILURE_TEXT } from '@/account/call';
 import { openPrivacyPolicy, SHARING_FACTS } from '@/account/components/sharing-facts';
 import { me, notSent, refusedText, sharingShown } from '@/account/me';
-import { setPaid } from '@/account/paid';
+import type { Pro } from '@/account/paid';
 import { Avatar } from '@/components/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { ProCard } from './pro-card';
 import { ProfileFeedback } from './profile-feedback';
 import { SignInCard } from './sign-in-card';
 import { SERVER_URL } from '@/account/server';
@@ -26,11 +26,8 @@ import { useColors } from '@/components/colors';
 /** Where the web deletion page is, as people would type it. */
 const DELETE_PAGE = `${SERVER_URL.replace(/^https?:\/\//, '')}/delete`;
 
-/** The dev app (`app.config.ts`): it shows the switch that plays a paid account. */
-const TESTING = Constants.expoConfig?.extra?.production !== true;
-
 /**
- * Your profile (board 23): your Google name and photo, sharing your reps, the theme, Sign out, Delete
+ * Your profile (board 23): your Google name and photo, the Pro card (34d), sharing your reps, the theme, Sign out, Delete
  * account. Not signed in with Google, its top is the sign-in card instead, Sign out is hidden, and Delete
  * my data clears the phone (and the server, once Share made an anonymous user there, whose id is the code
  * for the web deletion page). The route hands over to startup: `leave` signs out, after a deletion, or to replace another account's data.
@@ -38,15 +35,15 @@ const TESTING = Constants.expoConfig?.extra?.production !== true;
 export function ProfileScreen({
   account,
   sharing: kept,
-  paid,
+  pro,
   leave,
   onTheme,
 }: {
   account: Account;
   /** Your answer to sharing, as this phone keeps it (the shared snapshot's). */
   sharing: Sharing | null;
-  /** You pay: Profile's test switch shows it in the dev app. */
-  paid: boolean;
+  /** Your Pro plan, null when free. */
+  pro: Pro | null;
   leave: { signOut: () => void; deleted: () => void; replace: (next: Account) => void };
   /** Wears and keeps the theme picked here. */
   onTheme: (choice: ThemeChoice) => void;
@@ -79,6 +76,7 @@ export function ProfileScreen({
           {account.signedOut && <SignInCard signedOut onReplace={leave.replace} />}
         </View>
       )}
+      <ProCard pro={pro} />
       <View className="gap-3 border-t border-line pt-4">
         <SwitchRow
           label="Train the coach"
@@ -126,16 +124,6 @@ export function ProfileScreen({
           }}
         />
       </View>
-      {TESTING && (
-        <View className="border-t border-line pt-4">
-          <SwitchRow
-            label="Paid (testing)"
-            note="Plays a paying account: freezes, unlimited complex challenges. Dev app only."
-            value={paid}
-            onChange={setPaid}
-          />
-        </View>
-      )}
       <View className="items-start border-t border-line pt-2">
         <ProfileFeedback />
         <TextButton label="Privacy policy" icon="policy" onPress={openPrivacyPolicy} />
