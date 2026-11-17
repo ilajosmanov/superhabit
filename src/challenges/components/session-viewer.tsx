@@ -1,4 +1,6 @@
 import { useMachine } from '@xstate/react';
+import { useEvent } from 'expo';
+import type { VideoPlayer } from 'expo-video';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   GestureDetector,
@@ -17,6 +19,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useRef } from 'react';
 
 import { OVER_VIDEO, Screens, useReel } from './reel-player';
+import { ShareMenu } from './share-menu';
 import { useAccount } from '@/account/account-live';
 import { IconButton } from '@/components/icon-button';
 import { haptic } from '@/components/haptics';
@@ -26,6 +29,7 @@ import { dark as colors } from '@/theme';
 import { isHold } from '@/challenges/hold';
 import { pointAt, weight, type Clip, type Spot } from '@/challenges/reel';
 import { shareClip } from '@/challenges/shared-clip';
+import { shareRows, type ShareTarget } from '@/challenges/share-targets';
 import { setShare } from '@/workout/plan/results';
 
 /**
@@ -87,7 +91,8 @@ export function SessionViewer({
   }));
   const content = useAnimatedStyle(() => ({ transform: [{ translateY: drag.get() }] }));
 
-  const { set, result } = clips[spot.clip];
+  const { set, result, takes } = clips[spot.clip];
+  const take = takes[spot.part];
   const { name } = EXERCISES[result.exercise];
   const hold = isHold(result.exercise);
   const got = hold ? result.heldMs / 1000 : result.reps;
@@ -140,25 +145,28 @@ export function SessionViewer({
                 style={{ top: top + 8 }}
               >
                 <IconButton icon="close" label="Close" fill={OVER_VIDEO} onPress={close} />
-                <IconButton
-                  icon="share"
-                  label="Send this set"
-                  fill={OVER_VIDEO}
+                <ShareButton
+                  // A new take starts from its own player's length, not the last take's.
+                  key={take}
+                  player={shown}
+                  instagram={sharing.context.instagram}
                   disabled={!sharing.matches('idle')}
-                  onPress={() =>
-                    send({ type: 'share', path: clips[spot.clip].takes[spot.part], marked: !paid })
+                  onShare={(target, seconds) =>
+                    send({ type: 'share', path: take, seconds, marked: !paid, target })
                   }
                 />
               </View>
-              {(sharing.matches('making') || sharing.context.failed) && (
+              {(sharing.matches('making') || sharing.context.problem) && (
                 // The machine announces making and failing; a screen reader can still read the percent here.
                 <Text
                   className="absolute right-5 font-label text-xs tracking-widest text-soft"
                   style={{ top: top + 64 }}
                 >
-                  {sharing.context.failed
-                    ? "COULDN'T MAKE THE VIDEO · TRY AGAIN"
-                    : `MAKING THE VIDEO · ${Math.round(sharing.context.done * 100)}%`}
+                  {sharing.context.problem === 'gone'
+                    ? 'THIS VIDEO IS NO LONGER ON YOUR PHONE'
+                    : sharing.context.problem === 'make'
+                      ? "COULDN'T MAKE THE VIDEO · TRY AGAIN"
+                      : `MAKING THE VIDEO · ${Math.round(sharing.context.done * 100)}%`}
                 </Text>
               )}
               <View
@@ -200,6 +208,34 @@ export function SessionViewer({
         </GestureHandlerRootView>
       </Night>
     </Modal>
+  );
+}
+
+/**
+ * Where the take on screen can go: Instagram (when it is on the phone) or the share sheet, from a menu. Its
+ * length comes from the player showing it, and again when that player loads it (a jump lands before it has).
+ */
+function ShareButton({
+  player,
+  instagram,
+  disabled,
+  onShare,
+}: {
+  player: VideoPlayer;
+  instagram: boolean;
+  disabled: boolean;
+  onShare: (target: ShareTarget, seconds: number) => void;
+}) {
+  // Until it loads one, the player's length: a take swapped onto the screen was loaded while it waited.
+  const duration = useEvent(player, 'sourceLoad')?.duration ?? player.duration;
+  return (
+    <ShareMenu
+      label="Send this set"
+      fill={OVER_VIDEO}
+      disabled={disabled}
+      rows={shareRows(duration, instagram)}
+      onPick={(target) => onShare(target, duration)}
+    />
   );
 }
 
