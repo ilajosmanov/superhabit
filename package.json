@@ -64,6 +64,7 @@
     "reprepgo-backup-exclusion": "link:./modules/backup-exclusion",
     "reprepgo-display-corners": "link:./modules/display-corners",
     "reprepgo-gzip-file": "link:./modules/gzip-file",
+    "reprepgo-instagram-share": "link:./modules/instagram-share",
     "reprepgo-pose": "link:./modules/pose",
     "xstate": "5.33.3",
     "zod": "4.6.7"

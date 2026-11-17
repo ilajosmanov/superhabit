@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["InstagramShareModule"]
+  },
+  "android": {
+    "modules": ["app.reprepgo.instagramshare.InstagramShareModule"]
+  }
+}

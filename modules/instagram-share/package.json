@@ -1,0 +1,16 @@
+{
+  "name": "reprepgo-instagram-share",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Opens Instagram's Story or Reel editor with a video (Expo module).",
+  "license": "UNLICENSED",
+  "main": "src/instagram-share.ts",
+  "types": "src/instagram-share.ts",
+  "exports": {
+    ".": "./src/instagram-share.ts",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "expo": "*"
+  }
+}
