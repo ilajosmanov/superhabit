@@ -103,16 +103,16 @@ export function PrivacyPage() {
                 follows points on your body, such as your shoulders, hips and knees. If you choose
                 to share, we receive the positions of those points during each set. These are
                 positions, not pictures. Along with them we receive the exercise, what the app
-                counted, the lighting level, your phone’s model and Android or iOS version, and basic
-                details of the camera used.
+                counted, the lighting level, your phone’s model and Android or iOS version, and
+                basic details of the camera used.
               </p>
               <p>
                 <strong>Crash and error reports.</strong> When the app or our server runs into an
                 error, we receive a report of where in our code it happened, your phone’s model,
-                Android or iOS version and app version, and a random number that identifies this install of
-                the app. Reports are not linked to your account and never include movement data,
-                videos or your workouts. If you send feedback from the app’s error screen, we
-                receive what you write with the report.
+                Android or iOS version and app version, and a random number that identifies this
+                install of the app. Reports are not linked to your account and never include
+                movement data, videos or your workouts. If you send feedback from the app’s error
+                screen, we receive what you write with the report.
               </p>
               <p>
                 <strong>Feedback you choose to send.</strong> From Profile, the challenge list or
