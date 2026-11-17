@@ -82,6 +82,14 @@ function RootLayout() {
                         >
                           <Stack.Screen name="challenge/[id]" options={pushed} />
                           <Stack.Screen name="create" options={pushed} />
+                          {/* Pro's paywall rises over where you reached for a Pro thing. */}
+                          <Stack.Screen
+                            name="pro"
+                            options={{
+                              presentation: 'fullScreenModal',
+                              animation: 'slide_from_bottom',
+                            }}
+                          />
                           {/* The camera stays dark in either theme; only its Done page wears the theme. */}
                           <Stack.Screen
                             name="workout/[id]"

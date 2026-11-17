@@ -2,7 +2,7 @@ import { modules } from '@/workout/__fixtures__/session';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { keepFreezes } from './store';
-import { setPaid } from '@/account/paid';
+import { keepPro } from '@/account/paid';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import * as schema from '@/storage/schema';
 import { reps } from '@/workout/plan/plan';
@@ -121,7 +121,13 @@ it('earns freezes only while you pay', () => {
   for (let day = 1; day <= 7; day += 1) train(`2026-11-0${day}`);
   keepFreezes('2026-11-09');
   expect(events()).toEqual([]);
-  setPaid(true);
+  keepPro({
+    plan: 'yearly',
+    trial: false,
+    until: '2027-11-17T00:00:00Z',
+    renews: true,
+    manage: null,
+  });
   keepFreezes('2026-11-09');
   expect(events().map(({ id }) => id)).toEqual(['earned:2026-11-07', 'used:2026-11-08']);
 });

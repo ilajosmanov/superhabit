@@ -3,6 +3,7 @@ import { assign, enqueueActions, fromPromise, setup, type PromiseActorLogic } fr
 
 import { dayClock, type DayEvent } from './day';
 import { keepSynced } from './keep-synced';
+import { keepPurchases } from '@/account/purchases';
 import { finishAdopting } from '@/account/adopt';
 import { checkSession, endSession, signOut } from '@/account/session';
 import { forgetAccount, keepAccount, replaceAccount } from '@/account/store';
@@ -67,6 +68,7 @@ export const startup = setup<
     recovery: typeof recovery;
     dayClock: typeof dayClock;
     keepSynced: typeof keepSynced;
+    keepPurchases: typeof keepPurchases;
   },
   { recovery: 'recovery' },
   { hideSplash: undefined; fail: undefined; newDay: undefined }
@@ -97,6 +99,7 @@ export const startup = setup<
     recovery,
     dayClock,
     keepSynced,
+    keepPurchases,
   },
   actions: {
     hideSplash: enqueueActions(({ context, enqueue }) => {
@@ -183,6 +186,7 @@ export const startup = setup<
       invoke: [
         { src: 'session', onError: { target: 'failed', actions: 'fail' } },
         { src: 'keepSynced' },
+        { src: 'keepPurchases' },
       ],
       on: {
         // The clock tells the day again at each return to the front: only a new one cleans up.

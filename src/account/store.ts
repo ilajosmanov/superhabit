@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 
 import { adopt } from './adopt';
-import { isPaid } from './paid';
+import { pro, type Pro } from './paid';
 import {
   account,
   inAccountFolder,
@@ -26,11 +26,12 @@ export const accountSnapshot = live<{
   account: Account | null;
   sharing: Sharing | null;
   paid: boolean;
-}>((was, { tables }) =>
-  was && !tables.includes('settings')
-    ? was
-    : { account: account(), sharing: sharing(), paid: isPaid() },
-);
+  pro: Pro | null;
+}>((was, { tables }) => {
+  if (was && !tables.includes('settings')) return was;
+  const details = pro();
+  return { account: account(), sharing: sharing(), paid: details !== null, pro: details };
+});
 
 /** The kept account's name and photo as the server has them now (the session check), same id. */
 export function keepAccount(next: Account) {

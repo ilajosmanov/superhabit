@@ -91,6 +91,14 @@ describe('streak', () => {
     expect(s).toMatchObject({ current: 0, best: 8, held: 0, toNext: 7, status: 'slipped' });
   });
 
+  it('says how many days a missed yesterday took, for the day after only, trained today or not', () => {
+    // Twelve days, then yesterday missed: free, nothing saved it.
+    expect(streak(span(13, 2), TODAY)).toMatchObject({ current: 0, lost: 12, status: 'slipped' });
+    expect(streak([...span(13, 2), TODAY], TODAY)).toMatchObject({ current: 1, lost: 12 });
+    // Missed two days ago: that is past, and yesterday had nothing left to lose.
+    expect(streak(span(13, 3), TODAY)).toMatchObject({ lost: 0, status: 'start' });
+  });
+
   it('holds at most two freezes', () => {
     const s = streak(span(21, 1), TODAY, true);
 

@@ -14,6 +14,8 @@ import { useColors } from '@/components/colors';
 import { PrimaryButton } from '@/components/primary-button';
 import { TextButton } from '@/components/text-button';
 import { Sheet } from '@/components/sheet';
+import { Tag } from '@/components/tag';
+import { TonalButton } from '@/components/tonal-button';
 import type { ExerciseId } from '@/exercises/registry';
 
 import { ExerciseTile } from './exercise-tile';
@@ -94,28 +96,32 @@ function Tile({
   name,
   line,
   plot,
-  disabled = false,
+  pro = false,
 }: {
   name: string;
   line: string;
   plot: ReactNode;
-  /** Dimmed and not tappable: the free limit is reached. */
-  disabled?: boolean;
+  /** Dimmed with a PRO tag: the free limit is reached, and a tap offers Pro. */
+  pro?: boolean;
 } & ({ href: Href; onPress?: never } | { href?: never; onPress: () => void })) {
   const colors = useColors();
   const tile = (
     <Pressable
       accessibilityRole={href ? 'link' : 'button'}
-      accessibilityLabel={`${name}: ${line.toLowerCase()}`}
+      accessibilityLabel={`${name}${pro ? ', Pro' : ''}: ${line.toLowerCase()}`}
       onPress={onPress}
-      disabled={disabled}
-      accessibilityState={{ disabled }}
       android_ripple={{ color: colors.surface }}
       className="h-[172px] justify-between p-4 ios:active:opacity-70"
     >
       <View className="h-14 justify-end" importantForAccessibility="no-hide-descendants">
         {plot}
       </View>
+      {/* Over the plot's empty top corner: in a row beside it, a circuit's or ladder's bars won't fit. */}
+      {pro && (
+        <View className="absolute top-4 right-4">
+          <Tag label="PRO" />
+        </View>
+      )}
       <View className="gap-1.5">
         <Text className="font-sans text-lg tracking-tight text-chalk">{name}</Text>
         <Text className="font-label text-xs tracking-widest text-muted">{line}</Text>
@@ -126,7 +132,7 @@ function Tile({
     // Half the row less half the gap: two a row, like the catalog.
     <View
       className="overflow-hidden rounded-[20px] border border-line"
-      style={{ width: '48.4%', opacity: disabled ? 0.4 : 1 }}
+      style={{ width: '48.4%', opacity: pro ? 0.45 : 1 }}
     >
       {href ? (
         // push: From ours is this same screen with a parameter, which navigating would swap in place.
@@ -225,7 +231,7 @@ export function ShapeTiles({
 }: {
   onPick: (shape: Shape) => void;
   except?: Shape;
-  /** Shapes shown dimmed and not tappable. */
+  /** Shapes shown dimmed with a PRO tag; `onPick` still takes them. */
   locked?: readonly Shape[];
   children?: ReactNode;
 }) {
@@ -238,7 +244,7 @@ export function ShapeTiles({
           name={name}
           line={line}
           plot={PLOTS[key]}
-          disabled={locked.includes(key)}
+          pro={locked.includes(key)}
         />
       ))}
       {children}
@@ -275,7 +281,9 @@ const COMPLEX_SHAPES: readonly Shape[] = ['circuit', 'ladder'];
 export function ShapePicker({ ours, taken }: { ours: readonly string[]; taken: number | null }) {
   const [shape, setShape] = useState<Shape | null>(null);
   const router = useRouter();
+  const colors = useColors();
   const full = taken !== null && taken >= FREE_COMPLEX_CHALLENGES;
+  const seePro = () => router.push({ pathname: '/pro', params: { from: 'builder' } });
   return (
     <View className="gap-4">
       {full && (
@@ -285,16 +293,23 @@ export function ShapePicker({ ours, taken }: { ours: readonly string[]; taken: n
           </Text>
           <Text className="font-sans text-sm text-muted">
             One exercise, Sets, Build up and ours with your numbers stay free. Archive one to build
-            a circuit or ladder again. Unlimited comes with the paid plan, soon.
+            a circuit or ladder, or keep them all with Pro.
           </Text>
-          <TextButton
-            label="My challenges"
-            icon="arrow_forward"
-            onPress={() => router.dismissTo('/challenges')}
-          />
+          <View className="mt-2 flex-row items-center gap-2">
+            <TonalButton label="See Pro" icon="all_inclusive" onPress={seePro} />
+            <TextButton
+              label="My challenges"
+              trailing="arrow_forward"
+              color={colors.mark}
+              onPress={() => router.dismissTo('/challenges')}
+            />
+          </View>
         </View>
       )}
-      <ShapeTiles onPick={setShape} locked={full ? COMPLEX_SHAPES : []}>
+      <ShapeTiles
+        onPick={(picked) => (full && COMPLEX_SHAPES.includes(picked) ? seePro() : setShape(picked))}
+        locked={full ? COMPLEX_SHAPES : []}
+      >
         {shape && <ExercisesSheet key={shape} shape={shape} onClose={() => setShape(null)} />}
         <Tile
           href={{ pathname: '/create', params: { from: 'ours' } }}

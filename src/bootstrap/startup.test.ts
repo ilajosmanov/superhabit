@@ -33,6 +33,10 @@ vi.mock('@/account/auth-client', () => ({}));
 // The server already gave this phone what it holds, unless a test says otherwise.
 const synced = vi.hoisted(() => ({ restored: vi.fn(() => true) }));
 vi.mock('@/account/sync', () => ({ restored: synced.restored }));
+vi.mock('@/account/purchases', async () => {
+  const { fromCallback } = await import('xstate');
+  return { keepPurchases: fromCallback(() => {}) };
+});
 vi.mock('./keep-synced', async () => {
   const { fromCallback } = await import('xstate');
   return { keepSynced: fromCallback(() => {}) };
