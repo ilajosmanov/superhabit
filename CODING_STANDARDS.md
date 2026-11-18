@@ -79,8 +79,9 @@ db/                        tables (schema.ts, Better Auth's auth-schema.ts) and 
 
 - A route may call another feature's store (`GET /me` reads consents); a store never imports a route.
 - `auth/` holds Better Auth's setup and the `signedIn` middleware every signed-in route uses.
-- Tests sit beside each feature (`consents/consents.test.ts`) and drive the whole Worker through
-  `__fixtures__/worker.ts`: a real local D1 and Google tokens signed with a test key.
+- Integration tests sit beside each feature (`consents/consents.integration.test.ts`) and drive the whole
+  Worker through `__fixtures__/worker.ts`: a real local D1 and Google tokens signed with a test key. They
+  run after the unit tests, on their own (`vite.config.mts`); see `docs/debt.md`.
 
 ## Where a new file goes
 

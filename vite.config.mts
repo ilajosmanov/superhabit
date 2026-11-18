@@ -352,8 +352,27 @@ export default defineConfig({
     environment: 'node',
     // A zone east of UTC with summer time, so local-day and DST bugs fail here as they would on a phone.
     env: { TZ: 'Europe/Tallinn' },
-    include: ['src/**/*.test.ts', 'server/src/**/*.test.ts'],
     clearMocks: true,
     restoreMocks: true,
+    // Unit tests first; then the server's integration tests, alone: each drives the whole Worker on a local
+    // D1 and R2, and beside the CPU-heavy clip tests they ran past their time limits (docs/debt.md). Orders
+    // start at 1: with a single worker, Vitest runs group 0 last.
+    projects: [
+      {
+        test: {
+          name: 'unit',
+          include: ['src/**/*.test.ts', 'server/src/**/*.test.ts'],
+          exclude: ['**/*.integration.test.ts'],
+          sequence: { groupOrder: 1 },
+        },
+      },
+      {
+        test: {
+          name: 'integration',
+          include: ['server/src/**/*.integration.test.ts'],
+          sequence: { groupOrder: 2 },
+        },
+      },
+    ],
   },
 });
