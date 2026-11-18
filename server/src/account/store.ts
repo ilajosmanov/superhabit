@@ -71,13 +71,13 @@ export async function mergeAccount(db: Db, anonId: string, googleId: string) {
     db.run(
       sql`insert into ${changes} (user_id, entity, entity_id) select ${googleId}, entity, entity_id from ${changes} where ${ofAnon} order by seq`,
     ),
-    db.run(sql`delete from ${changes} where ${ofAnon}`),
+    db.delete(changes).where(eq(changes.userId, anonId)),
     ...MOVED.map(move),
     move(streakEvents),
-    db.run(sql`delete from ${streakEvents} where ${ofAnon}`),
+    db.delete(streakEvents).where(eq(streakEvents.userId, anonId)),
     // Keyed by set alone in R2: Google's row of the same set finds the same file.
     move(traces),
-    db.run(sql`delete from ${traces} where ${ofAnon}`),
+    db.delete(traces).where(eq(traces.userId, anonId)),
     // Every grant moves, as proof. Of two in force of a kind, the newer policy's (versions are dates) stays
     // in force, Google's on a tie, and the other is stamped replaced, as a new policy replaces one.
     db.run(

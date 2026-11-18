@@ -121,6 +121,12 @@ export function PrivacyPage() {
                 finished or ended early, so we can understand it. It includes no videos or body
                 movement points, and we do not attach your account name or email.
               </p>
+              <p>
+                <strong>The waitlist.</strong> If you join the waitlist on our website, we keep your
+                email address and the phone you picked, only to email you once when the app is out
+                for it. Then we delete them. To be removed sooner, write to{' '}
+                <a href="mailto:ceo@superfeedback.ai">ceo@superfeedback.ai</a>.
+              </p>
             </section>
 
             <section>
@@ -146,6 +152,10 @@ export function PrivacyPage() {
                   share it.
                 </li>
                 <li>To find and fix crashes and errors.</li>
+                <li>
+                  If you joined the waitlist on our website, to email you once when the app is out
+                  for your phone.
+                </li>
               </ul>
             </section>
 
@@ -160,7 +170,8 @@ export function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Your consent.</strong> Movement data is shared only if you agree, and you
-                  can take that back at any time.
+                  can take that back at any time. The same goes for the waitlist: you join it
+                  yourself, and you can ask us to remove you.
                 </li>
                 <li>
                   <strong>Our legitimate interests.</strong> Sign-in records that keep accounts
@@ -200,7 +211,8 @@ export function PrivacyPage() {
                 We keep your information for as long as you have an account. An anonymous account is
                 deleted, with everything in it, once the app hasn’t used it for a year. Movement
                 data is kept until you stop sharing or delete your account. Crash and error reports
-                are deleted after at most 90 days.
+                are deleted after at most 90 days. Waitlist emails are deleted once we have sent the
+                one email.
               </p>
             </section>
 
@@ -248,8 +260,8 @@ export function PrivacyPage() {
               <h2>What happens when you delete your account</h2>
               <p>
                 You are signed out on every phone straight away, and your sign-in details are
-                deleted immediately. Everything else we hold about you, including any movement data
-                you shared, is deleted within 24 hours. We keep only a note that an account was
+                deleted immediately. Everything else linked to your account, including any movement
+                data you shared, is deleted within 24 hours. We keep only a note that an account was
                 deleted and when, so that the deletion can be completed. Backups kept by our hosting
                 provider may hold deleted information for up to 30 more days before it is removed
                 for good. Crash and error reports are not linked to your account, so they are not

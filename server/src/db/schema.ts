@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import {
   check,
   index,
@@ -31,7 +31,7 @@ export const consents = sqliteTable(
     uniqueIndex('consents_in_force')
       .on(t.userId, t.kind)
       .where(sql`${t.withdrawnAt} is null`),
-    check('consents_kind', sql`${t.kind} in ('traces', 'video')`),
+    check('consents_kind', inArray(t.kind, t.kind.enumValues).inlineParams()),
   ],
 );
 
@@ -228,4 +228,21 @@ export const leaderboardChoices = sqliteTable(
     chosenAt: integer('chosen_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId] })],
+);
+
+/**
+ * The home page's waitlist: who asked to hear when the app is out on their platform. Kept only to email
+ * them once at launch, then deleted by hand. Not an account's row: no `user_id`.
+ */
+export const waitlist = sqliteTable(
+  'waitlist',
+  {
+    email: text('email').notNull(),
+    platform: text('platform', { enum: ['android', 'ios'] }).notNull(),
+    joinedAt: integer('joined_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.email, t.platform] }),
+    check('waitlist_platform', inArray(t.platform, t.platform.enumValues).inlineParams()),
+  ],
 );

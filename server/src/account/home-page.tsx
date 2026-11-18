@@ -2,6 +2,7 @@
 
 import { raw } from 'hono/html';
 
+import type { Platform } from '../waitlist/store';
 import { DOCTYPE } from './privacy-page';
 import {
   CAMERA_SCENE,
@@ -14,7 +15,7 @@ import {
 } from '@/components/figures';
 
 /**
- * The home page (`GET /`): one line, a sentence with the app's figures doing reps in it, the store links and
+ * The home page (`GET /`): one line, a sentence with the app's figures doing reps in it, an email waitlist and
  * the camera set-up drawn wide. Google's sign-in branding asks the home page to say what the app does, why it
  * offers sign-in, and to link the privacy policy: the footer does. No script: the figures move with SVG's
  * own animation. Fonts, icons and the share card are static files in `server/public/`.
@@ -24,13 +25,12 @@ export const HOME_PAGE_POLICY = [
   "style-src 'unsafe-inline'",
   "font-src 'self'",
   "img-src 'self'",
-  "form-action 'none'",
+  "form-action 'self'",
   "frame-ancestors 'none'",
   "base-uri 'none'",
 ].join('; ');
 
 const SITE = 'https://reprepgo.app';
-const PLAY_STORE = 'https://play.google.com/store/apps/details?id=app.reprepgo';
 const TITLE = 'RepRepGo';
 const DESCRIPTION =
   'Lean your phone against a wall and train. RepRepGo watches every rep and tells you what to fix.';
@@ -155,7 +155,11 @@ const ICON = (
   </svg>
 );
 
-export function HomePage() {
+export type Waitlist =
+  | { step: 'form'; problem?: string; email?: string; platform?: Platform }
+  | { step: 'joined'; platform: Platform };
+
+export function HomePage({ waitlist = { step: 'form' } }: { waitlist?: Waitlist } = {}) {
   return (
     <>
       {DOCTYPE}
@@ -226,15 +230,74 @@ export function HomePage() {
                   circuits and ladders to 21-15-9. Or make your own.
                 </p>
               </div>
-              <div class="stores">
-                <a class="store" href={PLAY_STORE}>
-                  <small>Get it on</small>Google Play
-                </a>
-                {/* No App Store listing yet: make this a link to it once the iPhone app is out. */}
-                <span class="store soon">
-                  <small>Soon on the</small>App Store
-                </span>
-              </div>
+              {/* Store links come back once the listings are approved; git history has them. */}
+              <section class="waitlist" id="waitlist">
+                {waitlist.step === 'joined' ? (
+                  <p>
+                    You're on the list. We'll email you when RepRepGo is on{' '}
+                    {waitlist.platform === 'android' ? 'Google Play' : 'the App Store'}.
+                  </p>
+                ) : (
+                  <>
+                    <p>
+                      Coming soon to Android and iPhone. Leave your email and we'll write once, when
+                      it's ready for you.
+                    </p>
+                    {waitlist.problem && (
+                      <p class="problem" id="waitlist-problem" role="alert">
+                        {waitlist.problem}
+                      </p>
+                    )}
+                    <form method="post" action="/waitlist">
+                      {/* One segmented control, like the app's: the radios stay real for keyboards and screen readers. */}
+                      <fieldset
+                        class="phones"
+                        aria-describedby={waitlist.problem && 'waitlist-problem'}
+                      >
+                        <legend class="sr-only">Your phone</legend>
+                        {(
+                          [
+                            ['android', 'Android'],
+                            ['ios', 'iPhone'],
+                          ] as const
+                        ).map(([value, label]) => (
+                          <label key={value}>
+                            <input
+                              class="sr-only"
+                              type="radio"
+                              name="platform"
+                              value={value}
+                              required
+                              checked={(waitlist.platform ?? 'android') === value}
+                            />
+                            <span>{label}</span>
+                          </label>
+                        ))}
+                      </fieldset>
+                      <div class="ask">
+                        <label class="sr-only" for="email">
+                          Email
+                        </label>
+                        <input
+                          id="email"
+                          name="email"
+                          type="email"
+                          required
+                          autocomplete="email"
+                          maxlength={254}
+                          placeholder="you@example.com"
+                          value={waitlist.email}
+                          // The answer to a refused form opens at the top: focus scrolls it into view.
+                          autofocus={!!waitlist.problem}
+                          aria-invalid={!!waitlist.problem}
+                          aria-describedby={waitlist.problem && 'waitlist-problem'}
+                        />
+                        <button type="submit">Notify me</button>
+                      </div>
+                    </form>
+                  </>
+                )}
+              </section>
               <Scene />
             </main>
             <footer>
@@ -257,11 +320,12 @@ export function HomePage() {
 }
 
 // The app's palette (src/global.css), dark first; amber stays amber on paper, amber as text darkens (mark).
+// --field: a form control's edge, 3:1 against the ground as WCAG asks of controls.
 const STYLE = `
 @font-face{font-family:Geist;src:url(/fonts/Geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url(/fonts/GeistMono.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{--ground:#0d0e0b;--surface:#181914;--line:#2e3028;--edge:#3a3c33;--chalk:#f2f0e8;--soft:#c9c8bc;--muted:#a3a396;--accent:#f2b544;--mark:#f2b544;color-scheme:dark}
-@media (prefers-color-scheme:light){:root{--ground:#f2f0e8;--surface:#fbfaf6;--line:#d9d6c9;--edge:#85867a;--chalk:#0d0e0b;--soft:#3a3c33;--muted:#55564b;--mark:#8a5700;color-scheme:light}}
+:root{--ground:#0d0e0b;--surface:#181914;--line:#2e3028;--edge:#3a3c33;--chalk:#f2f0e8;--soft:#c9c8bc;--muted:#a3a396;--accent:#f2b544;--mark:#f2b544;--field:#62635a;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--ground:#f2f0e8;--surface:#fbfaf6;--line:#d9d6c9;--edge:#85867a;--chalk:#0d0e0b;--soft:#3a3c33;--muted:#55564b;--mark:#8a5700;--field:#85867a;color-scheme:light}}
 body{margin:0;background:var(--ground);color:var(--chalk);font:300 18px/1.5 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .page{max-width:680px;padding:40px 24px 48px clamp(24px,9vw,128px);display:flex;flex-direction:column;gap:56px}
 header{display:flex;align-items:center;gap:10px;font-weight:500;font-size:17px;letter-spacing:-.01em}
@@ -276,12 +340,23 @@ h1{margin:0;font-weight:200;font-size:clamp(48px,11vw,84px);line-height:.98;lett
 .more p{margin:0;max-width:44ch;color:var(--muted)}
 .all{display:flex;flex-wrap:wrap;gap:6px 14px;margin-left:-4px}
 .all .fig{width:44px;height:44px;vertical-align:0;stroke:var(--soft)}
-.stores{display:flex;flex-wrap:wrap;gap:12px}
-.store{display:inline-flex;flex-direction:column;justify-content:center;min-height:60px;padding:0 26px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--chalk);text-decoration:none;font:500 18px/1.15 Geist,system-ui,sans-serif;letter-spacing:-.01em}
-.store small{font:400 11px/1.4 "Geist Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-a.store:hover{border-color:var(--edge)}
-a:focus-visible{outline:2px solid var(--mark);outline-offset:3px}
-.store.soon{color:var(--muted)}
+.waitlist{display:flex;flex-direction:column;gap:12px}
+.waitlist p{margin:0;color:var(--soft)}
+.waitlist .problem{color:var(--mark)}
+.waitlist form{display:flex;flex-direction:column;gap:10px;max-width:440px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.phones{display:grid;grid-template-columns:1fr 1fr;margin:0;padding:3px;border:1px solid var(--field);border-radius:999px;background:var(--surface)}
+.phones label{position:relative;cursor:pointer}
+.phones span{display:flex;align-items:center;justify-content:center;height:40px;border-radius:999px;color:var(--muted);font-weight:500;font-size:16px;transition:background .15s,color .15s}
+.phones label:hover span{color:var(--chalk)}
+.phones input:checked+span{background:var(--chalk);color:var(--ground)}
+.ask{display:flex;align-items:center;gap:6px;padding:5px 5px 5px 20px;border:1px solid var(--field);border-radius:999px;background:var(--surface)}
+.ask:focus-within{border-color:var(--chalk)}
+.ask input{flex:1;min-width:0;height:42px;padding:0;border:0;outline:0;background:none;color:var(--chalk);font:400 16px/1.5 "Geist Mono",ui-monospace,monospace}
+.ask input::placeholder{color:var(--muted)}
+.ask button{flex:none;height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--accent);color:#0d0e0b;font:500 16px/1 Geist,system-ui,sans-serif;cursor:pointer}
+a:focus-visible,.ask button:focus-visible,.phones input:focus-visible+span{outline:2px solid var(--mark);outline-offset:2px}
+.ask:has(input:focus-visible){outline:2px solid var(--mark);outline-offset:3px}
 .scene{width:100%;height:auto;margin-top:28px}
 .view{fill:var(--accent);fill-opacity:.07}
 .edges{fill:none;stroke:var(--accent);stroke-opacity:.55;stroke-width:1.5;stroke-dasharray:3 6;stroke-linecap:round}
