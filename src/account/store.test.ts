@@ -11,8 +11,8 @@ import {
   keepSignIn,
   keepWithdrawal,
   markSignedOut,
+  setPaid,
 } from './store';
-import { setPaid } from './paid';
 import { account, inAccountFolder, LOCAL, userId } from '@/storage/account';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { subscribeVideos } from '@/storage/set-files';

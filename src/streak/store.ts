@@ -1,5 +1,5 @@
 import { aliveDays, streak } from './streak';
-import { isPaid } from '@/account/paid';
+import { isPaid } from '@/account/store';
 import { transact } from '@/storage/changes';
 import type { Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';

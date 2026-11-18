@@ -20,7 +20,7 @@ also uses it for the leaderboard bonus, including the bundled current and histor
 | `components/streak-panel.tsx` | the Home panel: days in a row, today's status, 13 weeks of squares to pick a day on, freezes |
 | `components/streak-grid.ts`   | the 13-week grid layout, picked-day wording and the day under a tap                          |
 
-Freezes are paid (`account/paid.ts`): free, nobody earns one, no day is frozen, no event is written and
+Freezes are paid (`isPaid` in `account/store.ts`): free, nobody earns one, no day is frozen, no event is written and
 the panel hides its FREEZES row. The rules below are tested with freezes on.
 
 A day is alive when a done workout started on it has a counted rep or hold, from any challenge or a free

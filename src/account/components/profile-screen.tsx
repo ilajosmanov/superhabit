@@ -6,7 +6,7 @@ import { Share, Text, View } from 'react-native';
 import { FAILURE_TEXT } from '@/account/call';
 import { openPrivacyPolicy, SHARING_FACTS } from '@/account/components/sharing-facts';
 import { me, notSent, refusedText, sharingShown } from '@/account/me';
-import { setPaid } from '@/account/paid';
+import { setPaid } from '@/account/store';
 import { Avatar } from '@/components/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ProfileFeedback } from './profile-feedback';

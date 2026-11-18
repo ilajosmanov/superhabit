@@ -19,7 +19,6 @@ UI owned by workout. Routes compose these screens with other features; workout l
 Screens you see mid-workout have two reading distances: the far layer (the clock, the exercise and its
 goal) is big enough to read from the start position; instructions and buttons are for leaning in.
 
-`controls.test.ts` checks the caption’s TalkBack policy.
 Native interaction tests need their own test setup.
 
 `session-state.tsx` shares the session actor so clocks and hold counts subscribe without updating the

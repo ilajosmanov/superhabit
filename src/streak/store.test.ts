@@ -2,7 +2,7 @@ import { modules } from '@/workout/__fixtures__/session';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { keepFreezes } from './store';
-import { setPaid } from '@/account/paid';
+import { setPaid } from '@/account/store';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import * as schema from '@/storage/schema';
 import { reps } from '@/workout/plan/plan';
