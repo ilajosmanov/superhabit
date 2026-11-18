@@ -29,6 +29,7 @@ import { Night } from '@/components/colors';
 import { dark as colors } from '@/theme';
 import { isHold } from '@/challenges/hold';
 import { pointAt, weight, type Clip, type Spot } from '@/challenges/reel';
+import type { SetGot } from '@/challenges/live-count';
 import type { CardStats } from '@/challenges/share-card';
 import { shareClip } from '@/challenges/shared-clip';
 import { shareRows, type ShareTarget } from '@/challenges/share-targets';
@@ -113,6 +114,13 @@ export function SessionViewer({
     met,
     streak: streak.current,
   };
+  // The same as saved, for a paid share's count running with the video.
+  const saved: SetGot = {
+    exercise: result.exercise,
+    amount: hold ? result.heldMs : result.reps,
+    goal: stats.goal,
+    met,
+  };
   return (
     <Modal
       visible
@@ -167,7 +175,15 @@ export function SessionViewer({
                   instagram={sharing.context.instagram}
                   disabled={!sharing.matches('idle')}
                   onShare={(target, seconds) =>
-                    send({ type: 'share', path: take, seconds, marked: !paid, target, stats })
+                    send({
+                      type: 'share',
+                      path: take,
+                      seconds,
+                      marked: !paid,
+                      target,
+                      stats,
+                      got: saved,
+                    })
                   }
                 />
               </View>

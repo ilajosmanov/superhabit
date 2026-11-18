@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vite-plus/test';
 import { Joint } from 'reprepgo-pose/joints';
 
 import { body } from '@/exercises/__fixtures__/body';
-import { loadTrace, toPose, traceFiles } from '@/exercises/__fixtures__/replay';
+import { loadTrace, traceFiles } from '@/exercises/__fixtures__/replay';
+import { toPose } from '@/exercises/replay';
 import { angle, bestSide, credible, seen, tilt } from './geometry';
 
 const at = (x: number, y: number, z = 0) => ({ x, y, z });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { sweepSharedClips } from './set-files';
+import { sweepSharedClips, takeOf } from './set-files';
 
 // The cache folder, as a set of file uris.
 const { cache } = vi.hoisted(() => ({ cache: new Set<string>() }));
@@ -49,5 +49,15 @@ describe('clips made to share', () => {
     cache.add('file:///cache/shared/notes.txt');
     sweepSharedClips(NOW);
     expect([...cache]).toEqual(['file:///cache/shared/notes.txt']);
+  });
+});
+
+describe('a take file', () => {
+  it('names its set and take, and nothing for other files', () => {
+    expect(takeOf('file:///documents/local/videos/0b6c-a1-2.mov')).toEqual({
+      setId: '0b6c-a1',
+      take: 2,
+    });
+    expect(takeOf('file:///cache/shared/reprepgo-1.png')).toBeNull();
   });
 });

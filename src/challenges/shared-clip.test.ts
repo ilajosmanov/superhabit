@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { createActor } from 'xstate';
 
+import { loadLiveCount, type LiveCount } from './live-count';
 import { makeSticker } from './share-card';
 import { makeShareCopy } from './share-copy';
 import { shareClip } from './shared-clip';
@@ -8,6 +9,8 @@ import { shareClip } from './shared-clip';
 // The native boundaries: the Skia export and card, the file system, Instagram and the share sheet.
 vi.mock('./share-copy', () => ({ makeShareCopy: vi.fn() }));
 vi.mock('./share-card', () => ({ makeSticker: vi.fn(async () => STICKER) }));
+// No trace by default: the set's count can't be told, so the card goes as a sticker.
+vi.mock('./live-count', () => ({ loadLiveCount: vi.fn(async () => null) }));
 vi.mock('expo-sharing', () => ({ isAvailableAsync: async () => true, shareAsync: vi.fn() }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { extra: { metaAppId: '1234' } } } }));
 vi.mock('expo-file-system', () => ({
@@ -41,9 +44,11 @@ const STATS = {
   met: false,
   streak: 6,
 };
+const GOT = { exercise: 'pushup', amount: 18, goal: 20, met: false } as const;
+const LIVE: LiveCount = { hold: false, at: [1.2, 2.4], value: [1, 2], litFrom: Infinity };
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 const share = (target: 'story' | 'reel' | 'more', seconds: number, marked: boolean) =>
-  ({ type: 'share', path: TAKE, seconds, marked, target, stats: STATS }) as const;
+  ({ type: 'share', path: TAKE, seconds, marked, target, stats: STATS, got: GOT }) as const;
 
 /** A make that waits for the test: `progress`, `finish` or `fail`; `signal` is what the machine aborts. */
 function pendingMake() {
@@ -188,6 +193,44 @@ describe('sharing a take to Instagram', () => {
     await settle();
     expect(makeShareCopy).not.toHaveBeenCalled();
     expect(shareToReel).toHaveBeenCalledWith(TAKE, { appId: '1234', stickerUri: STICKER });
+  });
+
+  it("draws a paid take's count running with the video into a copy for a Story, with no sticker", async () => {
+    vi.mocked(loadLiveCount).mockResolvedValueOnce(LIVE);
+    const make = pendingMake();
+    const actor = createActor(shareClip).start();
+    actor.send(share('story', 43, false));
+    await settle();
+    expect(loadLiveCount).toHaveBeenCalledWith(TAKE, GOT);
+    expect(actor.getSnapshot().context.copying).toBe(true);
+    expect(makeShareCopy).toHaveBeenCalledWith(
+      TAKE,
+      { mark: false, keep: 20, card: { stats: STATS, named: true, live: LIVE } },
+      expect.anything(),
+      expect.anything(),
+    );
+    make.finish?.('file:///cache/shared/1.mp4');
+    await settle();
+    expect(makeSticker).not.toHaveBeenCalled();
+    expect(shareToStory).toHaveBeenCalledWith('file:///cache/shared/1.mp4', {
+      appId: '1234',
+      stickerUri: undefined,
+    });
+  });
+
+  it('sends the sticker when the count cannot be read, and never asks for it when free', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(loadLiveCount).mockRejectedValueOnce(new Error('not a trace'));
+    const actor = createActor(shareClip).start();
+    actor.send(share('reel', 10, false));
+    await settle();
+    expect(shareToReel).toHaveBeenCalledWith(TAKE, { appId: '1234', stickerUri: STICKER });
+
+    pendingMake();
+    vi.mocked(loadLiveCount).mockClear();
+    actor.send(share('story', 10, true));
+    await settle();
+    expect(loadLiveCount).not.toHaveBeenCalled();
   });
 
   it('trims a paid take too long for a Story to its last 20 s, unmarked', async () => {

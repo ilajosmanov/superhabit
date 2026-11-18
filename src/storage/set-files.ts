@@ -149,13 +149,21 @@ export function removeVideo(file: File) {
   if (remove(file)) videosChanged();
 }
 
+const VIDEO_NAME = /^(.*)-(\d+)\.(?:mp4|mov)$/;
+
+/** Which set and take a video file is, by its name (`<setId>-<take>.mp4`); null for any other file. */
+export function takeOf(uri: string) {
+  const match = VIDEO_NAME.exec(uri.slice(uri.lastIndexOf('/') + 1));
+  return match ? { setId: match[1], take: Number(match[2]) } : null;
+}
+
 /** The videos folder's `<setId>-<take>.mp4` (`.mov` on iOS) files; none when it can't be read. */
 export function listVideos() {
   const directory = videoFolder();
   try {
     if (!directory.exists) return [];
     return directory.list().flatMap(({ name }) => {
-      const match = /^(.*)-(\d+)\.(?:mp4|mov)$/.exec(name);
+      const match = VIDEO_NAME.exec(name);
       return match
         ? [{ setId: match[1], take: Number(match[2]), file: new File(directory, name) }]
         : [];
@@ -242,6 +250,15 @@ export function deleteTraces(setIds: readonly string[]) {
       if (temp.exists) temp.delete();
     }
   }
+}
+
+/** A set's finished trace, in whichever folder it is now; null when it has none (not kept, or deleted). */
+export function traceOf(setId: string) {
+  for (const folder of [...recordedFolders(), sentFolder(), unreadFolder()]) {
+    const file = new File(folder, `${setId}.sht`);
+    if (file.exists) return file;
+  }
+  return null;
 }
 
 /** Sweep temporary files, leaving the caller's in-flight writes alone. */
