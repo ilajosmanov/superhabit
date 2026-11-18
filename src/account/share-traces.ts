@@ -36,8 +36,9 @@ export async function shareTraces(synced: (setId: string) => boolean) {
     // A turn per file, not per backlog: a sign-in waits for one upload, never merges the account under it.
     const stop = await syncTurn(async () => {
       const cookie = await authClient.getCookie();
-      // Turned off, or signed out, meanwhile: checked last before the file goes.
-      if (!sharingNow() || account()?.id !== owner) return true;
+      // Turned off, or signed out, meanwhile: checked last before the file goes. Signed out, a cookie here
+      // may be another account's, signed in while it's asked whether to replace this one.
+      if (!sharingNow() || account()?.id !== owner || account()?.signedOut) return true;
       const setId = name.slice(0, -'.sht'.length);
       if (!synced(setId)) return false;
       const file = new File(pending, name);

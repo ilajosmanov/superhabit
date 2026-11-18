@@ -3,6 +3,7 @@ import { assign, fromPromise, setup } from 'xstate';
 
 import { becomeAnonymous } from './anonymous';
 import { call, thrown, whyCallFailed, type CallFailure } from './call';
+import { SessionGone } from './server';
 import {
   dropWithdrawal,
   keepGrant,
@@ -22,8 +23,11 @@ export const shares = (answer: Sharing | null) => answerOf(answer) === true;
 /** Whether you share now. */
 export const sharingNow = () => answerNow() === true;
 
-/** The sheet asks after a saved workout while a trace waits for an answer under this policy. */
-export const asksAfterSave = () => answerNow() === null && unaskedTraces();
+/**
+ * The sheet asks after a saved workout while a trace waits for an answer under this policy. Never while
+ * signed out: Share needs the server, so the first saved workout after signing in asks.
+ */
+export const asksAfterSave = () => answerNow() === null && !account()?.signedOut && unaskedTraces();
 
 const keep = (traces: boolean) => keepSharing({ traces, policyVersion: POLICY_VERSION });
 
@@ -68,6 +72,8 @@ const grant = () =>
   inOrder(async (newer) => {
     // Nobody on the server yet: the yes needs someone to keep it for.
     await becomeAnonymous();
+    // Signed out: no yes without your session (a cookie here may be another account's, asked about at sign-in).
+    if (account()?.signedOut) throw new SessionGone();
     if (answerNow() === false) await settle();
     const owner = account()?.id;
     await tell(true);
@@ -85,7 +91,7 @@ const grant = () =>
 
 /**
  * A no: kept at once, so uploads stop the moment you ask, with a withdrawal queued even when this phone
- * never shared: the account may have a yes from another phone, or from before a sign-out. Then, in turn,
+ * never shared: the account may have a yes from another phone, or from before this one was cleared. Then, in turn,
  * the unasked traces go to `private/` and the server hears the withdrawal; both are finished later if they
  * fail (moves at launch, the withdrawal at the next sync, which for `local` is the first after Share or
  * sign-in).
@@ -114,8 +120,8 @@ async function withdraw() {
 }
 
 /**
- * The account's answer as the server has it (given or withdrawn on another phone, or before a sign-out
- * cleared this one's), kept here after each pull and when an upload is refused, unless a no of this phone's
+ * The account's answer as the server has it (given or withdrawn on another phone, or before another account
+ * or a deletion cleared this one's), kept here after each pull and when an upload is refused, unless a no of this phone's
  * is still on its way. In turn with `setSharing`, so a yes on its way isn't undone. A yes shares the traces
  * waiting for an answer; none in force stops sharing. With none, a phone that never answered still asks.
  * Throws when the server can't be asked.

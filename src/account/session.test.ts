@@ -8,9 +8,7 @@ import { syncTurn } from './sync';
 import { keepAccount, keepSignIn, markSignedOut } from './store';
 import { account, LOCAL } from '@/storage/account';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
-import { db as database } from '@/storage/database';
-import { enqueue } from '@/storage/outbox';
-import { outbox } from '@/storage/schema';
+import { challenges } from '@/storage/schema';
 
 // The network is faked, and so is Better Auth's Expo plugin (it imports React Native, which Node can't
 // load): a stand-in for its cookie handling, which sends the kept cookie and, like the real one, writes the
@@ -210,19 +208,6 @@ describe('the session check at launch', () => {
     expect(account()).toMatchObject({ name: 'Ann Lee-Smith', image: 'https://photo/ann' });
   });
 
-  it('signing out goes back to the placeholder, unless something is still unsent: then it waits for your next sign-in', async () => {
-    database().transaction((tx) =>
-      enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'done', data: {} }),
-    );
-    await toPromise(createActor(signOut).start());
-    expect(account()).toMatchObject({ id: 'ann', signedOut: true });
-    expect(db().select().from(outbox).all()).toHaveLength(1);
-
-    db().delete(outbox).run();
-    await toPromise(createActor(signOut).start());
-    expect(account()).toMatchObject(LOCAL);
-  });
-
   it('takes over the session the cookie holds when the app was killed before keeping a sign-in or Share', async () => {
     // Killed during the first Share: the cookie is an anonymous user's, the phone still local.
     keepAccount(LOCAL);
@@ -237,8 +222,13 @@ describe('the session check at launch', () => {
     expect(account()).toMatchObject({ id: 'ann', anonymous: false });
   });
 
-  it('signing out ends the session before the phone goes back to the placeholder', async () => {
-    // Killed in between, a surviving cookie would be taken over at the next launch.
+  it('signing out ends the session, then keeps everything on this phone for your next sign-in', async () => {
+    // All synced: nothing waits to be sent, and still nothing goes.
+    db()
+      .insert(challenges)
+      .values({ id: 'c', owner: 'ann', visibility: 'private', currentVersionId: 'v' })
+      .run();
+    // Marked first and killed before the cookie went, the next launch would sign you back in.
     let answer = () => {};
     fake.fetch.mockImplementationOnce(
       () =>
@@ -246,11 +236,12 @@ describe('the session check at launch', () => {
     );
     const done = toPromise(createActor(signOut).start());
     await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
-    expect(account()?.id).toBe('ann');
+    expect(account()?.signedOut).toBeFalsy();
     answer();
     await done;
-    expect(account()).toMatchObject(LOCAL);
+    expect(account()).toMatchObject({ id: 'ann', signedOut: true });
     expect(await authClient.getCookie()).toBe('');
+    expect(db().select().from(challenges).all()).toHaveLength(1);
   });
 
   it("takes over the session in sync's turn, never under a running round", async () => {

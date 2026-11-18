@@ -176,6 +176,23 @@ describe('sharing traces', () => {
     expect(files('sent')).toEqual(['s1.sht', 's2.sht']);
   });
 
+  it("signed out while a file goes up, the rest wait: the cookie by then may be another account's", async () => {
+    for (const setId of ['s1', 's2']) onServer.add(setId);
+    record('pending', 's1', 's2');
+    share(true);
+    fake.upload
+      .mockImplementationOnce(async () => {
+        const kept = account();
+        if (!kept) throw new Error('no account');
+        database().transaction((tx) => writeAccount(tx, { ...kept, signedOut: true }));
+        return { status: 204, body: '' };
+      })
+      .mockResolvedValue({ status: 204, body: '' });
+    await shareTraces(synced);
+    expect(uploaded()).toEqual(['s1']);
+    expect(files('pending')).toEqual(['s2.sht']);
+  });
+
   it('sends nothing once sharing is turned off, even while it reads the session', async () => {
     share(true);
     onServer.add('s1').add('s2');
@@ -302,8 +319,13 @@ describe('the traces recorded before the question', () => {
     },
   );
 
-  it('the sheet asks after a saved workout while a trace waits for an answer under this policy', () => {
+  it('the sheet asks after a saved workout while a trace waits for an answer under this policy, never signed out', () => {
     expect(asksAfterSave()).toBe(true);
+    const kept = account();
+    if (!kept) throw new Error('no account');
+    database().transaction((tx) => writeAccount(tx, { ...kept, signedOut: true }));
+    expect(asksAfterSave()).toBe(false);
+    database().transaction((tx) => writeAccount(tx, kept));
     database().transaction((tx) => writeSharing(tx, { traces: true, policyVersion: '2020-01-01' }));
     expect(asksAfterSave()).toBe(true);
     share(false);

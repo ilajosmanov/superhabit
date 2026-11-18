@@ -4,7 +4,7 @@ import { assign, enqueueActions, fromPromise, setup, type PromiseActorLogic } fr
 import { dayClock, type DayEvent } from './day';
 import { keepSynced } from './keep-synced';
 import { finishAdopting } from '@/account/adopt';
-import { checkSession, endSession, signOut } from '@/account/session';
+import { checkSession, endSession } from '@/account/session';
 import { forgetAccount, keepAccount, replaceAccount } from '@/account/store';
 import { restored } from '@/account/sync';
 import { seed } from '@/challenges/library';
@@ -32,8 +32,8 @@ type Context = {
  * an account (the `local` placeholder on a first launch, so everything works offline without signing in;
  * an adopt or a move of unasked traces the app was killed in is finished first), adds our challenges, and offers back a workout left
  * open. Once ready it checks the session with the server (`checkSession`) and keeps syncing
- * (`keepSynced`), which also notices when Profile or League signs you in. Sign out (on Me) clears the
- * phone back to the placeholder and starts again from there; so does a deletion. The splash stays up until
+ * (`keepSynced`), which also notices when Profile or League signs you in, or out. A deletion clears the
+ * phone back to the placeholder and starts again from there. The splash stays up until
  * there is something to show; `error` stays set while a Retry runs. Each step lives with its owner; this
  * only orders them. It also keeps today for the screens (`dayClock`), from launch on, and once ready
  * writes the freezes of days that are over and deletes videos past 30 days, at launch and at each new day.
@@ -42,7 +42,6 @@ type Context = {
  *   migrating --> identifying --> seeding --> checking --> reading --> ready
  *       ^    \           \              \--> recovering (Save / Discard) --> ready
  *       |     \-----------\--------------\--> failed (shows the error) --retry
- *   ready --signOut--> signingOut --> identifying
  *   ready --deleted--> forgetting --> identifying
  *   ready --replace--> replacing --> identifying
  */
@@ -51,7 +50,6 @@ export const startup = setup<
   Context,
   | { type: 'retry' }
   | { type: 'dataReady'; error?: string }
-  | { type: 'signOut' }
   | { type: 'deleted' }
   | { type: 'replace'; next: Account }
   | DayEvent,
@@ -59,7 +57,6 @@ export const startup = setup<
     migrate: PromiseActorLogic<void>;
     identify: PromiseActorLogic<void>;
     session: typeof checkSession;
-    signOut: typeof signOut;
     forget: PromiseActorLogic<void>;
     replace: PromiseActorLogic<void, Account>;
     seed: PromiseActorLogic<void>;
@@ -80,8 +77,7 @@ export const startup = setup<
       await settleUnasked(answerNow());
     }),
     session: checkSession,
-    signOut,
-    // The cookie first, as for Sign out: one left behind would be taken over at the next launch.
+    // The cookie first: one left behind would be taken over at the next launch.
     forget: fromPromise(async () => {
       await endSession();
       await forgetAccount();
@@ -190,22 +186,8 @@ export const startup = setup<
           guard: ({ context, event }) => event.day !== context.today,
           actions: [assign({ today: ({ event }) => event.day }), 'newDay'],
         },
-        signOut: 'signingOut',
         deleted: 'forgetting',
         replace: 'replacing',
-      },
-    },
-    // Profile's Sign out, once it sent what was waiting: the screens go, the database is cleared back to
-    // the placeholder, and the app starts again from there.
-    signingOut: {
-      invoke: {
-        src: 'signOut',
-        onDone: 'identifying',
-        // The account row couldn't be written: you stay signed in.
-        onError: {
-          target: 'ready',
-          actions: ({ event }) => console.warn('[account] sign-out failed', event.error),
-        },
       },
     },
     // Delete account or Delete my data (Me), once the server has deleted it: the screens go, then the phone

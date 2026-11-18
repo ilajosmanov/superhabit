@@ -12,7 +12,7 @@ What is kept on the phone and how. No UI and no feature rules: a feature says wh
 | `consent.ts`      | your answer to sharing traces, as kept here, and `POLICY_VERSION`, the policy it must be under to count                                                                     |
 | `changes.ts`      | `transact`: every write's transaction, which announces the tables it wrote once it commits; `live`: a machine keeping a read in memory, current by the time a write returns |
 | `clear.ts`        | `clearDatabase`: every table emptied in the caller's transaction                                                                                                            |
-| `theme-choice.ts` | light, dark or the phone's theme: in `expo-sqlite/kv-store`, not the database, so it outlives signing out                                                                   |
+| `theme-choice.ts` | light, dark or the phone's theme: in `expo-sqlite/kv-store`, not the database, so it outlives a cleared database                                                            |
 | `trace-file.ts`   | a set's recorded trace (`.sht`): the format, packed as the set runs, read back                                                                                              |
 | `set-files.ts`    | per-set trace/video paths, listing, deletion, temp sweeping, file availability, moving an account's files; `makeFolder` keeps the account's folder out of cloud backup      |
 | `backup.ts`       | `keepOutOfBackup`: nothing on Android (its backup rules do it); `backup.ios.ts` marks the folder for iCloud                                                                 |

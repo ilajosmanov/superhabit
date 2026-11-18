@@ -6,8 +6,8 @@ import { settings } from './schema';
 
 /**
  * Whose data the database holds: the `local` placeholder until Share or sign-in, then the server's user
- * (anonymous, or Google's). Kept after the server ends the session (`signedOut`): the data stays theirs
- * until someone signs in. The rules for keeping it are the account feature's (`account/store.ts`).
+ * (anonymous, or Google's). Kept after you sign out or the server ends the session (`signedOut`): the data
+ * stays theirs until someone signs in. The rules for keeping it are the account feature's (`account/store.ts`).
  */
 export type Account = {
   id: string;

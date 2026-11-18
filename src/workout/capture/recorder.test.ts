@@ -144,7 +144,7 @@ describe('set traces', () => {
     );
   });
 
-  it("lands a set's trace in its account's folder when a sign-out or deletion is asked for while it's written", async () => {
+  it("lands a set's trace in its account's folder when another account or a deletion is asked for while it's written", async () => {
     const actor = createActor(workoutSession, {
       input: { ...LOG, challenge: squatTest },
     }).start();

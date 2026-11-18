@@ -10,8 +10,8 @@ import { useLeave } from '@/bootstrap/leave';
 
 /**
  * League: refreshed each time the tab gains focus, and on return to the app while it is in front. With
- * no points yet, a random set is a tap away, as on Home. Not signed in with Google, or signed out by the
- * server, the sign-in card stands in for the board, which isn't read.
+ * no points yet, a random set is a tap away, as on Home. Not signed in with Google, or signed out, the
+ * sign-in card stands in for the board, which isn't read.
  */
 export default function LeaderboardRoute() {
   const navigation = useNavigation();

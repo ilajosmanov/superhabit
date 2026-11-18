@@ -5,7 +5,7 @@ import { Share, Text, View } from 'react-native';
 
 import { FAILURE_TEXT } from '@/account/call';
 import { openPrivacyPolicy, SHARING_FACTS } from '@/account/components/sharing-facts';
-import { me, notSent, refusedText, sharingShown } from '@/account/me';
+import { me, sharingShown } from '@/account/me';
 import { setPaid } from '@/account/store';
 import { Avatar } from '@/components/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -33,7 +33,8 @@ const TESTING = Constants.expoConfig?.extra?.production !== true;
  * Your profile (board 23): your Google name and photo, sharing your reps, the theme, Sign out, Delete
  * account. Not signed in with Google, its top is the sign-in card instead, Sign out is hidden, and Delete
  * my data clears the phone (and the server, once Share made an anonymous user there, whose id is the code
- * for the web deletion page). The route hands over to startup: `leave` signs out, after a deletion, or to replace another account's data.
+ * for the web deletion page). Signed out of Google, it is Remove from this phone: the server keeps the account. Sign out keeps everything here and shows you signed out. The route hands over
+ * to startup (`leave`) after a deletion, or to replace another account's data.
  */
 export function ProfileScreen({
   account,
@@ -47,17 +48,17 @@ export function ProfileScreen({
   sharing: Sharing | null;
   /** You pay: Profile's test switch shows it in the dev app. */
   paid: boolean;
-  leave: { signOut: () => void; deleted: () => void; replace: (next: Account) => void };
+  leave: { deleted: () => void; replace: (next: Account) => void };
   /** Wears and keeps the theme picked here. */
   onTheme: (choice: ThemeChoice) => void;
 }) {
   const colors = useColors();
-  const [state, send] = useMachine(
-    me.provide({ actions: { deleted: leave.deleted, signedOut: leave.signOut } }),
-  );
-  const { error, refused, unsent } = state.context;
+  const [state, send] = useMachine(me.provide({ actions: { deleted: leave.deleted } }));
+  const { error, unsentNo } = state.context;
   const sharing = sharingShown(state, kept);
   const { anonymous } = account;
+  // Signed out of Google: only this phone's copy can go; the account is deleted once signed in.
+  const removing = !anonymous && account.signedOut === true;
   const [theme, setTheme] = useState(themeChoice);
   return (
     <Screen label="REPREPGO" title="Profile">
@@ -140,7 +141,7 @@ export function ProfileScreen({
         <ProfileFeedback />
         <TextButton label="Privacy policy" icon="policy" onPress={openPrivacyPolicy} />
         {/* One call at a time: while the switch's call runs, these wait too. */}
-        {!anonymous && (
+        {!anonymous && !account.signedOut && (
           <TextButton
             label="Sign out"
             icon="logout"
@@ -149,7 +150,9 @@ export function ProfileScreen({
           />
         )}
         <TextButton
-          label={anonymous ? 'Delete my data' : 'Delete account'}
+          label={
+            anonymous ? 'Delete my data' : removing ? 'Remove from this phone' : 'Delete account'
+          }
           icon="delete"
           color={colors.warn}
           disabled={!state.matches('idle')}
@@ -170,21 +173,14 @@ export function ProfileScreen({
       {state.matches('signingOut') && (
         <ConfirmDialog
           title="Sign out?"
-          text={
-            refused > 0
-              ? refusedText(refused)
-              : error
-                ? notSent(FAILURE_TEXT[error], unsent)
-                : 'Your workouts are saved to your account, ready when you sign in again.'
-          }
-          action={
-            !state.can({ type: 'signOut' })
-              ? 'Signing out…'
-              : refused > 0
-                ? 'Sign out anyway'
-                : 'Sign out'
-          }
-          warn={refused > 0}
+          text={[
+            'Everything stays on this phone. Syncing stops until you sign in again.',
+            error && FAILURE_TEXT[error],
+          ]
+            .filter(Boolean)
+            .join('\n\n')}
+          action={state.can({ type: 'signOut' }) ? 'Sign out' : 'Signing out…'}
+          warn={false}
           disabled={!state.can({ type: 'signOut' })}
           onConfirm={() => send({ type: 'signOut' })}
           onCancel={() => send({ type: 'cancel' })}
@@ -192,16 +188,33 @@ export function ProfileScreen({
       )}
       {state.matches('deleting') && (
         <ConfirmDialog
-          title={anonymous ? 'Delete your data?' : 'Delete your account?'}
+          title={
+            anonymous
+              ? 'Delete your data?'
+              : state.context.removing
+                ? 'Remove from this phone?'
+                : 'Delete your account?'
+          }
           text={[
             account.id === LOCAL_ID
               ? "Your workouts, challenges and videos go from this phone. It can't be undone."
-              : "Your workouts, challenges and videos go from this phone, and everything we hold about you goes from our server. It can't be undone.",
+              : state.context.removing
+                ? "Your workouts, challenges and videos go from this phone. Your account stays: signing in brings back what's synced. Videos and anything not synced yet are gone for good."
+                : "Your workouts, challenges and videos go from this phone, and everything we hold about you goes from our server. It can't be undone.",
+            state.context.removing &&
+              unsentNo &&
+              "You turned Train the coach off, and our server hasn't heard yet: sign in first, or what you shared stays shared.",
             error && FAILURE_TEXT[error],
           ]
             .filter(Boolean)
             .join('\n\n')}
-          action={state.can({ type: 'delete' }) ? 'Delete' : 'Deleting…'}
+          action={
+            !state.can({ type: 'delete' })
+              ? 'Deleting…'
+              : state.context.removing
+                ? 'Remove'
+                : 'Delete'
+          }
           cancel="Keep it"
           disabled={!state.can({ type: 'delete' })}
           onConfirm={() => send({ type: 'delete' })}

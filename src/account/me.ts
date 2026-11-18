@@ -3,17 +3,26 @@ import { assign, fromPromise, setup, type SnapshotFrom } from 'xstate';
 import { call, thrown, whyCallFailed, type CallFailure } from './call';
 import { setSharing, shares } from './consent';
 import { SessionGone } from './server';
-import { askSession } from './session';
-import { refused, send, unsentWorkouts } from './sync';
+import { askSession, signOut } from './session';
+import { withdrawalQueued } from './store';
 import { account, LOCAL_ID } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
 
 const sharing = fromPromise<void, boolean>(({ input }) => setSharing(input));
 
-const deleting = fromPromise(async (): Promise<'deleted' | 'notYours'> => {
+/** Signed out of Google: Delete account is Remove from this phone; the server keeps the account. */
+const removes = () => {
+  const kept = account();
+  return kept?.signedOut === true && !kept.anonymous;
+};
+
+// `removing`: what the dialog said when it opened. Remove makes no call (a cookie here may be another
+// account's); signed in again meanwhile, nothing goes, though the tap was meant for this dialog.
+const deleting = fromPromise<'deleted' | 'notYours', boolean>(async ({ input: removing }) => {
   const kept = account();
   // Only on this phone: nothing on the server to delete.
   if (kept?.id === LOCAL_ID) return 'deleted';
+  if (removing) return removes() ? 'deleted' : 'notYours';
   // The cookie may be another account's (killed mid-sign-in): that one is taken over, not deleted.
   const answer = await askSession();
   // Unsure whose cookie it is: deleting could hit an account this phone never showed.
@@ -28,16 +37,6 @@ const deleting = fromPromise(async (): Promise<'deleted' | 'notYours'> => {
   return 'deleted';
 });
 
-// Sign out sends what's waiting first: the database is cleared after. Its answer: how many changes the
-// server refused, which signing out would lose (0 with `anyway`). A session the server already ended can't
-// send: startup then keeps what's unsent for the same account's next sign-in (`signOut`).
-const signingOut = fromPromise<number, boolean>(async ({ input: anyway }) => {
-  await send().catch((error: unknown) => {
-    if (!(error instanceof SessionGone)) throw error;
-  });
-  return anyway ? 0 : refused();
-});
-
 /**
  * Profile's account controls, one call at a time (the switch is off while one runs). Turning sharing on
  * first shows what's shared (`confirming`: agree or cancel). The switch shows its new place at once while
@@ -45,10 +44,10 @@ const signingOut = fromPromise<number, boolean>(async ({ input: anyway }) => {
  * never fails: `setSharing`). Sign out and Delete
  * account each ask first (`asking`), and say there why a try failed; the dialog's action works only while
  * nothing runs. Delete account: once the server has deleted it, `deleted` (provided by the screen) hands
- * over to startup, which clears the phone. Sign out first sends what's waiting, so the database can be
- * cleared: offline it waits for the internet, and changes the server refused are named and the next tap
- * signs out anyway; then `signedOut` hands over. A call the server answers with "signed out" says so
- * like any failure; the account is marked signed out (`call`) and the screen offers signing in again.
+ * over to startup, which clears the phone. Sign out works offline too and keeps everything on this phone
+ * (`signOut`): Profile then shows you signed out, with the card to sign in again. A call the server answers
+ * with "signed out" says so like any failure; the account is marked signed out (`call`) and the screen
+ * offers signing in again.
  */
 // Positional generics (no type assertions allowed): context, events, actors, children, actions.
 export const me = setup<
@@ -57,10 +56,10 @@ export const me = setup<
     sharing: boolean;
     /** Why the last call failed: under the switch, or in the open dialog. */
     error: CallFailure | null;
-    /** Changes the server refused: the next Sign out loses them. */
-    refused: number;
-    /** Workouts a failed sign-out couldn't send. */
-    unsent: number;
+    /** As the delete dialog opens: it is Remove from this phone (`removes`). */
+    removing: boolean;
+    /** As the delete dialog opens: a no to sharing still waits for the server, which Remove would lose. */
+    unsentNo: boolean;
   },
   | { type: 'share'; on: boolean }
   | { type: 'agree' }
@@ -72,22 +71,21 @@ export const me = setup<
   {
     sharing: typeof sharing;
     deleting: typeof deleting;
-    signingOut: typeof signingOut;
+    signOut: typeof signOut;
     whyCallFailed: typeof whyCallFailed;
   },
   {},
-  { deleted: undefined; signedOut: undefined; forget: undefined }
+  { deleted: undefined; forget: undefined }
 >({
-  actors: { sharing, deleting, signingOut, whyCallFailed },
+  actors: { sharing, deleting, signOut, whyCallFailed },
   actions: {
     deleted: () => {},
-    signedOut: () => {},
     // A dialog opens on a clean slate: what an earlier try said is not this one's answer.
-    forget: assign({ error: null, refused: 0, unsent: 0 }),
+    forget: assign({ error: null }),
   },
 }).createMachine({
   id: 'me',
-  context: { sharing: false, error: null, refused: 0, unsent: 0 },
+  context: { sharing: false, error: null, removing: false, unsentNo: false },
   initial: 'idle',
   states: {
     idle: {
@@ -139,37 +137,23 @@ export const me = setup<
         asking: { on: { signOut: 'sending', cancel: '#me.idle' } },
         sending: {
           invoke: {
-            src: 'signingOut',
-            input: ({ context }) => context.refused > 0,
-            onDone: [
-              {
-                guard: ({ event }) => event.output === 0,
-                target: '#me.left',
-                actions: 'signedOut',
-              },
-              { target: 'asking', actions: assign({ refused: ({ event }) => event.output }) },
-            ],
+            src: 'signOut',
+            onDone: '#me.idle',
+            // Only the account row couldn't be written (the cookie is gone by then): the next call's 401
+            // marks it.
             onError: {
-              target: 'failing',
+              target: 'asking',
               actions: [
-                assign({ unsent: () => unsentWorkouts() }),
+                assign({ error: 'failed' }),
                 ({ event }) => console.warn('[account] sign-out failed', event.error),
               ],
             },
           },
         },
-        failing: {
-          invoke: {
-            src: 'whyCallFailed',
-            input: thrown,
-            onDone: { target: 'asking', actions: assign({ error: ({ event }) => event.output }) },
-            onError: { target: 'asking', actions: assign({ error: 'failed' }) },
-          },
-        },
       },
     },
     deleting: {
-      entry: 'forget',
+      entry: ['forget', assign({ removing: removes, unsentNo: () => withdrawalQueued() })],
       exit: 'forget',
       initial: 'asking',
       states: {
@@ -177,13 +161,15 @@ export const me = setup<
         sending: {
           invoke: {
             src: 'deleting',
+            input: ({ context }) => context.removing,
             onDone: [
               {
                 guard: ({ event }) => event.output === 'deleted',
                 target: '#me.deleted',
                 actions: 'deleted',
               },
-              // The phone now holds the cookie's account: Profile shows it, nothing was deleted.
+              // Nothing was deleted: the cookie is another account's (an anonymous one kept here was taken
+              // over by `askSession`, so Profile shows it), or Remove was tapped after signing in again.
               { target: '#me.idle' },
             ],
             onError: {
@@ -204,7 +190,6 @@ export const me = setup<
       },
     },
     deleted: { type: 'final' },
-    left: { type: 'final' },
   },
 });
 
@@ -215,18 +200,3 @@ export const me = setup<
  */
 export const sharingShown = (state: SnapshotFrom<typeof me>, kept: Sharing | null) =>
   state.matches('sharing') ? state.context.sharing : shares(kept);
-
-const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-/** What the Sign out dialog says when the server refused changes: signing out loses them. */
-export const refusedText = (refused: number) =>
-  `${count(refused, 'change')} couldn't be saved to your account. Signing out loses ${refused === 1 ? 'it' : 'them'}.`;
-
-/** Why signing out waits: why it failed, and what hasn't reached your account yet. */
-export function notSent(why: string, workouts: number) {
-  const what =
-    workouts > 0
-      ? `Your last ${count(workouts, 'workout')} ${workouts === 1 ? "isn't" : "aren't"}`
-      : "Your latest changes aren't";
-  return `${why}\n\n${what} saved to your account yet. Sign out once ${workouts === 1 ? 'it is' : 'they are'}.`;
-}

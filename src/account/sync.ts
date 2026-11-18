@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 
 import { call, Refused } from './call';
 import { hearAnswer, tellWithdrawal } from './consent';
@@ -80,7 +80,7 @@ async function sendAll() {
       throw error;
     });
     if (answer === null) throw new Error('/sync: no answer');
-    // Signed out meanwhile: these rows are gone with the database.
+    // Another account or a deletion meanwhile: these rows are gone with the database.
     if (account()?.id !== owner) return;
     // Over 1 MB: one row at a time from here, and a row too large alone is refused like any other.
     if (answer === 'over 1 MB' && rows.length > 1) {
@@ -177,7 +177,8 @@ async function pullAll() {
     const after = cursorNow();
     const page = await call<Page>(`/sync?after=${after}`);
     if (!page) throw new Error('/sync: no answer');
-    // Signed out meanwhile, even if the same account signed in again: this page follows a cursor that is gone.
+    // Another account, a deletion, or the same account signing in again meanwhile: this page follows a cursor
+    // that is gone.
     if (account()?.id !== owner || cursorNow() !== after) return;
     keepPage(page);
     if (!page.more) return;
@@ -217,19 +218,3 @@ export const syncRound = (pull: boolean) =>
  */
 export const restored = () =>
   db().select().from(syncCursors).where(eq(syncCursors.stream, PULLED)).get() !== undefined;
-
-/** Changes the server refused (our bug, never the network): signing out loses them. */
-export const refused = () =>
-  db().select({ id: outbox.id }).from(outbox).where(isNotNull(outbox.lastError)).all().length;
-
-/** Changes not on the server yet, refused ones aside: signing out must not lose them. */
-export const unsent = () =>
-  db().select({ id: outbox.id }).from(outbox).where(isNull(outbox.lastError)).all().length;
-
-/** Workouts not on the server yet. */
-export const unsentWorkouts = () =>
-  db()
-    .select({ id: outbox.id })
-    .from(outbox)
-    .where(and(eq(outbox.entity, 'workout'), isNull(outbox.lastError)))
-    .all().length;

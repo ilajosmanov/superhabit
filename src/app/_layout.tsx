@@ -61,7 +61,6 @@ function RootLayout() {
         {(state.matches('reading') || state.matches('recovering') || state.matches('ready')) && (
           <Leave
             value={{
-              signOut: () => send({ type: 'signOut' }),
               deleted: () => send({ type: 'deleted' }),
               replace: (next) => send({ type: 'replace', next }),
             }}
@@ -96,18 +95,10 @@ function RootLayout() {
             </LeftOpen>
           </Leave>
         )}
-        {/* After Sign out, a deletion or a replaced account, until Home is laid out again: it fades out onto Home. */}
+        {/* After a deletion or a replaced account, until Home is laid out again: it fades out onto Home. */}
         {state.context.splashHidden &&
           (
-            [
-              'signingOut',
-              'forgetting',
-              'replacing',
-              'identifying',
-              'seeding',
-              'checking',
-              'reading',
-            ] as const
+            ['forgetting', 'replacing', 'identifying', 'seeding', 'checking', 'reading'] as const
           ).some((step) => state.matches(step)) && (
             <Animated.View style={StyleSheet.absoluteFill} exiting={FADE_OUT}>
               <Waiting exercise="squat" text="Warming up" />
