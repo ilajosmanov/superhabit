@@ -7,7 +7,7 @@ code. Lint holds it to that.
 | File               | Focus                                                                                |
 | ------------------ | ------------------------------------------------------------------------------------ |
 | `text.ts`          | text as we show it: `capitalise` a name                                              |
-| `duration.ts`      | time as we show it: `mss`, 312 s → "5:12"; `hoursMinutes`                            |
+| `duration.ts`      | time as we show it: `mss`, 312 s → "5:12"                                            |
 | `day.ts`           | local `YYYY-MM-DD` days: `today`, `addDays`, labels, next midnight and minutes to it |
 | `depth.ts`         | a rep's depth on a gauge: `depthAt` (0 top … 1 bottom), `depthText`                  |
 | `one-at-a-time.ts` | `oneAtATime()`: a queue of async jobs, each started once the one before settled      |

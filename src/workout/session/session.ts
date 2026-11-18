@@ -255,6 +255,7 @@ const session = setup<
     flipSet: undefined;
     suspendedFrame: undefined;
     waitIdle: undefined;
+    failed: undefined;
   },
   {
     isLast: undefined;
@@ -284,6 +285,8 @@ const session = setup<
       elapsedS: ({ context }) => context.elapsedS + 1,
       stepS: ({ context }) => context.stepS + 1,
     }),
+    // A failed write: you're told, and Save and Discard can be tried again.
+    failed: ({ context }) => context.onFailure?.(),
     waitIdle: enqueueActions(({ context, enqueue }) => {
       enqueue.cancel('idle');
       if (!context.away) enqueue.raise({ type: 'idleEnded' }, { id: 'idle', delay: 'idle' });
@@ -735,10 +738,6 @@ export const workoutSession = session.createMachine({
       on: {
         idleEnded: { actions: raise({ type: 'end' }) },
         back: { actions: [assign({ away: false }), 'waitIdle'] },
-        pose: {
-          actions: ({ context, event }) =>
-            context.onPose?.(event.result, NOT_LIVE, context.skeleton),
-        },
         // The finished set's result was saved by `ending`.
         end: 'finished',
         next: [
@@ -805,23 +804,13 @@ export const workoutSession = session.createMachine({
             },
             saving: {
               entry: sendTo('log', { type: 'done' }),
-              on: { logSaved: 'kept', logFailed: 'failed' },
+              on: { logSaved: 'kept', logFailed: { target: 'reviewing', actions: 'failed' } },
             },
             discarding: {
               entry: sendTo('log', { type: 'discard' }),
-              on: { logDiscarded: 'discarded', logFailed: 'failed' },
-            },
-            failed: {
-              entry: ({ context }) => context.onFailure?.(),
               on: {
-                save: {
-                  target: 'saving',
-                  actions: assign({ onLeave: ({ event }) => event.onLeave }),
-                },
-                discard: {
-                  target: 'discarding',
-                  actions: assign({ onLeave: ({ event }) => event.onLeave }),
-                },
+                logDiscarded: 'discarded',
+                logFailed: { target: 'reviewing', actions: 'failed' },
               },
             },
             kept: { entry: ({ context }) => context.onLeave?.() },

@@ -603,8 +603,9 @@ describe('set traces', () => {
   it.each(['Done', 'Done after a failed set insert', 'recovery'])(
     'Discard from %s leaves no trace or video files, including late writes',
     async (from) => {
+      const onFailure = vi.fn();
       const actor = createActor(workoutSession, {
-        input: { ...LOG, challenge, video },
+        input: { ...LOG, challenge, video, onFailure },
       }).start();
       play(body({}));
       await flush();
@@ -643,14 +644,15 @@ describe('set traces', () => {
           );
           try {
             actor.send({ type: 'discard' });
-            expect(sessionView(actor.getSnapshot()).failed).toBe(true);
+            expect(sessionView(actor.getSnapshot()).left).toBe(false);
+            expect(onFailure).toHaveBeenCalledOnce();
             expect(files).toEqual(before); // Rows first: the open workout can still be saved.
           } finally {
             db().run(sql`drop trigger stuck`);
           }
         }
         actor.send({ type: 'discard' });
-        expect(sessionView(actor.getSnapshot())).toMatchObject({ left: true, failed: false });
+        expect(sessionView(actor.getSnapshot()).left).toBe(true);
       } else {
         // A failed Done leaves the workout open for launch recovery.
         db().run(

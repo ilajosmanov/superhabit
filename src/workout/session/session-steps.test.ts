@@ -139,10 +139,10 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     } finally {
       db().run(sql`drop trigger full`);
     }
-    expect(sessionView(actor.getSnapshot())).toMatchObject({ left: false, failed: true });
+    expect(sessionView(actor.getSnapshot()).left).toBe(false);
     expect(onFailure).toHaveBeenCalledTimes(1);
     actor.send({ type: 'save' });
-    expect(sessionView(actor.getSnapshot())).toMatchObject({ left: true, failed: false });
+    expect(sessionView(actor.getSnapshot()).left).toBe(true);
     expect(workouts()).toEqual([expect.objectContaining({ status: 'done' })]);
     actor.stop();
   });
@@ -712,7 +712,7 @@ it('ignores Done after Discard, leaving only once and never queuing the deleted 
   actor.send({ type: 'save', onLeave });
   actor.send({ type: 'discard', onLeave });
   expect(onLeave).toHaveBeenCalledTimes(1);
-  expect(sessionView(actor.getSnapshot())).toMatchObject({ left: true, failed: false });
+  expect(sessionView(actor.getSnapshot())).toMatchObject({ left: true });
   expect(workouts()).toEqual([]);
   expect(outbox()).toEqual([]);
   actor.stop();

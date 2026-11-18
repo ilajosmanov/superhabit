@@ -157,7 +157,6 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
       reachedEnd: true,
       started: true,
       unit: 'seconds',
-      heldS: 2,
       goalS: 2,
       target: Infinity,
       elapsedS: 0,
@@ -177,6 +176,7 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
     });
     expect(view.results[0].heldMs).toBeGreaterThanOrEqual(2000);
     expect(view.results[0].heldMs).toBeLessThanOrEqual(2400);
+    expect(heldSeconds(actor.getSnapshot())).toBe(2);
     expect(spoken()).toEqual(['Go', '2 seconds. Workout done.']);
     actor.stop();
   });

@@ -184,7 +184,7 @@ describe('workoutSession filming', () => {
     files.add(other);
     stuck.add(failed);
     actor.send({ type: 'discard' });
-    expect(sessionView(actor.getSnapshot())).toMatchObject({ left: true, failed: false });
+    expect(sessionView(actor.getSnapshot()).left).toBe(true);
     expect(files).toEqual(new Set([failed, other]));
     expect(warn).toHaveBeenCalledWith(
       '[camcorder] could not delete a recording',
