@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import {
   check,
   index,
@@ -31,7 +31,7 @@ export const consents = sqliteTable(
     uniqueIndex('consents_in_force')
       .on(t.userId, t.kind)
       .where(sql`${t.withdrawnAt} is null`),
-    check('consents_kind', sql`${t.kind} in ('traces', 'video')`),
+    check('consents_kind', inArray(t.kind, t.kind.enumValues).inlineParams()),
   ],
 );
 
@@ -243,6 +243,6 @@ export const waitlist = sqliteTable(
   },
   (t) => [
     primaryKey({ columns: [t.email, t.platform] }),
-    check('waitlist_platform', sql`${t.platform} in ('android', 'ios')`),
+    check('waitlist_platform', inArray(t.platform, t.platform.enumValues).inlineParams()),
   ],
 );

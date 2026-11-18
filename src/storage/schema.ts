@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import {
   check,
   index,
@@ -28,7 +28,7 @@ export const challenges = sqliteTable(
   },
   (t) => [
     primaryKey({ columns: [t.id] }),
-    check('challenges_visibility', sql`${t.visibility} in ('private', 'public')`),
+    check('challenges_visibility', inArray(t.visibility, t.visibility.enumValues).inlineParams()),
   ],
 );
 
@@ -91,11 +91,9 @@ export const workouts = sqliteTable(
   },
   (t) => [
     primaryKey({ columns: [t.id] }),
-    check('workouts_status', sql`${t.status} in ('open', 'done')`),
+    check('workouts_status', inArray(t.status, t.status.enumValues).inlineParams()),
     // At most one workout in progress.
-    uniqueIndex('workouts_one_open')
-      .on(t.status)
-      .where(sql`${t.status} = 'open'`),
+    uniqueIndex('workouts_one_open').on(t.status).where(eq(t.status, 'open').inlineParams()),
     index('workouts_run_day').on(t.runId, t.day),
     index('workouts_day').on(t.day),
   ],
@@ -141,7 +139,7 @@ export const streakEvents = sqliteTable(
   },
   (t) => [
     primaryKey({ columns: [t.id] }),
-    check('streak_events_kind', sql`${t.kind} in ('earned', 'used')`),
+    check('streak_events_kind', inArray(t.kind, t.kind.enumValues).inlineParams()),
   ],
 );
 
