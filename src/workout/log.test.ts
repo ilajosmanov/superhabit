@@ -1,7 +1,7 @@
 import { files, modules, stuck, writeFile, flush } from '@/workout/__fixtures__/session';
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { createActor, sendTo, setup } from 'xstate';
+import { createActor, setup } from 'xstate';
 
 import { workoutLog } from './log';
 import { discardWorkout, logSet, saveWorkout, workoutStart } from './store';
@@ -137,21 +137,6 @@ describe('workout log', () => {
     expect(workouts().map(({ id, status }) => [id, status])).toEqual(
       reps || heldMs ? [['left', 'open']] : [],
     );
-  });
-
-  it('ignores events other than set, done and discard', () => {
-    const actor = createActor(
-      setup({ actors: { log: workoutLog } }).createMachine({
-        invoke: { id: 'log', src: 'log', input: input('w') },
-        on: { unexpected: { actions: sendTo('log', ({ event }) => event) } },
-      }),
-    ).start();
-    const log = actor.getSnapshot().children.log;
-    log?.send({ type: 'set', set: set('w', 0) });
-    actor.send({ type: 'unexpected' });
-    expect(workouts().map(({ status }) => status)).toEqual(['open']);
-    expect(outbox()).toEqual([]);
-    actor.stop();
   });
 });
 

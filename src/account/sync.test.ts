@@ -346,8 +346,8 @@ describe('sync: the outbox goes up, the account comes down', () => {
     await vi.waitFor(() => expect(calls).toEqual(['POST']));
     answerSend();
     await Promise.all([round, another]);
-    // The queued row went once (then the pull and your answer to sharing); the second send found nothing.
-    expect(calls).toEqual(['POST', 'GET', 'GET']);
+    // The queued row went once: the second send found nothing.
+    expect(sent()).toEqual([['a']]);
   });
 
   it('a session gone marks its account signed out, but never one that signed in meanwhile', async () => {

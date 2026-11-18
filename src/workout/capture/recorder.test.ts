@@ -643,14 +643,14 @@ describe('set traces', () => {
           );
           try {
             actor.send({ type: 'discard' });
-            expect(actor.getSnapshot().matches({ finished: { decision: 'failed' } })).toBe(true);
+            expect(sessionView(actor.getSnapshot()).failed).toBe(true);
             expect(files).toEqual(before); // Rows first: the open workout can still be saved.
           } finally {
             db().run(sql`drop trigger stuck`);
           }
         }
         actor.send({ type: 'discard' });
-        expect(actor.getSnapshot().matches({ finished: { decision: 'discarded' } })).toBe(true);
+        expect(sessionView(actor.getSnapshot())).toMatchObject({ left: true, failed: false });
       } else {
         // A failed Done leaves the workout open for launch recovery.
         db().run(

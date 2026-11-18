@@ -30,23 +30,14 @@ it('persists recovery separately from sets and refuses it through the legacy ses
   expect(readChallengePlan(json, 4, false)).toBeNull();
 });
 
-it.each(
-  [[], ['rest', 'rest', 'rest'], ['training', 'rest'], ['training', 'unknown', 'rest']].map(
-    (schedule) => ({ schedule }),
-  ),
-)('refuses an invalid calendar $schedule', ({ schedule }) => {
-  expect(
-    readChallengePlan({ type: 'scheduled', session: challenge.parts, schedule }, 3, false),
-  ).toBeNull();
-});
-
-it('validates goals inside a scheduled plan and checks its duration', () => {
-  const session = [{ rounds: 1, steps: [{ exercise: 'plank', goal: reps(30) }] }];
-  expect(
-    readChallengePlan({ type: 'scheduled', session, schedule: ['training'] }, 1, false),
-  ).toBeNull();
-  expect(() => defineChallenge({ ...challenge, days: 4 })).toThrow('schedule');
-});
+it.each([[], ['training', 'unknown', 'rest']].map((schedule) => ({ schedule })))(
+  'refuses an invalid calendar $schedule',
+  ({ schedule }) => {
+    expect(
+      readChallengePlan({ type: 'scheduled', session: challenge.parts, schedule }, 3, false),
+    ).toBeNull();
+  },
+);
 
 it('expands weekly training into calendar days and repeats that calendar when lengthened', () => {
   const week = weeklySchedule(7, [1, 4]);

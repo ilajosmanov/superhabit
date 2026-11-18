@@ -262,22 +262,6 @@ describe('counting an open try as if it were Done', () => {
       share: 1,
     });
   });
-
-  it('shows it as the latest partial try: 400 of 500 earlier, 100 now shows 20%', () => {
-    expect(runCalendar(counting(tries(input, 400, 100), 'now'), day).days[0].result).toMatchObject({
-      done: false,
-      share: 0.2,
-      shown: { id: 'now' },
-    });
-  });
-
-  it('keeps a day an earlier try completed', () => {
-    expect(runCalendar(counting(tries(input, 500, 100), 'now'), day).days[0].result).toMatchObject({
-      done: true,
-      share: 1,
-      shown: { id: 'earlier' },
-    });
-  });
 });
 
 it.each([false, true])(

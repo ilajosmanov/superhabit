@@ -16,8 +16,8 @@ import { restDays } from '@/challenges/rest-days';
  * Waits while a workout is open: one started at 23:58 may still make yesterday alive. Writes nothing while
  * freezes are off (not paid).
  */
-export function keepFreezes(today: Day, freezes = isPaid()) {
-  if (!freezes || findOpenWorkout()) return;
+export function keepFreezes(today: Day) {
+  if (!isPaid() || findOpenWorkout()) return;
   const library = {
     challenges: challengeRows().sync(),
     versions: versionRows().sync(),
@@ -28,7 +28,7 @@ export function keepFreezes(today: Day, freezes = isPaid()) {
   const { events } = streak(
     aliveDays(library.workouts, library.sets),
     today,
-    freezes,
+    true,
     restDays(library, today),
   );
   if (events.length === 0) return;

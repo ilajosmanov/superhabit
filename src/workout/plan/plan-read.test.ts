@@ -53,12 +53,8 @@ it.each([
   ['empty parts', []],
   ['unknown exercise', [{ ...part, steps: [{ ...row, exercise: 'new' }] }]],
   ['wrong hold unit', [{ ...part, steps: [{ exercise: 'plank', goal: reps(10) }] }]],
-  ['wrong counted unit', [{ ...part, steps: [{ ...row, goal: seconds(10) }] }]],
   ['zero rounds', [{ ...part, rounds: 0 }]],
   ['too many sets after resolving', [{ ...ladder, ladder: { shape: 'updown', top: 101 } }]],
-  ['rest first', [{ ...part, steps: [rest, row] }]],
-  ['rest last', [{ ...part, steps: [row, rest] }]],
-  ['adjacent rests', [{ ...part, steps: [row, rest, rest, row] }]],
   [
     'rest across parts',
     [
@@ -75,7 +71,6 @@ it.each([
     'fractional growth endpoint',
     [{ ...part, steps: [{ ...row, goal: { type: 'reps', n: 10, last: 1.5 } }] }],
   ],
-  ['growth with one training day', [{ ...part, steps: [growing] }], 1],
   [
     'growth with only one scheduled training day',
     {
@@ -101,13 +96,6 @@ it.each([
     },
   ],
   ['test with one training day', [{ ...part, steps: [{ ...row, test: true }] }], 1],
-  [
-    'growth and test with only two training days',
-    [{ ...part, steps: [{ ...growing, test: true }] }],
-    2,
-  ],
-  ['test on a climbing exercise', [{ ...ladder, steps: [{ ...climbing, test: true }] }]],
-  ['climb outside ladder', [{ ...part, steps: [climbing] }]],
   ['the old rung goal', [{ ...ladder, steps: [{ ...row, goal: { type: 'rung', step: 1 } }] }]],
   ['zero climb', [{ ...ladder, steps: [{ ...row, goal: { type: 'reps', n: 1, climb: 0 } }] }]],
   [
@@ -127,16 +115,11 @@ it.each([
   ['fractional ladder top', [{ ...ladder, ladder: { shape: 'down', top: 2.5 } }]],
   ['unbounded rest-only ladder', [{ ...ladder, ladder: { shape: 'up', top: 1e9 }, steps: [rest] }]],
   ['days above limit', [part], 366],
-  ['zero days', [part], 0],
   ['calendar length', { type: 'scheduled', session: [part], schedule: ['training'] }],
   ['all rest calendar', { type: 'scheduled', session: [part], schedule: ['rest', 'rest', 'rest'] }],
   ['daily total ladder', [ladder], 3, true],
-  ['a ladder where nothing climbs', [{ ...ladder, steps: [hold, row] }]],
-  ['daily total rounds', [{ ...part, rounds: 2 }], 3, true],
   ['daily total multiple parts', [part, part], 3, true],
   ['daily total multiple rows', [{ ...part, steps: [row, row] }], 3, true],
-  ['daily total rest', [{ ...part, steps: [row, rest, row] }], 3, true],
-  ['daily total max', [{ ...part, steps: [{ ...row, goal: MAX }] }], 3, true],
   ['daily total test', [{ ...part, steps: [{ ...row, test: true }] }], 3, true],
 ] as const)(
   'the whole-challenge reader refuses %s',

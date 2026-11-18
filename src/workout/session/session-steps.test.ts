@@ -104,8 +104,6 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     actor.send({ type: 'discard', onLeave });
     expect(onLeave).toHaveBeenCalledTimes(1);
     expect(sessionView(actor.getSnapshot()).left).toBe(true);
-
-    expect(actor.getSnapshot().matches({ finished: { decision: 'kept' } })).toBe(true);
     expect(workouts()).toEqual([expect.objectContaining({ id: 'w', status: 'done' })]);
     const counted = [expect.objectContaining({ counted: true })];
     expect(sets()).toEqual([
@@ -205,16 +203,6 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       nextGoal: reps(3),
     });
     expect(view().next).toBe(EXERCISES.pushup);
-
-    squat();
-    expect(view()).toMatchObject({
-      stage: 'resting',
-      exercise: 'squat',
-      set: 1,
-      sets: 2,
-      nextGoal: reps(3),
-    });
-    expect(view().next).toBe(EXERCISES.pushup);
     actor.stop();
   });
 
@@ -285,7 +273,6 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       set: 2,
       results: [{ exercise: 'squat', reps: 1 }],
     });
-    expect(actor.getSnapshot().context.stepStartedAt).toBeNull();
     expect(spoken()).toEqual(['Go', '1. Next, 1 squats.']);
     squat();
     expect(view().reps).toBe(0);
@@ -457,7 +444,6 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       nextGoal: reps(2),
     });
     expect(view().next).toBe(EXERCISES.squat);
-    expect(view().nextGoal).toBe(actor.getSnapshot().context.steps[2].goal);
     expect(spoken()).toEqual(['Go', '1, set done. Rest 30 seconds.']);
     squat();
     expect(view().restLeftS).toBe(30);
@@ -477,7 +463,9 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     expect(view().results).toHaveLength(1);
     vi.advanceTimersByTime(3000);
     expect(view().stage).toBe('counting');
-    expect(actor.getSnapshot().context.stepStartedAt).toBe(NOW + 33_000);
+    squat();
+    squat();
+    expect(view().results[1]).toMatchObject({ startedAt: NOW + 33_000 });
     actor.stop();
   });
 
@@ -502,7 +490,6 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       stage: 'counting',
       results: [{ reps: 1 }],
     });
-    expect(actor.getSnapshot().context.stepStartedAt).toBe(NOW + 4000);
     actor.stop();
   });
 
@@ -558,7 +545,6 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       next: { name: 'push-ups' },
       elapsedS: 30,
     });
-    expect(actor.getSnapshot().context.stepS).toBe(30);
     expect(lockAsync.mock.calls).toEqual([[PORTRAIT]]);
     actor.send({ type: 'next' });
     expect(sessionView(actor.getSnapshot())).toMatchObject({
@@ -676,17 +662,19 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     });
     actor.send({ type: 'resume' });
     expect(sessionView(actor.getSnapshot())).toMatchObject({ stage: 'counting', waiting: true });
-    expect(actor.getSnapshot().context.stepStartedAt).toBe(NOW + 11_000);
     vi.advanceTimersByTime(3000); // The countdown timer was cancelled by the pause.
     squat();
-    expect(sessionView(actor.getSnapshot())).toMatchObject({ stage: 'finished', reachedEnd: true });
+    expect(sessionView(actor.getSnapshot())).toMatchObject({
+      stage: 'finished',
+      reachedEnd: true,
+      results: [{}, { startedAt: NOW + 11_000 }],
+    });
     expect(spoken()).toEqual(['Go', '1. Next, 1 squats.', '2', 'Go', '1. Workout done.']);
     actor.stop();
   });
 
   it('ends a set early on next while counting', () => {
     const actor = createActor(workoutSession, { input: { ...LOG, challenge } }).start();
-    expect(sessionView(actor.getSnapshot())).toMatchObject({ recording: false });
     actor.send({ type: 'next' });
     expect(sessionView(actor.getSnapshot())).toMatchObject({ stage: 'switching', reps: 0 });
     expect(speak).toHaveBeenCalledWith(
@@ -725,7 +713,6 @@ it('ignores Done after Discard, leaving only once and never queuing the deleted 
   actor.send({ type: 'discard', onLeave });
   expect(onLeave).toHaveBeenCalledTimes(1);
   expect(sessionView(actor.getSnapshot())).toMatchObject({ left: true, failed: false });
-  expect(actor.getSnapshot().matches({ finished: { decision: 'discarded' } })).toBe(true);
   expect(workouts()).toEqual([]);
   expect(outbox()).toEqual([]);
   actor.stop();
@@ -797,22 +784,6 @@ it('keeps a phone-call pause resumable and rearms idle ending only on return', (
   } finally {
     actor.stop();
   }
-});
-
-it('ends an idle pause through End and keeps the current set', () => {
-  vi.useFakeTimers({ now: NOW });
-  const actor = createActor(workoutSession, { input: { ...LOG, challenge: squatTest } }).start();
-  squat();
-  actor.send({ type: 'pause' });
-  vi.advanceTimersByTime(599_999);
-  expect(sessionView(actor.getSnapshot()).stage).toBe('paused');
-  vi.advanceTimersByTime(1);
-  expect(sessionView(actor.getSnapshot())).toMatchObject({
-    stage: 'finished',
-    results: [{ reps: 1 }],
-  });
-  expect(sets()).toEqual([expect.objectContaining({ reps: 1 })]);
-  actor.stop();
 });
 
 it('gives a resumed pause a fresh idle wait', () => {

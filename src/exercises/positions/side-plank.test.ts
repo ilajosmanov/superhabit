@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { assert, describe, expect, it } from 'vite-plus/test';
 import { SIDE } from 'reprepgo-pose/joints';
 
 import { figure } from '@/exercises/__fixtures__/figure';
 import type { Pose } from '@/exercises/body/geometry';
 import type { HoldState } from '@/exercises/kinds/hold';
 import { sidePlank } from '@/exercises/side-plank';
-import { measureSidePlank } from './side-plank';
+import { measureSidePlank, sidePlankPosition } from './side-plank';
 
 type P = readonly [number, number, number?];
 /**
@@ -92,7 +92,10 @@ describe('side plank', () => {
       'Lie on your side, on one forearm',
     ],
   ])('does not time %s and says why', (_, body, cue) => {
-    expect(play(body, 2000)).toMatchObject({ phase: 'waiting', heldMs: 0, cue });
+    expect(play(body, 2000)).toMatchObject({ phase: 'waiting', heldMs: 0 });
+    const sample = measureSidePlank(body);
+    assert(sample);
+    expect(sidePlankPosition.setup(sample)).toBe(cue);
   });
 
   it('pauses the clock while the hips sag, with the cue, without breaking the hold', () => {
@@ -100,7 +103,11 @@ describe('side plank', () => {
     let state = held;
     for (let t = 2000 + FRAME; t <= 4000; t += FRAME)
       state = sidePlank.step(state, sidePlank.measure(pose({ sag: true })), t);
-    expect(state).toMatchObject({ phase: 'active', noReps: 1, cue: 'Lift your hips' });
+    expect(state).toMatchObject({
+      phase: 'active',
+      noReps: 1,
+      lastRep: { cues: ['Lift your hips'] },
+    });
     expect(state.heldMs).toBeLessThan(held.heldMs + 1000);
   });
 

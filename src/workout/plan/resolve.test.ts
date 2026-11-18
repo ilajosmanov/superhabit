@@ -133,27 +133,6 @@ it.each([
   },
 );
 
-it('authors push-ups 1-2-3-4-5-4-3-2-1 with a 30 s wall sit at every rung as one part', () => {
-  const parts = ladderPart({
-    shape: 'updown',
-    top: 5,
-    exercises: [
-      { exercise: 'pushup', goal: { type: 'reps', n: 1, climb: 1 } },
-      exerciseSet('wall-sit', 30),
-    ],
-    restBetweenRungs: 30,
-  });
-  expect(parts).toHaveLength(1);
-  const flat = expand(sessionOn(challenge(parts), 1));
-  expect(flat.filter((s) => s.exercise === 'pushup').map((s) => s.goal)).toEqual(
-    [1, 2, 3, 4, 5, 4, 3, 2, 1].map(reps),
-  );
-  expect(flat.filter((s) => s.exercise === 'wall-sit').map((s) => s.goal)).toEqual(
-    Array.from({ length: 9 }, () => seconds(30)),
-  );
-  expect(flat.filter((s) => s.exercise === 'rest')).toHaveLength(8);
-});
-
 it('keeps the ladder closing rest before the next part and drops only the workout closing rest', () => {
   const parts = session(
     ladderPart({

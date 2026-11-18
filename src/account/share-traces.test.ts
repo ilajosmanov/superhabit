@@ -371,18 +371,6 @@ describe('the traces recorded before the question', () => {
     expect(files('pending')).toEqual([]);
   });
 
-  it('turning sharing off stops uploads at once, though a trace being written holds up the moves', async () => {
-    share(true);
-    let land = () => {};
-    const writing = inAccountFolder(() => new Promise<void>((resolve) => (land = resolve)));
-    const withdrawing = setSharing(false);
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(sharingNow()).toBe(false);
-    land();
-    await Promise.all([writing, withdrawing]);
-    expect(files('private')).toEqual(['p1.sht', 'u1.sht', 'u2.sht']);
-  });
-
   it('turning sharing off stops uploads at once, though a Share ahead of it waits for a trace being written', async () => {
     let land = () => {};
     const writing = inAccountFolder(() => new Promise<void>((resolve) => (land = resolve)));

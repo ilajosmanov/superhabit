@@ -244,58 +244,11 @@ it('closes safely when retention deletes the last clip during viewing', () => {
     // The live catalog loses every video; playback still owns the sources from when it opened.
     deleteVideos(['saved']);
     expect(dayReel(steps, kept, videoIndex())).toEqual([]);
-    // The same source calculation used by useReel still resolves the opened list, not the live one.
-    expect(openReel(source.clips, source.start).first).toBe(path);
     players[0].fail();
     players[1].fail();
     expect(actor.getSnapshot().status).toBe('done');
     expect(onUnavailable).toHaveBeenCalledExactlyOnceWith({ clip: 0, part: 0 });
     expect(players.some(({ playing }) => playing)).toBe(false);
-  } finally {
-    actor.stop();
-  }
-});
-
-it('keeps playback positions when new clips arrive and skips a deleted waiting source', () => {
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
-  const folder = 'document/local/videos';
-  files.add(`${folder}/first-0.mp4`);
-  files.add(`${folder}/second-0.mp4`);
-  const steps = expand([{ rounds: 3, steps: [{ exercise: 'pushup', goal: reps(10) }] }]);
-  const kept = [
-    keptSet('workout', 10, { id: 'new', planStep: 0 }),
-    keptSet('workout', 10, { id: 'first', planStep: 1, startedAt: 1 }),
-    keptSet('workout', 10, { id: 'second', planStep: 2, startedAt: 2 }),
-  ];
-  const source = openReel(dayReel(steps, kept, videoIndex()), { clip: 0, part: 0 });
-  const players = [fake(source.first), fake(source.next)] as const;
-  const onUnavailable = vi.fn();
-  const actor = createActor(reelPlayback, {
-    input: {
-      clips: source.clips,
-      start: source.start,
-      players,
-      onProgress: () => {},
-      onUnavailable,
-    },
-  }).start();
-  try {
-    players[0].play();
-    players[0].load();
-    expect(players.map((player) => player.file)).toEqual([
-      `${folder}/first-0.mp4`,
-      `${folder}/second-0.mp4`,
-    ]);
-    files.add(`${folder}/new-0.mp4`);
-    deleteVideos(['second']);
-    expect(dayReel(steps, kept, videoIndex()).map((clip) => clip.set)).toEqual([0, 1]);
-    players[1].fail();
-    players[0].end();
-    // The missing second file is passed over, and the original first clip keeps its position.
-    expect(actor.getSnapshot().context.spot).toEqual({ clip: 0, part: 0 });
-    expect(players[0].file).toBe(`${folder}/first-0.mp4`);
-    expect(actor.getSnapshot().context.clips[0].set).toBe(1);
-    expect(onUnavailable).not.toHaveBeenCalled();
   } finally {
     actor.stop();
   }

@@ -55,6 +55,7 @@ beforeEach(() => {
   db().delete(schema.runs).run();
   db().delete(schema.challengeVersions).run();
   db().delete(schema.challenges).run();
+  setPaid(true);
 });
 
 describe('keepFreezes', () => {
@@ -81,14 +82,14 @@ describe('keepFreezes', () => {
     });
     vi.useRealTimers();
     for (let day = 1; day <= 7; day += 1) train(`2026-11-0${day}`);
-    keepFreezes('2026-11-10', true);
+    keepFreezes('2026-11-10');
     expect(events().map(({ id }) => id)).toEqual(['earned:2026-11-07', 'used:2026-11-09']);
   });
   it('writes the freeze earned and the one spent once the days are over, each queued once', () => {
     for (let day = 1; day <= 7; day += 1) train(`2026-11-0${day}`);
 
-    keepFreezes('2026-11-09', true);
-    keepFreezes('2026-11-09', true);
+    keepFreezes('2026-11-09');
+    keepFreezes('2026-11-09');
 
     const written = ['earned:2026-11-07', 'used:2026-11-08'];
     expect(events().map(({ id }) => id)).toEqual(written);
@@ -99,9 +100,9 @@ describe('keepFreezes', () => {
     for (let day = 1; day <= 7; day += 1) train(`2026-11-0${day}`);
     train('2026-11-08', { open: true });
 
-    keepFreezes('2026-11-09', true);
+    keepFreezes('2026-11-09');
     saveWorkout('w-2026-11-08');
-    keepFreezes('2026-11-09', true);
+    keepFreezes('2026-11-09');
 
     expect(events().map(({ id }) => id)).toEqual(['earned:2026-11-07']);
   });
@@ -111,13 +112,14 @@ describe('keepFreezes', () => {
     // Done with nothing counted is not the 7th day.
     train('2026-11-07', { counted: 0 });
 
-    keepFreezes('2026-11-10', true);
+    keepFreezes('2026-11-10');
 
     expect(events()).toEqual([]);
   });
 });
 
 it('earns freezes only while you pay', () => {
+  setPaid(false);
   for (let day = 1; day <= 7; day += 1) train(`2026-11-0${day}`);
   keepFreezes('2026-11-09');
   expect(events()).toEqual([]);

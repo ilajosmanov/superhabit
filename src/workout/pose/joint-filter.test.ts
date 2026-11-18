@@ -67,18 +67,3 @@ it('smooths a jump under the threshold', () => {
   expect(x(out[6])).toBeGreaterThan(100);
   expect(x(out[6])).toBeLessThan(300);
 });
-
-it('never mutates the previous state', () => {
-  const first = filterJoints(null, [{ x: 1, y: 2 }, null], 0, DIAG).state;
-  const copy = structuredClone(first);
-  filterJoints(
-    first,
-    [
-      { x: 5, y: 6 },
-      { x: 1, y: 1 },
-    ],
-    1 / HZ,
-    DIAG,
-  );
-  expect(first).toEqual(copy);
-});

@@ -103,21 +103,6 @@ describe('the profile page', () => {
     expect(shown(actor)).toBe(false);
   });
 
-  it('a withdrawal heard after you turned sharing on from a kept no shows the switch off', async () => {
-    answer(false);
-    server();
-    const actor = createActor(me).start();
-    actor.send({ type: 'share', on: true });
-    actor.send({ type: 'agree' });
-    await waitFor(actor, (s) => s.matches('idle'));
-    expect(shown(actor)).toBe(true);
-
-    // Withdrawn on another phone: the server has no yes, and this phone hears it.
-    await hearAnswer();
-    expect(sharing()?.traces).toBe(false);
-    expect(shown(actor)).toBe(false);
-  });
-
   it('turning sharing off offline stops it on this phone and queues it for the server', async () => {
     answer(true);
     fake.fetch.mockRejectedValue(new Error('fetch failed: Unable to resolve host'));

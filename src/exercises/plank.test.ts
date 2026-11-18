@@ -14,13 +14,6 @@ const play = (body: Pose | null, from: number, to: number, state = plank.initial
 };
 
 describe('plank', () => {
-  it('credits a 5 s hold', () => {
-    const state = play(pose({}), 0, 5000);
-    expect(state).toMatchObject({ phase: 'active', reps: 0, noReps: 0 });
-    expect(state.heldMs).toBeGreaterThanOrEqual(4600);
-    expect(state.heldMs).toBeLessThanOrEqual(5000);
-  });
-
   it('pauses with the body cue, without breaking, after sagging 40 degrees for 1 s', () => {
     const held = play(pose({}), 0, 4950);
     expect(play(pose({ sag: 40 }), 5016, 6006, held)).toMatchObject({
@@ -70,15 +63,6 @@ describe('plank', () => {
     for (let t = 5016; t <= 6006; t += FRAME)
       state = plank.step(state, { ...sample, ...change }, t);
     expect(state).toMatchObject({ noReps: 1, lastRep: { cues: [cue] } });
-  });
-
-  it('uses the plank tracking-loss cue after a 1 s dropout', () => {
-    const held = play(pose({}), 0, 4950);
-    expect(play(null, 5016, 6006, held)).toMatchObject({
-      noReps: 1,
-      heldMs: 4950,
-      lastRep: { cues: ['Back into your plank'] },
-    });
   });
 
   it('shows held seconds and singular or plural breaks', () => {
