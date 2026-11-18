@@ -12,7 +12,6 @@ import {
   outbox,
   runs,
   sets,
-  settings,
   streakEvents,
   syncCursors,
   workouts,
@@ -21,7 +20,10 @@ import {
 /** Outbox rows a send carries (the server takes 50): ten long workouts stay well under its 1 MB. */
 const BATCH = 10;
 const CURSOR = 'changes';
-/** Set once a pull reached the end; cleared with the database. */
+/**
+ * Kept once a pull reached the end, with the cursor it ended at. Beside the cursor, so whatever starts the
+ * pull over (an adopt, a cleared database) clears it too.
+ */
 const PULLED = 'pulled';
 
 type Result = { ok: true } | { ok: false; reason: string };
@@ -158,7 +160,10 @@ function keepPage({ rows, cursor, more }: Page) {
         .onConflictDoUpdate({ target: syncCursors.stream, set: { cursor: String(cursor) } })
         .run();
       if (!more)
-        tx.insert(settings).values({ key: PULLED, value: true }).onConflictDoNothing().run();
+        tx.insert(syncCursors)
+          .values({ stream: PULLED, cursor: String(cursor) })
+          .onConflictDoUpdate({ target: syncCursors.stream, set: { cursor: String(cursor) } })
+          .run();
     });
   } finally {
     d.run(sql`PRAGMA foreign_keys = ON`);
@@ -207,11 +212,11 @@ export const syncRound = (pull: boolean) =>
   });
 
 /**
- * A pull reached the end since the database was last cleared: what the server holds is here. Until then a
- * video without a set may be one a pull is still bringing back.
+ * A pull reached the end since the pull last started over (an adopt, or the database cleared): every set
+ * the server held then is here. Until then a video without a set may be one a pull is still bringing back.
  */
 export const restored = () =>
-  db().select().from(settings).where(eq(settings.key, PULLED)).get() !== undefined;
+  db().select().from(syncCursors).where(eq(syncCursors.stream, PULLED)).get() !== undefined;
 
 /** Changes the server refused (our bug, never the network): signing out loses them. */
 export const refused = () =>

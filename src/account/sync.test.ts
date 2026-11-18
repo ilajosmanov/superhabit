@@ -347,6 +347,20 @@ describe('sync: the outbox goes up, the account comes down', () => {
     }
   });
 
+  it("signing in from an anonymous user that had pulled: nothing counts as restored until the account's own pull ends", async () => {
+    // Startup deletes videos without a set only once restored: the account's sets may still be on their way.
+    database().transaction((tx) => writeAccount(tx, { ...me, id: 'anon', anonymous: true }));
+    server({ '0': { rows: [], cursor: 3, more: false } });
+    await sync();
+    expect(restored()).toBe(true);
+
+    await keepSignIn(me);
+    expect(restored()).toBe(false);
+    server({ '0': { rows: [], cursor: 9, more: false } });
+    await sync();
+    expect(restored()).toBe(true);
+  });
+
   it('runs a send and a pull one at a time: a send waits for the round before it', async () => {
     queue('streak_event', 'a');
     const calls: string[] = [];

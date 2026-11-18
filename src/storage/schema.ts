@@ -165,7 +165,7 @@ export const outbox = sqliteTable('outbox', {
   lastError: text('last_error'),
 });
 
-/** How far each server stream has been read (`account/sync.ts`). */
+/** How far each server stream has been read, and where the last whole pull ended (`account/sync.ts`). */
 export const syncCursors = sqliteTable(
   'sync_cursors',
   {

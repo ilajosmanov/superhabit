@@ -101,8 +101,8 @@ runs), so foreign keys are off while a page is kept and hold once the pull is wh
 feature's tables itself: the rows are the server's copies of what the features wrote, with no rule left to
 apply. A page answered after a sign-out is dropped, even when the same account signed in again (its
 cursor is gone). A send and a pull never run at once. Nothing is sent or pulled for the placeholder. `restored` says a pull
-reached the end since the database was last cleared. A withdrawal of sharing made offline is sent by
-`consent.ts` itself (`tellWithdrawal`), in turn with `setSharing`. `bootstrap/keep-synced.ts` decides
+reached the end since the pull last started over (an adopt, or the database cleared). A
+withdrawal of sharing made offline is sent by `consent.ts` itself (`tellWithdrawal`), in turn with `setSharing`. `bootstrap/keep-synced.ts` decides
 when.
 
 Sign out (Profile, Google accounts only) sends what's waiting first. Offline with something unsent it
