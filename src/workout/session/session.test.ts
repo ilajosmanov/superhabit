@@ -98,7 +98,26 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
     actor.stop();
   });
 
-  it('keeps the first counting timestamp across pause and replaces it on restart', () => {
+  it('keeps the first counting timestamp across pause', () => {
+    vi.useFakeTimers({ now: NOW });
+    const resumed = createActor(workoutSession, {
+      input: { ...LOG, challenge: squatTest },
+    }).start();
+    vi.advanceTimersByTime(1000);
+    squat();
+    resumed.send({ type: 'pause' });
+    vi.advanceTimersByTime(5000);
+    resumed.send({ type: 'resume' });
+    vi.advanceTimersByTime(1000);
+    resumed.send({ type: 'end' });
+    expect(sessionView(resumed.getSnapshot()).results[0]).toMatchObject({
+      startedAt: NOW,
+      endedAt: NOW + 7000,
+    });
+    resumed.stop();
+  });
+
+  it('replaces the first counting timestamp on restart', () => {
     vi.useFakeTimers({ now: NOW });
     const actor = createActor(workoutSession, { input: { ...LOG, challenge: squatTest } }).start();
     const { workoutId, setId } = actor.getSnapshot().context;
@@ -108,7 +127,6 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
     vi.advanceTimersByTime(5000);
     actor.send({ type: 'resume' });
     vi.advanceTimersByTime(1000);
-    expect(actor.getSnapshot().context).toMatchObject({ workoutId, setId, stepStartedAt: NOW });
     actor.send({ type: 'pause' });
     actor.send({ type: 'restart' });
     const restartedId = actor.getSnapshot().context.setId;
@@ -139,7 +157,6 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
       reachedEnd: true,
       started: true,
       unit: 'seconds',
-      heldS: 2,
       goalS: 2,
       target: Infinity,
       elapsedS: 0,
@@ -159,6 +176,7 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
     });
     expect(view.results[0].heldMs).toBeGreaterThanOrEqual(2000);
     expect(view.results[0].heldMs).toBeLessThanOrEqual(2400);
+    expect(heldSeconds(actor.getSnapshot())).toBe(2);
     expect(spoken()).toEqual(['Go', '2 seconds. Workout done.']);
     actor.stop();
   });
@@ -211,14 +229,13 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
     hold(500, plank({ sag: 40 }));
     hold(500, plank({}));
     expect(view()).toMatchObject({ stage: 'counting', started: true, results: [] });
-    expect(actor.getSnapshot().context.plank.noReps).toBe(0);
-    const heldMs = actor.getSnapshot().context.plank.heldMs;
+    const held = heldSeconds(actor.getSnapshot());
     actor.send({ type: 'pause' });
     vi.advanceTimersByTime(5000);
     hold(1500, plank({ sag: 40 })); // Paused frames neither break nor add held time.
     actor.send({ type: 'resume' });
     expect(view()).toMatchObject({ stage: 'counting', waiting: true, results: [] });
-    expect(actor.getSnapshot().context.plank.heldMs).toBe(heldMs);
+    expect(heldSeconds(actor.getSnapshot())).toBe(held);
     hold(500, plank({}));
     expect(view()).toMatchObject({ stage: 'counting', waiting: false, results: [] });
     hold(1500, plank({ sag: 40 })); // Sagging says the cue and pauses the clock; MAX goes on.

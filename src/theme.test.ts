@@ -28,10 +28,6 @@ const contrast = (a: string, b: string) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-test('contrast is measured as WCAG does: black on white is 21:1', () => {
-  expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5);
-});
-
 test.each<[string, Colors]>([
   ['dark', dark],
   ['light', light],

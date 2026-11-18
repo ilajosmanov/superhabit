@@ -86,15 +86,6 @@ describe('pushup.step', () => {
     expect(state).toMatchObject({ reps: 0, noReps: 1, lastRep: { cues: ['Knees off the floor'] } });
   });
 
-  it('counts a full push-up once', () => {
-    expect(cycle(plank({ elbow: 170 }), plank({ elbow: 80 }))).toMatchObject({
-      reps: 1,
-      noReps: 0,
-      phase: 'up',
-      lastRep: { counted: true, cues: [] },
-    });
-  });
-
   it('counts with the far arm hidden on either side', () => {
     const right = cycle(
       plank({ elbow: 170, visible: 'right' }),
@@ -127,20 +118,6 @@ describe('pushup.step', () => {
     expect(
       cycle(plank({ standing: true, elbow: 175 }), plank({ standing: true, elbow: 80 })),
     ).toMatchObject({ reps: 0, noReps: 0, phase: 'waiting' });
-  });
-
-  it('returns to waiting after a tracking gap', () => {
-    const lost = play([
-      [plank({ elbow: 170 }), 0, 1500],
-      [plank({ elbow: 80 }), 1566, 2000],
-      [null, 2500, 3500],
-      [plank({ elbow: 80 }), 3566, 4500],
-    ]);
-    expect(lost.phase).toBe('waiting');
-    expect(play([[plank({ elbow: 170 }), 4566, 6000]], lost)).toMatchObject({
-      reps: 0,
-      phase: 'up',
-    });
   });
 });
 

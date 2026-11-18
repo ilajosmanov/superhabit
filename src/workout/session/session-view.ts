@@ -89,7 +89,6 @@ export function sessionLayout(snapshot: SnapshotFrom<typeof workoutSession>) {
     left:
       snapshot.matches({ finished: { decision: 'kept' } }) ||
       snapshot.matches({ finished: { decision: 'discarded' } }),
-    failed: snapshot.matches({ finished: { decision: 'failed' } }),
     /** A take is being filmed (the REC dot). */
     recording: c.take !== null,
     /** Counting can't go on: 'camera' (Resume retries it) or 'tracking' (only End). */
@@ -112,6 +111,5 @@ export function sessionView(snapshot: SnapshotFrom<typeof workoutSession>) {
   return {
     ...sessionLayout(snapshot),
     elapsedS: elapsedSeconds(snapshot),
-    heldS: heldSeconds(snapshot),
   };
 }

@@ -32,13 +32,6 @@ export function weeklySchedule(
   return schedule;
 }
 
-/** Shorten the calendar, or repeat its authored pattern when extending it. */
-export function resizeSchedule(schedule: readonly ScheduledDay[], days: number): ScheduledDay[] {
-  if (!Number.isInteger(days) || days < 1 || !schedule.includes('training'))
-    throw new Error('invalid schedule duration');
-  return Array.from({ length: days }, (_, i) => schedule[i % schedule.length]);
-}
-
 export function scheduleLabel({ days, schedule }: Pick<Challenge, 'days' | 'schedule'>) {
   if (!schedule) return days === 1 ? 'ONE SESSION' : 'TRAIN EVERY DAY';
   const training = schedule.filter((day) => day === 'training').length;

@@ -7,12 +7,12 @@ import {
   forgetAccount,
   keepAccount,
   keepGrant,
+  keepPro,
   keepSharing,
   keepSignIn,
   keepWithdrawal,
   markSignedOut,
 } from './store';
-import { keepPro } from './paid';
 import { account, inAccountFolder, LOCAL, userId } from '@/storage/account';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { subscribeVideos } from '@/storage/set-files';
@@ -191,7 +191,7 @@ it('shows the screens each change to the account, the sharing answer and paid by
     renews: true,
     manage: null,
   });
-  expect(kept()?.paid).toBe(true);
+  expect(kept()).toMatchObject({ paid: true, pro: { plan: 'yearly', renews: true } });
 
   keepAccount(ann);
   expect(kept()?.account).toMatchObject(ann);
@@ -200,8 +200,8 @@ it('shows the screens each change to the account, the sharing answer and paid by
   // Signed in again as the same account (`adopt`).
   await keepSignIn(ann);
   expect(kept()?.account?.signedOut).toBe(false);
-  // Cleared back to the placeholder: nobody's answer is left.
+  // Clearing the account also clears its sharing answer and entitlement.
   await forgetAccount();
-  expect(kept()).toMatchObject({ account: { id: 'local' }, sharing: null });
+  expect(kept()).toMatchObject({ account: { id: 'local' }, sharing: null, paid: false, pro: null });
   actor.stop();
 });

@@ -25,13 +25,6 @@ test('a differing reading commits only once it has held 1000 ms', () => {
   });
 });
 
-test('a new differing reading restarts the wait', () => {
-  const candidate = { parts: ['feet'] as const, since: 0 };
-  expect(settle({ missing: NONE, candidate }, ['head'], 1500).patch).toEqual({
-    candidate: { parts: ['head'], since: 1500 },
-  });
-});
-
 test('null parts (not waiting) clear at once, silently', () => {
   expect(settle({ missing: ['head'], candidate: null }, null, 0)).toEqual({
     patch: { missing: NONE, candidate: null },

@@ -16,8 +16,7 @@ Who the phone's data belongs to, signing in with Google (optional), and the sess
 | `me.ts`                           | `me`: Profile's sharing switch (`sharingShown`), Sign out and Delete account / Delete my data                                     |
 | `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored`, `syncTurn`; what sign-out would lose                                |
 | `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                                                  |
-| `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer                              |
-| `paid.ts`                         | `isPaid`, `pro`, `keepPro`: the cached entitlement                                                                                |
+| `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer; `isPaid`, `pro`, `keepPro`  |
 | `purchases.ts`                    | the RevenueCat boundary: build key, SDK lifecycle, kept-account identity, offering, buy and restore actors                        |
 | `paywall.ts`                      | `paywall`: loading, plan selection, purchase, restore, cancellation and retry                                                     |
 | `account-live.tsx`                | `AccountProvider`: the kept account, sharing answer, `paid` and `pro` in memory, current as each write returns                    |
@@ -101,9 +100,9 @@ server's `/delete` page. Profile and the consent sheet link to the privacy polic
 Your account on the server (`sync.ts`) holds your challenges, runs, workouts and freezes. The phone sends
 its outbox oldest first, 10 rows a call (the server takes up to 50), and one at a time after the server
 answers that a call was over its 1 MB; a taken row leaves it, a refused one is parked with the reason and
-the rest go on. Then it pulls the rows written since its cursor, page by page; each page and the cursor are
-kept in one transaction, and a row with a change of this phone's still waiting is skipped, so a change made
-here wins until it's sent. Rows come in the order the server last wrote them (an edited challenge after its
+the rest go on. Then it pulls the rows written since its cursor, page by page. Each page and its cursor are
+kept in one transaction. A local change waiting to send takes precedence. The server's copy wins for a
+change it has already refused. Rows come in the order the server last wrote them (an edited challenge after its
 runs), so foreign keys are off while a page is kept and hold once the pull is whole. The pull writes each
 feature's tables itself: the rows are the server's copies of what the features wrote, with no rule left to
 apply. A page answered after a sign-out is dropped, even when the same account signed in again (its
@@ -135,7 +134,7 @@ Any other error status throws `Refused` with its status (sync reads 413, League 
 turns an error into `offline`, `failed` or `signedOut`, and `FAILURE_TEXT` says each.
 
 Only `store.ts` writes or queries this feature's tables (the sharing answer, the outbox's withdrawal, the
-kept account), with two exceptions: `adopt.ts` keeps the new account with its journal row and resets the
+kept account, cached Pro entitlement), with two exceptions: `adopt.ts` keeps the new account with its journal row and resets the
 pull cursor in one transaction, and `sync.ts`'s pull writes every feature's tables itself, and reads the
 outbox to send it. Other files read the kept account (`storage/account.ts`) and the sharing answer
 (`storage/consent.ts`) through storage's readers.
@@ -148,7 +147,7 @@ build at your own Worker (`http://localhost:8787`) or, for a local release build
 `EXPO_PUBLIC_SERVER_URL=https://reprepgo.app vp run android:preprod`. A dev app switched between servers
 keeps the other server's session and rows: clear its data first.
 
-Pro is RevenueCat's `reprepgo_pro` entitlement, kept in the `paid` settings row. One SDK update path
+Pro is RevenueCat's `reprepgo_pro` entitlement. `store.ts` caches it in the `paid` settings row. One SDK update path
 handles listener pushes, identity reads, purchases and restores: requests older than the last applied
 update, stopped actors and stale accounts cannot overwrite it. A superseded purchase or restore still
 answers from the current entitlement; only a changed session discards the operation. Identical values
@@ -177,4 +176,6 @@ Circuit or Ladder tile, the limit dialog), Home's freezes row and Profile's card
 `builder`, `freezes` or `profile`; never unprompted, never on a camera screen. The paywall lists only what
 Pro does today and takes its plans and prices from the store (`paywall`'s `plans`); once you are on Pro it
 closes onto where you came from, with a "You're on Pro" snackbar, and what you reached for is unlocked
-because `paid` flipped.
+because `paid` flipped. A monthly subscriber can open the yearly-only sheet from the Pro card via
+Switch to yearly (`/pro?from=switch`). Google Play charges the full yearly price and carries over the
+remaining time on the monthly plan. The snackbar says "You're on yearly" once the kept plan is yearly.

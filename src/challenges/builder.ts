@@ -24,17 +24,6 @@ import { circuit, exerciseSet, ladderPart, sets } from '@/workout/plan/structure
 import { rungCount } from '@/workout/plan/resolve';
 import { trainingDays } from '@/workout/plan/schedule';
 
-export {
-  climbEnd,
-  growthBars,
-  ladderTable,
-  partPlacement,
-  phoneWay,
-  ribbon,
-  SHAPE_LABEL,
-  summary,
-} from './builder-view';
-
 /** Slider stops; a stop beyond the maximum selects Max. Typed goals may go past these ranges. */
 export const RANGE = {
   reps: { min: 5, max: 150, step: 5 },
@@ -479,17 +468,18 @@ export const setGoal = (d: Draft, at: At, goal: PartGoal): Draft =>
     goal,
     ...(test && goal.type !== 'max' && { test }),
   }));
-export const setGrowth = (d: Draft, at: At, last: number | null): Draft =>
+/** Growing off: the row's number every day. */
+const stopGrowing = (d: Draft, at: At): Draft =>
   editRow(d, at, (row) => {
     if (row.goal.type === 'max') return row;
     const { last: _last, ...goal } = row.goal;
-    return { ...row, goal: last === null ? goal : { ...goal, last } };
+    return { ...row, goal };
   });
 /** Growing on: from the row's number (the exercise's default when it has none) to twice it by the end. */
 export function setGrowing(d: Draft, at: At, on: boolean): Draft {
   const row = rowAt(d, at);
   if (!row || row.exercise === 'rest') return d;
-  if (!on) return setGrowth(d, at, null);
+  if (!on) return stopGrowing(d, at);
   const goal = row.goal.type === 'max' ? defaultGoal(row.exercise) : row.goal;
   if (goal.type === 'max') return d;
   return setGoal(d, at, { ...goal, last: Math.min(goal.n * 2, MAX_GOAL) });

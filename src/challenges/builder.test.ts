@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
-  climbEnd,
   addExercise,
   addPart,
   addRest,
@@ -24,13 +23,10 @@ import {
   isComplex,
   overFreeLimit,
   pickedFor,
-  growthBars,
-  ladderTable,
   remove,
   removePart,
   restAllowed,
   restOnWeekday,
-  ribbon,
   roundRest,
   sameAs,
   setBuildUp,
@@ -41,7 +37,6 @@ import {
   setGoal,
   setGrowing,
   setGrowthEnd,
-  setGrowth,
   setName,
   setOrder,
   setPartClimbs,
@@ -52,12 +47,12 @@ import {
   setRounds,
   setTest,
   splitAt,
-  summary,
   swap,
   toChallenge,
   type Draft,
   type Shape,
 } from './builder';
+import { climbEnd, growthBars, ladderTable, ribbon, summary } from './builder-view';
 import { SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
 import { ONE_GO } from './one-go';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
@@ -672,7 +667,7 @@ describe('goals, rounds, ladders, and daily totals', () => {
   });
 
   it('keeps numbers, growth, and tests within a unit on swap and defaults a changed unit', () => {
-    const d = setGrowth(setTest(pair(), at, true), at, 35);
+    const d = setGrowthEnd(setGrowing(setTest(pair(), at, true), at, true), at, 'to', 35);
     expect(swap(d, at, 'squat').parts[0].steps[0]).toEqual({
       exercise: 'squat',
       goal: { type: 'reps', n: 10, last: 35 },
@@ -704,15 +699,15 @@ describe('goals, rounds, ladders, and daily totals', () => {
 
   it('returns the same draft when a row edit changes nothing', () => {
     const d = fromShape('ladder');
-    expect(setGrowth(d, at, null)).toBe(d);
+    expect(setGrowing(d, at, false)).toBe(d);
     expect(setClimbs(d, at, true)).toBe(d);
     expect(setClimb(d, at, 1)).toBe(d);
     expect(setGoal(d, at, { climb: 1, n: 5, type: 'reps' })).toBe(d);
     expect(setTest(d, at, false)).toBe(d);
     expect(swap(d, at, 'pushup')).toBe(d);
-    const grown = setGrowth(fromShape('one'), at, 40);
-    expect(setGrowth(grown, at, 40)).toBe(grown);
-    expect(setGrowth(grown, at, 50)).not.toBe(grown);
+    const grown = setGrowing(fromShape('one'), at, true);
+    expect(setGrowthEnd(grown, at, 'to', 40)).toBe(grown);
+    expect(setGrowthEnd(grown, at, 'to', 50)).not.toBe(grown);
   });
 
   it('preserves draft identity for unchanged part, rest, calendar, and challenge settings', () => {
@@ -769,7 +764,7 @@ describe('goals, rounds, ladders, and daily totals', () => {
     expect(total.dailyTotal).toBe(true);
     expect(setGoal(total, at, { type: 'max' })).toBe(total);
     expect(setTest(total, at, true)).toBe(total);
-    expect(setGrowth(total, at, 50).dailyTotal).toBe(true);
+    expect(setGrowing(total, at, true).dailyTotal).toBe(true);
     expect(setDailyTotal(total, false).dailyTotal).toBe(false);
     expect(addExercise(total, { part: 0, index: 1 }, 'squat').dailyTotal).toBe(false);
     expect(setRounds(total, 0, 2).dailyTotal).toBe(false);

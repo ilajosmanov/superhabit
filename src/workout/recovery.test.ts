@@ -45,10 +45,10 @@ afterEach(reset);
 
 describe('a workout left open', () => {
   it('deletes a killed set video at startup, keeping videos of saved and recoverable sets', () => {
-    const saved = workoutStart('saved', { runId: null, versionId: null });
+    const saved = workoutStart('saved', { runId: null, versionId: null }, new Date());
     logSet(saved, { ...set(0, 5_000), id: 'saved-set', workoutId: 'saved' });
     saveOpenWorkout('saved');
-    const open = workoutStart('left', { runId: null, versionId: null });
+    const open = workoutStart('left', { runId: null, versionId: null }, new Date());
     logSet(open, set(0, 9_000));
     files.add('document/local/videos/saved-set-0.mp4');
     files.add('document/local/videos/s0-0.mp4');
@@ -105,7 +105,7 @@ describe('a workout left open', () => {
   });
 
   it('discards every final and temporary trace copy, including pending uploads', () => {
-    logSet(workoutStart('left', { runId: null, versionId: null }), set(0, 1));
+    logSet(workoutStart('left', { runId: null, versionId: null }, new Date()), set(0, 1));
     for (const folder of ['unasked', 'private', 'sent', 'unread', 'pending'])
       for (const suffix of ['sht', 'sht.tmp'])
         files.add(`document/local/traces/${folder}/s0.${suffix}`);
@@ -144,9 +144,9 @@ describe('a workout left open', () => {
   });
 
   it('blocks a new workout until it is saved', () => {
-    const left = workoutStart('left', { runId: null, versionId: null });
+    const left = workoutStart('left', { runId: null, versionId: null }, new Date());
     logSet(left, set(0, 5_000));
-    const next = workoutStart('next', { runId: null, versionId: null });
+    const next = workoutStart('next', { runId: null, versionId: null }, new Date());
     const first = { ...set(0, 6_000), id: 'n0', workoutId: 'next' };
     expect(() => logSet(next, first)).toThrow();
     saveOpenWorkout('left');

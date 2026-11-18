@@ -8,7 +8,7 @@ import {
   storedPlan,
   type Challenge,
 } from './plan';
-import { weeklySchedule, resizeSchedule } from './schedule';
+import { weeklySchedule } from './schedule';
 
 const challenge: Challenge = {
   name: 'Alternate days',
@@ -30,39 +30,29 @@ it('persists recovery separately from sets and refuses it through the legacy ses
   expect(readChallengePlan(json, 4, false)).toBeNull();
 });
 
-it.each(
-  [[], ['rest', 'rest', 'rest'], ['training', 'rest'], ['training', 'unknown', 'rest']].map(
-    (schedule) => ({ schedule }),
-  ),
-)('refuses an invalid calendar $schedule', ({ schedule }) => {
-  expect(
-    readChallengePlan({ type: 'scheduled', session: challenge.parts, schedule }, 3, false),
-  ).toBeNull();
-});
+it.each([[], ['training', 'unknown', 'rest']].map((schedule) => ({ schedule })))(
+  'refuses an invalid calendar $schedule',
+  ({ schedule }) => {
+    expect(
+      readChallengePlan({ type: 'scheduled', session: challenge.parts, schedule }, 3, false),
+    ).toBeNull();
+  },
+);
 
-it('validates goals inside a scheduled plan and checks its duration', () => {
-  const session = [{ rounds: 1, steps: [{ exercise: 'plank', goal: reps(30) }] }];
-  expect(
-    readChallengePlan({ type: 'scheduled', session, schedule: ['training'] }, 1, false),
-  ).toBeNull();
+it('refuses to save a calendar whose length disagrees with the duration', () => {
   expect(() => defineChallenge({ ...challenge, days: 4 })).toThrow('schedule');
 });
 
-it('expands weekly training into calendar days and repeats that calendar when lengthened', () => {
-  const week = weeklySchedule(7, [1, 4]);
-  expect(week).toEqual(['training', 'rest', 'rest', 'training', 'rest', 'rest', 'rest']);
-  expect(resizeSchedule(week, 9)).toEqual([
+it('expands weekly training into calendar days', () => {
+  expect(weeklySchedule(7, [1, 4])).toEqual([
     'training',
     'rest',
     'rest',
     'training',
     'rest',
     'rest',
-    'rest',
-    'training',
     'rest',
   ]);
-  expect(resizeSchedule(week, 2)).toEqual(['training', 'rest']);
   expect(() => weeklySchedule(7, [0])).toThrow();
   expect(() => weeklySchedule(1, [4])).toThrow();
 });

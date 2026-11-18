@@ -3,7 +3,7 @@ import { Joint } from 'reprepgo-pose/joints';
 
 import { body } from '@/exercises/__fixtures__/body';
 import { loadTrace, toPose, traceFiles } from '@/exercises/__fixtures__/replay';
-import { angle, bestSide, credible, seen, tilt } from './geometry';
+import { angle, bestSide, credible, seen } from './geometry';
 
 const at = (x: number, y: number, z = 0) => ({ x, y, z });
 
@@ -15,14 +15,6 @@ describe('angle', () => {
 
   it('is NaN for coincident joints', () => {
     expect(angle(at(0, 0), at(0, 0), at(0, 1))).toBeNaN();
-  });
-});
-
-describe('tilt', () => {
-  it('is 0 straight down (y grows downwards) and 90 for a horizontal trunk', () => {
-    expect(tilt(at(0, 1))).toBeCloseTo(0);
-    expect(tilt(at(1, 0))).toBeCloseTo(90);
-    expect(tilt(at(1, 1))).toBeCloseTo(45);
   });
 });
 

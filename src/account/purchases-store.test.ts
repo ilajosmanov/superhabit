@@ -12,9 +12,8 @@ import {
   store,
   subscribed,
 } from '@/account/__fixtures__/purchases';
-import { isPaid, pro } from './paid';
 import { paywall } from './paywall';
-import { accountSnapshot, keepAccount } from './store';
+import { accountSnapshot, isPaid, keepAccount, pro } from './store';
 import { LOCAL } from '@/storage/account';
 
 describe('store purchases and paywall results', () => {

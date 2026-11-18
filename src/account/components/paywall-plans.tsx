@@ -1,7 +1,7 @@
 import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import Animated, { type CSSAnimationProperties } from 'react-native-reanimated';
 
-import type { Plan } from '@/account/paid';
+import type { Plan } from '@/account/store';
 import { useColors } from '@/components/colors';
 import { haptic } from '@/components/haptics';
 import { capitalise } from '@/lib/text';

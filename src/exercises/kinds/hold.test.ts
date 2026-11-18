@@ -31,11 +31,10 @@ describe('hold', () => {
     const ex = counter();
     const before = structuredClone(ex.initial);
     const entering = frames(ex, ex.initial, 0, 0, 264);
-    expect(entering).toMatchObject({ phase: 'waiting', heldMs: 0, since: 0 });
+    expect(entering).toMatchObject({ phase: 'waiting', heldMs: 0 });
     expect(ex.step(entering, 0, 330)).toMatchObject({
       phase: 'active',
       heldMs: 330,
-      lastIn: 330,
       broken: false,
     });
     expect(ex.initial).toEqual(before);
@@ -75,8 +74,6 @@ describe('hold', () => {
       noReps: 1,
       broken: true,
       lastRep: { counted: false, cues: [cue], depth: null, upMs: null },
-      since: null,
-      lastIn: null,
     });
     expect(frames(ex, broken, value, 1716, 2640)).toMatchObject({
       noReps: 1,
@@ -119,18 +116,13 @@ describe('hold', () => {
       reps: 0,
       noReps: 1,
       broken: false,
-      since: null,
-      lastIn: null,
-      lastAt: null,
-      cue: null,
     });
     expect(frames(ex, reset, 0, 0, 264)).toMatchObject({ phase: 'waiting', heldMs: 660 });
     expect(frames(ex, reset, 0, 0, 330)).toMatchObject({ phase: 'active', heldMs: 990 });
     // Pausing an active hold also drops its streak instead of crediting time across the pause.
-    expect(ex.step(ex.reset(active), 0, 2640)).toMatchObject({
-      phase: 'waiting',
-      since: 2640,
-      heldMs: 660,
+    expect(frames(ex, ex.reset(active), 0, 2640, 2970)).toMatchObject({
+      phase: 'active',
+      heldMs: 990,
     });
   });
 
@@ -143,7 +135,6 @@ describe('hold', () => {
       heldMs: 660,
       noReps: 1,
       broken: true,
-      since: 2660,
       lastRep: { counted: false, cues: ['Back into position'], depth: null, upMs: null },
     });
     expect(frames(ex, returned, 0, 2726, 2990)).toMatchObject({
@@ -161,7 +152,6 @@ describe('hold', () => {
     expect(returned).toMatchObject({
       phase: 'waiting',
       heldMs: 0,
-      since: 2000,
       noReps: 0,
       broken: false,
     });
@@ -179,7 +169,7 @@ describe('hold', () => {
     const ex = counter();
     const entering = frames(ex, ex.initial, 0, 0, 264);
     const interrupted = ex.step(entering, value, 330);
-    expect(interrupted).toMatchObject({ since: null, noReps: 0, heldMs: 0 });
+    expect(interrupted).toMatchObject({ phase: 'waiting', noReps: 0, heldMs: 0 });
     expect(frames(ex, interrupted, 0, 396, 660)).toMatchObject({ phase: 'waiting', heldMs: 0 });
     expect(frames(ex, interrupted, 0, 396, 726)).toMatchObject({ phase: 'active', heldMs: 330 });
   });

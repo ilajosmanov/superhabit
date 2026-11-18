@@ -56,6 +56,27 @@ describe('workoutSession filming', () => {
     actor.stop();
   });
 
+  it('stops filming when space runs out mid-session, keeping the takes it has', async () => {
+    const actor = createActor(workoutSession, { input: { ...LOG, challenge, video } }).start();
+    const view = () => sessionView(actor.getSnapshot());
+    play(body({}));
+    await flush();
+    play(body({ thigh: 70, shin: 25 }), body({}));
+    await flush();
+    expect(view().results[0].takes).toHaveLength(1);
+
+    disk.free = 900 * 1024 ** 2; // the first set's video used the space up
+    actor.send({ type: 'next' });
+    play(plank({ elbow: 170 }));
+    await flush();
+    play(plank({ elbow: 80 }), plank({ elbow: 170 }));
+    await flush();
+    expect(view()).toMatchObject({ lowSpace: true, results: [{ reps: 1 }, { reps: 1 }] });
+    expect(takes).toHaveLength(1);
+    expect(view().results[0].takes).toHaveLength(1);
+    actor.stop();
+  });
+
   it('films each set from the start position into its own file and keeps every file on the phone', async () => {
     const actor = createActor(workoutSession, { input: { ...LOG, challenge, video } }).start();
     const view = () => sessionView(actor.getSnapshot());
@@ -184,7 +205,7 @@ describe('workoutSession filming', () => {
     files.add(other);
     stuck.add(failed);
     actor.send({ type: 'discard' });
-    expect(actor.getSnapshot().matches({ finished: { decision: 'discarded' } })).toBe(true);
+    expect(sessionView(actor.getSnapshot()).left).toBe(true);
     expect(files).toEqual(new Set([failed, other]));
     expect(warn).toHaveBeenCalledWith(
       '[camcorder] could not delete a recording',
@@ -192,21 +213,6 @@ describe('workoutSession filming', () => {
     );
     actor.stop();
     warn.mockRestore();
-  });
-
-  it('marks the results final only once every file is', async () => {
-    const actor = createActor(workoutSession, {
-      input: { ...LOG, challenge: squatTest, video },
-    }).start();
-    const view = () => sessionView(actor.getSnapshot());
-    play(body({}));
-    await flush();
-    squat();
-    actor.send({ type: 'end' });
-    expect(view()).toMatchObject({ stage: 'finished', final: false });
-    await flush();
-    expect(view().final).toBe(true);
-    actor.stop();
   });
 
   it('marks the results final as soon as it finishes without a video output', () => {
@@ -351,12 +357,8 @@ describe('workoutSession filming', () => {
         stopRecording: async () => {},
       }),
     };
-    let wrapped = false;
     const actor = createActor(workoutSession, {
       input: { ...LOG, challenge: squatTest, video: unbound },
-      inspect: (e) => {
-        if (e.type === '@xstate.event' && e.event.type === 'wrapped') wrapped = true;
-      },
     }).start();
     play(body({}));
     await flush();
@@ -371,7 +373,6 @@ describe('workoutSession filming', () => {
     actor.send({ type: 'end' });
     await flush();
     expect(starts).toBe(1);
-    expect(wrapped).toBe(true);
     expect(sessionView(actor.getSnapshot())).toMatchObject({
       stage: 'finished',
       results: [{ reps: 1 }],

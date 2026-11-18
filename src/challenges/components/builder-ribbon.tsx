@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { ribbon, summary, type At, type Draft } from '@/challenges/builder';
+import { type At, type Draft } from '@/challenges/builder';
+import { ribbon, summary } from '@/challenges/builder-view';
 import { useColors } from '@/components/colors';
 import { ExerciseFigure } from '@/components/illustrations';
 import { GUTTER } from '@/components/screen';

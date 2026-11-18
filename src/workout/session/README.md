@@ -36,7 +36,7 @@ Frames draw the skeleton as the user chose while counting, flipping, paused, cou
 the phone. Pauses and countdowns record frames without stepping the counter; rests hide the dots and
 skip their coordinate conversion. Done hides the dots and deactivates the camera.
 
-Finished has separate file-finalization and save/discard states. Reviewing or a failed write accepts
-Done or Discard; saving and discarding wait for the log reply, and kept/discarded ignore further taps.
-`sessionView` exposes `left`, `failed` and `final`; the successful transition calls the pending leave
-callback once. A failed write shows the save failure and lets the user try again.
+Finished has separate file-finalization and save/discard states. Reviewing accepts Done or Discard;
+saving and discarding wait for the log reply, and kept/discarded ignore further taps. `sessionView`
+exposes `left` and `final`; the successful transition calls the pending leave callback once. A failed
+write calls `onFailure` (the save failure) and goes back to reviewing, so the user can try again.

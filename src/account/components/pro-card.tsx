@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Linking, Platform, Text, View } from 'react-native';
 
-import type { Pro } from '@/account/paid';
+import type { Pro } from '@/account/store';
 import { Tag } from '@/components/tag';
 import { TonalButton } from '@/components/tonal-button';
 import { useToday } from '@/components/today';

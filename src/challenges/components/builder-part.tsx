@@ -1,16 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 
-import {
-  climbEnd,
-  defaultsOf,
-  differs,
-  partPlacement,
-  phoneWay,
-  SHAPE_LABEL,
-  type At,
-  type Draft,
-  type Seam,
-} from '@/challenges/builder';
+import { defaultsOf, differs, type At, type Draft, type Seam } from '@/challenges/builder';
+import { climbEnd, partPlacement, phoneWay, SHAPE_LABEL } from '@/challenges/builder-view';
 import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
 import { ExerciseFigure } from '@/components/illustrations';

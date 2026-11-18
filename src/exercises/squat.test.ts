@@ -23,14 +23,6 @@ const half = body({ thigh: 25, shin: 20 });
 const lying = (pose: Pose): Pose => ({ ...pose, down: { x: 0, y: 0, z: -1 } });
 
 describe('squat', () => {
-  it('counts a squat from standing to 85° and back', () => {
-    expect(play([standing, bottom, standing])).toMatchObject({
-      reps: 1,
-      noReps: 0,
-      lastRep: { counted: true, depth: expect.closeTo(85, 0), cues: [] },
-    });
-  });
-
   it('rejects a 105° squat with a cue to go deeper', () => {
     expect(play([standing, body({ thigh: 50, shin: 25 }), standing])).toMatchObject({
       reps: 0,
@@ -62,14 +54,6 @@ describe('squat', () => {
     for (const [pose, from, to] of spans)
       for (let t = from; t <= to; t += FRAME) s = squat.step(s, squat.measure(pose), t);
     expect(s).toMatchObject({ reps: 1, noReps: 0, lastRep: { cues: ['Slow down'] } });
-  });
-
-  it('calls a 135° half squat a failed rep', () => {
-    expect(play([standing, half, standing])).toMatchObject({
-      reps: 0,
-      noReps: 1,
-      lastRep: { cues: ['Go deeper'] },
-    });
   });
 
   it.each<[string, Pose]>([

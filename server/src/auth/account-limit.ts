@@ -4,7 +4,7 @@ import { routePath } from 'hono/route';
 import type { SignedInRoute } from '../env';
 
 /**
- * Calls per account to each costly route (`POST /sync`, `PUT /traces/<set>`, `GET /leaderboard`), by
+ * Calls per account to each costly route (`POST /sync`, `PUT /traces/<set>`, `PUT /consent`, `GET /leaderboard`), by
  * Cloudflare's rate limiter (`ACCOUNT_LIMIT`, wrangler.jsonc). Behind `signedIn`: it counts by the user's id.
  */
 export const accountLimit = createMiddleware<SignedInRoute>(async (c, next) => {

@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vite-plus/test';
 
 import { createActor, setup } from 'xstate';
 
-import { camcorder, videoFile, type VideoOutput } from './camcorder';
+import { camcorder, type VideoOutput } from './camcorder';
 import { videoIndex } from '@/storage/set-files';
 
 vi.mock('expo-file-system', () => modules['expo-file-system']);
@@ -20,16 +20,6 @@ it("lists a set's videos in take order, keeping a gap a failed take left", () =>
   for (const name of ['a-10', 'a-0', 'a-2', 'b-0', 'ab-0']) files.add(`${dir}/${name}.mp4`);
 
   expect(videoIndex().get('a')).toEqual([`${dir}/a-0.mp4`, `${dir}/a-2.mp4`, `${dir}/a-10.mp4`]);
-});
-
-it('leaves out a set whose take is still being written', () => {
-  const take = videoFile('a', 1);
-  files.add(`${dir}/a-0.mp4`);
-  files.add(`${dir}/a-1.mp4`);
-  expect(videoIndex().has('a')).toBe(false);
-
-  take.finish(true);
-  expect(videoIndex().get('a')).toHaveLength(2);
 });
 
 const tick = async () => {

@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { PaywallScreen, type PaywallFrom } from '@/account/components/paywall-screen';
-import { pro } from '@/account/paid';
+import { pro } from '@/account/store';
 import { useSnackbar } from '@/components/snackbar';
 
 const FROM: readonly PaywallFrom[] = ['builder', 'freezes', 'profile', 'switch'];

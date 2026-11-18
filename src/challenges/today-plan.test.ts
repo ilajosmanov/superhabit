@@ -3,7 +3,7 @@ import { expect, it } from 'vite-plus/test';
 // Each logged set carries the goal it was done against, as the session saves it.
 import { set } from './__fixtures__/progress';
 import { yourRuns, type Library } from './library-view';
-import { taskOf, todayPlan } from './today-plan';
+import { todayPlan } from './today-plan';
 import { readSets, type LoggedSet } from '@/workout/plan/logged-set';
 import { MAX, reps, seconds, type Session } from '@/workout/plan/plan';
 
@@ -339,7 +339,14 @@ it('words what today asks the way Home reads it', () => {
       '4 sets',
     ],
   ];
-  expect(cases.map(([session]) => taskOf(session))).toEqual(cases.map(([, words]) => words));
+  const data = library(
+    cases.map(([plan], i) => version(`v${i}`, { challengeId: `c${i}`, plan })),
+    cases.map((_, i) => run(`r${i}`, { challengeId: `c${i}` })),
+  );
+  const tasks = todayPlan(yourRuns(data, today)).rows.map(({ runId, task }) => [runId, task]);
+  expect(Object.fromEntries(tasks)).toEqual(
+    Object.fromEntries(cases.map(([, words], i) => [`r${i}`, words])),
+  );
 });
 
 it("words a growing goal at today's number, and leaves a run that hasn't started out of today", () => {

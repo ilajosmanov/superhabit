@@ -15,7 +15,7 @@ import { readAttempts, type StepResult } from '@/workout/plan/results';
 export type LogTarget = { runId: string | null; versionId: string | null };
 
 /** A workout as it opens: where and when it started, never recomputed. */
-export function workoutStart(id: string, target: LogTarget, now = new Date()) {
+export function workoutStart(id: string, target: LogTarget, now: Date) {
   return {
     id,
     ...target,
@@ -167,8 +167,8 @@ export const setRowsOf = (workoutId: string) =>
     .orderBy(sql`rowid`);
 
 /**
- * Sets up close, oldest first, with what `setRows` leaves out: every attempt. Read once, when a set's
- * detail opens; an attempt list this app can't read comes back empty.
+ * Sets up close, oldest first, with what `setRows` leaves out: every attempt, and the zone their workout
+ * was saved in. Read once, when a set's detail opens; an attempt list this app can't read comes back empty.
  */
 export function setDetails(ids: readonly string[]) {
   return db()
@@ -178,9 +178,11 @@ export function setDetails(ids: readonly string[]) {
       noReps: sets.noReps,
       heldMs: sets.heldMs,
       startedAt: sets.startedAt,
+      tzOffsetMin: workouts.tzOffsetMin,
       attempts: sets.attempts,
     })
     .from(sets)
+    .innerJoin(workouts, eq(workouts.id, sets.workoutId))
     .where(inArray(sets.id, [...ids]))
     .orderBy(sets.startedAt)
     .all()

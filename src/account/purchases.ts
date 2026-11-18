@@ -10,8 +10,7 @@ import Purchases, {
 } from 'react-native-purchases';
 import { createActor, fromCallback, fromPromise } from 'xstate';
 
-import { isPaid, keepPro, type Plan, type Pro } from './paid';
-import { sessionNow } from './store';
+import { isPaid, keepPro, sessionNow, type Plan, type Pro } from './store';
 import { account, LOCAL_ID } from '@/storage/account';
 import { live } from '@/storage/changes';
 import { oneAtATime } from '@/lib/one-at-a-time';

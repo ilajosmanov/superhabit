@@ -40,10 +40,6 @@ export const between = (u: Vec, v: Vec) =>
 /** Angle at `b` between `a` and `c`, in 3D. Degrees; NaN for coincident joints. */
 export const angle = (a: Vec, b: Vec, c: Vec) => between(sub(a, b), sub(c, b));
 
-const DOWN: Vec = { x: 0, y: 1, z: 0 };
-/** How far a downward vector (a hip minus a shoulder) tilts from vertical, degrees. */
-export const tilt = (v: Vec) => between(v, DOWN);
-
 /**
  * Joint `i` as the camera saw it, in frame heights on both axes, so a shape keeps its proportions.
  * A bend read here is the one drawn on the skeleton: the detector's world guess of the same bend

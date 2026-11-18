@@ -114,13 +114,13 @@ describe('sequence', () => {
     const ex = counter();
     const first = ex.step(ex.initial, 'stand', 50);
     expect(ex.step(first, 'stand', 50 + offset)).toBe(first);
-    expect(first).toMatchObject({ phase: 'waiting', next: 0, candidate: { at: 0, n: 1 } });
+    expect(first).toMatchObject({ phase: 'waiting', next: 0 });
 
     const start = ex.step(first, 'stand', 100);
     const crouch = ex.step(start, 'crouch', 150);
     expect(ex.step(crouch, 'crouch', 150 + offset)).toBe(crouch);
     expect(ex.step(crouch, 'plank', 150 + offset)).toBe(crouch);
-    expect(crouch).toMatchObject({ phase: 'up', next: 1, candidate: { at: 1, n: 1 } });
+    expect(crouch).toMatchObject({ phase: 'up', next: 1 });
     expect(ex.step(crouch, 'crouch', 200)).toMatchObject({
       phase: 'active',
       next: 2,
@@ -141,7 +141,6 @@ describe('sequence', () => {
       reps: 0,
       noReps: 1,
       next: 0,
-      stepAt: null,
       lastRep: {
         counted: false,
         cues: ['Expected plank'],
@@ -189,7 +188,6 @@ describe('sequence', () => {
       reps: 0,
       noReps: 1,
       next: 0,
-      stepAt: null,
       lastRep: { counted: false, cues: ['Expected crouch'], depth: null, upMs: null },
     });
     p.frames('crouch');
@@ -209,7 +207,6 @@ describe('sequence', () => {
       reps: 0,
       noReps: 1,
       next: 0,
-      stepAt: null,
       lastRep: { counted: false, cues: ['Expected crouch'], depth: null, upMs: null },
     });
     const rest = ['crouch', 'crouch', 'plank', 'plank', 'crouch2', 'crouch2', 'stand', 'stand'];
@@ -228,8 +225,6 @@ describe('sequence', () => {
       noReps: 0,
       lastRep: null,
       next: 0,
-      stepAt: null,
-      candidate: null,
     });
     p.frames('plank');
     p.frames('crouch2');
@@ -251,7 +246,6 @@ describe('sequence', () => {
         noReps: 0,
         lastRep: null,
         next: 0,
-        stepAt: null,
       });
     }
   });
@@ -368,10 +362,7 @@ describe('sequence', () => {
       heldMs: 0,
       broken: false,
       next: 0,
-      stepAt: null,
-      candidate: null,
     });
-    expect(reset.lastSeenAt).toBeUndefined();
     expect(reset.lastRep).toBe(active.lastRep);
     expect(active).toEqual(before);
     expect(ex.step(reset, 'plank', 0)).toMatchObject({ phase: 'waiting', reps: 1, noReps: 1 });

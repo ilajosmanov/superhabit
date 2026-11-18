@@ -43,7 +43,7 @@ const started = () => {
 };
 
 function log(workoutId: string, setId: string, planStep: number, target: LogTarget = FREE) {
-  logSet(workoutStart(workoutId, target), {
+  logSet(workoutStart(workoutId, target, new Date()), {
     id: setId,
     workoutId,
     planStep,

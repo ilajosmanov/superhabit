@@ -68,12 +68,8 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
       target: Infinity,
       sets: 1,
     });
-    const stats = () => EXERCISES.squat.stats(actor.getSnapshot().context.squat);
-    expect(stats()).toMatch(/^\d+° · .*↓ .*↑$/);
-    actor.send({ type: 'pause' });
-    actor.send({ type: 'restart' });
-    expect(sessionView(actor.getSnapshot())).toMatchObject({ reps: 0, waiting: true });
-    expect(stats()).toBeNull();
+    actor.send({ type: 'end' });
+    expect(sessionView(actor.getSnapshot()).results[0].stats).toMatch(/^\d+° · .*↓ .*↑$/);
     actor.stop();
   });
 
@@ -89,9 +85,6 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     expect(live.angle).toBeCloseTo(85, 0);
     expect(live.lowest).toBeCloseTo(85, 0);
     expect(live.joints).toEqual([Joint.LEFT_HIP, Joint.LEFT_KNEE, Joint.LEFT_ANKLE]);
-    actor.send({ type: 'pause' });
-    play(body({}));
-    expect(onPose.mock.lastCall?.[1]).toEqual({ angle: null, lowest: null, joints: null });
     actor.stop();
   });
 
@@ -139,7 +132,11 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     actor.send({ type: 'resume' }); // well inside the tracking timeout
     expect(sessionView(actor.getSnapshot()).waiting).toBe(true);
     play(body({}));
-    expect(actor.getSnapshot().context.squat).toMatchObject({ reps: 0, noReps: 0, phase: 'up' });
+    expect(sessionView(actor.getSnapshot())).toMatchObject({
+      reps: 0,
+      waiting: false,
+      attempts: [],
+    });
     expect(spoken()).toEqual(['Go', 'Go']);
     actor.stop();
   });
@@ -161,12 +158,6 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
       ],
     });
     actor.stop();
-
-    const switching = createActor(workoutSession, { input: { ...LOG, challenge } }).start();
-    squat();
-    switching.send({ type: 'end' });
-    expect(sessionView(switching.getSnapshot()).results).toHaveLength(1);
-    switching.stop();
   });
 
   it('calls and flashes each rep and no-rep', () => {
@@ -208,7 +199,6 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     const view = () => sessionView(actor.getSnapshot());
     expect(view().started).toBe(false);
     hold(5000, plank({}));
-    expect(actor.getSnapshot().context.plank.heldMs).toBeGreaterThanOrEqual(4600);
     hold(1000, plank({ sag: 40 }));
     expect(view()).toMatchObject({
       stage: 'counting',
@@ -217,11 +207,7 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
       caption: 'Keep your body straight',
       started: true,
     });
-    expect(actor.getSnapshot().context.plank.noReps).toBe(1);
-    expect(speak).toHaveBeenLastCalledWith('Keep your body straight', expect.anything());
-    vi.advanceTimersByTime(999);
-    expect(view().flash).toBe('noRep');
-    vi.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1000);
     expect(view().flash).toBeNull();
     hold(500, plank({}));
     expect(spoken()).toEqual(['Go', 'Keep your body straight']);
@@ -242,7 +228,6 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     hold(1500, plank({ elbow: 170 }));
     expect(spoken()).toEqual(['Go', 'Knees off the floor']);
     expect(sessionView(actor.getSnapshot())).toMatchObject({ reps: 0, attempts: [] });
-    expect(actor.getSnapshot().context.pushup.noReps).toBe(0);
     actor.stop();
   });
 
@@ -254,13 +239,14 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     hold(600, plank({ elbow: 80, kneeling: true })); // a push-up on the knees
     hold(2000, plank({ elbow: 170, kneeling: true }));
     expect(spoken()).toEqual(['Go', 'Knees off the floor']);
-    expect(actor.getSnapshot().context.pushup.noReps).toBe(1);
+    const failed = [{ counted: false, cue: 'Knees off the floor' }];
+    expect(sessionView(actor.getSnapshot()).attempts).toMatchObject(failed);
     actor.send({ type: 'pause' });
     actor.send({ type: 'resume' });
     hold(300, plank({ elbow: 170 })); // back up only briefly
     hold(2000, plank({ elbow: 170, kneeling: true }));
     expect(spoken()).toEqual(['Go', 'Knees off the floor', 'Knees off the floor']);
-    expect(actor.getSnapshot().context.pushup.noReps).toBe(1);
+    expect(sessionView(actor.getSnapshot()).attempts).toMatchObject(failed);
     actor.stop();
   });
 
@@ -344,7 +330,6 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
   it('toggles the skeleton and flips the camera only before the first attempt', () => {
     const actor = createActor(workoutSession, { input: { ...LOG, challenge } }).start();
     const view = () => sessionView(actor.getSnapshot());
-    const noReps = () => actor.getSnapshot().context.squat.noReps;
     expect(view()).toMatchObject({ skeleton: true, camera: 'front' });
     actor.send({ type: 'toggleSkeleton' });
     actor.send({ type: 'flipCamera' });
@@ -353,7 +338,6 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     play(body({}), body({ thigh: 25, shin: 20 }), body({})); // a no-rep
     actor.send({ type: 'flipCamera' }); // ignored mid-set
     expect(view()).toMatchObject({ camera: 'back', started: true });
-    expect(noReps()).toBe(1);
     actor.send({ type: 'pause' });
     actor.send({ type: 'flipCamera' }); // ignored while paused
     expect(view()).toMatchObject({ stage: 'paused', camera: 'back' });

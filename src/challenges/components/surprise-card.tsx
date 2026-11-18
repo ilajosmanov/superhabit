@@ -4,15 +4,8 @@ import { ExerciseStack } from './exercise-stack';
 import { useSurprise } from './surprise-sheet';
 import { ONE_GO } from '@/challenges/one-go';
 import { DieFigure } from '@/components/illustrations';
-import { EXERCISES } from '@/exercises/registry';
-import { capitalise } from '@/lib/text';
 import { lit } from '@/theme';
 import { useColors } from '@/components/colors';
-
-const EVERY = ONE_GO.map((id) => ({
-  exercise: id,
-  name: capitalise(EXERCISES[id].name),
-}));
 
 /**
  * One random exercise, once, as many as you can; a sheet says which before the camera opens. The last
@@ -56,7 +49,7 @@ export function SurpriseCard({ style }: { style?: ViewStyle }) {
 
         {/* Always five tiles and a count, however many exercises there are. */}
         <View className="flex-row items-center justify-between border-t border-line pt-4">
-          <ExerciseStack steps={EVERY} />
+          <ExerciseStack exercises={ONE_GO} />
           <View className="h-11 justify-center rounded-full bg-accent px-6" style={lit}>
             <Text className="font-sans text-base font-semibold tracking-tight text-ink">Start</Text>
           </View>

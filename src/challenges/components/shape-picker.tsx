@@ -2,13 +2,8 @@ import { Link, useRouter, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import {
-  CIRCUIT_MAX,
-  FREE_COMPLEX_CHALLENGES,
-  fromShape,
-  summary,
-  type Shape,
-} from '@/challenges/builder';
+import { CIRCUIT_MAX, FREE_COMPLEX_CHALLENGES, fromShape, type Shape } from '@/challenges/builder';
+import { summary } from '@/challenges/builder-view';
 import { ONE_GO } from '@/challenges/one-go';
 import { useColors } from '@/components/colors';
 import { PrimaryButton } from '@/components/primary-button';

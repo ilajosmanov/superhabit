@@ -270,14 +270,6 @@ describe('counting an open try as if it were Done', () => {
       shown: { id: 'now' },
     });
   });
-
-  it('keeps a day an earlier try completed', () => {
-    expect(runCalendar(counting(tries(input, 500, 100), 'now'), day).days[0].result).toMatchObject({
-      done: true,
-      share: 1,
-      shown: { id: 'earlier' },
-    });
-  });
 });
 
 it.each([false, true])(

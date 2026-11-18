@@ -1,6 +1,6 @@
 import { assign, setup } from 'xstate';
 
-import type { Plan } from './paid';
+import type { Plan } from './store';
 
 import {
   buyPlan,

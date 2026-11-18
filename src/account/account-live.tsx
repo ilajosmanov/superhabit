@@ -2,8 +2,7 @@ import { useActorRef, useSelector } from '@xstate/react';
 import { createContext, use, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import type { Pro } from './paid';
-import { accountSnapshot } from './store';
+import { accountSnapshot, type Pro } from './store';
 import type { Account } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
 

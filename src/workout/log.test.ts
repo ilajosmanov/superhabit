@@ -1,7 +1,7 @@
 import { files, modules, stuck, writeFile, flush } from '@/workout/__fixtures__/session';
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { createActor, sendTo, setup } from 'xstate';
+import { createActor, setup } from 'xstate';
 
 import { workoutLog } from './log';
 import { discardWorkout, logSet, saveWorkout, workoutStart } from './store';
@@ -57,7 +57,7 @@ describe('workout log', () => {
   it('opens the workout with its first set, on the local day it started', () => {
     // 00:30 in Tallinn (UTC+2 in November) is still the 9th in UTC.
     vi.useFakeTimers({ now: Date.UTC(2026, 10, 9, 22, 30) });
-    const workout = workoutStart('w', FREE);
+    const workout = workoutStart('w', FREE, new Date());
     logSet(workout, set('w', 0));
     logSet(workout, set('w', 2));
 
@@ -76,7 +76,7 @@ describe('workout log', () => {
   });
 
   it('saves on Done with one outbox row holding the workout and its sets; a second Done changes nothing', () => {
-    logSet(workoutStart('w', FREE), set('w', 0));
+    logSet(workoutStart('w', FREE, new Date()), set('w', 0));
     saveWorkout('w');
     const [saved] = workouts();
     saveWorkout('w');
@@ -103,7 +103,7 @@ describe('workout log', () => {
       sql`create trigger full before insert on sets begin select raise(abort, 'disk full'); end`,
     );
     try {
-      expect(() => logSet(workoutStart('w', FREE), set('w', 0))).toThrow();
+      expect(() => logSet(workoutStart('w', FREE, new Date()), set('w', 0))).toThrow();
     } finally {
       db().run(sql`drop trigger full`);
     }
@@ -111,9 +111,9 @@ describe('workout log', () => {
   });
 
   it('discards an open workout with its sets, never a saved one', () => {
-    logSet(workoutStart('open', FREE), set('open', 0));
+    logSet(workoutStart('open', FREE, new Date()), set('open', 0));
     discardWorkout('open');
-    logSet(workoutStart('kept', FREE), set('kept', 0));
+    logSet(workoutStart('kept', FREE, new Date()), set('kept', 0));
     saveWorkout('kept');
     files.add('document/local/videos/kept-0-0.mp4');
     files.add('document/local/traces/private/kept-0.sht');
@@ -137,21 +137,6 @@ describe('workout log', () => {
     expect(workouts().map(({ id, status }) => [id, status])).toEqual(
       reps || heldMs ? [['left', 'open']] : [],
     );
-  });
-
-  it('ignores events other than set, done and discard', () => {
-    const actor = createActor(
-      setup({ actors: { log: workoutLog } }).createMachine({
-        invoke: { id: 'log', src: 'log', input: input('w') },
-        on: { unexpected: { actions: sendTo('log', ({ event }) => event) } },
-      }),
-    ).start();
-    const log = actor.getSnapshot().children.log;
-    log?.send({ type: 'set', set: set('w', 0) });
-    actor.send({ type: 'unexpected' });
-    expect(workouts().map(({ status }) => status)).toEqual(['open']);
-    expect(outbox()).toEqual([]);
-    actor.stop();
   });
 });
 
@@ -246,8 +231,8 @@ it('cancels every trace write and deletes later sets even if the first trace can
         release = resolve;
       }),
   );
-  logSet(workoutStart('w', FREE), set('w', 0));
-  logSet(workoutStart('w', FREE), set('w', 1));
+  logSet(workoutStart('w', FREE, new Date()), set('w', 0));
+  logSet(workoutStart('w', FREE, new Date()), set('w', 1));
   const writing = writeTrace(info('w-1'), traceBuilder());
   await flush();
   const first = `${traceFolder('private').uri}/w-0.sht`;

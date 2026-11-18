@@ -14,8 +14,7 @@ import {
   subscribed,
   type Info,
 } from '@/account/__fixtures__/purchases';
-import { isPaid, pro } from './paid';
-import { accountSnapshot, clearToLocal, keepAccount, keepSignIn } from './store';
+import { accountSnapshot, clearToLocal, isPaid, keepAccount, keepSignIn, pro } from './store';
 import { LOCAL } from '@/storage/account';
 
 describe('RevenueCat identity and listener updates', () => {
@@ -29,7 +28,7 @@ describe('RevenueCat identity and listener updates', () => {
       const storage = await import('@/storage/__fixtures__/database');
       vi.doMock('@/storage/database', () => storage);
       await storage.migrateDatabase();
-      const { keepAccount: keepColdAccount } = await import('./store');
+      const { keepAccount: keepColdAccount, isPaid: coldPaid } = await import('./store');
       keepColdAccount(kept);
       store.user = sdk;
       let finish = (_info: Info) => {};
@@ -41,7 +40,6 @@ describe('RevenueCat identity and listener updates', () => {
       );
       store.getCustomerInfo.mockClear();
       const { keepPurchases: coldLaunch } = await import('./purchases');
-      const { isPaid: coldPaid } = await import('./paid');
       actors.push(createActor(coldLaunch).start());
       await vi.waitFor(() => expect(store.getCustomerInfo).toHaveBeenCalledTimes(1));
       expect(coldPaid()).toBe(false);
@@ -166,7 +164,7 @@ describe('RevenueCat identity and listener updates', () => {
     await fixture.migrateDatabase();
     store.customers.set(store.user, subscribed());
     const { keepPurchases: launch } = await import('./purchases');
-    const { pro: kept } = await import('./paid');
+    const { pro: kept } = await import('./store');
     const actor = createActor(launch).start();
     actors.push(actor);
     await vi.waitFor(() => expect(kept()?.plan).toBe('yearly'));

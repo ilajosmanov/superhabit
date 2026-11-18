@@ -17,9 +17,10 @@ export const syncRoutes = new Hono<SignedInRoute>()
    */
   .post(
     '/sync',
-    bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: 'over 1 MB' }, 413) }),
+    // Signed in first: a stranger's chunked upload is turned away before it's read.
     signedIn,
     accountLimit,
+    bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: 'over 1 MB' }, 413) }),
     async (c) => {
       const body = z
         .object({ changes: z.array(z.unknown()).max(MAX_CHANGES) })

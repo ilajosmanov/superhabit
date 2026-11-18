@@ -52,7 +52,7 @@ export type ScoredSet = {
 };
 
 /** A set's points: its work up to its goal (a Max goal has no cap), weighted by the exercise. */
-export function setPoints({ exercise, goal: raw, reps, heldMs }: Omit<ScoredSet, 'day'>) {
+function setPoints({ exercise, goal: raw, reps, heldMs }: Omit<ScoredSet, 'day'>) {
   // Own keys only: `constructor` is no exercise.
   if (!Object.hasOwn(EFFORT, exercise)) return 0;
   const effort = EFFORT[exercise];
@@ -101,6 +101,7 @@ function streakOn(day: string, kept: ReadonlySet<string>, rest: ReadonlySet<stri
   return count;
 }
 
+// Not lib/day's: this one throws on a day `Date` can't parse ("2026-99-99"), which `bonused` scores 0.
 export function addDays(day: string, n: number) {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + n);

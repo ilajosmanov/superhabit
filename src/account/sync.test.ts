@@ -8,7 +8,7 @@ import { refused, restored, send, syncRound } from './sync';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
 import { account, LOCAL, writeAccount } from '@/storage/account';
-import { POLICY_VERSION, writeSharing } from '@/storage/consent';
+import { answerNow, POLICY_VERSION, writeSharing } from '@/storage/consent';
 import { clearDatabase } from '@/storage/clear';
 import { enqueue } from '@/storage/outbox';
 import * as schema from '@/storage/schema';
@@ -254,6 +254,25 @@ describe('sync: the outbox goes up, the account comes down', () => {
     ]);
   });
 
+  it("takes the server's copy of a row whose change of this phone's was refused", async () => {
+    db().insert(schema.challenges).values(challenge).run();
+    db().insert(schema.challengeVersions).values(version).run();
+    db().insert(schema.runs).values(run).run();
+    queue('run', 'r1');
+    fake.fetch.mockResolvedValueOnce({ data: { results: [{ ok: false, reason: 'op: Invalid' }] } });
+    await send();
+    expect(refused()).toBe(1);
+    // You leave the run on your other phone.
+    const left = { ...run, endedOn: '2026-11-11', endReason: 'left' };
+    fake.fetch.mockResolvedValue({
+      data: { rows: [{ entity: 'run', row: left }], cursor: 1, more: false },
+    });
+    await sync();
+    expect(db().select().from(schema.runs).all()).toEqual([
+      expect.objectContaining({ endedOn: '2026-11-11' }),
+    ]);
+  });
+
   it('applies an archive from another phone and never clears it on a stale pull', async () => {
     db().insert(schema.challenges).values(challenge).run();
     db().insert(schema.challengeVersions).values(version).run();
@@ -339,6 +358,9 @@ describe('sync: the outbox goes up, the account comes down', () => {
         await new Promise<void>((resolve) => (answerSend = resolve));
         return { data: { results } };
       }
+      // Another phone gave sharing under this policy.
+      if (url.endsWith('/me'))
+        return { data: { consents: [{ kind: 'traces', policyVersion: POLICY_VERSION }] } };
       return { data: { rows: [], cursor: 0, more: false } };
     });
     const round = sync();
@@ -346,8 +368,10 @@ describe('sync: the outbox goes up, the account comes down', () => {
     await vi.waitFor(() => expect(calls).toEqual(['POST']));
     answerSend();
     await Promise.all([round, another]);
-    // The queued row went once (then the pull and your answer to sharing); the second send found nothing.
-    expect(calls).toEqual(['POST', 'GET', 'GET']);
+    // The queued row went once: the second send found nothing.
+    expect(sent()).toEqual([['a']]);
+    // The round heard that answer after its pull.
+    expect(answerNow()).toBe(true);
   });
 
   it('a session gone marks its account signed out, but never one that signed in meanwhile', async () => {

@@ -13,7 +13,7 @@ import { wallSit } from './wall-sit';
 
 // Shared exercise contracts for consumers of the registry.
 export type { BodyPart, Pose } from '@/exercises/body/geometry';
-export type { Kind, Phase, Progress } from '@/exercises/kinds/progress';
+export type { Phase, Progress } from '@/exercises/kinds/progress';
 export type { Placement } from './exercise';
 export { credible, outOfFrame } from '@/exercises/body/geometry';
 export { orientation } from './exercise';

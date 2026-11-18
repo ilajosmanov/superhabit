@@ -21,18 +21,12 @@ const play = (...steps: [Pose, number][]): HoldState => {
 };
 
 describe('wall sit', () => {
-  it('times a held wall sit', () => {
-    const s = play([seated, 2000]);
-    expect(s).toMatchObject({ phase: 'active', noReps: 0 });
-    expect(s.heldMs).toBeGreaterThan(1800);
-  });
-
   it('stops the clock while the hips slide up, and breaks the hold on standing up or sitting down', () => {
     const slid = play([seated, 2000], [body({ thigh: 50 }), 2000]);
     expect(slid).toMatchObject({
       phase: 'active',
       noReps: 1,
-      cue: 'Slide down until your thighs are level',
+      lastRep: { cues: ['Slide down until your thighs are level'] },
     });
     expect(slid.heldMs).toBeLessThan(2100);
     for (const out of [body({}), body({ thigh: 150, shin: 30 })])

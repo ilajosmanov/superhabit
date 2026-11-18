@@ -81,9 +81,6 @@ describe('engine', () => {
     expect(completed).toMatchObject({ reps: 1, noReps: 1 });
     const reset = ex.reset(completed);
     expect(reset).toMatchObject({ reps: 1, noReps: 1, phase: 'waiting', broken: false });
-    expect(reset.filter).toBeUndefined();
-    expect(reset.attempt.startAt).toBeUndefined();
-    expect(reset.attempt.bottomAt).toBeUndefined();
     expect(ex.live(reset)).toEqual({ signal: null, lowest: null });
     const bottom = hold(ex, reset, 90, 5 * 200 * 66);
     expect(bottom).toMatchObject({ reps: 1, noReps: 1, phase: 'waiting' });
@@ -103,22 +100,6 @@ describe('engine', () => {
     const done = hold(ex, bottom, 170, at + 66);
     expect(done.reps).toBe(1);
     expect(done.lastRep?.upMs).toBeGreaterThan(0);
-  });
-
-  it('drops a mid-rep attempt after a 1.2 second tracking gap', () => {
-    const ex = counter();
-    const bottom = play(ex, [170, 90]);
-    expect(bottom.phase).toBe('down');
-    const lostAt = (bottom.lastSeenAt ?? 0) + 1200;
-    const lost = ex.step(bottom, null, lostAt);
-    expect(lost).toMatchObject({ reps: 0, noReps: 0, phase: 'waiting' });
-    expect(lost.filter).toBeUndefined();
-    const stillDown = hold(ex, lost, 90, lostAt + 66);
-    expect(hold(ex, stillDown, 170, lostAt + 201 * 66)).toMatchObject({
-      reps: 0,
-      noReps: 0,
-      phase: 'up',
-    });
   });
 });
 

@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 
 it('keeps attempts out of live rows while Done queues the full set for sync', () => {
-  logSet(workoutStart('w', { runId: null, versionId: null }), set);
+  logSet(workoutStart('w', { runId: null, versionId: null }, new Date()), set);
   expect(setRows().sync()).toEqual([
     {
       id: 's',
@@ -69,7 +69,7 @@ it('keeps attempts out of live rows while Done queues the full set for sync', ()
 });
 
 it('considers a set synced only after Done and removal of its pending or parked workout', () => {
-  logSet(workoutStart('w', { runId: null, versionId: null }), set);
+  logSet(workoutStart('w', { runId: null, versionId: null }, new Date()), set);
   expect(setIsSynced('s')).toBe(false);
   saveWorkout('w');
   expect(setIsSynced('s')).toBe(false);
