@@ -3,6 +3,7 @@ import {
   Skia,
   type SkFont,
   type SkImage,
+  type SkPaint,
   type SkTypeface,
 } from '@shopify/react-native-skia';
 import geist from '@assets/fonts/Geist.ttf';
@@ -67,6 +68,24 @@ export function loadBrand() {
  * count (amber when the goal was met) with its target, then the streak and, when `named`, our name.
  */
 export async function drawCard(stats: CardStats, width: number, named: boolean): Promise<SkImage> {
+  return (await paintCard(stats, width, named, null)).image;
+}
+
+/**
+ * Where the live card's count goes and how it is drawn: its baseline's left end, its font, and the
+ * paints for a count not lit yet and one lit (the goal met).
+ */
+export type CountSlot = { x: number; y: number; font: SkFont; plain: SkPaint; lit: SkPaint };
+
+/**
+ * The stats card for a video that draws its count as it changes: the card without the count, sized so
+ * that `widest` (the count at its widest, its end) fits beside the target, and where to draw the count.
+ */
+export const drawLiveCard = (stats: CardStats, width: number, named: boolean, widest: string) =>
+  paintCard(stats, width, named, widest);
+
+/** The card, with its count drawn in, or (`widest` given) its place left for the video to draw. */
+async function paintCard(stats: CardStats, width: number, named: boolean, widest: string | null) {
   const { icon, sans, mono } = await loadBrand();
   const text = cardText(stats);
   const u = width / 100;
@@ -78,8 +97,16 @@ export async function drawCard(stats: CardStats, width: number, named: boolean):
   const nameSize = 8 * u;
   const nameWide = font(sans, nameSize).measureText(text.name).width;
   const name = font(sans, nameWide > inner ? (nameSize * inner) / nameWide : nameSize);
-  const count = font(sans, 30 * u);
   const unit = font(mono, 4 * u);
+  // A live count is drawn at its widest's size; a stopwatch shrinks to fit beside its target.
+  const shown = widest ?? text.count;
+  const countSize = 30 * u;
+  const countRoom = inner - 2 * u - unit.measureText(text.unit).width;
+  const countWide = font(sans, countSize).measureText(shown).width;
+  const count = font(
+    sans,
+    widest !== null && countWide > countRoom ? (countSize * countRoom) / countWide : countSize,
+  );
   const foot = font(mono, 3.4 * u);
   const brandName = font(sans, 3.6 * u);
 
@@ -92,7 +119,7 @@ export async function drawCard(stats: CardStats, width: number, named: boolean):
   const labelY = pad + top(label);
   const nameY = labelY + label.getMetrics().descent + 2 * u + top(name);
   // The numeral by its own glyphs: a font's ascent leaves a gap above figures.
-  const countBox = count.measureText(text.count);
+  const countBox = count.measureText(shown);
   const countY = nameY + name.getMetrics().descent + 3 * u - countBox.y;
   const footer = text.streak !== null || named;
   const lineY = countY + 4 * u;
@@ -115,7 +142,8 @@ export async function drawCard(stats: CardStats, width: number, named: boolean):
   );
   canvas.drawText(text.label, pad, labelY, paint(colors.soft), label);
   canvas.drawText(text.name, pad, nameY, paint(colors.chalk), name);
-  canvas.drawText(text.count, pad, countY, paint(text.lit ? colors.accent : colors.chalk), count);
+  if (widest === null)
+    canvas.drawText(text.count, pad, countY, paint(text.lit ? colors.accent : colors.chalk), count);
   canvas.drawText(text.unit, pad + countBox.width + 2 * u, countY, paint(colors.soft), unit);
   if (footer) {
     canvas.drawRect(Skia.XYWHRect(pad, lineY, inner, Math.max(1, 0.25 * u)), paint(colors.faint));
@@ -140,7 +168,14 @@ export async function drawCard(stats: CardStats, width: number, named: boolean):
     }
   }
   surface.flush();
-  return surface.makeImageSnapshot();
+  const slot: CountSlot = {
+    x: pad,
+    y: countY,
+    font: count,
+    plain: paint(colors.chalk),
+    lit: paint(colors.accent),
+  };
+  return { image: surface.makeImageSnapshot(), count: slot };
 }
 
 /** Instagram's sticker: the card with our name, as a PNG in the shared cache; resolves to its uri. */

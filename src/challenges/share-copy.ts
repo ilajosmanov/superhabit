@@ -6,7 +6,15 @@ import {
 import { Skia, type SkCanvas, type SkFont, type SkImage } from '@shopify/react-native-skia';
 import { createVideoPlayer } from 'expo-video';
 
-import { drawCard, ICON_CROP, loadBrand, type CardStats } from './share-card';
+import { countAt, countText, type LiveCount } from './live-count';
+import {
+  drawCard,
+  drawLiveCard,
+  ICON_CROP,
+  loadBrand,
+  type CardStats,
+  type CountSlot,
+} from './share-card';
 import { freshSharedClip } from '@/storage/set-files';
 
 const FPS = 30;
@@ -16,14 +24,27 @@ const BIT_RATE = 3_000_000;
 const CARD_WIDTH = 0.62;
 const CARD_MARGIN = 0.05;
 
+/** Instagram's own buttons, its reply bar and a Reel's caption, cover a video's bottom fifth. */
+const ABOVE_INSTAGRAM = 0.2;
+
 /**
  * What the copy is: with the mark or without (paid), only the take's last `keep` seconds if set, and the
- * stats card drawn in its bottom-left corner if given (`named`: with our name on it).
+ * stats card drawn in its bottom-left corner if given (`named`: with our name on it). With `live` the
+ * card's count runs with the video, and the card sits above Instagram's buttons, where it goes.
  */
 export type CopyOptions = {
   mark: boolean;
   keep?: number;
-  card?: { stats: CardStats; named: boolean };
+  card?: { stats: CardStats; named: boolean; live?: LiveCount };
+};
+
+/** The card drawn into the copy, where it goes, and for a live one its count, from `from` s of the take. */
+type Placed = {
+  image: SkImage;
+  x: number;
+  y: number;
+  /** `shift`: per rep count, how far right it is drawn, so that reps end where the widest does. */
+  live?: { count: LiveCount; slot: CountSlot; from: number; shift: readonly number[] };
 };
 
 // shortcut: relies on patches/@azzapp__react-native-skia-video@0.10.1.patch (glFinish, or every frame comes out one
@@ -46,16 +67,8 @@ export async function makeShareCopy(
   let encoderName: string | undefined;
   if (process.env.EXPO_OS === 'android') ({ encoderName, ...size } = encoderFor(width, height));
   const short = Math.min(size.width, size.height);
-  const stats = card && (await drawCard(card.stats, Math.round(short * CARD_WIDTH), card.named));
-  const drawFrame = drawCopy(
-    mark ? await loadMark(short) : undefined,
-    stats && {
-      image: stats,
-      x: short * CARD_MARGIN,
-      // Above the bottom edge by twice the margin: players and share previews put controls there.
-      y: size.height - stats.height() - 2 * short * CARD_MARGIN,
-    },
-  );
+  const placed = card && (await placeCard(card, short, size.height, whole - duration));
+  const drawFrame = drawCopy(mark ? await loadMark(short) : undefined, placed);
   // Cancelled while it prepared: start no export (and no file) nobody waits for.
   signal.throwIfAborted();
   const out = freshSharedClip();
@@ -142,6 +155,36 @@ function encoderFor(width: number, height: number) {
   return chosen;
 }
 
+/**
+ * The stats card for a video whose short side is `short` px and height `tall`, in its bottom-left corner:
+ * above the bottom edge by twice the margin (players and share previews put controls there), or above
+ * Instagram's buttons when it is live. A live card leaves its count to each frame, `from` s into the take.
+ */
+async function placeCard(
+  { stats, named, live }: NonNullable<CopyOptions['card']>,
+  short: number,
+  tall: number,
+  from: number,
+): Promise<Placed> {
+  const width = Math.round(short * CARD_WIDTH);
+  const x = short * CARD_MARGIN;
+  if (!live) {
+    const image = await drawCard(stats, width, named);
+    return { image, x, y: tall - image.height() - 2 * short * CARD_MARGIN };
+  }
+  const end = live.value.at(-1) ?? 0;
+  const widest = countText(live.hold, end);
+  const { image, count } = await drawLiveCard(stats, width, named, widest);
+  const y = tall * (1 - ABOVE_INSTAGRAM) - image.height();
+  // Reps sit against their target like a scoreboard's; a stopwatch keeps its left edge.
+  const room = count.font.measureText(widest).width;
+  const shift = live.hold
+    ? []
+    : Array.from({ length: end + 1 }, (_, n) => room - count.font.measureText(String(n)).width);
+  const slot = { ...count, x: x + count.x, y: y + count.y };
+  return { image, x, y, live: { count: live, slot, from, shift } };
+}
+
 /** The library opens plain paths, not `file://` uris. */
 const filePath = (uri: string) => decodeURIComponent(uri.replace(/^file:\/\//, ''));
 
@@ -155,15 +198,13 @@ async function loadMark(unit: number): Promise<Mark> {
 
 /**
  * Draws each frame upright, then the mark if given (a dark capsule holding the push-up line and our
- * address) and the stats card if given, where it is placed.
+ * address) and the stats card if given, where it is placed, with its count at that moment if live.
  */
-function drawCopy(
-  mark: Mark | undefined,
-  card: { image: SkImage; x: number; y: number } | undefined,
-): FrameDrawer {
+function drawCopy(mark: Mark | undefined, card: Placed | undefined): FrameDrawer {
   const stamp = mark && stamper(mark);
   const plain = Skia.Paint();
-  return ({ canvas, frames, width, height: tall }) => {
+  const live = card?.live;
+  return ({ canvas, frames, width, height: tall, currentTime }) => {
     'worklet';
     const frame = frames.take;
     if (frame) {
@@ -191,6 +232,13 @@ function drawCopy(
     }
     stamp?.(canvas);
     if (card) canvas.drawImage(card.image, card.x, card.y, plain);
+    if (live) {
+      const { count, slot, shift } = live;
+      const now = countAt(count, live.from + currentTime);
+      const paint = now >= count.litFrom ? slot.lit : slot.plain;
+      const x = slot.x + (shift[now] ?? 0);
+      canvas.drawText(countText(count.hold, now), x, slot.y, paint, slot.font);
+    }
   };
 }
 

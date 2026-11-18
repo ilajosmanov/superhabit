@@ -63,8 +63,19 @@ const { CARD } = vi.hoisted(() => ({ CARD: { height: () => 300 } }));
 vi.mock('./share-card', async (actual) => ({
   ...(await actual<typeof import('./share-card')>()),
   drawCard: vi.fn(async () => CARD),
+  drawLiveCard: vi.fn(async () => ({
+    image: CARD,
+    count: {
+      x: 20,
+      y: 150,
+      // Each figure 10 px wide.
+      font: { measureText: (text: string) => ({ width: 10 * text.length }) },
+      plain: 'chalk',
+      lit: 'amber',
+    },
+  })),
 }));
-const { drawCard } = await import('./share-card');
+const { drawCard, drawLiveCard } = await import('./share-card');
 
 const TAKE = 'file:///documents/local/videos/set-1-0.mp4';
 const MARKED = { mark: true };
@@ -206,5 +217,44 @@ describe('making a copy of a take to share', () => {
     // 5% of the short side in from the left, twice that up from the bottom.
     expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 36, 1280 - 300 - 72, expect.anything());
     expect(canvas.drawText).not.toHaveBeenCalled();
+  });
+
+  it("draws a live card's count as it was at each frame, above Instagram's buttons", async () => {
+    const stats = {
+      set: 'SET 1 OF 3',
+      exercise: 'squats',
+      count: 12,
+      goal: 10,
+      hold: false,
+      met: true,
+      streak: 0,
+    };
+    const live = { hold: false, at: [3, 6, 31], value: [10, 11, 12], litFrom: 10 };
+    const made = makeShareCopy(
+      TAKE,
+      { mark: false, keep: 20, card: { stats, named: true, live } },
+      new AbortController().signal,
+      () => {},
+    );
+    loaded(32);
+    await made;
+    // Sized for the count at its end.
+    expect(drawLiveCard).toHaveBeenCalledWith(stats, Math.round(720 * 0.62), true, '12');
+    const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
+    const canvas = { drawImage: vi.fn(), drawText: vi.fn() };
+    // The copy keeps the last 20 s: its 0 is the take's 12 s.
+    for (const currentTime of [0, 19.5, -15])
+      if (drawFrame)
+        Reflect.apply(drawFrame, undefined, [
+          { canvas, frames: {}, width: 720, height: 1280, currentTime },
+        ]);
+    // A fifth of the height up from the bottom.
+    expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 36, 1280 * 0.8 - 300, expect.anything());
+    expect(canvas.drawText.mock.calls).toEqual([
+      ['11', 36 + 20, 1280 * 0.8 - 300 + 150, 'amber', expect.anything()],
+      ['12', 36 + 20, 1280 * 0.8 - 300 + 150, 'amber', expect.anything()],
+      // Before the first rep, 0 on its own figure, right-aligned with the widest and not lit.
+      ['0', 36 + 20 + 10, 1280 * 0.8 - 300 + 150, 'chalk', expect.anything()],
+    ]);
   });
 });
