@@ -5,12 +5,12 @@ import { Text, View } from 'react-native';
 import {
   autoName,
   FREE_COMPLEX_CHALLENGES,
-  partPlacement,
   sameAs,
   setName,
   setRestartOnMiss,
   toChallenge,
 } from '@/challenges/builder';
+import { partPlacement } from '@/challenges/builder-view';
 import { useColors } from '@/components/colors';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Icon } from '@/components/icon';

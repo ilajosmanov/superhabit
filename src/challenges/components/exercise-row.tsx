@@ -15,7 +15,7 @@ export function ExerciseRow({
   name,
   line,
   icon,
-  steps,
+  exercises,
   amount,
   unit,
   children,
@@ -25,7 +25,7 @@ export function ExerciseRow({
   line: string;
   /** Before the line, e.g. play when the row plays its videos. */
   icon?: ComponentProps<typeof Icon>['name'];
-  steps: ComponentProps<typeof ExerciseStack>['steps'];
+  exercises: ComponentProps<typeof ExerciseStack>['exercises'];
   amount: string | number;
   unit: string;
   children?: ReactNode;
@@ -47,7 +47,7 @@ export function ExerciseRow({
               <Text className="font-label text-xs tracking-wide text-muted">{line}</Text>
             </View>
           </View>
-          <ExerciseStack steps={steps} />
+          <ExerciseStack exercises={exercises} />
           {children}
         </View>
         <View className="items-end gap-1">

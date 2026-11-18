@@ -8,7 +8,6 @@ import { dayReel, type Clip } from '@/challenges/reel';
 import { mss } from '@/lib/duration';
 import { SadFigure } from '@/components/illustrations';
 import { RollingLines } from './rolling-lines';
-import { EXERCISES } from '@/exercises/registry';
 import { useColors } from '@/components/colors';
 import { pad } from '@/lib/day';
 
@@ -91,7 +90,7 @@ function Row({ row, onPress }: { row: LogRow; onPress?: () => void }) {
       name={row.name}
       line={note}
       icon={onPress && 'play_arrow'}
-      steps={row.exercises.map((exercise) => ({ exercise, name: EXERCISES[exercise].name }))}
+      exercises={row.exercises}
       amount={amount}
       unit={unit}
     />

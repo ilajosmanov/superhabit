@@ -5,7 +5,9 @@ import { Sheet } from '@/components/sheet';
 import { IconButton } from '@/components/icon-button';
 import { ExerciseFigure } from '@/components/illustrations';
 import { useColors } from '@/components/colors';
-import type { CatalogEntry, CatalogStep } from '@/challenges/catalog';
+import type { CatalogEntry } from '@/challenges/catalog';
+import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { capitalise } from '@/lib/text';
 
 // Five tiles and a "+N" tile fit one line on the narrowest card.
 const MAX_TILES = 5;
@@ -69,12 +71,9 @@ export function StepsButton({ entry }: { entry: CatalogEntry }) {
  * Always one line, however long the challenge: the exercises as overlapping hairline tiles, like an
  * avatar stack. Each tile is filled with the card's surface colour, so it cuts cleanly into the next.
  */
-export function ExerciseStack({
-  steps,
-}: {
-  steps: readonly Pick<CatalogStep, 'exercise' | 'name'>[];
-}) {
-  const exercises = [...new Map(steps.map((step) => [step.name, step])).values()];
+export function ExerciseStack({ exercises: all }: { exercises: readonly ExerciseId[] }) {
+  // By name, as shown: squat and side squat are both "squats", one tile.
+  const exercises = [...new Map(all.map((id) => [EXERCISES[id].name, id])).values()];
   // A lone "+1" tile is no shorter than the tile it hides.
   const shown = exercises.length > MAX_TILES + 1 ? exercises.slice(0, MAX_TILES) : exercises;
   const extra = exercises.length - shown.length;
@@ -83,17 +82,17 @@ export function ExerciseStack({
   return (
     <View
       accessible
-      accessibilityLabel={exercises.map((step) => step.name).join(', ')}
+      accessibilityLabel={exercises.map((id) => capitalise(EXERCISES[id].name)).join(', ')}
       className="flex-row"
     >
-      {shown.map((step, i) => (
+      {shown.map((exercise, i) => (
         <View
-          key={step.name}
+          key={exercise}
           className={`${tile} ${i > 0 ? '-ml-2' : ''}`}
           // Earlier tiles sit on top, like a hand of cards.
           style={{ zIndex: shown.length - i }}
         >
-          <ExerciseFigure exercise={step.exercise} size={22} />
+          <ExerciseFigure exercise={exercise} size={22} />
         </View>
       ))}
       {extra > 0 && (

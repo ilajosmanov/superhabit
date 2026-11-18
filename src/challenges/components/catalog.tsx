@@ -32,7 +32,7 @@ export function ChallengeCard({ entry, href }: { entry: CatalogEntry; href?: Hre
         accessibilityLabel={`${entry.name}: ${what}, ${entry.days} ${entry.days === 1 ? 'day' : 'days'}${entry.schedule ? `, ${entry.schedule}` : ''}`}
         name={entry.name}
         line={line}
-        steps={entry.steps}
+        exercises={entry.steps.map((step) => step.exercise)}
         amount={entry.workload?.amount ?? entry.days}
         unit={entry.workload?.unit ?? (entry.days === 1 ? 'DAY' : 'DAYS')}
       />

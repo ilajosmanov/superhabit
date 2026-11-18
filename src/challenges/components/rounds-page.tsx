@@ -5,9 +5,6 @@ import {
   canPartTest,
   defaultsOf,
   differs,
-  ladderTable,
-  partPlacement,
-  phoneWay,
   roundRest,
   ROUNDS_MAX,
   setBuildUp,
@@ -19,6 +16,7 @@ import {
   type At,
   type Draft,
 } from '@/challenges/builder';
+import { ladderTable, partPlacement, phoneWay } from '@/challenges/builder-view';
 import { SwitchRow } from '@/components/switch-row';
 import type { Part } from '@/workout/plan/plan';
 import { useColors } from '@/components/colors';

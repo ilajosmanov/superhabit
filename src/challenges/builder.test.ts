@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
-  climbEnd,
   addExercise,
   addPart,
   addRest,
@@ -24,13 +23,10 @@ import {
   isComplex,
   overFreeLimit,
   pickedFor,
-  growthBars,
-  ladderTable,
   remove,
   removePart,
   restAllowed,
   restOnWeekday,
-  ribbon,
   roundRest,
   sameAs,
   setBuildUp,
@@ -51,12 +47,12 @@ import {
   setRounds,
   setTest,
   splitAt,
-  summary,
   swap,
   toChallenge,
   type Draft,
   type Shape,
 } from './builder';
+import { climbEnd, growthBars, ladderTable, ribbon, summary } from './builder-view';
 import { SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
 import { ONE_GO } from './one-go';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';

@@ -10,7 +10,7 @@ import { ReadyScene, RestingScene } from '@/components/illustrations';
 import { Icon } from '@/components/icon';
 import { GUTTER } from '@/components/screen';
 import { TextButton } from '@/components/text-button';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { EXERCISES } from '@/exercises/registry';
 import { minutesToMidnight } from '@/lib/day';
 
 // Under three hours to midnight the time left turns amber: the evening is when a day slips.
@@ -21,9 +21,6 @@ const useNight = () => {
   const hour = new Date(useNow()).getHours();
   return hour >= 20 || hour < 5;
 };
-
-const steps = (exercises: readonly ExerciseId[]) =>
-  exercises.map((exercise) => ({ exercise, name: EXERCISES[exercise].name }));
 
 /** "A", "A and B", "A, B and C". */
 const listed = (names: readonly string[]) =>
@@ -155,7 +152,7 @@ function Row({ row }: { row: TodayRow }) {
         style={{ backgroundColor: open ? colors.surface : undefined }}
       >
         <View className="flex-row items-center gap-4">
-          <ExerciseStack steps={steps(row.exercises)} />
+          <ExerciseStack exercises={row.exercises} />
           <View className="min-w-0 flex-1 gap-1">
             <Text
               numberOfLines={1}
@@ -215,9 +212,7 @@ export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
           accessible
           accessibilityLabel={
             tomorrow.sets > 0
-              ? `Tomorrow: ${steps(tomorrow.exercises)
-                  .map(({ name }) => name)
-                  .join(', ')}, ${tomorrow.sets} ${tomorrow.sets === 1 ? 'set' : 'sets'}`
+              ? `Tomorrow: ${tomorrow.exercises.map((id) => EXERCISES[id].name).join(', ')}, ${tomorrow.sets} ${tomorrow.sets === 1 ? 'set' : 'sets'}`
               : 'Tomorrow: rest day'
           }
           className="h-16 flex-row items-center gap-4 border-y border-line"
@@ -225,7 +220,7 @@ export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
           <Text className="flex-1 font-label text-xs tracking-widest text-muted">TOMORROW</Text>
           {tomorrow.sets > 0 ? (
             <>
-              <ExerciseStack steps={steps(tomorrow.exercises)} />
+              <ExerciseStack exercises={tomorrow.exercises} />
               <Text className="font-sans text-base text-soft">
                 {tomorrow.sets} {tomorrow.sets === 1 ? 'set' : 'sets'}
               </Text>

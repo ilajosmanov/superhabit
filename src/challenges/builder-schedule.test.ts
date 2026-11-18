@@ -3,15 +3,10 @@ import {
   addPart,
   fromChallenge,
   fromShape,
-  growthBars,
-  ladderTable,
-  partPlacement,
-  phoneWay,
   remove,
   restOnDay,
   restOnWeekday,
   restWeekdays,
-  ribbon,
   setDays,
   setGoal,
   setGrowing,
@@ -20,10 +15,10 @@ import {
   setPartClimbs,
   setClimbs,
   setTest,
-  summary,
   toChallenge,
   type Draft,
 } from './builder';
+import { growthBars, ladderTable, partPlacement, phoneWay, ribbon, summary } from './builder-view';
 import { EXERCISES } from '@/exercises/registry';
 import { defineChallenge, sessionOn, validateChallenge, type Parts } from '@/workout/plan/plan';
 const at = { part: 0, step: 0 };

@@ -4,14 +4,9 @@ import { Pressable, Text, View } from 'react-native';
 import {
   canGrow,
   canTest,
-  climbEnd,
   dailyTotalAllowed,
   differs,
-  growthBars,
-  ladderTable,
-  phoneWay,
   RANGE,
-  SHAPE_LABEL,
   setDailyTotal,
   setClimb,
   setClimbs,
@@ -23,6 +18,13 @@ import {
   type At,
   type Draft,
 } from '@/challenges/builder';
+import {
+  climbEnd,
+  growthBars,
+  ladderTable,
+  phoneWay,
+  SHAPE_LABEL,
+} from '@/challenges/builder-view';
 import { useColors } from '@/components/colors';
 import { haptic } from '@/components/haptics';
 import { ExerciseFigure } from '@/components/illustrations';

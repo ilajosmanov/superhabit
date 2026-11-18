@@ -24,17 +24,6 @@ import { circuit, exerciseSet, ladderPart, sets } from '@/workout/plan/structure
 import { rungCount } from '@/workout/plan/resolve';
 import { trainingDays } from '@/workout/plan/schedule';
 
-export {
-  climbEnd,
-  growthBars,
-  ladderTable,
-  partPlacement,
-  phoneWay,
-  ribbon,
-  SHAPE_LABEL,
-  summary,
-} from './builder-view';
-
 /** Slider stops; a stop beyond the maximum selects Max. Typed goals may go past these ranges. */
 export const RANGE = {
   reps: { min: 5, max: 150, step: 5 },
