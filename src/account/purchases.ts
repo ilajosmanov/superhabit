@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import Purchases, {
   PACKAGE_TYPE,
   PURCHASES_ERROR_CODE,
+  STORE_REPLACEMENT_MODE,
   type CustomerInfo,
   type PurchasesPackage,
   type PurchasesStoreProduct,
@@ -237,10 +238,21 @@ export const loadPlans = fromPromise<Plan[]>(async () => {
 });
 
 export const buyPlan = fromPromise<boolean | null, Plan['id']>(({ input, signal }) =>
-  storeResult(signal, async () => {
+  storeResult(signal, async (held) => {
     const pack = packages?.find((pack) => planId(pack) === input);
     if (!pack) throw new Error('Load the offering before purchasing');
-    return (await Purchases.purchasePackage(pack)).customerInfo;
+    // An active Play plan is replaced, not bought beside. Between base plans of one subscription Play
+    // takes only CHARGE_FULL_PRICE or WITHOUT_PRORATION; full price now, the rest of the old period
+    // carried over, is what the paywall's "today, then each year" line says.
+    const old = held.entitlements.active[ENTITLEMENT];
+    const change =
+      old?.store === 'PLAY_STORE' && old.productPlanIdentifier
+        ? {
+            oldProductIdentifier: old.productIdentifier,
+            replacementMode: STORE_REPLACEMENT_MODE.CHARGE_FULL_PRICE,
+          }
+        : null;
+    return (await Purchases.purchasePackage(pack, null, change)).customerInfo;
   }),
 );
 
@@ -251,16 +263,16 @@ export const restorePro = fromPromise<boolean | null>(({ signal }) =>
 /** A closed sheet or a different kept account leaves the result to the SDK listener. */
 async function storeResult(
   signal: AbortSignal,
-  request: () => Promise<CustomerInfo>,
+  request: (held: CustomerInfo) => Promise<CustomerInfo>,
 ): Promise<boolean | null> {
   const session = sessionNow();
   let started: ReturnType<typeof update>;
   let info: CustomerInfo;
   try {
-    await identityTurn(() => syncIdentity(account()?.id ?? LOCAL_ID));
+    const held = await identityTurn(() => syncIdentity(account()?.id ?? LOCAL_ID));
     if (signal.aborted || sessionNow() !== session) return null;
     started = update();
-    info = await request();
+    info = await request(held);
   } catch (error) {
     if (signal.aborted || sessionNow() !== session) return null;
     throw error;

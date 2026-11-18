@@ -15,8 +15,8 @@ import { TextButton } from '@/components/text-button';
 
 import { period, PlanCharge, PlanRadios } from './paywall-plans';
 
-/** Where the paywall was opened: the Pro thing you reached for leads. */
-export type PaywallFrom = 'builder' | 'freezes' | 'profile';
+/** Where the paywall was opened: the Pro thing you reached for leads; `switch` is monthly to yearly. */
+export type PaywallFrom = 'builder' | 'freezes' | 'profile' | 'switch';
 
 const STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
 const STORE_NAME = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
@@ -37,6 +37,16 @@ const OPENED: Record<PaywallFrom, { title: string; perks: Perk[] }> = {
   builder: { title: 'Build as many as you like', perks: [BUILD, FREEZE] },
   freezes: { title: 'Keep your streak through a missed day', perks: [FREEZE, BUILD] },
   profile: { title: 'More for the days you train', perks: [BUILD, FREEZE] },
+  switch: {
+    title: 'Switch to yearly',
+    perks: [
+      {
+        icon: 'event_repeat',
+        title: 'Yearly replaces monthly',
+        text: 'Now, and what is left of this month is added to the year.',
+      },
+    ],
+  },
 };
 
 /** Each problem in words. Only `declined` may say nothing was charged: the store said so. */
@@ -66,6 +76,8 @@ export function PaywallScreen({
 }) {
   const colors = useColors();
   const sheet = useRef<SheetHandle>(null);
+  // Yearly is picked from the start; the switch shows no radios, so it stays picked. Nothing to restore.
+  const switching = from === 'switch';
   // Bought or restored: the sheet slides away before the route goes, as a swipe would.
   const actor = useActorRef(paywall, undefined, {
     complete: () => void (sheet.current?.hide() ?? Promise.resolve()).then(onDone),
@@ -93,11 +105,15 @@ export function PaywallScreen({
               label={
                 buying
                   ? `Waiting for ${STORE}…`
-                  : !plan
-                    ? 'Subscribe'
-                    : plan.trialDays
-                      ? `Start ${plan.trialDays} days free`
-                      : `Subscribe for ${plan.price} ${period(plan)}`
+                  : switching
+                    ? plan
+                      ? `Switch for ${plan.price} ${period(plan)}`
+                      : 'Switch'
+                    : !plan
+                      ? 'Subscribe'
+                      : plan.trialDays
+                        ? `Start ${plan.trialDays} days free`
+                        : `Subscribe for ${plan.price} ${period(plan)}`
               }
               disabled={!snapshot.can({ type: 'BUY' })}
               onPress={() => actor.send({ type: 'BUY' })}
@@ -116,12 +132,14 @@ export function PaywallScreen({
                 : `Cancel any time in ${STORE}, in two taps.`}
           </Text>
           <View className="flex-row justify-center gap-1">
-            <TextButton
-              label={restoring ? 'Restoring…' : 'Restore'}
-              color={colors.soft}
-              disabled={problem === 'unavailable' || !snapshot.can({ type: 'RESTORE' })}
-              onPress={() => actor.send({ type: 'RESTORE' })}
-            />
+            {!switching && (
+              <TextButton
+                label={restoring ? 'Restoring…' : 'Restore'}
+                color={colors.soft}
+                disabled={problem === 'unavailable' || !snapshot.can({ type: 'RESTORE' })}
+                onPress={() => actor.send({ type: 'RESTORE' })}
+              />
+            )}
             <TextButton
               label="Terms"
               color={colors.soft}
@@ -158,13 +176,15 @@ export function PaywallScreen({
           The camera, our challenges and the league stay free.
         </Text>
       </View>
-      <PlanRadios
-        plans={plans}
-        picked={picked}
-        loading={loading}
-        disabled={buying || restoring}
-        onPick={(id) => actor.send({ type: 'PICK', plan: id })}
-      />
+      {!switching && (
+        <PlanRadios
+          plans={plans}
+          picked={picked}
+          loading={loading}
+          disabled={buying || restoring}
+          onPick={(id) => actor.send({ type: 'PICK', plan: id })}
+        />
+      )}
       <PlanCharge plan={plan ?? null} loading={loading} />
     </Sheet>
   );

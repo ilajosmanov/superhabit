@@ -38,7 +38,7 @@ function words({ plan, trial, until, renews }: Pro, today: string) {
 
 /**
  * Profile's Pro card, under who you are (board 34d). Free: what Pro adds and the way to the paywall; on Pro:
- * when it renews or ends, and the store's page to manage it.
+ * when it renews or ends, the switch from monthly to yearly, and the store's page to manage it.
  */
 export function ProCard({ pro }: { pro: Pro | null }) {
   const router = useRouter();
@@ -66,13 +66,22 @@ export function ProCard({ pro }: { pro: Pro | null }) {
           />
         </View>
       ) : (
-        manage && (
-          <View className="mt-2">
-            <TonalButton
-              label={`Manage in ${STORE}`}
-              icon="open_in_new"
-              onPress={() => void Linking.openURL(manage)}
-            />
+        (manage || pro.plan === 'monthly') && (
+          <View className="mt-2 flex-row flex-wrap gap-2">
+            {pro.plan === 'monthly' && (
+              <TonalButton
+                label="Switch to yearly"
+                icon="event_repeat"
+                onPress={() => router.push({ pathname: '/pro', params: { from: 'switch' } })}
+              />
+            )}
+            {manage && (
+              <TonalButton
+                label={`Manage in ${STORE}`}
+                icon="open_in_new"
+                onPress={() => void Linking.openURL(manage)}
+              />
+            )}
           </View>
         )
       )}

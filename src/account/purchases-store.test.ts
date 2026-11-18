@@ -72,6 +72,22 @@ describe('store purchases and paywall results', () => {
     });
   });
 
+  it('a monthly subscriber buying yearly replaces the monthly plan; a first purchase replaces nothing', async () => {
+    const screen = await openPaywall();
+    screen.send({ type: 'BUY' });
+    await waitFor(screen, (s) => s.matches('done'));
+    expect(store.purchasePackage).toHaveBeenLastCalledWith(store.annual, null, null);
+
+    store.customers.set(store.user, subscribed('short', false));
+    const again = await openPaywall();
+    again.send({ type: 'BUY' });
+    await waitFor(again, (s) => s.matches('done'));
+    expect(store.purchasePackage).toHaveBeenLastCalledWith(store.annual, null, {
+      oldProductIdentifier: 'fitness',
+      replacementMode: 'CHARGE_FULL_PRICE',
+    });
+  });
+
   it('cancelling the store sheet returns ready without an error or paid access', async () => {
     store.purchasePackage.mockRejectedValueOnce({ userCancelled: true });
     const screen = await openPaywall();

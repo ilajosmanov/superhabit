@@ -3,33 +3,33 @@
 Who the phone's data belongs to, signing in with Google (optional), and the session with our server
 (`server/`).
 
-| File                              | Holds                                                                                                                  |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `server.ts`                       | the server's address (by app variant, or `EXPO_PUBLIC_SERVER_URL`), our Google Web client ID, `SessionGone`            |
-| `call.ts`                         | `call`: every call to our server; `sessionEnded` (a 401); `whyCallFailed`, its words                                   |
-| `auth-client.ts`                  | Better Auth's client (cookie in secure storage, anonymous plugin); `cookieTurn`                                        |
-| `adopt.ts`                        | `adopt(from, to)`: the phone's files and data become another account's; `finishAdopting`                               |
-| `anonymous.ts`                    | `becomeAnonymous`: Share before signing in makes (or takes) the anonymous user                                         |
-| `sign-in.ts`                      | `signIn`: the Google button's machine. Google's sheet, the server's session, the ask, adopt                            |
-| `session.ts`                      | `checkSession` at launch (renews; name and photo); `signOut`, from Profile; `endSession`                               |
-| `consent.ts`                      | `consent`: the sheet's question; `asksAfterSave`, `setSharing`, `shares` (in force)                                    |
-| `me.ts`                           | `me`: Profile's sharing switch (`sharingShown`), Sign out and Delete account / Delete my data                          |
-| `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored`, `syncTurn`; what sign-out would lose                     |
-| `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                                       |
-| `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer                   |
-| `paid.ts`                         | `isPaid`, `pro`, `keepPro`: the cached entitlement                                                                     |
-| `purchases.ts`                    | the RevenueCat boundary: build key, SDK lifecycle, kept-account identity, offering, buy and restore actors             |
-| `paywall.ts`                      | `paywall`: loading, plan selection, purchase, restore, cancellation and retry                                          |
-| `account-live.tsx`                | `AccountProvider`: the kept account, sharing answer, `paid` and `pro` in memory, current as each write returns         |
-| `components/sign-in-card.tsx`     | the sign-in card at the top of Profile and in place of League's board: why, Google's dark button                       |
-| `components/consent-sheet.tsx`    | the question after the first saved workout that recorded a trace                                                       |
-| `components/sharing-facts.tsx`    | what you share, what stays, how to stop (`SHARING_FACTS`); the privacy policy link                                     |
-| `components/profile-screen.tsx`   | Profile (board 23): the card or your name and photo, the Pro card, the sharing switch, deletion code, Sign out, Delete |
-| `components/pro-card.tsx`         | Profile's Pro card (34d): free, what Pro adds and See Pro; on Pro, the plan, when it renews or ends, Manage            |
-| `components/paywall-screen.tsx`   | Pro's paywall (34a), the `/pro` sheet: title and perks by where it opened, the key, a problem line, Restore, links     |
-| `components/paywall-plans.tsx`    | the plan cards (placeholders until the store prices them) and what the picked one charges, when, and that it renews    |
-| `components/radio.tsx`            | the plan's radio: Material's (Compose), drawn only; `radio.ios.tsx`, iOS's check circle                                |
-| `components/profile-feedback.tsx` | Profile's Share feedback: its button and the shared feedback form                                                      |
+| File                              | Holds                                                                                                                             |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `server.ts`                       | the server's address (by app variant, or `EXPO_PUBLIC_SERVER_URL`), our Google Web client ID, `SessionGone`                       |
+| `call.ts`                         | `call`: every call to our server; `sessionEnded` (a 401); `whyCallFailed`, its words                                              |
+| `auth-client.ts`                  | Better Auth's client (cookie in secure storage, anonymous plugin); `cookieTurn`                                                   |
+| `adopt.ts`                        | `adopt(from, to)`: the phone's files and data become another account's; `finishAdopting`                                          |
+| `anonymous.ts`                    | `becomeAnonymous`: Share before signing in makes (or takes) the anonymous user                                                    |
+| `sign-in.ts`                      | `signIn`: the Google button's machine. Google's sheet, the server's session, the ask, adopt                                       |
+| `session.ts`                      | `checkSession` at launch (renews; name and photo); `signOut`, from Profile; `endSession`                                          |
+| `consent.ts`                      | `consent`: the sheet's question; `asksAfterSave`, `setSharing`, `shares` (in force)                                               |
+| `me.ts`                           | `me`: Profile's sharing switch (`sharingShown`), Sign out and Delete account / Delete my data                                     |
+| `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored`, `syncTurn`; what sign-out would lose                                |
+| `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                                                  |
+| `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer                              |
+| `paid.ts`                         | `isPaid`, `pro`, `keepPro`: the cached entitlement                                                                                |
+| `purchases.ts`                    | the RevenueCat boundary: build key, SDK lifecycle, kept-account identity, offering, buy and restore actors                        |
+| `paywall.ts`                      | `paywall`: loading, plan selection, purchase, restore, cancellation and retry                                                     |
+| `account-live.tsx`                | `AccountProvider`: the kept account, sharing answer, `paid` and `pro` in memory, current as each write returns                    |
+| `components/sign-in-card.tsx`     | the sign-in card at the top of Profile and in place of League's board: why, Google's dark button                                  |
+| `components/consent-sheet.tsx`    | the question after the first saved workout that recorded a trace                                                                  |
+| `components/sharing-facts.tsx`    | what you share, what stays, how to stop (`SHARING_FACTS`); the privacy policy link                                                |
+| `components/profile-screen.tsx`   | Profile (board 23): the card or your name and photo, the Pro card, the sharing switch, deletion code, Sign out, Delete            |
+| `components/pro-card.tsx`         | Profile's Pro card (34d): free, what Pro adds and See Pro; on Pro, the plan, when it renews or ends, Switch to yearly, Manage     |
+| `components/paywall-screen.tsx`   | Pro's paywall (34a), the `/pro` sheet: title and perks by where it opened (or the monthly→yearly switch), the key, Restore, links |
+| `components/paywall-plans.tsx`    | the plan cards (placeholders until the store prices them) and what the picked one charges, when, and that it renews               |
+| `components/radio.tsx`            | the plan's radio: Material's (Compose), drawn only; `radio.ios.tsx`, iOS's check circle                                           |
+| `components/profile-feedback.tsx` | Profile's Share feedback: its button and the shared feedback form                                                                 |
 
 There is always a kept account (`storage/account.ts`). A first launch keeps the `local` placeholder
 (`anonymous: true`), so the app opens straight to Home and works offline; nothing reaches the server and

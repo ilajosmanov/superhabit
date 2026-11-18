@@ -24,6 +24,7 @@ type Info = {
     active: {
       reprepgo_pro?: {
         isActive: boolean;
+        store: string;
         productIdentifier: string;
         productPlanIdentifier: string | null;
         periodType: string;
@@ -83,6 +84,7 @@ const store = vi.hoisted(() => {
 
 vi.mock('react-native-purchases', () => ({
   PACKAGE_TYPE: { ANNUAL: 'ANNUAL', MONTHLY: 'MONTHLY' },
+  STORE_REPLACEMENT_MODE: { CHARGE_FULL_PRICE: 'CHARGE_FULL_PRICE' },
   PURCHASES_ERROR_CODE: {
     NETWORK_ERROR: '10',
     OFFLINE_CONNECTION_ERROR: '35',
@@ -116,6 +118,7 @@ function subscribed(plan = 'long', trial = true): Info {
       active: {
         reprepgo_pro: {
           isActive: true,
+          store: 'PLAY_STORE',
           productIdentifier: 'fitness',
           productPlanIdentifier: plan,
           periodType: trial ? 'TRIAL' : 'NORMAL',
@@ -132,6 +135,7 @@ const lifetime: Info = {
     active: {
       reprepgo_pro: {
         isActive: true,
+        store: 'PROMOTIONAL',
         productIdentifier: 'retired-promo',
         productPlanIdentifier: null,
         periodType: 'NORMAL',
