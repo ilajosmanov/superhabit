@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { createActor } from 'xstate';
 
+import { makeSticker } from './share-card';
 import { makeShareCopy } from './share-copy';
 import { shareClip } from './shared-clip';
 
-// The native boundaries: the Skia export, the file system, Instagram and the share sheet.
+// The native boundaries: the Skia export and card, the file system, Instagram and the share sheet.
 vi.mock('./share-copy', () => ({ makeShareCopy: vi.fn() }));
+vi.mock('./share-card', () => ({ makeSticker: vi.fn(async () => STICKER) }));
 vi.mock('expo-sharing', () => ({ isAvailableAsync: async () => true, shareAsync: vi.fn() }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { extra: { metaAppId: '1234' } } } }));
 vi.mock('expo-file-system', () => ({
@@ -28,9 +30,20 @@ const { shareAsync } = await import('expo-sharing');
 const { isInstalled, shareToReel, shareToStory } = await import('reprepgo-instagram-share');
 
 const TAKE = 'file:///documents/local/videos/set-1-0.mov';
+// Hoisted: the card's fake hands it back.
+const { STICKER } = vi.hoisted(() => ({ STICKER: 'file:///cache/shared/reprepgo-1.png' }));
+const STATS = {
+  set: 'SET 2 OF 4',
+  exercise: 'push-ups',
+  count: 18,
+  goal: 20,
+  hold: false,
+  met: false,
+  streak: 6,
+};
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 const share = (target: 'story' | 'reel' | 'more', seconds: number, marked: boolean) =>
-  ({ type: 'share', path: TAKE, seconds, marked, target }) as const;
+  ({ type: 'share', path: TAKE, seconds, marked, target, stats: STATS }) as const;
 
 /** A make that waits for the test: `progress`, `finish` or `fail`; `signal` is what the machine aborts. */
 function pendingMake() {
@@ -50,22 +63,37 @@ function pendingMake() {
 }
 
 describe('sharing a take', () => {
-  it('sends a paid take as filmed, without making a copy', async () => {
+  it('draws the stats card into a copy for the share sheet, without our name when paid', async () => {
+    const make = pendingMake();
     const actor = createActor(shareClip).start();
     actor.send(share('more', 10, false));
-    await settle();
-    expect(makeShareCopy).not.toHaveBeenCalled();
-    expect(shareAsync).toHaveBeenCalledWith(
+    expect(actor.getSnapshot().context.copying).toBe(true);
+    expect(makeShareCopy).toHaveBeenCalledWith(
       TAKE,
-      expect.objectContaining({ mimeType: 'video/quicktime' }),
+      { mark: false, card: { stats: STATS, named: false } },
+      expect.anything(),
+      expect.anything(),
+    );
+    make.finish?.('file:///cache/shared/1.mp4');
+    await settle();
+    expect(makeSticker).not.toHaveBeenCalled();
+    expect(shareAsync).toHaveBeenCalledWith(
+      'file:///cache/shared/1.mp4',
+      expect.objectContaining({ mimeType: 'video/mp4' }),
     );
     expect(actor.getSnapshot().value).toBe('idle');
   });
 
-  it('sends a free take only once the marked copy is made, with its progress meanwhile', async () => {
+  it('sends a free take only once its copy is made, our name on the card, with progress meanwhile', async () => {
     const make = pendingMake();
     const actor = createActor(shareClip).start();
     actor.send(share('more', 10, true));
+    expect(makeShareCopy).toHaveBeenCalledWith(
+      TAKE,
+      { mark: false, card: { stats: STATS, named: true } },
+      expect.anything(),
+      expect.anything(),
+    );
     make.progress?.(0.4);
     expect(actor.getSnapshot().context.done).toBe(0.4);
     // The share button is off while it is made: a second press does nothing.
@@ -131,10 +159,12 @@ describe('sharing a take to Instagram', () => {
     expect(without.getSnapshot().context.instagram).toBe(false);
   });
 
-  it("opens a Story with the free take's marked copy and our App ID", async () => {
+  it("opens a Story with the free take's marked copy, the stats sticker and our App ID", async () => {
     const make = pendingMake();
     const actor = createActor(shareClip).start();
     actor.send(share('story', 10, true));
+    await settle();
+    expect(makeSticker).toHaveBeenCalledWith(STATS);
     expect(makeShareCopy).toHaveBeenCalledWith(
       TAKE,
       expect.objectContaining({ mark: true, keep: undefined }),
@@ -143,22 +173,28 @@ describe('sharing a take to Instagram', () => {
     );
     make.finish?.('file:///cache/shared/1.mp4');
     await settle();
-    expect(shareToStory).toHaveBeenCalledWith('file:///cache/shared/1.mp4', { appId: '1234' });
+    expect(shareToStory).toHaveBeenCalledWith('file:///cache/shared/1.mp4', {
+      appId: '1234',
+      stickerUri: STICKER,
+    });
     expect(shareAsync).not.toHaveBeenCalled();
   });
 
-  it('sends a paid Reel that fits as filmed, with no copy made', async () => {
+  it('sends a paid Reel that fits as filmed, with its sticker and no copy made', async () => {
     const actor = createActor(shareClip).start();
     actor.send(share('reel', 10, false));
+    // Only the sticker is made: quick, so nothing says a video is being made.
+    expect(actor.getSnapshot().context.copying).toBe(false);
     await settle();
     expect(makeShareCopy).not.toHaveBeenCalled();
-    expect(shareToReel).toHaveBeenCalledWith(TAKE, { appId: '1234' });
+    expect(shareToReel).toHaveBeenCalledWith(TAKE, { appId: '1234', stickerUri: STICKER });
   });
 
-  it('trims a paid take too long for a Story to its last 20 s, unmarked', () => {
+  it('trims a paid take too long for a Story to its last 20 s, unmarked', async () => {
     pendingMake();
     const actor = createActor(shareClip).start();
     actor.send(share('story', 43, false));
+    await settle();
     expect(actor.getSnapshot().value).toBe('making');
     expect(makeShareCopy).toHaveBeenCalledWith(
       TAKE,
