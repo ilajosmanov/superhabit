@@ -229,3 +229,20 @@ export const leaderboardChoices = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.userId] })],
 );
+
+/**
+ * The home page's waitlist: who asked to hear when the app is out on their platform. Kept only to email
+ * them once at launch, then deleted by hand. Not an account's row: no `user_id`.
+ */
+export const waitlist = sqliteTable(
+  'waitlist',
+  {
+    email: text('email').notNull(),
+    platform: text('platform', { enum: ['android', 'ios'] }).notNull(),
+    joinedAt: integer('joined_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.email, t.platform] }),
+    check('waitlist_platform', sql`${t.platform} in ('android', 'ios')`),
+  ],
+);

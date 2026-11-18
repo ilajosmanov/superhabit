@@ -1,13 +1,16 @@
 import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
+import { z } from 'zod';
 
 import { createAuth } from '../auth/auth';
 import { signInLimit } from '../auth/sign-in-limit';
 import { fromAnotherSite, signedIn } from '../auth/signed-in';
 import { open } from '../db/db';
 import type { Route, SignedInRoute } from '../env';
+import { join, PLATFORMS } from '../waitlist/store';
 import { DELETE_PAGE_POLICY, DeletePage, type DeletePageState } from './delete-page';
-import { HOME_PAGE_POLICY, HomePage } from './home-page';
+import { HOME_PAGE_POLICY, HomePage, type Waitlist } from './home-page';
 import { PRIVACY_PAGE_POLICY, PrivacyPage } from './privacy-page';
 import { deleteAccount, deleteByCode, me } from './store';
 
@@ -121,13 +124,49 @@ export const deletePageRoutes = new Hono<Route>()
     return c.redirect('/delete', 303);
   });
 
-/** The privacy policy (`privacy-page.tsx`) and the home page that links it (`home-page.tsx`). */
+const home = (c: Context<Route>, waitlist?: Waitlist, status: 200 | 400 = 200) => {
+  c.header('content-security-policy', HOME_PAGE_POLICY);
+  return c.html(HomePage({ waitlist }), status);
+};
+
+const joining = z.object({
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  platform: z.enum(PLATFORMS),
+});
+
+/**
+ * The privacy policy (`privacy-page.tsx`) and the home page that links it (`home-page.tsx`), with its
+ * waitlist form: an email to write to once the app is out on your platform (`waitlist/store.ts`).
+ */
 export const privacyRoutes = new Hono<Route>()
   .get('/privacy', (c) => {
     c.header('content-security-policy', PRIVACY_PAGE_POLICY);
     return c.html(PrivacyPage());
   })
   .get('/', (c) => {
-    c.header('content-security-policy', HOME_PAGE_POLICY);
-    return c.html(HomePage());
-  });
+    // `?joined=<platform>`: where `POST /waitlist` sends you after joining.
+    const platform = PLATFORMS.find((p) => p === c.req.query('joined'));
+    return home(c, platform && { step: 'joined', platform });
+  })
+  // The limits keep a script from filling the table: a form is an email and a word, far under 4 KB.
+  .post(
+    '/waitlist',
+    sameOrigin,
+    signInLimit,
+    bodyLimit({ maxSize: 4096, onError: (c) => c.text('Too big', 413) }),
+    async (c) => {
+      const body = await c.req.parseBody();
+      const parsed = joining.safeParse(body);
+      if (parsed.success) {
+        await join(open(c.env), parsed.data.email, parsed.data.platform);
+        // Post/redirect/get: a refresh shows the thanks without joining again.
+        return c.redirect(`/?joined=${parsed.data.platform}#waitlist`, 303);
+      }
+      const email = typeof body.email === 'string' ? body.email : undefined;
+      const platform = PLATFORMS.find((p) => p === body.platform);
+      const problem = parsed.error.issues.some((issue) => issue.path[0] === 'email')
+        ? 'That email address doesn’t look right. Check it and try again.'
+        : 'Pick Android or iPhone.';
+      return home(c, { step: 'form', problem, email, platform }, 400);
+    },
+  );
