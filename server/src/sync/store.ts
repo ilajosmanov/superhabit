@@ -6,7 +6,6 @@ import {
   challengeVersions,
   challenges,
   changes,
-  deletions,
   runs,
   sets,
   streakEvents,
@@ -229,12 +228,4 @@ export async function changesAfter(db: Db, userId: string, after: number) {
     cursor: log.at(-1)?.seq ?? after,
     more: log.length === PULL_PAGE,
   };
-}
-
-/** Every deleted account's synced rows. All deletions each time: a sync that raced its deletion is caught. */
-export function purgeSynced(db: Db) {
-  const deleted = db.select({ userId: deletions.userId }).from(deletions);
-  return [challenges, challengeVersions, runs, workouts, sets, streakEvents, changes].map((table) =>
-    db.delete(table).where(inArray(table.userId, deleted)),
-  );
 }

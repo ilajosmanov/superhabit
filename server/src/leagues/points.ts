@@ -101,6 +101,7 @@ function streakOn(day: string, kept: ReadonlySet<string>, rest: ReadonlySet<stri
   return count;
 }
 
+// Not lib/day's: this one throws on a day `Date` can't parse ("2026-99-99"), which `bonused` scores 0.
 export function addDays(day: string, n: number) {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + n);

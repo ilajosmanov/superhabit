@@ -23,7 +23,6 @@ import {
   challenges,
   challengeVersions,
   runs,
-  deletions,
   leaderboardChoices,
   leagueCloses,
   leagueWeeks,
@@ -474,11 +473,3 @@ export const chooseVisibility = (db: Db, userId: string, visible: boolean) =>
       target: leaderboardChoices.userId,
       set: { visible, chosenAt: Date.now() },
     });
-
-/** Every deleted account's boards and choice. */
-export function purgeLeagues(db: Db) {
-  const deleted = db.select({ userId: deletions.userId }).from(deletions);
-  return [leagueWeeks, leaderboardChoices].map((table) =>
-    db.delete(table).where(inArray(table.userId, deleted)),
-  );
-}

@@ -1,7 +1,7 @@
-import { and, eq, inArray, isNull, ne, notExists, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm';
 
 import type { Db } from '../db/db';
-import { consents, deletions, user } from '../db/schema';
+import { consents, user } from '../db/schema';
 import { dropTraces, sharesTraces } from '../traces/store';
 
 export type ConsentKind = (typeof consents.$inferSelect)['kind'];
@@ -69,10 +69,4 @@ async function setConsent(db: Db, userId: string, { kind, policyVersion, granted
       .where(and(eq(user.id, userId), notExists(db.select().from(consents).where(inForce)))),
   );
   return db.batch([withdraw, grant]);
-}
-
-/** Deletes the deleted accounts' consents: a statement for `purgeDeleted`'s one batch. */
-export function purgeConsents(db: Db) {
-  const deleted = db.select({ userId: deletions.userId }).from(deletions);
-  return db.delete(consents).where(inArray(consents.userId, deleted));
 }

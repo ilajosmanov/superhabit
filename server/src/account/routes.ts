@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { createAuth } from '../auth/auth';
 import { signInLimit } from '../auth/sign-in-limit';
-import { fromAnotherSite, signedIn } from '../auth/signed-in';
+import { fromAnotherSite, sessionOf, signedIn } from '../auth/signed-in';
 import { open } from '../db/db';
 import type { Route, SignedInRoute } from '../env';
 import { join, PLATFORMS } from '../waitlist/store';
@@ -33,12 +33,6 @@ const passCookies = (c: Context<Route>, headers: Headers) => {
   for (const cookie of headers.getSetCookie()) c.header('set-cookie', cookie, { append: true });
 };
 
-const browserSession = (c: Context<Route>) =>
-  createAuth(c.env, open(c.env)).api.getSession({
-    headers: c.req.raw.headers,
-    query: { disableRefresh: true },
-  });
-
 /** The account a signed-in page is about, and so the one its Delete deletes. */
 const shown = (user: { id: string; name: string; email: string }) => ({
   name: user.name || user.email,
@@ -59,7 +53,7 @@ export const accountRoutes = new Hono<SignedInRoute>()
  */
 export const deletePageRoutes = new Hono<Route>()
   .get('/delete', async (c) => {
-    const session = await browserSession(c);
+    const session = await sessionOf(c);
     const problem = c.req.query('error') ? "Google didn't sign you in. Try again." : undefined;
     return page(
       c,
@@ -83,7 +77,7 @@ export const deletePageRoutes = new Hono<Route>()
     return c.redirect(response.url, 303);
   })
   .post('/delete', sameOrigin, async (c) => {
-    const session = await browserSession(c);
+    const session = await sessionOf(c);
     if (!session) return c.redirect('/delete', 303);
     // A form from before another account signed in, in another tab, must not delete that one.
     const { account } = await c.req.parseBody();

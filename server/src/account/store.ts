@@ -1,8 +1,8 @@
 import * as Sentry from '@sentry/cloudflare';
-import { and, eq, getTableName, gt, isNull, lt, notExists, sql } from 'drizzle-orm';
+import { and, eq, getTableName, gt, inArray, isNull, lt, notExists, sql } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 
-import { consentsInForce, purgeConsents } from '../consents/store';
+import { consentsInForce } from '../consents/store';
 import type { Db } from '../db/db';
 import {
   challenges,
@@ -10,6 +10,8 @@ import {
   changes,
   consents,
   deletions,
+  leaderboardChoices,
+  leagueWeeks,
   runs,
   session,
   sets,
@@ -18,8 +20,6 @@ import {
   user,
   workouts,
 } from '../db/schema';
-import { purgeLeagues } from '../leagues/store';
-import { purgeSynced } from '../sync/store';
 
 /** You: your name and photo, as Google gave them, whether you are anonymous, and the consents in force. */
 export async function me(db: Db, userId: string) {
@@ -151,12 +151,28 @@ export async function deleteExpiredAnonymous(db: Db, now: number) {
   for (const { id } of expired) await deleteAccount(db, id);
 }
 
-/** Deletes what deleted accounts left (consents, synced rows, leagues), all due at once, in one transaction. */
+/** What a deleted account leaves: consents, synced rows, leagues. Traces have files too (`sweepTraces`). */
+const LEFT = [
+  consents,
+  challenges,
+  challengeVersions,
+  runs,
+  workouts,
+  sets,
+  streakEvents,
+  changes,
+  leagueWeeks,
+  leaderboardChoices,
+];
+
+/**
+ * Deletes what deleted accounts left, all due at once, in one transaction. Every deletion each time: a sync
+ * that raced its deletion is caught.
+ */
 export function purgeDeleted(db: Db) {
+  const deleted = db.select({ userId: deletions.userId }).from(deletions);
   return db.batch([
-    purgeConsents(db),
-    ...purgeSynced(db),
-    ...purgeLeagues(db),
     db.update(deletions).set({ purgedAt: Date.now() }).where(isNull(deletions.purgedAt)),
+    ...LEFT.map((table) => db.delete(table).where(inArray(table.userId, deleted))),
   ]);
 }
