@@ -82,12 +82,13 @@ function RootLayout() {
                         >
                           <Stack.Screen name="challenge/[id]" options={pushed} />
                           <Stack.Screen name="create" options={pushed} />
-                          {/* Pro's paywall rises over where you reached for a Pro thing. */}
+                          {/* Pro's paywall: a see-through route, so its native sheet rises over where you reached for a Pro thing. */}
                           <Stack.Screen
                             name="pro"
                             options={{
-                              presentation: 'fullScreenModal',
-                              animation: 'slide_from_bottom',
+                              presentation: 'transparentModal',
+                              animation: 'none',
+                              contentStyle: { backgroundColor: 'transparent' },
                             }}
                           />
                           {/* The camera stays dark in either theme; only its Done page wears the theme. */}

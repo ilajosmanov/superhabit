@@ -1,10 +1,19 @@
-import { Column, Host, ModalBottomSheet, RNHostView } from '@expo/ui/jetpack-compose';
+import {
+  Column,
+  Host,
+  ModalBottomSheet,
+  RNHostView,
+  type ModalBottomSheetRef,
+} from '@expo/ui/jetpack-compose';
 import { verticalScroll, weight } from '@expo/ui/jetpack-compose/modifiers';
-import type { ReactNode } from 'react';
+import { useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useColors } from './colors';
+
+/** Closes the sheet with its slide; resolves once it is gone, so the caller can unmount it then. */
+export type SheetHandle = { hide: () => Promise<void> };
 
 /** M3's drag handle row over the sheet's content, in dp. */
 const HANDLE = 48;
@@ -20,6 +29,7 @@ export function Sheet({
   children,
   footer,
   pinFooter,
+  ref,
 }: {
   open: boolean;
   onDismiss: () => void;
@@ -27,6 +37,8 @@ export function Sheet({
   footer?: ReactNode;
   /** For a sheet you type in: pass it (false too) and true lifts the footer above the keyboard. */
   pinFooter?: boolean;
+  /** For a sheet its owner closes itself (not a dismissal): `hide()` slides it away first. */
+  ref?: Ref<SheetHandle>;
 }) {
   const colors = useColors();
   const window = useWindowDimensions();
@@ -34,12 +46,18 @@ export function Sheet({
   // shortcut: capped below the drag handle and above the system bars, not the keyboard (Reanimated's
   // keyboard height doesn't reach the sheet's window), so a typed number hides what's under it until
   // the keyboard's ✓; pass pinFooter for a sheet whose typing needs its footer.
-  const room = window.height - insets.top - insets.bottom - HANDLE;
+  // A tall sheet stops 8 dp under the status bar. M3 pads a sheet by how far it reaches into the status
+  // bar, and that padding makes it taller, so a top landing on the bar (a pixel of rounding is enough)
+  // creeps up to full screen (measured on the S25, 2026-11-18).
+  const room = window.height - insets.top - insets.bottom - HANDLE - 8;
   const pinned = pinFooter === true && footer !== undefined;
+  const sheet = useRef<ModalBottomSheetRef>(null);
+  useImperativeHandle(ref, () => ({ hide: () => sheet.current?.hide() ?? Promise.resolve() }));
   if (!open) return null;
   return (
     <Host style={StyleSheet.absoluteFill} pointerEvents="none">
       <ModalBottomSheet
+        ref={sheet}
         onDismissRequest={onDismiss}
         skipPartiallyExpanded
         containerColor={colors.surface}

@@ -26,8 +26,8 @@ Who the phone's data belongs to, signing in with Google (optional), and the sess
 | `components/sharing-facts.tsx`    | what you share, what stays, how to stop (`SHARING_FACTS`); the privacy policy link                                     |
 | `components/profile-screen.tsx`   | Profile (board 23): the card or your name and photo, the Pro card, the sharing switch, deletion code, Sign out, Delete |
 | `components/pro-card.tsx`         | Profile's Pro card (34d): free, what Pro adds and See Pro; on Pro, the plan, when it renews or ends, Manage            |
-| `components/paywall-screen.tsx`   | Pro's paywall (34a), the `/pro` modal: title and perks by where it opened, the key, problems, Restore, links           |
-| `components/paywall-plans.tsx`    | the paywall's plan cards (the store's prices) and what the picked one charges, when, and that it renews                |
+| `components/paywall-screen.tsx`   | Pro's paywall (34a), the `/pro` sheet: title and perks by where it opened, the key, a problem line, Restore, links     |
+| `components/paywall-plans.tsx`    | the plan cards (placeholders until the store prices them) and what the picked one charges, when, and that it renews    |
 | `components/radio.tsx`            | the plan's radio: Material's (Compose), drawn only; `radio.ios.tsx`, iOS's check circle                                |
 | `components/profile-feedback.tsx` | Profile's Share feedback: its button and the shared feedback form                                                      |
 

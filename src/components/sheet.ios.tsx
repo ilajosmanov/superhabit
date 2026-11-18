@@ -1,9 +1,16 @@
-import { BottomSheet, BottomSheetScrollView } from '@expo/ui/community/bottom-sheet';
-import { useState, type ReactNode } from 'react';
+import {
+  BottomSheet,
+  BottomSheetScrollView,
+  type BottomSheetMethods,
+} from '@expo/ui/community/bottom-sheet';
+import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useColors } from './colors';
+
+/** Closes the sheet with its slide; resolves once it is gone, so the caller can unmount it then. */
+export type SheetHandle = { hide: () => Promise<void> };
 
 /**
  * iOS's sheet, opened at its content height, with scrolling only when it outgrows the window. The
@@ -17,6 +24,7 @@ export function Sheet({
   children,
   footer,
   pinFooter,
+  ref,
 }: {
   open: boolean;
   onDismiss: () => void;
@@ -24,6 +32,8 @@ export function Sheet({
   footer?: ReactNode;
   /** For a sheet you type in: pass it (false too) and true lifts the footer above the keyboard. */
   pinFooter?: boolean;
+  /** For a sheet its owner closes itself (not a dismissal): `hide()` slides it away first. */
+  ref?: Ref<SheetHandle>;
 }) {
   const colors = useColors();
   const { height } = useWindowDimensions();
@@ -34,16 +44,29 @@ export function Sheet({
   // sheet behind every card would cost for nothing.
   const [shown, setShown] = useState(open);
   if (open && !shown) setShown(true);
+  const sheet = useRef<BottomSheetMethods>(null);
+  const hidden = useRef<(() => void) | null>(null);
+  useImperativeHandle(ref, () => ({
+    hide: () =>
+      new Promise<void>((resolve) => {
+        hidden.current = resolve;
+        sheet.current?.close();
+      }),
+  }));
   if (!shown) return null;
   return (
     <BottomSheet
+      ref={sheet}
       index={open ? 0 : -1}
       // A full-height detent: fitted to its content, the sheet has no room left for a footer under the scroll.
       snapPoints={pinned ? ['100%'] : undefined}
       // Fires after any close; only one you made while it was open is a dismissal, as on Android.
       onClose={() => {
         setShown(false);
-        if (open) onDismiss();
+        const hide = hidden.current;
+        hidden.current = null;
+        if (hide) hide();
+        else if (open) onDismiss();
       }}
       enableDynamicSizing
       enablePanDownToClose
