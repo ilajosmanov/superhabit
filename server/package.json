@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "wrangler dev --env-file ../.env",
     "deploy": "wrangler deploy --dry-run --outdir dist --upload-source-maps && SENTRY_ORG=reprepgo SENTRY_PROJECT=reprepgo-server sentry sourcemap inject dist && SENTRY_ORG=reprepgo SENTRY_PROJECT=reprepgo-server sentry sourcemap upload dist && wrangler deploy --no-bundle --upload-source-maps dist/index.js",
+    "studio": "bash -ac '. ../.env && drizzle-kit studio'",
+    "studio:staging": "bash -ac '. ../.env && CLOUDFLARE_ENV=staging drizzle-kit studio'",
     "typecheck": "wrangler types && tsc --noEmit"
   },
   "dependencies": {

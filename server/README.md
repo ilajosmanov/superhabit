@@ -149,6 +149,8 @@ first, try it with a dev build, then production; staging's data can be wiped, pr
 - `vp exec drizzle-kit generate` after a schema change (no credentials), then
   `bash -ac '. ../.env && vp exec drizzle-kit migrate'` for the D1 in Cloudflare (staging's first:
   `CLOUDFLARE_ENV=staging` in front).
+- `vp run studio` / `vp run studio:staging`: Drizzle Studio on production's / staging's D1 (loads `../.env`);
+  open the https://local.drizzle.studio URL it prints. Production's is live data: edits there are real.
 - Secrets (`vp exec wrangler secret put <name>`): `BETTER_AUTH_SECRET`; `GOOGLE_CLIENT_SECRET` (from
   the root `.env`), which `POST /delete/google` uses for the `/delete` page's Google sign-in; `SENTRY_DSN`
   (project reprepgo-server), without which errors and the Cron's check-ins aren't sent.
