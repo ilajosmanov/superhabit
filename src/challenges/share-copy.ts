@@ -3,37 +3,39 @@ import {
   getValidEncoderConfigurations,
   type FrameDrawer,
 } from '@azzapp/react-native-skia-video';
-import {
-  loadData,
-  Skia,
-  type SkCanvas,
-  type SkFont,
-  type SkImage,
-} from '@shopify/react-native-skia';
+import { Skia, type SkCanvas, type SkFont, type SkImage } from '@shopify/react-native-skia';
 import { createVideoPlayer } from 'expo-video';
-import geist from '@assets/fonts/Geist.ttf';
-import splashIcon from '@assets/images/splash-icon.png';
 
+import { drawCard, ICON_CROP, loadBrand, type CardStats } from './share-card';
 import { freshSharedClip } from '@/storage/set-files';
 
 const FPS = 30;
 /** About what the camera films at (~2.6 Mbps at 720p), so the copy is no bigger than the take. */
 const BIT_RATE = 3_000_000;
-/** The push-up line inside the splash icon's 288 px square: the icon without its padding. */
-const ICON_CROP = Skia.XYWHRect(48, 99, 192, 110);
+/** The card's width and its margin from the video's edge, as parts of the video's short side. */
+const CARD_WIDTH = 0.62;
+const CARD_MARGIN = 0.05;
 
-/** What the copy is: with the mark or without (paid), and only the take's last `keep` seconds, if set. */
-export type CopyOptions = { mark: boolean; keep?: number };
+/**
+ * What the copy is: with the mark or without (paid), only the take's last `keep` seconds if set, and the
+ * stats card drawn in its bottom-left corner if given (`named`: with our name on it).
+ */
+export type CopyOptions = {
+  mark: boolean;
+  keep?: number;
+  card?: { stats: CardStats; named: boolean };
+};
 
 // shortcut: relies on patches/@azzapp__react-native-skia-video@0.10.1.patch (glFinish, or every frame comes out one
 // late and the first black); drop it once upstream fixes the Android frame handoff.
 /**
- * The take's file again, upright, with the mark in its top-left corner unless `mark` is off, cut to its last
- * `keep` seconds when it runs longer; resolves to the new file's uri.
+ * The take's file again, upright, with the mark in its top-left corner unless `mark` is off and the stats
+ * card at the bottom if given, cut to its last `keep` seconds when it runs longer; resolves to the new
+ * file's uri.
  */
 export async function makeShareCopy(
   path: string,
-  { mark, keep }: CopyOptions,
+  { mark, keep, card }: CopyOptions,
   signal: AbortSignal,
   onDone: (done: number) => void,
 ) {
@@ -43,7 +45,17 @@ export async function makeShareCopy(
   let size = { width, height, frameRate: FPS, bitRate: BIT_RATE };
   let encoderName: string | undefined;
   if (process.env.EXPO_OS === 'android') ({ encoderName, ...size } = encoderFor(width, height));
-  const drawFrame = drawCopy(mark ? await loadMark(Math.min(size.width, size.height)) : undefined);
+  const short = Math.min(size.width, size.height);
+  const stats = card && (await drawCard(card.stats, Math.round(short * CARD_WIDTH), card.named));
+  const drawFrame = drawCopy(
+    mark ? await loadMark(short) : undefined,
+    stats && {
+      image: stats,
+      x: short * CARD_MARGIN,
+      // Above the bottom edge by twice the margin: players and share previews put controls there.
+      y: size.height - stats.height() - 2 * short * CARD_MARGIN,
+    },
+  );
   // Cancelled while it prepared: start no export (and no file) nobody waits for.
   signal.throwIfAborted();
   const out = freshSharedClip();
@@ -137,16 +149,18 @@ type Mark = { icon: SkImage; font: SkFont; unit: number };
 
 /** The mark's pieces for a video whose short side is `unit` px: the push-up line and the name in Geist. */
 async function loadMark(unit: number): Promise<Mark> {
-  const [icon, typeface] = await Promise.all([
-    loadData(splashIcon, (data) => Skia.Image.MakeImageFromEncoded(data)),
-    loadData(geist, (data) => Skia.Typeface.MakeFreeTypeFaceFromData(data)),
-  ]);
-  if (!icon || !typeface) throw new Error('the mark could not be loaded');
-  return { icon, font: Skia.Font(typeface, unit * 0.034), unit };
+  const { icon, sans } = await loadBrand();
+  return { icon, font: Skia.Font(sans, unit * 0.034), unit };
 }
 
-/** Draws each frame upright, then the mark if given: a dark capsule holding the push-up line and our address. */
-function drawCopy(mark: Mark | undefined): FrameDrawer {
+/**
+ * Draws each frame upright, then the mark if given (a dark capsule holding the push-up line and our
+ * address) and the stats card if given, where it is placed.
+ */
+function drawCopy(
+  mark: Mark | undefined,
+  card: { image: SkImage; x: number; y: number } | undefined,
+): FrameDrawer {
   const stamp = mark && stamper(mark);
   const plain = Skia.Paint();
   return ({ canvas, frames, width, height: tall }) => {
@@ -176,6 +190,7 @@ function drawCopy(mark: Mark | undefined): FrameDrawer {
       image.dispose();
     }
     stamp?.(canvas);
+    if (card) canvas.drawImage(card.image, card.x, card.y, plain);
   };
 }
 

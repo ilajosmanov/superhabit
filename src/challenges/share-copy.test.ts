@@ -58,6 +58,13 @@ vi.mock('expo-file-system', () => {
   return { Paths: { cache: { uri: 'file:///cache' } }, Directory, File: Directory };
 });
 vi.mock('@/storage/account', () => ({ userId: () => 'local' }));
+// The card is drawn on its own surface (share-card.test.ts): here only its size and where it goes.
+const { CARD } = vi.hoisted(() => ({ CARD: { height: () => 300 } }));
+vi.mock('./share-card', async (actual) => ({
+  ...(await actual<typeof import('./share-card')>()),
+  drawCard: vi.fn(async () => CARD),
+}));
+const { drawCard } = await import('./share-card');
 
 const TAKE = 'file:///documents/local/videos/set-1-0.mp4';
 const MARKED = { mark: true };
@@ -172,5 +179,32 @@ describe('making a copy of a take to share', () => {
     };
     expect(await drawn(true)).toEqual(['reprepgo.app']);
     expect(await drawn(false)).toEqual([]);
+  });
+
+  it('draws the stats card in the bottom-left corner, sized by the short side', async () => {
+    const stats = {
+      set: 'SET 1 OF 3',
+      exercise: 'squats',
+      count: 12,
+      hold: false,
+      met: true,
+      streak: 0,
+    };
+    const made = makeShareCopy(
+      TAKE,
+      { mark: false, card: { stats, named: true } },
+      new AbortController().signal,
+      () => {},
+    );
+    loaded(12);
+    await made;
+    expect(drawCard).toHaveBeenCalledWith(stats, Math.round(720 * 0.62), true);
+    const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
+    const canvas = { drawImage: vi.fn(), drawText: vi.fn() };
+    if (drawFrame)
+      Reflect.apply(drawFrame, undefined, [{ canvas, frames: {}, width: 720, height: 1280 }]);
+    // 5% of the short side in from the left, twice that up from the bottom.
+    expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 36, 1280 - 300 - 72, expect.anything());
+    expect(canvas.drawText).not.toHaveBeenCalled();
   });
 });
