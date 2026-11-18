@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import Purchases, {
   PACKAGE_TYPE,
   PURCHASES_ERROR_CODE,
@@ -10,7 +10,7 @@ import Purchases, {
 } from 'react-native-purchases';
 import { createActor, fromCallback, fromPromise } from 'xstate';
 
-import { isPaid, keepPro, sessionNow, type Plan, type Pro } from './store';
+import { isPaid, keepPro, pro, sessionNow, type Plan, type Pro } from './store';
 import { account, LOCAL_ID } from '@/storage/account';
 import { live } from '@/storage/changes';
 import { oneAtATime } from '@/lib/one-at-a-time';
@@ -46,10 +46,23 @@ let applied: (ReturnType<typeof update> & { info: CustomerInfo }) | null = null;
 
 const update = () => ({ sequence: ++sequence, session: sessionNow() });
 
+/** Play can report a renewal late: for this long after `until`, a plan still marked renewing stays Pro. */
+const RENEWAL_GRACE_MS = 60 * 60_000;
+
+/** Ended, but neither cancelled nor failing payment (those clear `willRenew`), and within the grace. */
+function renewalDue(info: CustomerInfo, kept: Pro | null): boolean {
+  return (
+    kept?.until != null &&
+    Date.now() < Date.parse(kept.until) + RENEWAL_GRACE_MS &&
+    info.entitlements.all[ENTITLEMENT]?.willRenew === true
+  );
+}
+
 /** Every SDK source shares this ordering, including reads that finish after a newer push. */
 function apply(info: CustomerInfo, started: ReturnType<typeof update>): void {
   if (started.session !== sessionNow() || started.sequence < (applied?.sequence ?? 0)) return;
-  const next = proFromCustomerInfo(info);
+  const kept = pro();
+  const next = proFromCustomerInfo(info) ?? (renewalDue(info, kept) ? kept : null);
   keepPro(next);
   applied = { ...started, info };
 }
@@ -166,6 +179,17 @@ const keptId = live<string | null>((was, { tables }) =>
   tables.includes('settings') ? (account()?.id ?? null) : was,
 );
 
+const keptUntil = live<string | null>((was, { tables }) =>
+  tables.includes('settings') ? (pro()?.until ?? null) : was,
+);
+
+/** Play reports a renewal shortly after the old period ends; asking at the second would read it as expired. */
+const SETTLE_MS = 60_000;
+/** setTimeout's ceiling (about 24.8 days); a longer wait fires at once. */
+const LONGEST_MS = 2 ** 31 - 1;
+/** How often a renewal still due is asked about during its grace. */
+const RENEWAL_WAIT_MS = 10 * 60_000;
+
 /** Owns the listener and follows the kept ID, regardless of which path changed it. */
 export const keepPurchases = fromCallback(() => {
   if (!purchasesOn) return;
@@ -178,13 +202,7 @@ export const keepPurchases = fromCallback(() => {
   const hear = (info: CustomerInfo) => {
     if (!stopped && sdkAccount === account()?.id) apply(info, update());
   };
-  const watcher = createActor(keptId);
-  watcher.subscribe(({ context }) => {
-    if (context.error) {
-      fail(new Error(context.error));
-      return;
-    }
-    const id = context.value;
+  const follow = (id: string | null | undefined) => {
     if (!id || id === wanted) return;
     wanted = id;
     void identityTurn(async () => {
@@ -203,11 +221,65 @@ export const keepPurchases = fromCallback(() => {
         if (!stopped && applied) apply(applied.info, applied);
       }, fail);
       apply(info, started);
-    }).catch(fail);
+    }).catch((error: unknown) => {
+      // Offline, say: the next foreground or settings write tries again, or the listener stays deaf.
+      if (wanted === id) wanted = undefined;
+      fail(error);
+    });
+  };
+  const watcher = createActor(keptId);
+  watcher.subscribe(({ context }) => {
+    if (context.error) fail(new Error(context.error));
+    else follow(context.value);
   });
   watcher.start();
+  const foreground = AppState.addEventListener('change', (state) => {
+    if (state === 'active') follow(account()?.id);
+  });
+
+  // The SDK decides "active" when it fetches and never pushes an expiry, so ask again once the kept period ends.
+  let ends: ReturnType<typeof setTimeout> | undefined;
+  let armed: string | null = null;
+  // Queued behind identity jobs, purchases and restores, so it never overrules one in flight.
+  const recheck = (until: string) =>
+    void identityTurn(async () => {
+      if (stopped || armed !== until) return;
+      try {
+        if (sdkAccount !== account()?.id) return;
+        const started = update();
+        await Purchases.invalidateCustomerInfoCache();
+        const info = await Purchases.getCustomerInfo();
+        if (!stopped) apply(info, started);
+      } finally {
+        // Still kept with this end (a renewal due, or the read failed): ask again, and once more when
+        // the grace is over, so no later source can leave Pro kept past it.
+        const graceEnds = Date.parse(until) + RENEWAL_GRACE_MS + SETTLE_MS;
+        if (!stopped && armed === until && pro()?.until === until && Date.now() < graceEnds)
+          wake(until, Math.min(Date.now() + RENEWAL_WAIT_MS, graceEnds));
+      }
+    }).catch(fail);
+  const wake = (until: string, at: number) => {
+    clearTimeout(ends);
+    ends = setTimeout(
+      () => (Date.now() < at ? wake(until, at) : recheck(until)),
+      Math.min(Math.max(at - Date.now(), 0), LONGEST_MS),
+    );
+  };
+  const period = createActor(keptUntil);
+  period.subscribe(({ context }) => {
+    // Every settings write emits; only a new period moves the timer.
+    if (context.value === armed) return;
+    armed = context.value;
+    clearTimeout(ends);
+    if (armed) wake(armed, Date.parse(armed) + SETTLE_MS);
+  });
+  period.start();
+
   return () => {
     stopped = true;
+    clearTimeout(ends);
+    foreground.remove();
+    period.stop();
     watcher.stop();
     if (listening) Purchases.removeCustomerInfoUpdateListener(hear);
   };
@@ -265,18 +337,22 @@ async function storeResult(
   request: (held: CustomerInfo) => Promise<CustomerInfo>,
 ): Promise<boolean | null> {
   const session = sessionNow();
-  let started: ReturnType<typeof update>;
-  let info: CustomerInfo;
+  let result: { started: ReturnType<typeof update>; info: CustomerInfo } | null;
   try {
-    const held = await identityTurn(() => syncIdentity(account()?.id ?? LOCAL_ID));
-    if (signal.aborted || sessionNow() !== session) return null;
-    started = update();
-    info = await request(held);
+    // The request runs in the identity queue too: the end-of-period check waits behind it. Nobody can
+    // sign in or out while Play's sheet covers the app, so identity jobs lose nothing by waiting.
+    result = await identityTurn(async () => {
+      const held = await syncIdentity(account()?.id ?? LOCAL_ID);
+      if (signal.aborted || sessionNow() !== session) return null;
+      const started = update();
+      return { started, info: await request(held) };
+    });
   } catch (error) {
     if (signal.aborted || sessionNow() !== session) return null;
     throw error;
   }
-  if (signal.aborted || sessionNow() !== session) return null;
+  if (!result || signal.aborted || sessionNow() !== session) return null;
+  const { started, info } = result;
   apply(info, started);
   const accepted = applied?.session === session ? applied.info : info;
   return accepted.entitlements.active[ENTITLEMENT]?.isActive === true;

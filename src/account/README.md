@@ -166,6 +166,17 @@ is retried by the next identity job even when the SDK ID already matches. Listen
 customer start only after reconciliation succeeds. Returning to `local` logs out
 only an identified SDK user and never syncs the receipt back.
 
+The SDK decides whether the entitlement is active when it fetches, and it never pushes an expiry. So the
+listener's actor also watches the kept `until`: a minute after it passes, it invalidates the SDK's cache
+and fetches again, in the identity queue. Purchases and restores run their store request in that queue
+too, so the check never overrules one in flight. A renewal moves `until` and waits for the new end; a
+cancelled plan (or a failing payment, which clears `willRenew`) that ran out clears the row without a
+restart. Play can report a renewal late, so for an hour after `until` an ended plan still marked
+renewing keeps Pro, whichever source the answer comes from (`apply`); the actor asks every 10 minutes
+in that hour and once after it. Offline, the fetch fails and Pro stays until the SDK's next foreground
+refresh. An identity job that fails (offline launch) runs again on the next foreground or settings
+write; until it succeeds the listener ignores pushes.
+
 The production Android app uses the Play app's public Google SDK key (`goog_…`) from RevenueCat › API keys.
 The dev app uses its Test Store key only with `__DEV__`; dev release builds, missing keys and iOS without
 an Apple key leave purchases off.

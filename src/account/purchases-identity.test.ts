@@ -4,6 +4,7 @@ import { createActor, waitFor } from 'xstate';
 import {
   actors,
   customer,
+  foreground,
   lifetime,
   offers,
   openPaywall,
@@ -14,7 +15,15 @@ import {
   subscribed,
   type Info,
 } from '@/account/__fixtures__/purchases';
-import { accountSnapshot, clearToLocal, isPaid, keepAccount, keepSignIn, pro } from './store';
+import {
+  accountSnapshot,
+  clearToLocal,
+  isPaid,
+  keepAccount,
+  keepPro,
+  keepSignIn,
+  pro,
+} from './store';
 import { LOCAL } from '@/storage/account';
 
 describe('RevenueCat identity and listener updates', () => {
@@ -235,6 +244,28 @@ describe('RevenueCat identity and listener updates', () => {
     await settled();
     expect(isPaid()).toBe(true);
     expect(warning).toHaveBeenCalledWith('[purchases]', { code: '10' });
+  });
+
+  it('a paid sign-in whose launch check failed offline checks again back in the foreground', async () => {
+    const ann = { id: 'ann', name: 'Ann', image: null };
+    store.user = 'ann';
+    keepAccount(ann);
+    keepPro({
+      plan: 'monthly',
+      trial: false,
+      until: '2026-12-01T12:00:00Z',
+      renews: false,
+      manage: null,
+    });
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    store.getCustomerInfo.mockRejectedValueOnce({ code: '10' });
+    startPurchases();
+    await vi.waitFor(() => expect(warning).toHaveBeenCalled());
+    // Ann's plan ran out while the phone was offline; she comes back to the app online.
+    push(store.free);
+    expect(isPaid()).toBe(true);
+    foreground();
+    await vi.waitFor(() => expect(isPaid()).toBe(false));
   });
 
   it('expiry pushed by the SDK removes paid access; stopped listeners do nothing', async () => {

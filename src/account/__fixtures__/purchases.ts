@@ -17,22 +17,30 @@ vi.mock('expo-file-system', () => ({
   },
 }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { extra: store.extra } } }));
-vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+vi.mock('react-native', () => ({
+  Platform: { OS: 'android' },
+  AppState: {
+    addEventListener: (_type: 'change', listener: (state: string) => void) => {
+      store.appState.add(listener);
+      return { remove: () => store.appState.delete(listener) };
+    },
+  },
+}));
 
-type Info = {
-  entitlements: {
-    active: {
-      reprepgo_pro?: {
-        isActive: boolean;
-        store: string;
-        productIdentifier: string;
-        productPlanIdentifier: string | null;
-        periodType: string;
-        expirationDate: string | null;
-        willRenew: boolean;
-      };
-    };
+type Entitlements = {
+  reprepgo_pro?: {
+    isActive: boolean;
+    store: string;
+    productIdentifier: string;
+    productPlanIdentifier: string | null;
+    periodType: string;
+    expirationDate: string | null;
+    willRenew: boolean;
   };
+};
+/** `all` keeps ended entitlements too; an active one is in both. */
+type Info = {
+  entitlements: { active: Entitlements; all: Entitlements };
   managementURL: string | null;
 };
 
@@ -58,7 +66,7 @@ const store = vi.hoisted(() => {
       defaultOption: { freePhase: null },
     },
   };
-  const free: Info = { entitlements: { active: {} }, managementURL: null };
+  const free: Info = { entitlements: { active: {}, all: {} }, managementURL: null };
   const noReceipt = (): Info | null => null;
   return {
     annual,
@@ -71,11 +79,13 @@ const store = vi.hoisted(() => {
     user: '$RCAnonymousID:phone',
     configured: false,
     listeners: new Set<(info: unknown) => void>(),
+    appState: new Set<(state: string) => void>(),
     configure: vi.fn(),
     logIn: vi.fn(),
     logOut: vi.fn(),
     syncPurchasesForResult: vi.fn(),
     getCustomerInfo: vi.fn(),
+    invalidateCustomerInfoCache: vi.fn(),
     getOfferings: vi.fn(),
     purchasePackage: vi.fn(),
     restorePurchases: vi.fn(),
@@ -102,6 +112,7 @@ vi.mock('react-native-purchases', () => ({
     logOut: store.logOut,
     syncPurchasesForResult: store.syncPurchasesForResult,
     getCustomerInfo: store.getCustomerInfo,
+    invalidateCustomerInfoCache: store.invalidateCustomerInfoCache,
     getOfferings: store.getOfferings,
     purchasePackage: store.purchasePackage,
     restorePurchases: store.restorePurchases,
@@ -113,37 +124,35 @@ vi.mock('react-native-purchases', () => ({
 }));
 
 function subscribed(plan = 'long', trial = true): Info {
-  return {
-    entitlements: {
-      active: {
-        reprepgo_pro: {
-          isActive: true,
-          store: 'PLAY_STORE',
-          productIdentifier: 'fitness',
-          productPlanIdentifier: plan,
-          periodType: trial ? 'TRIAL' : 'NORMAL',
-          expirationDate: '2026-12-01T12:00:00Z',
-          willRenew: true,
-        },
-      },
+  const active: Entitlements = {
+    reprepgo_pro: {
+      isActive: true,
+      store: 'PLAY_STORE',
+      productIdentifier: 'fitness',
+      productPlanIdentifier: plan,
+      periodType: trial ? 'TRIAL' : 'NORMAL',
+      expirationDate: '2026-12-01T12:00:00Z',
+      willRenew: true,
     },
+  };
+  return {
+    entitlements: { active, all: active },
     managementURL: 'https://play.google.com/store/account/subscriptions',
   };
 }
-const lifetime: Info = {
-  entitlements: {
-    active: {
-      reprepgo_pro: {
-        isActive: true,
-        store: 'PROMOTIONAL',
-        productIdentifier: 'retired-promo',
-        productPlanIdentifier: null,
-        periodType: 'NORMAL',
-        expirationDate: null,
-        willRenew: false,
-      },
-    },
+const lifetimeActive: Entitlements = {
+  reprepgo_pro: {
+    isActive: true,
+    store: 'PROMOTIONAL',
+    productIdentifier: 'retired-promo',
+    productPlanIdentifier: null,
+    periodType: 'NORMAL',
+    expirationDate: null,
+    willRenew: false,
   },
+};
+const lifetime: Info = {
+  entitlements: { active: lifetimeActive, all: lifetimeActive },
   managementURL: null,
 };
 const customer = () => store.customers.get(store.user) ?? store.free;
@@ -159,6 +168,10 @@ async function openPaywall() {
   actors.push(actor);
   await waitFor(actor, (s) => s.matches('ready') || s.matches('problem'));
   return actor;
+}
+/** The app comes back to the foreground. */
+function foreground() {
+  for (const listener of store.appState) listener('active');
 }
 function push(info: Info) {
   store.customers.set(store.user, info);
@@ -182,6 +195,7 @@ beforeEach(async () => {
     store.configured = true;
   });
   store.getCustomerInfo.mockImplementation(async () => customer());
+  store.invalidateCustomerInfoCache.mockReset();
   store.logIn.mockImplementation(async (id: string) => {
     store.user = id;
     return { customerInfo: customer(), created: true };
@@ -217,11 +231,13 @@ beforeEach(async () => {
 afterEach(() => {
   for (const actor of actors.splice(0)) actor.stop();
   expect(store.listeners.size).toBe(0);
+  expect(store.appState.size).toBe(0);
 });
 
 export {
   actors,
   customer,
+  foreground,
   lifetime,
   offers,
   openPaywall,

@@ -23,7 +23,7 @@ also uses it for the leaderboard bonus, including the bundled current and histor
 The freeze writer checks `isPaid` in `account/store.ts`. Free accounts earn and spend no freezes, and the
 writer records no events for them. The FREEZES row shows empty snowflakes and a PRO tag and opens the
 paywall (`/pro?from=freezes`, board 34c). The day after a streak breaks, the panel says how many days a
-freeze would have kept (`lost`).
+freeze would have kept (`lost`). The rules below are tested with freezes on.
 
 A day is alive when a done workout started on it has a counted rep or hold, from any challenge or a free
 log. Every 7 alive days in a row earn a freeze (hold 2); a missed day with one held is frozen. The streak

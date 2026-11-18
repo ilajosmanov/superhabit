@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createActor, waitFor } from 'xstate';
 
 import {
   actors,
+  customer,
   lifetime,
   offers,
   openPaywall,
@@ -11,6 +12,7 @@ import {
   startPurchases,
   store,
   subscribed,
+  type Info,
 } from '@/account/__fixtures__/purchases';
 import { paywall } from './paywall';
 import { accountSnapshot, isPaid, keepAccount, pro } from './store';
@@ -265,6 +267,137 @@ describe('store purchases and paywall results', () => {
     screen.stop();
     finish(request === 'BUY' ? { customerInfo: subscribed() } : subscribed());
     await settled();
+    expect(isPaid()).toBe(false);
+  });
+});
+
+describe('the end of a paid period', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const freezeAt = (iso: string) =>
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: Date.parse(iso) });
+
+  /** Like the SDK: its cached info until the cache is invalidated; after, a fetch that also tells the listener. */
+  function cachedSdk(cached: Info) {
+    let fresh = false;
+    store.invalidateCustomerInfoCache.mockImplementation(async () => {
+      fresh = true;
+    });
+    store.getCustomerInfo.mockImplementation(async () => {
+      if (!fresh) return cached;
+      push(customer());
+      return customer();
+    });
+  }
+
+  /** A monthly subscriber whose period ends at 12:00, with the app open from 11:55. */
+  async function monthlyEndingAtNoon() {
+    freezeAt('2026-12-01T11:55:00Z');
+    const monthly = subscribed('short', false);
+    store.customers.set(store.user, monthly);
+    cachedSdk(monthly);
+    startPurchases();
+    await vi.waitFor(() => expect(isPaid()).toBe(true));
+    return monthly;
+  }
+
+  it('renews in place, then drops Pro once a cancelled plan ends, with the app open and no push', async () => {
+    await monthlyEndingAtNoon();
+    // Renewed for one more period, then cancelled in Play.
+    const renewed = subscribed('short', false);
+    const entitlement = renewed.entitlements.active.reprepgo_pro;
+    if (entitlement)
+      Object.assign(entitlement, { expirationDate: '2026-12-01T12:05:00Z', willRenew: false });
+    store.customers.set(store.user, renewed);
+    await vi.advanceTimersByTimeAsync(5.5 * 60_000);
+    expect(store.invalidateCustomerInfoCache).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(pro()).toMatchObject({ until: '2026-12-01T12:05:00Z', renews: false });
+
+    cachedSdk(renewed);
+    store.customers.set(store.user, store.free);
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    expect(isPaid()).toBe(false);
+  });
+
+  it('a renewal Play reports late keeps Pro through an hour of checks, then shows Free', async () => {
+    const monthly = await monthlyEndingAtNoon();
+    // Ended but still renewing: RevenueCat hasn't heard of the renewal yet.
+    store.customers.set(store.user, {
+      ...monthly,
+      entitlements: { active: {}, all: monthly.entitlements.all },
+    });
+    await vi.advanceTimersByTimeAsync(40 * 60_000);
+    expect(isPaid()).toBe(true);
+    await vi.advanceTimersByTimeAsync(40 * 60_000);
+    expect(isPaid()).toBe(false);
+  });
+
+  it('a check at the end of a period waits for a monthly-to-yearly switch in flight', async () => {
+    await monthlyEndingAtNoon();
+    const screen = await openPaywall();
+    let finish = (_value: unknown) => {};
+    store.purchasePackage.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    screen.send({ type: 'BUY' });
+    await vi.waitFor(() => expect(store.purchasePackage).toHaveBeenCalled());
+    // The monthly period runs out while Play's sheet is open.
+    store.customers.set(store.user, store.free);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(isPaid()).toBe(true);
+
+    const yearly = subscribed('long', false);
+    const entitlement = yearly.entitlements.active.reprepgo_pro;
+    if (entitlement) entitlement.expirationDate = '2027-12-01T12:10:00Z';
+    store.customers.set(store.user, yearly);
+    finish({ customerInfo: yearly });
+    await waitFor(screen, (s) => s.matches('done') || s.matches('ready'));
+    expect(screen.getSnapshot().matches('done')).toBe(true);
+    expect(pro()).toMatchObject({ plan: 'yearly' });
+  });
+
+  it('a check that failed offline still ends the renewal grace on time', async () => {
+    const monthly = await monthlyEndingAtNoon();
+    const ended = { ...monthly, entitlements: { active: {}, all: monthly.entitlements.all } };
+    store.getCustomerInfo.mockRejectedValue({ code: '10' });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    // Back online, the SDK tells the listener the plan ended but still renews.
+    store.customers.set(store.user, ended);
+    cachedSdk(ended);
+    push(ended);
+    expect(isPaid()).toBe(true);
+    await vi.advanceTimersByTimeAsync(70 * 60_000);
+    expect(isPaid()).toBe(false);
+  });
+
+  it('offline at the end of a period, other settings writes do not ask the store again', async () => {
+    await monthlyEndingAtNoon();
+    store.getCustomerInfo.mockRejectedValue({ code: '10' });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    const asked = store.getCustomerInfo.mock.calls.length;
+    keepAccount({ ...LOCAL, name: 'Phone' });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.getCustomerInfo).toHaveBeenCalledTimes(asked);
+    expect(isPaid()).toBe(true);
+  });
+
+  it('a yearly plan asks the store once, at its end, not when the timer ceiling overflows', async () => {
+    freezeAt('2025-12-01T12:00:00Z');
+    store.customers.set(store.user, subscribed('long', false));
+    startPurchases();
+    await vi.waitFor(() => expect(isPaid()).toBe(true));
+    const startup = store.getCustomerInfo.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(364 * 24 * 60 * 60_000);
+    expect(store.getCustomerInfo).toHaveBeenCalledTimes(startup);
+    store.customers.set(store.user, store.free);
+    await vi.advanceTimersByTimeAsync(2 * 24 * 60 * 60_000);
+    expect(store.getCustomerInfo).toHaveBeenCalledTimes(startup + 1);
     expect(isPaid()).toBe(false);
   });
 });
