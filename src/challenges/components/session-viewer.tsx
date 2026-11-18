@@ -21,6 +21,7 @@ import { useRef } from 'react';
 import { OVER_VIDEO, Screens, useReel } from './reel-player';
 import { ShareMenu } from './share-menu';
 import { useAccount } from '@/account/account-live';
+import { useStreak } from '@/streak/streak-live';
 import { IconButton } from '@/components/icon-button';
 import { haptic } from '@/components/haptics';
 import { EXERCISES } from '@/exercises/registry';
@@ -28,6 +29,7 @@ import { Night } from '@/components/colors';
 import { dark as colors } from '@/theme';
 import { isHold } from '@/challenges/hold';
 import { pointAt, weight, type Clip, type Spot } from '@/challenges/reel';
+import type { CardStats } from '@/challenges/share-card';
 import { shareClip } from '@/challenges/shared-clip';
 import { shareRows, type ShareTarget } from '@/challenges/share-targets';
 import { setShare } from '@/workout/plan/results';
@@ -53,6 +55,7 @@ export function SessionViewer({
   const { width, height } = useWindowDimensions();
   const { clips, players, front, shown, spot, go, progress } = useReel(available, start, onClose);
   const { paid } = useAccount();
+  const streak = useStreak();
   // Closing the viewer stops it, which cancels a video still being made.
   const [sharing, send] = useMachine(shareClip);
   const close = () => onClose(spot);
@@ -98,6 +101,18 @@ export function SessionViewer({
   const got = hold ? result.heldMs / 1000 : result.reps;
   const rounds = clips.some((clip) => clip.result.round > 1);
   const goal = result.goal.type === 'max' ? '' : `/${result.goal.n}${hold ? 'S' : ''}`;
+  const label = `SET ${set + 1} OF ${sets}${rounds ? ` · ROUND ${result.round}` : ''}`;
+  const met = setShare(result.goal, got) >= 1;
+  // What the stats card that goes with a share says.
+  const stats: CardStats = {
+    set: label,
+    exercise: name,
+    count: Math.floor(got),
+    goal: result.goal.type === 'max' ? undefined : result.goal.n,
+    hold,
+    met,
+    streak: streak.current,
+  };
   return (
     <Modal
       visible
@@ -152,11 +167,12 @@ export function SessionViewer({
                   instagram={sharing.context.instagram}
                   disabled={!sharing.matches('idle')}
                   onShare={(target, seconds) =>
-                    send({ type: 'share', path: take, seconds, marked: !paid, target })
+                    send({ type: 'share', path: take, seconds, marked: !paid, target, stats })
                   }
                 />
               </View>
-              {(sharing.matches('making') || sharing.context.problem) && (
+              {((sharing.matches('making') && sharing.context.copying) ||
+                sharing.context.problem) && (
                 // The machine announces making and failing; a screen reader can still read the percent here.
                 <Text
                   className="absolute right-5 font-label text-xs tracking-widest text-soft"
@@ -179,9 +195,7 @@ export function SessionViewer({
               >
                 <View className="flex-row items-end justify-between gap-4">
                   <View className="shrink gap-1.5">
-                    <Text className="font-label text-xs tracking-widest text-soft">
-                      {`SET ${set + 1} OF ${sets}${rounds ? ` · ROUND ${result.round}` : ''}`}
-                    </Text>
+                    <Text className="font-label text-xs tracking-widest text-soft">{label}</Text>
                     <Text
                       numberOfLines={1}
                       className="font-sans text-3xl font-light tracking-tight text-chalk capitalize"
@@ -193,7 +207,7 @@ export function SessionViewer({
                     <Text
                       className="font-sans text-6xl font-extralight leading-numeral tracking-tighter"
                       style={{
-                        color: setShare(result.goal, got) >= 1 ? colors.accent : colors.chalk,
+                        color: met ? colors.accent : colors.chalk,
                       }}
                     >
                       {Math.floor(got)}
