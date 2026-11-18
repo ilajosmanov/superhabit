@@ -2,15 +2,8 @@ import { GoogleOneTapSignIn } from 'react-native-nitro-google-signin';
 import { fromPromise } from 'xstate';
 
 import { authClient, cookieTurn, TIMEOUT_MS } from './auth-client';
-import {
-  accountOf,
-  clearToLocal,
-  keepAccount,
-  keepSignIn,
-  markSignedOut,
-  sessionNow,
-} from './store';
-import { syncTurn, unsent } from './sync';
+import { accountOf, keepAccount, keepSignIn, markSignedOut, sessionNow } from './store';
+import { syncTurn } from './sync';
 import { account, LOCAL_ID } from '@/storage/account';
 
 /**
@@ -78,16 +71,14 @@ export const endSession = () =>
   });
 
 /**
- * You signed out on Profile, which sent what was waiting: the session ends with the server and Google,
- * then the database is cleared back to the `local` placeholder (`clearToLocal`). In that order: killed in
- * between, a cookie left behind would sign you back in at launch (`checkSession` takes it over). Only if
- * something is still unsent (the server had ended the session) is it all kept, marked signed out, for the
- * same account to send once it signs in again.
+ * You signed out on Profile: the session ends with the server and Google, then the account is marked signed
+ * out. Everything stays on this phone and syncing stops; what's unsent goes once the same account signs in
+ * again (another account asks first: `replacing`). In that order: marked first and killed before the cookie
+ * went, the next launch's session check would sign you back in.
  */
 // Offline, the server's session stays until it expires (a year), but nothing holds it: Better Auth's Expo
 // plugin clears the phone's cookie before the sign-out call goes.
 export const signOut = fromPromise(async () => {
   await endSession();
-  if (unsent() > 0) markSignedOut();
-  else await clearToLocal();
+  markSignedOut();
 });

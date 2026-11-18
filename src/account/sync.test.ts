@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { setSharing } from './consent';
 import { SessionGone } from './server';
 import { keepSignIn, markSignedOut } from './store';
-import { refused, restored, send, syncRound } from './sync';
+import { restored, send, syncRound } from './sync';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
 import { account, LOCAL, writeAccount } from '@/storage/account';
@@ -169,7 +169,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
     expect(outbox()).toEqual([
       expect.objectContaining({ entityId: 'b', lastError: 'day: Invalid' }),
     ]);
-    expect(refused()).toBe(1);
 
     queue('streak_event', 'd');
     server({});
@@ -261,7 +260,9 @@ describe('sync: the outbox goes up, the account comes down', () => {
     queue('run', 'r1');
     fake.fetch.mockResolvedValueOnce({ data: { results: [{ ok: false, reason: 'op: Invalid' }] } });
     await send();
-    expect(refused()).toBe(1);
+    expect(outbox()).toEqual([
+      expect.objectContaining({ entityId: 'r1', lastError: 'op: Invalid' }),
+    ]);
     // You leave the run on your other phone.
     const left = { ...run, endedOn: '2026-11-11', endReason: 'left' };
     fake.fetch.mockResolvedValue({
@@ -317,7 +318,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     expect(outbox()).toEqual([]);
   });
 
-  it('a pull answered after you signed out keeps nothing, even for the same account signing in again', async () => {
+  it('a pull answered after the phone was cleared keeps nothing, even for the same account signing in again', async () => {
     const page = { rows: [{ entity: 'run', row: run }], cursor: 9, more: false };
     // Another account after a first pull; the same account part way through one.
     for (const [next, cursor] of [
@@ -333,7 +334,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
       fake.fetch.mockReturnValue(new Promise((resolve) => (answer = resolve)));
       const pulling = sync();
       await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
-      // Signed out (the database cleared), and someone signed in.
+      // Cleared (another account, a deletion), and someone signed in.
       database().transaction((tx) => {
         clearDatabase(tx);
         writeAccount(tx, next);
@@ -345,6 +346,20 @@ describe('sync: the outbox goes up, the account comes down', () => {
       expect(restored()).toBe(false);
       fake.fetch.mockReset();
     }
+  });
+
+  it("signing in from an anonymous user that had pulled: nothing counts as restored until the account's own pull ends", async () => {
+    // Startup deletes videos without a set only once restored: the account's sets may still be on their way.
+    database().transaction((tx) => writeAccount(tx, { ...me, id: 'anon', anonymous: true }));
+    server({ '0': { rows: [], cursor: 3, more: false } });
+    await sync();
+    expect(restored()).toBe(true);
+
+    await keepSignIn(me);
+    expect(restored()).toBe(false);
+    server({ '0': { rows: [], cursor: 9, more: false } });
+    await sync();
+    expect(restored()).toBe(true);
   });
 
   it('runs a send and a pull one at a time: a send waits for the round before it', async () => {

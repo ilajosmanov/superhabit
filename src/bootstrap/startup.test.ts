@@ -25,7 +25,6 @@ vi.mock('@/account/session', async () => {
   const { fromPromise: promise } = await import('xstate');
   return {
     checkSession: promise(async () => 'unknown'),
-    signOut: promise(async () => {}),
     endSession: async () => {},
   };
 });
@@ -212,7 +211,7 @@ describe('startup', () => {
     actor.stop();
   });
 
-  it('starts again from the placeholder after Sign out or a deletion, with no sign-in in the way', async () => {
+  it('starts again from the placeholder after a deletion, with no sign-in in the way', async () => {
     const identified: string[] = [];
     const identify = fromPromise(async () => {
       identified.push('identify');
@@ -223,19 +222,15 @@ describe('startup', () => {
     });
     const actor = createActor(
       startup.provide({
-        actors: { migrate: fine, seed: fine, check: nothingOpen, signOut: fine, identify, forget },
+        actors: { migrate: fine, seed: fine, check: nothingOpen, identify, forget },
       }),
     ).start();
     await waitFor(actor, (s) => s.matches('reading'));
     actor.send({ type: 'dataReady' });
-    actor.send({ type: 'signOut' });
-    await waitFor(actor, (s) => s.matches('reading'));
-    expect(identified).toHaveLength(2);
-    actor.send({ type: 'dataReady' });
     actor.send({ type: 'deleted' });
     await waitFor(actor, (s) => s.matches('reading'));
     expect(cleared).toBe(true);
-    expect(identified).toHaveLength(3);
+    expect(identified).toHaveLength(2);
     actor.stop();
   });
 

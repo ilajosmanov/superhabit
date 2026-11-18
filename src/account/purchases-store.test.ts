@@ -15,7 +15,7 @@ import {
   type Info,
 } from '@/account/__fixtures__/purchases';
 import { paywall } from './paywall';
-import { accountSnapshot, isPaid, keepAccount, pro } from './store';
+import { accountSnapshot, forgetAccount, isPaid, keepAccount, pro } from './store';
 import { LOCAL } from '@/storage/account';
 
 describe('store purchases and paywall results', () => {
@@ -205,7 +205,7 @@ describe('store purchases and paywall results', () => {
   });
 
   it.each([false, true])(
-    'sign-out mid-purchase ignores the old account result without claiming a declined payment (rejected: %s)',
+    'clearing the account mid-purchase ignores its result without claiming a declined payment (rejected: %s)',
     async (rejected) => {
       keepAccount({ id: 'ann', name: 'Ann', image: null });
       const lifecycle = startPurchases();
@@ -220,7 +220,7 @@ describe('store purchases and paywall results', () => {
       screen.send({ type: 'BUY' });
       await vi.waitFor(() => expect(store.purchasePackage).toHaveBeenCalled());
       lifecycle.stop();
-      keepAccount(LOCAL);
+      await forgetAccount();
       finish(rejected ? { code: '3' } : { customerInfo: subscribed() });
       await waitFor(screen, (s) => s.matches('ready'));
       expect(isPaid()).toBe(false);

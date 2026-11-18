@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 
 import { call, Refused } from './call';
 import { hearAnswer, tellWithdrawal } from './consent';
@@ -12,7 +12,6 @@ import {
   outbox,
   runs,
   sets,
-  settings,
   streakEvents,
   syncCursors,
   workouts,
@@ -21,7 +20,10 @@ import {
 /** Outbox rows a send carries (the server takes 50): ten long workouts stay well under its 1 MB. */
 const BATCH = 10;
 const CURSOR = 'changes';
-/** Set once a pull reached the end; cleared with the database. */
+/**
+ * Kept once a pull reached the end, with the cursor it ended at. Beside the cursor, so whatever starts the
+ * pull over (an adopt, a cleared database) clears it too.
+ */
 const PULLED = 'pulled';
 
 type Result = { ok: true } | { ok: false; reason: string };
@@ -78,7 +80,7 @@ async function sendAll() {
       throw error;
     });
     if (answer === null) throw new Error('/sync: no answer');
-    // Signed out meanwhile: these rows are gone with the database.
+    // Another account or a deletion meanwhile: these rows are gone with the database.
     if (account()?.id !== owner) return;
     // Over 1 MB: one row at a time from here, and a row too large alone is refused like any other.
     if (answer === 'over 1 MB' && rows.length > 1) {
@@ -158,7 +160,10 @@ function keepPage({ rows, cursor, more }: Page) {
         .onConflictDoUpdate({ target: syncCursors.stream, set: { cursor: String(cursor) } })
         .run();
       if (!more)
-        tx.insert(settings).values({ key: PULLED, value: true }).onConflictDoNothing().run();
+        tx.insert(syncCursors)
+          .values({ stream: PULLED, cursor: String(cursor) })
+          .onConflictDoUpdate({ target: syncCursors.stream, set: { cursor: String(cursor) } })
+          .run();
     });
   } finally {
     d.run(sql`PRAGMA foreign_keys = ON`);
@@ -172,7 +177,8 @@ async function pullAll() {
     const after = cursorNow();
     const page = await call<Page>(`/sync?after=${after}`);
     if (!page) throw new Error('/sync: no answer');
-    // Signed out meanwhile, even if the same account signed in again: this page follows a cursor that is gone.
+    // Another account, a deletion, or the same account signing in again meanwhile: this page follows a cursor
+    // that is gone.
     if (account()?.id !== owner || cursorNow() !== after) return;
     keepPage(page);
     if (!page.more) return;
@@ -207,24 +213,8 @@ export const syncRound = (pull: boolean) =>
   });
 
 /**
- * A pull reached the end since the database was last cleared: what the server holds is here. Until then a
- * video without a set may be one a pull is still bringing back.
+ * A pull reached the end since the pull last started over (an adopt, or the database cleared): every set
+ * the server held then is here. Until then a video without a set may be one a pull is still bringing back.
  */
 export const restored = () =>
-  db().select().from(settings).where(eq(settings.key, PULLED)).get() !== undefined;
-
-/** Changes the server refused (our bug, never the network): signing out loses them. */
-export const refused = () =>
-  db().select({ id: outbox.id }).from(outbox).where(isNotNull(outbox.lastError)).all().length;
-
-/** Changes not on the server yet, refused ones aside: signing out must not lose them. */
-export const unsent = () =>
-  db().select({ id: outbox.id }).from(outbox).where(isNull(outbox.lastError)).all().length;
-
-/** Workouts not on the server yet. */
-export const unsentWorkouts = () =>
-  db()
-    .select({ id: outbox.id })
-    .from(outbox)
-    .where(and(eq(outbox.entity, 'workout'), isNull(outbox.lastError)))
-    .all().length;
+  db().select().from(syncCursors).where(eq(syncCursors.stream, PULLED)).get() !== undefined;

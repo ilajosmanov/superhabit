@@ -31,7 +31,7 @@ export async function writeTrace(info: TraceInfo, trace: TraceBuilder) {
   const job = { discarded: false };
   jobs.set(info.setId, job);
   try {
-    // Queued now, not after paint: a delete, sign-out or no asked for meanwhile waits for this trace.
+    // Queued now, not after paint: a deletion, another account or a no asked for meanwhile waits for this trace.
     await inAccountFolder(() => write(info, trace, job));
   } catch (error) {
     console.warn('[recorder] could not write', error);

@@ -10,7 +10,7 @@ import { useColors } from '@/components/colors';
 
 /**
  * Google sign-in in place, at the top of Profile and instead of League's board: why, and Google's button.
- * `signedOut`: the server ended a Google session, and this asks to sign in again. Once signed in, the shared
+ * `signedOut`: you signed out, or the server ended a Google session, and this asks to sign in again. Once signed in, the shared
  * snapshot's account changes and the screen drops the card.
  */
 export function SignInCard({
@@ -33,7 +33,7 @@ export function SignInCard({
     <View className="gap-4 rounded-3xl border border-line p-5">
       <Text className="font-sans text-base leading-normal text-chalk">
         {signedOut
-          ? "Signed out — sign in again. What isn't sent yet stays on this phone."
+          ? 'Signed out. Everything stays on this phone; sign in to sync it again.'
           : 'Your progress lives on this phone. Sign in with Google to keep it across phones and join the League.'}
       </Text>
       {error && (
@@ -50,7 +50,7 @@ export function SignInCard({
       {state.matches('asking') && asking && (
         <ConfirmDialog
           title={`Sign in as ${asking.next.name}?`}
-          text={`${asking.replacing}'s workouts and challenges on this phone will be removed. Some of them aren't backed up yet.`}
+          text={`${asking.replacing}'s workouts and challenges will be removed from this phone. What isn't synced yet is lost.`}
           action="Sign in"
           cancel="Keep them"
           onConfirm={() => send({ type: 'replace' })}

@@ -16,7 +16,7 @@ import { clearDatabase } from '@/storage/clear';
 import { sharing, writeSharing, type Sharing } from '@/storage/consent';
 import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
-import { outbox, runs, settings, workouts } from '@/storage/schema';
+import { outbox, settings } from '@/storage/schema';
 
 const PAID = 'paid';
 
@@ -113,18 +113,13 @@ export const accountOf = (user: {
 });
 
 /**
- * Whose data signing in as `next` would remove (their name): null unless another Google account's
- * workouts or runs are here (a challenge you made is always joined). Asked about first: until sync, this
- * phone has the only copy.
+ * Whose data signing in as `next` would remove (their name): null unless another Google account is kept here
+ * (signed out). Asked about first, even with no workouts: nothing of theirs (unsent changes, their answer to
+ * sharing, their files) may pass to `next`.
  */
 export function replacing(next: Account): string | null {
   const kept = account();
-  if (!kept || kept.anonymous || kept.id === next.id) return null;
-  const d = db();
-  const theirs =
-    d.select({ id: workouts.id }).from(workouts).limit(1).all().length > 0 ||
-    d.select({ id: runs.id }).from(runs).limit(1).all().length > 0;
-  return theirs ? kept.name : null;
+  return kept && !kept.anonymous && kept.id !== next.id ? kept.name : null;
 }
 
 /** Sign-ins kept since launch. Calls don't outlive the app, so memory is enough. */
@@ -147,7 +142,7 @@ export async function keepSignIn(next: Account) {
  */
 export const sessionNow = () => `${account()?.id}:${signIns}`;
 
-/** The server ended the session. The account stays, so its data does too, and what's unsent waits. */
+/** You signed out, or the server ended the session. The account stays, so its data does too, and what's unsent waits. */
 export function markSignedOut() {
   const kept = account();
   if (!kept) return;
@@ -162,11 +157,11 @@ function clear() {
 }
 
 /**
- * You signed out (Profile sent what was waiting first), or another Google account replaces this one: the
- * database is cleared back to the `local` placeholder, so the app goes on as on a first launch. Files stay
- * in the account's folder. In the folder's turn: a trace still being written lands there first.
+ * Another Google account replaces this one: the database is cleared back to the `local` placeholder, so the
+ * app goes on as on a first launch. Files stay in the account's folder. In the folder's turn: a trace still
+ * being written lands there first.
  */
-export const clearToLocal = () => inAccountFolder(async () => clear());
+const clearToLocal = () => inAccountFolder(async () => clear());
 
 /**
  * Another Google account signed in over this one's data, and you chose Sign in: their data goes from the

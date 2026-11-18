@@ -2,7 +2,7 @@ import { createActor, waitFor } from 'xstate';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { hearAnswer } from './consent';
-import { me, notSent, refusedText, sharingShown } from './me';
+import { me, sharingShown } from './me';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
 import { consentsGiven, POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
@@ -11,13 +11,20 @@ import { enqueue } from '@/storage/outbox';
 import { outbox, settings } from '@/storage/schema';
 
 // Our server and the network are faked; the machines and what the phone keeps are real.
-const fake = vi.hoisted(() => ({ fetch: vi.fn(), session: vi.fn(), reachable: vi.fn(() => true) }));
+const fake = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  session: vi.fn(),
+  signOut: vi.fn(),
+  reachable: vi.fn(() => true),
+}));
 vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('./auth-client', () => ({
-  authClient: { $fetch: fake.fetch, getSession: fake.session },
+  authClient: { $fetch: fake.fetch, getSession: fake.session, signOut: fake.signOut },
   cookieTurn: <T>(job: () => Promise<T>) => job(),
 }));
-vi.mock('react-native-nitro-google-signin', () => ({}));
+vi.mock('react-native-nitro-google-signin', () => ({
+  GoogleOneTapSignIn: { signOut: async () => {} },
+}));
 // No folders: nothing recorded on this phone.
 vi.mock('expo-file-system', () => ({
   Paths: { document: 'documents' },
@@ -204,62 +211,23 @@ describe('the profile page', () => {
     expect(account()).toMatchObject({ id: 'anon' });
   });
 
-  it('signs out once nothing would be lost: offline it waits, and refused changes need Sign out anyway', async () => {
-    const signedOut = vi.fn();
-    database().transaction((tx) => {
-      writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null });
-      enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'done', data: {} });
-    });
+  it('signs out offline too, sending nothing first: everything stays on this phone, marked signed out', async () => {
+    database().transaction((tx) =>
+      enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'done', data: {} }),
+    );
     fake.fetch.mockRejectedValue(new Error('fetch failed: Unable to resolve host'));
+    fake.signOut.mockRejectedValue(new Error('fetch failed: Unable to resolve host'));
     fake.reachable.mockReturnValue(false);
-    const actor = createActor(me.provide({ actions: { signedOut } })).start();
-    const asked = () => waitFor(actor, (s) => s.matches({ signingOut: 'asking' }));
+    const actor = createActor(me).start();
     actor.send({ type: 'askSignOut' });
     actor.send({ type: 'signOut' });
     // While it runs, the dialog's buttons are off: it says so.
     expect(actor.getSnapshot().can({ type: 'signOut' })).toBe(false);
-    await asked();
-    expect(actor.getSnapshot().context).toMatchObject({ error: 'offline', unsent: 1 });
+    await waitFor(actor, (s) => s.matches('idle'));
+    expect(account()).toMatchObject({ id: 'ann', signedOut: true });
+    expect(fake.signOut).toHaveBeenCalledTimes(1);
+    expect(sent()).toEqual([]);
     expect(db().select().from(outbox).all()).toHaveLength(1);
-
-    // Closed and opened again later: nothing was tried yet, so nothing is said.
-    actor.send({ type: 'cancel' });
-    actor.send({ type: 'askSignOut' });
-    expect(actor.getSnapshot().context).toMatchObject({ error: null, unsent: 0 });
-
-    // Online, the server refuses the workout: signing out would lose it, so it's said first.
-    fake.reachable.mockReturnValue(true);
-    fake.fetch.mockResolvedValue({ data: { results: [{ ok: false, reason: 'day: Invalid' }] } });
-    actor.send({ type: 'signOut' });
-    await waitFor(actor, (s) => s.matches({ signingOut: 'asking' }) && s.context.refused > 0);
-    expect(actor.getSnapshot().context).toMatchObject({ refused: 1, error: null });
-    expect(signedOut).not.toHaveBeenCalled();
-
-    // Opened again, it asks plainly first: the refusal is named again once it's tried.
-    actor.send({ type: 'cancel' });
-    actor.send({ type: 'askSignOut' });
-    expect(actor.getSnapshot().context.refused).toBe(0);
-    actor.send({ type: 'signOut' });
-    await waitFor(actor, (s) => s.matches({ signingOut: 'asking' }) && s.context.refused > 0);
-
-    // The next tap is Sign out anyway.
-    actor.send({ type: 'signOut' });
-    await waitFor(actor, (s) => s.status === 'done');
-    expect(signedOut).toHaveBeenCalledTimes(1);
-  });
-
-  it('signs out when the server already ended the session: startup keeps what was unsent', async () => {
-    const signedOut = vi.fn();
-    database().transaction((tx) => {
-      writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null });
-      enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'done', data: {} });
-    });
-    fake.fetch.mockResolvedValue({ data: null, error: { status: 401, message: 'signed out' } });
-    const actor = createActor(me.provide({ actions: { signedOut } })).start();
-    actor.send({ type: 'askSignOut' });
-    actor.send({ type: 'signOut' });
-    await waitFor(actor, (s) => s.status === 'done');
-    expect(signedOut).toHaveBeenCalledTimes(1);
   });
 
   it("a delete whose answer was lost, retried after the session went with the account, says you're signed out", async () => {
@@ -283,6 +251,64 @@ describe('the profile page', () => {
     expect(deleted).not.toHaveBeenCalled();
   });
 
+  it('Remove from this phone, signed out: the phone is cleared and no one is asked, so the account stays on the server', async () => {
+    const deleted = vi.fn();
+    database().transaction((tx) =>
+      writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null, signedOut: true }),
+    );
+    server();
+    const actor = createActor(me.provide({ actions: { deleted } })).start();
+    actor.send({ type: 'askDelete' });
+    actor.send({ type: 'delete' });
+    await waitFor(actor, (s) => s.status === 'done');
+    expect(deleted).toHaveBeenCalledTimes(1);
+    // A cookie here may be another account's: nothing goes to the server.
+    expect(fake.fetch).not.toHaveBeenCalled();
+    expect(fake.session).not.toHaveBeenCalled();
+  });
+
+  it('Remove, tapped after signing in again meanwhile, removes nothing and deletes nothing', async () => {
+    const deleted = vi.fn();
+    const ann = { id: 'ann', name: 'Ann Lee', image: null };
+    database().transaction((tx) => writeAccount(tx, { ...ann, signedOut: true }));
+    server();
+    const actor = createActor(me.provide({ actions: { deleted } })).start();
+    actor.send({ type: 'askDelete' });
+    database().transaction((tx) => writeAccount(tx, ann));
+    actor.send({ type: 'delete' });
+    await waitFor(actor, (s) => s.matches('idle'));
+    expect(deleted).not.toHaveBeenCalled();
+    expect(fake.fetch).not.toHaveBeenCalled();
+  });
+
+  it('Remove from this phone says so when a no to sharing made while signed out would be lost with it', async () => {
+    database().transaction((tx) =>
+      writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null, signedOut: true }),
+    );
+    const actor = createActor(me).start();
+    actor.send({ type: 'askDelete' });
+    expect(actor.getSnapshot().context.unsentNo).toBe(false);
+    actor.send({ type: 'cancel' });
+    // Turned off while signed out: the withdrawal waits for a session.
+    actor.send({ type: 'share', on: false });
+    await waitFor(actor, (s) => s.matches('idle'));
+    actor.send({ type: 'askDelete' });
+    expect(actor.getSnapshot().context.unsentNo).toBe(true);
+  });
+
+  it("turning sharing on while signed out says so and sends nothing: a cookie here may be another account's", async () => {
+    database().transaction((tx) =>
+      writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null, signedOut: true }),
+    );
+    server();
+    const actor = createActor(me).start();
+    actor.send({ type: 'share', on: true });
+    actor.send({ type: 'agree' });
+    await waitFor(actor, (s) => s.matches('idle') && s.context.error === 'signedOut');
+    expect(sent()).toEqual([]);
+    expect(shown(actor)).toBe(false);
+  });
+
   it('turning sharing on when the session is gone says so instead of "try again"', async () => {
     database().transaction((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
     fake.fetch.mockResolvedValue({ data: null, error: { status: 401, message: 'Unauthorized' } });
@@ -291,25 +317,5 @@ describe('the profile page', () => {
     actor.send({ type: 'agree' });
     await waitFor(actor, (s) => s.matches('idle') && s.context.error === 'signedOut');
     expect(shown(actor)).toBe(false);
-  });
-});
-
-describe('what the Sign out dialog says', () => {
-  it('names what is unsent, one or many', () => {
-    expect(notSent('No internet.', 1)).toBe(
-      "No internet.\n\nYour last 1 workout isn't saved to your account yet. Sign out once it is.",
-    );
-    expect(notSent('No internet.', 3)).toBe(
-      "No internet.\n\nYour last 3 workouts aren't saved to your account yet. Sign out once they are.",
-    );
-    expect(notSent('No internet.', 0)).toBe(
-      "No internet.\n\nYour latest changes aren't saved to your account yet. Sign out once they are.",
-    );
-    expect(refusedText(1)).toBe(
-      "1 change couldn't be saved to your account. Signing out loses it.",
-    );
-    expect(refusedText(2)).toBe(
-      "2 changes couldn't be saved to your account. Signing out loses them.",
-    );
   });
 });

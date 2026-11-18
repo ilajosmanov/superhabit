@@ -17,12 +17,13 @@ import {
 } from '@/account/__fixtures__/purchases';
 import {
   accountSnapshot,
-  clearToLocal,
   isPaid,
   keepAccount,
   keepPro,
   keepSignIn,
+  markSignedOut,
   pro,
+  replaceAccount,
 } from './store';
 import { LOCAL } from '@/storage/account';
 
@@ -60,15 +61,16 @@ describe('RevenueCat identity and listener updates', () => {
     },
   );
 
-  it('Ann keeps her subscription when Bob signs in after the phone is cleared', async () => {
+  it('Ann keeps Pro while signed out, and replacing her account with Bob does not transfer it', async () => {
     keepAccount({ id: 'ann', name: 'Ann', image: null });
     const lifecycle = startPurchases();
     const screen = await openPaywall();
     screen.send({ type: 'BUY' });
     await waitFor(screen, (s) => s.matches('done'));
+    markSignedOut();
+    expect(isPaid()).toBe(true);
     lifecycle.stop();
-    await clearToLocal();
-    await keepSignIn({ id: 'bob', name: 'Bob', image: null });
+    await replaceAccount({ id: 'bob', name: 'Bob', image: null });
     startPurchases();
     await vi.waitFor(() => expect(store.user).toBe('bob'));
     await settled();

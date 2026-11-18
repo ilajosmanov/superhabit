@@ -149,7 +149,7 @@ describe('signing in', () => {
     expect(account()).toMatchObject({ id: 'bob', anonymous: false });
   });
 
-  describe("over another Google account's data (signed out with something unsent)", () => {
+  describe("over another Google account's data (signed out)", () => {
     beforeEach(() => {
       database().transaction((tx) => clearDatabase(tx));
       keepAccount({ id: 'bob', name: 'Bob Day', image: null, signedOut: true });
@@ -182,6 +182,13 @@ describe('signing in', () => {
       expect(account()).toMatchObject({ id: 'bob', signedOut: true });
       expect(db().select().from(runs).all()).toHaveLength(1);
       expect(sharing()?.traces).toBe(true);
+    });
+
+    it('asks even when they have no workouts here: their answer to sharing and changes stay theirs', async () => {
+      db().delete(runs).run();
+      const asking = await waitFor(tap(), (s) => s.matches('asking'));
+      expect(asking.context.asking).toMatchObject({ next: { id: 'ann' }, replacing: 'Bob Day' });
+      expect(account()).toMatchObject({ id: 'bob', signedOut: true });
     });
 
     it('Sign in hands the new account over; replacing then removes their data and hands none of it on', async () => {

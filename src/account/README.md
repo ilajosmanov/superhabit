@@ -3,32 +3,32 @@
 Who the phone's data belongs to, signing in with Google (optional), and the session with our server
 (`server/`).
 
-| File                              | Holds                                                                                                                             |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `server.ts`                       | the server's address (by app variant, or `EXPO_PUBLIC_SERVER_URL`), our Google Web client ID, `SessionGone`                       |
-| `call.ts`                         | `call`: every call to our server; `sessionEnded` (a 401); `whyCallFailed`, its words                                              |
-| `auth-client.ts`                  | Better Auth's client (cookie in secure storage, anonymous plugin); `cookieTurn`                                                   |
-| `adopt.ts`                        | `adopt(from, to)`: the phone's files and data become another account's; `finishAdopting`                                          |
-| `anonymous.ts`                    | `becomeAnonymous`: Share before signing in makes (or takes) the anonymous user                                                    |
-| `sign-in.ts`                      | `signIn`: the Google button's machine. Google's sheet, the server's session, the ask, adopt                                       |
-| `session.ts`                      | `checkSession` at launch (renews; name and photo); `signOut`, from Profile; `endSession`                                          |
-| `consent.ts`                      | `consent`: the sheet's question; `asksAfterSave`, `setSharing`, `shares` (in force)                                               |
-| `me.ts`                           | `me`: Profile's sharing switch (`sharingShown`), Sign out and Delete account / Delete my data                                     |
-| `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored`, `syncTurn`; what sign-out would lose                                |
-| `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                                                  |
-| `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer; `isPaid`, `pro`, `keepPro`  |
-| `purchases.ts`                    | the RevenueCat boundary: build key, SDK lifecycle, kept-account identity, offering, buy and restore actors                        |
-| `paywall.ts`                      | `paywall`: loading, plan selection, purchase, restore, cancellation and retry                                                     |
-| `account-live.tsx`                | `AccountProvider`: the kept account, sharing answer, `paid` and `pro` in memory, current as each write returns                    |
-| `components/sign-in-card.tsx`     | the sign-in card at the top of Profile and in place of League's board: why, Google's dark button                                  |
-| `components/consent-sheet.tsx`    | the question after the first saved workout that recorded a trace                                                                  |
-| `components/sharing-facts.tsx`    | what you share, what stays, how to stop (`SHARING_FACTS`); the privacy policy link                                                |
-| `components/profile-screen.tsx`   | Profile (board 23): the card or your name and photo, the Pro card, the sharing switch, deletion code, Sign out, Delete            |
-| `components/pro-card.tsx`         | Profile's Pro card (34d): free, what Pro adds and See Pro; on Pro, the plan, when it renews or ends, Switch to yearly, Manage     |
-| `components/paywall-screen.tsx`   | Pro's paywall (34a), the `/pro` sheet: title and perks by where it opened (or the monthly→yearly switch), the key, Restore, links |
-| `components/paywall-plans.tsx`    | the plan cards (placeholders until the store prices them) and what the picked one charges, when, and that it renews               |
-| `components/radio.tsx`            | the plan's radio: Material's (Compose), drawn only; `radio.ios.tsx`, iOS's check circle                                           |
-| `components/profile-feedback.tsx` | Profile's Share feedback: its button and the shared feedback form                                                                 |
+| File                              | Holds                                                                                                                               |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `server.ts`                       | the server's address (by app variant, or `EXPO_PUBLIC_SERVER_URL`), our Google Web client ID, `SessionGone`                         |
+| `call.ts`                         | `call`: every call to our server; `sessionEnded` (a 401); `whyCallFailed`, its words                                                |
+| `auth-client.ts`                  | Better Auth's client (cookie in secure storage, anonymous plugin); `cookieTurn`                                                     |
+| `adopt.ts`                        | `adopt(from, to)`: the phone's files and data become another account's; `finishAdopting`                                            |
+| `anonymous.ts`                    | `becomeAnonymous`: Share before signing in makes (or takes) the anonymous user                                                      |
+| `sign-in.ts`                      | `signIn`: the Google button's machine. Google's sheet, the server's session, the ask, adopt                                         |
+| `session.ts`                      | `checkSession` at launch (renews; name and photo); `signOut`, from Profile; `endSession`                                            |
+| `consent.ts`                      | `consent`: the sheet's question; `asksAfterSave`, `setSharing`, `shares` (in force)                                                 |
+| `me.ts`                           | `me`: Profile's sharing switch (`sharingShown`), Sign out, Delete account, Delete my data and Remove from this phone                |
+| `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored` (whole pull flag beside the cursor), `syncTurn`                        |
+| `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                                                    |
+| `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer; `isPaid`, `pro`, `keepPro`    |
+| `purchases.ts`                    | the RevenueCat boundary: build key, SDK lifecycle, kept-account identity, offering, buy and restore actors                          |
+| `paywall.ts`                      | `paywall`: loading, plan selection, purchase, restore, cancellation and retry                                                       |
+| `account-live.tsx`                | `AccountProvider`: the kept account, sharing answer, `paid` and `pro` in memory, current as each write returns                      |
+| `components/sign-in-card.tsx`     | the sign-in card at the top of Profile and in place of League's board: why, Google's dark button                                    |
+| `components/consent-sheet.tsx`    | the question after the first saved workout that recorded a trace                                                                    |
+| `components/sharing-facts.tsx`    | what you share, what stays, how to stop (`SHARING_FACTS`); the privacy policy link                                                  |
+| `components/profile-screen.tsx`   | Profile (board 23): the card or your name and photo, the Pro card, the sharing switch, deletion code, Sign out and Delete or Remove |
+| `components/pro-card.tsx`         | Profile's Pro card (34d): free, what Pro adds and See Pro; on Pro, the plan, when it renews or ends, Switch to yearly, Manage       |
+| `components/paywall-screen.tsx`   | Pro's paywall (34a), the `/pro` sheet: title and perks by where it opened (or the monthly→yearly switch), the key, Restore, links   |
+| `components/paywall-plans.tsx`    | the plan cards (placeholders until the store prices them) and what the picked one charges, when, and that it renews                 |
+| `components/radio.tsx`            | the plan's radio: Material's (Compose), drawn only; `radio.ios.tsx`, iOS's check circle                                             |
+| `components/profile-feedback.tsx` | Profile's Share feedback: its button and the shared feedback form                                                                   |
 
 There is always a kept account (`storage/account.ts`). A first launch keeps the `local` placeholder
 (`anonymous: true`), so the app opens straight to Home and works offline; nothing reaches the server and
@@ -54,7 +54,7 @@ token (the Expo plugin sends none with an ID token, so `signIn` adds it with the
 server's origin check needs alongside a cookie), and the server merges the
 anonymous user's rows into the Google account. Sign-in takes a sync turn (`syncTurn`), so no round runs
 between the server's merge and the phone's adopt. Whatever the phone holds becomes the account's, except
-another Google account's data (its session ended with something unsent): then the card asks first
+another Google account's data (signed out, or its session ended): then the card asks first
 (`replacing`). Sign in clears their data from the phone (their folder stays, for their next sign-in);
 Keep them ends the new session. Calls give up after 20 s (the client's timeout); the read of your
 consent, after 5 s. A trace upload has no timeout of ours: Android's own gives up after 60 s without progress.
@@ -72,8 +72,8 @@ traces (the points the camera tracks, never video) to train the counter; a new p
 It isn't shown offline: Not now is never asked again, so it waits for a workout saved online. Going offline
 while it is open, Share says it needs the internet and the traces stay unasked.
 Yes needs the server, which keeps the proof; Not now is kept on the phone at once, and a withdrawal is
-queued even if this phone never shared: the account may hold a yes from another phone or from before a
-sign-out. For `local` it waits, and goes to the account Share or sign-in brings. The server holds one answer
+queued even if this phone never shared: the account may hold a yes from another phone or from before this
+phone was cleared. For `local` it waits, and goes to the account Share or sign-in brings. The server holds one answer
 per account: after each pull the phone keeps it (`hearAnswer`), unless a no of its own still waits to be
 sent, so signing in again, or another phone, shows what is in force. Traces wait in `unasked/` until then, and the answer moves them to
 `pending/` or `private/` (`settleUnasked`); a move that failed or was cut short finishes at launch, and a
@@ -89,10 +89,13 @@ After each sync round, `shareTraces` sends the traces in `pending/` whose workou
 workout feature's `setIsSynced`, handed in by `bootstrap/keep-synced.ts`), one at a time, while sharing is still on, and moves each to `sent/`. One the server can't read moves to `unread/`.
 Turning sharing off stops them; the server deletes what was shared when it hears the withdrawal.
 
-Delete account (Profile; Delete my data while anonymous) needs the server, except for the `local`
-placeholder, which has nothing there: once the server has deleted it, startup clears the database and the
-account's folder (`forgetAccount`) back to the placeholder and ends the session. A retry whose answer is a
-401 (the first try's answer was lost, and the session went with the account) says you've been signed out
+Delete account (Profile; Delete my data while anonymous) asks the server to delete the account. The
+`local` placeholder and Remove from this phone (signed out of Google) skip that call. Removing keeps
+the server account and brings back only synced data on the next sign-in. If turning off sharing still
+waits for the server, the dialog warns that shared traces stay shared. In all three cases, startup ends
+the session and clears the database and the account's folder (`forgetAccount`) back to the placeholder.
+A retry whose answer is a 401 (the first try's answer was lost, and the session went with the account)
+says you've been signed out
 instead of "Couldn't reach". An anonymous user who shared sees their id as a deletion code, for the
 server's `/delete` page. Profile and the consent sheet link to the privacy policy at the server's
 `/privacy`.
@@ -105,26 +108,24 @@ kept in one transaction. A local change waiting to send takes precedence. The se
 change it has already refused. Rows come in the order the server last wrote them (an edited challenge after its
 runs), so foreign keys are off while a page is kept and hold once the pull is whole. The pull writes each
 feature's tables itself: the rows are the server's copies of what the features wrote, with no rule left to
-apply. A page answered after a sign-out is dropped, even when the same account signed in again (its
-cursor is gone). A send and a pull never run at once. Nothing is sent or pulled for the placeholder. `restored` says a pull
-reached the end since the database was last cleared. A withdrawal of sharing made offline is sent by
-`consent.ts` itself (`tellWithdrawal`), in turn with `setSharing`. `bootstrap/keep-synced.ts` decides
-when.
+apply. A page for an account or cursor that changed while the request was in flight is dropped. A send
+and a pull never run at once. Nothing is sent or pulled for the placeholder. `restored` checks the
+`pulled` row beside the cursor. The last page writes it, and an adopt or clearing the database erases
+it. A withdrawal of sharing made offline is sent by `consent.ts` itself (`tellWithdrawal`), in turn
+with `setSharing`. `bootstrap/keep-synced.ts` decides when.
 
-Sign out (Profile, Google accounts only) sends what's waiting first. Offline with something unsent it
-waits and says how many workouts haven't reached your account; a change the server refused (our bug, never
-the network) is named, and only then does Sign out anyway appear. Each time the dialog opens it starts
-afresh (`me` states `signingOut` and `deleting`, each `asking` until you tap); while a call runs its
-buttons are off. Then the database is cleared back to the `local` placeholder and startup goes on to Home;
-or, when something is still unsent (the server had ended the session), everything is kept, marked signed
-out, for the same account to send once it signs in again. Files stay in the account's folder. The session
-ends with the server and Google first (`endSession`, in the cookie's turn; the Expo plugin clears the
-stored cookie even offline): a cookie left by a kill before the clear would be taken over at launch.
+Sign out (Profile, Google accounts only) works offline too and keeps everything on this phone: the account
+is marked signed out, syncing stops, and Profile shows the card to sign in again. The same account signing
+in again sends what waited and pulls; another account asks first (`replacing`) and clears this one's data
+(its files stay in its folder). Each time a dialog opens it starts afresh (`me` states `signingOut` and
+`deleting`, each `asking` until you tap); while a call runs its buttons are off. The session ends with the
+server and Google first (`endSession`, in the cookie's turn; the Expo plugin clears the stored cookie even
+offline): marked signed out before a kill, a cookie left behind would sign you back in at launch.
 
 Every call to our server goes through `call` (`call.ts`): a 401 throws `SessionGone` and marks the kept
 account signed out, if it is still the session that called (`sessionNow`: the same account, and no
 sign-in since). The trace upload answers a 401 the same way, with `sessionEnded`. A Google account then
-keeps working on the phone: Profile and League show the card's "Signed out — sign in again", and the outbox
+keeps working on the phone, as after Sign out: Profile and League show the card's "Signed out", and the outbox
 waits until you do. An anonymous user (deleted with its code on the web, or a year away) goes back to
 `local` at the next sync round (`startOver` in `bootstrap/start-over.ts`, which has each feature queue its
 whole history again: `queueAllLibrary`, `queueAllWorkouts`, `queueAllStreakEvents`) and the sharing answer
@@ -160,9 +161,9 @@ period end never removes Pro; loading offerings alone never writes an entitlemen
 Startup owns the listener and observes only the kept account ID. RevenueCat starts anonymously; every
 real server ID goes through `logIn`, including Better Auth's anonymous users. Receipt transfer is limited
 to a phone that already held Pro before the identity job and whose new customer info lacks the active
-entitlement. Adoption preserves that row; completed sign-out and replacement clear it, so an ordinary
-sign-in cannot take the previous person's subscription. An offline transfer leaves the row intact and
-is retried by the next identity job even when the SDK ID already matches. Listener writes for the new
+entitlement. Adoption and sign-out preserve that row with the kept account. Removing or replacing the
+account clears it, so the next person cannot take the previous person's subscription. An offline transfer
+leaves the row intact and is retried by the next identity job even when the SDK ID already matches. Listener writes for the new
 customer start only after reconciliation succeeds. Returning to `local` logs out
 only an identified SDK user and never syncs the receipt back.
 

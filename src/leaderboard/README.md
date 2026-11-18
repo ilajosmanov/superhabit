@@ -27,4 +27,4 @@ fails too, the last answer the server gave.
 
 The board says gaps in points only, never as a number of some exercise (2026-11-11: no nudging from your
 history). The server sends what a point is worth (`rates`, `bonus`), so the phone keeps no copy of the
-scoring. Last week's close shows once per week on this phone; signing out clears what was seen.
+scoring. Last week's close shows once per week on this phone; a cleared phone (a deletion, another account signing in) forgets what was seen.

@@ -12,13 +12,13 @@ What is kept on the phone and how. No UI and no feature rules: a feature says wh
 | `consent.ts`      | your answer to sharing traces, as kept here, and `POLICY_VERSION`, the policy it must be under to count                                                                     |
 | `changes.ts`      | `transact`: every write's transaction, which announces the tables it wrote once it commits; `live`: a machine keeping a read in memory, current by the time a write returns |
 | `clear.ts`        | `clearDatabase`: every table emptied in the caller's transaction                                                                                                            |
-| `theme-choice.ts` | light, dark or the phone's theme: in `expo-sqlite/kv-store`, not the database, so it outlives signing out                                                                   |
+| `theme-choice.ts` | light, dark or the phone's theme: in `expo-sqlite/kv-store`, not the database, so it outlives a cleared database                                                            |
 | `trace-file.ts`   | a set's recorded trace (`.sht`): the format, packed as the set runs, read back                                                                                              |
 | `set-files.ts`    | per-set trace/video paths, listing, deletion, temp sweeping, file availability, moving an account's files; `makeFolder` keeps the account's folder out of cloud backup      |
 | `backup.ts`       | `keepOutOfBackup`: nothing on Android (its backup rules do it); `backup.ios.ts` marks the folder for iCloud                                                                 |
 
-After changing `schema.ts`, run `vp exec drizzle-kit generate` and commit `migrations/`. Until the first
-release there is one `init` migration: delete it and generate again rather than adding one.
+After changing `schema.ts`, run `vp exec drizzle-kit generate` and commit `migrations/`. Migrations include
+`init` and `remove-testing-paid`, which drops the old boolean test row and preserves saved Pro entitlements.
 
 The startup machine (`bootstrap/startup.ts`) opens the database and applies the migrations, so a
 failure shows Retry instead of crashing; `db()` throws if anything reads before that.
@@ -34,7 +34,7 @@ so a screen opened right after a save has it on its first frame. SQLite's own ch
 that (it answers after the write returned, once per row); only `bootstrap/keep-synced.ts` still uses it,
 to notice the outbox and the kept account changing.
 Screens never subscribe themselves: `AccountProvider` (`account/account-live.tsx`) keeps the account row,
-your sharing answer and `paid`, and `LibraryProvider` (`challenges/library-live.tsx`) under it keeps five
+your sharing answer, `paid` and `pro`, and `LibraryProvider` (`challenges/library-live.tsx`) under it keeps five
 tables (challenges, challenge versions, runs, workouts, sets); each shares its snapshot, so a settings
 write doesn't rebuild the library (see "Reading data on screens" in CODING_STANDARDS.md).
 `streak_events`, `outbox`, `sync_cursors` and the rest of `settings` aren't kept in memory: their
