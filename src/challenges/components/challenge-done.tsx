@@ -50,7 +50,10 @@ export function ChallengeDone({
   const onlyHolds = view.results.length > 0 && view.results.every((set) => isHold(set.exercise));
   // One exercise done once reads as that set against its goal; anything more as the session's total.
   const numeral = session.single
-    ? { n: Math.floor(done[0]), labels: numeralLabels(session.single, done[0], challenge.days) }
+    ? {
+        n: Math.floor(done[0]),
+        labels: numeralLabels(session.single, done[0], challenge.days, !!challenge.schedule),
+      }
     : onlyHolds
       ? {
           n: Math.floor(view.results.reduce((n, set) => n + set.heldMs, 0) / 1000),

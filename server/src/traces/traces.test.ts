@@ -17,7 +17,7 @@ import {
 const upload = (cookie: string, setId: string, file: Uint8Array, bindings = env) =>
   call(`/traces/${setId}`, { method: 'PUT', headers: { cookie }, body: file }, bindings);
 const share = (cookie: string, granted: boolean) =>
-  consent(cookie, { kind: 'traces', policyVersion: '1', granted });
+  consent(cookie, { kind: 'traces', policyVersion: '2026-02-01', granted });
 /** Which of these sets' files the bucket holds. */
 const stored = async (...setIds: string[]) =>
   (await env.TRACES.list({ prefix: 'traces/' })).objects
@@ -201,7 +201,7 @@ describe('traces: the phone shares a set', () => {
         },
       },
     };
-    const withdraw = { kind: 'traces', policyVersion: '1', granted: false };
+    const withdraw = { kind: 'traces', policyVersion: '2026-02-01', granted: false };
     const body = { method: 'PUT', headers: { cookie: phone, 'content-type': 'application/json' } };
     const withdrawFailing = () =>
       call('/consent', { ...body, body: JSON.stringify(withdraw) }, failing);

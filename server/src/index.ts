@@ -56,9 +56,10 @@ const scheduled = async (
   };
   const daily =
     new Date(due).getUTCHours() === 0 ? [sweepTraces(db, env.TRACES), purgeDeleted(db)] : [];
-  // Each runs though another fails (an R2 outage mustn't hold up the purge); the Cron still fails.
+  // Each runs though another fails (an R2 outage mustn't hold up the purge); the Cron still fails, with them all.
   const runs = await Promise.allSettled([leagues(), deleteExpiredAnonymous(db, due), ...daily]);
-  for (const run of runs) if (run.status === 'rejected') throw run.reason;
+  const failed = runs.flatMap((run) => (run.status === 'rejected' ? [run.reason] : []));
+  if (failed.length > 0) throw new AggregateError(failed, 'hourly Cron');
 };
 
 /** The Worker: HTTP through the app and the hourly Cron, their errors and the Cron's runs reported to Sentry. */

@@ -45,7 +45,7 @@ describe('account', () => {
     const tablet = await signIn(carl);
     const deleted = await idOf(phone);
     // A row in every table: shared, synced, a trace, a leaderboard choice, and a board from the Cron.
-    await consent(phone, { kind: 'traces', policyVersion: '1', granted: true });
+    await consent(phone, { kind: 'traces', policyVersion: '2026-02-01', granted: true });
     await push(phone, [
       create('c1', 'c1-v1'),
       join('r1', 'c1'),
@@ -62,7 +62,7 @@ describe('account', () => {
     for (const [table, n] of Object.entries(await rowsOf(deleted)))
       expect(n, table).toBeGreaterThan(0);
     const annPhone = await signIn(ann);
-    await consent(annPhone, { kind: 'video', policyVersion: '1', granted: true });
+    await consent(annPhone, { kind: 'video', policyVersion: '2026-02-01', granted: true });
 
     expect((await call('/account', { method: 'DELETE', headers: { cookie: phone } })).status).toBe(
       204,
@@ -77,7 +77,7 @@ describe('account', () => {
     await midnightCron();
     expect(await rowsOf(deleted)).toEqual(Object.fromEntries(accountTables.map((t) => [t, 0])));
     expect(await me(annPhone)).toMatchObject({
-      consents: [{ kind: 'video', policyVersion: '1', grantedAt: expect.any(Number) }],
+      consents: [{ kind: 'video', policyVersion: '2026-02-01', grantedAt: expect.any(Number) }],
     });
   });
 
@@ -168,7 +168,7 @@ describe('account', () => {
     const fresh = await idOf(await anonymously());
     const google = await signIn(dee);
     const googleId = await idOf(google);
-    await consent(away, { kind: 'traces', policyVersion: '1', granted: true });
+    await consent(away, { kind: 'traces', policyVersion: '2026-02-01', granted: true });
     await push(away, [done('away-w', null, ['away-s'])]);
     // All made over a year before the run; every session but `back`'s ended. `fresh` was made just now and
     // Better Auth hasn't written its session yet.

@@ -9,13 +9,7 @@ import { mss } from '@/lib/duration';
 import { SadFigure } from '@/components/illustrations';
 import { RollingLines } from './rolling-lines';
 import { useColors } from '@/components/colors';
-import { pad } from '@/lib/day';
-
-/** "07:42": the time it started where you were then, whatever the phone's zone is now. */
-function clock({ startedAt, tzOffsetMin }: LogRow) {
-  const at = new Date(startedAt + tzOffsetMin * 60_000);
-  return `${pad(at.getUTCHours())}:${pad(at.getUTCMinutes())}`;
-}
+import { clockAt } from '@/lib/day';
 
 /**
  * The workouts saved on a day, a row each, oldest first; `empty` when there are none. A row whose sets
@@ -77,7 +71,7 @@ export function DayLog({
 
 /** Outlined like a catalog card: the exercises, the name, when and which day, and what it got. */
 function Row({ row, onPress }: { row: LogRow; onPress?: () => void }) {
-  const note = `${clock(row)}${row.free ? ' · ONE GO' : row.runDay ? ` · DAY ${row.runDay.number} OF ${row.runDay.of}` : ''}`;
+  const note = `${clockAt(row.startedAt, row.tzOffsetMin)}${row.free ? ' · ONE GO' : row.runDay ? ` · DAY ${row.runDay.number} OF ${row.runDay.of}` : ''}`;
   const amount = row.held ? mss(Math.floor(row.heldMs / 1000)) : String(row.reps);
   const unit = row.held ? 'HELD' : 'REPS';
   return (

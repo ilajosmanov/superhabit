@@ -254,6 +254,25 @@ describe('sync: the outbox goes up, the account comes down', () => {
     ]);
   });
 
+  it("takes the server's copy of a row whose change of this phone's was refused", async () => {
+    db().insert(schema.challenges).values(challenge).run();
+    db().insert(schema.challengeVersions).values(version).run();
+    db().insert(schema.runs).values(run).run();
+    queue('run', 'r1');
+    fake.fetch.mockResolvedValueOnce({ data: { results: [{ ok: false, reason: 'op: Invalid' }] } });
+    await send();
+    expect(refused()).toBe(1);
+    // You leave the run on your other phone.
+    const left = { ...run, endedOn: '2026-11-11', endReason: 'left' };
+    fake.fetch.mockResolvedValue({
+      data: { rows: [{ entity: 'run', row: left }], cursor: 1, more: false },
+    });
+    await sync();
+    expect(db().select().from(schema.runs).all()).toEqual([
+      expect.objectContaining({ endedOn: '2026-11-11' }),
+    ]);
+  });
+
   it('applies an archive from another phone and never clears it on a stale pull', async () => {
     db().insert(schema.challenges).values(challenge).run();
     db().insert(schema.challengeVersions).values(version).run();

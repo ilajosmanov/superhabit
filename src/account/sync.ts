@@ -101,13 +101,17 @@ async function sendAll() {
   }
 }
 
-/** Keeps a pulled page and its cursor together. A row with a change of this phone's still waiting is skipped. */
+/**
+ * Keeps a pulled page and its cursor together. A row with a change of this phone's still waiting is skipped;
+ * one the server refused never goes, so the server's copy wins.
+ */
 function keepPage({ rows, cursor, more }: Page) {
   const d = db();
   const mine = new Set(
     d
       .select({ entity: outbox.entity, entityId: outbox.entityId })
       .from(outbox)
+      .where(isNull(outbox.lastError))
       .all()
       .map((row) => `${row.entity}:${row.entityId}`),
   );

@@ -56,6 +56,27 @@ describe('workoutSession filming', () => {
     actor.stop();
   });
 
+  it('stops filming when space runs out mid-session, keeping the takes it has', async () => {
+    const actor = createActor(workoutSession, { input: { ...LOG, challenge, video } }).start();
+    const view = () => sessionView(actor.getSnapshot());
+    play(body({}));
+    await flush();
+    play(body({ thigh: 70, shin: 25 }), body({}));
+    await flush();
+    expect(view().results[0].takes).toHaveLength(1);
+
+    disk.free = 900 * 1024 ** 2; // the first set's video used the space up
+    actor.send({ type: 'next' });
+    play(plank({ elbow: 170 }));
+    await flush();
+    play(plank({ elbow: 80 }), plank({ elbow: 170 }));
+    await flush();
+    expect(view()).toMatchObject({ lowSpace: true, results: [{ reps: 1 }, { reps: 1 }] });
+    expect(takes).toHaveLength(1);
+    expect(view().results[0].takes).toHaveLength(1);
+    actor.stop();
+  });
+
   it('films each set from the start position into its own file and keeps every file on the phone', async () => {
     const actor = createActor(workoutSession, { input: { ...LOG, challenge, video } }).start();
     const view = () => sessionView(actor.getSnapshot());

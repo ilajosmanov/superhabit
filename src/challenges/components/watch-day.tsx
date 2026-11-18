@@ -10,7 +10,7 @@ import { dayReel, setIndex, type Clip, type Spot } from '@/challenges/reel';
 import { IconButton } from '@/components/icon-button';
 import { ExerciseFigure } from '@/components/illustrations';
 import { EXERCISES } from '@/exercises/registry';
-import { pad } from '@/lib/day';
+import { clockAt } from '@/lib/day';
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
 import type { LoggedSet } from '@/workout/plan/logged-set';
@@ -20,12 +20,6 @@ import { setDetails } from '@/workout/store';
 const CARD = 152;
 
 type Step = TrackedSets['sets'][number];
-
-/** "07:42" on this phone's clock. */
-const clock = (at: number) => {
-  const date = new Date(at);
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-};
 
 /**
  * Under a day you tried: a frame per set you did, in session order, to swipe through like a reel. `done`
@@ -84,7 +78,10 @@ export function WatchDay({
             const first = rows.at(0);
             if (!first) return;
             const round = set.rounds > 1 ? ` · ROUND ${set.round}` : '';
-            const when = rows.length > 1 ? `${rows.length} TRIES` : clock(first.startedAt);
+            const when =
+              rows.length > 1
+                ? `${rows.length} TRIES`
+                : clockAt(first.startedAt, first.tzOffsetMin);
             setCloseUp({ set, kept: rows, kicker: `SET ${i + 1}${round} · ${when}`, onPlay: play });
           };
           return (

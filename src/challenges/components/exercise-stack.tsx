@@ -52,7 +52,8 @@ export function StepsButton({ entry }: { entry: CatalogEntry }) {
       <Sheet open={open} onDismiss={() => setOpen(false)}>
         <View className="gap-2">
           <Text className="font-label text-xs tracking-widest text-muted">
-            EVERY DAY · {entry.days} DAYS
+            {entry.schedule ??
+              (entry.days === 1 ? 'ONE SESSION' : `EVERY DAY · ${entry.days} DAYS`)}
           </Text>
           <Text
             accessibilityRole="header"

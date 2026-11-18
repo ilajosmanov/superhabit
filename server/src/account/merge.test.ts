@@ -47,7 +47,7 @@ const grants = async (userId: string) =>
       .bind(userId)
       .all()
   ).results;
-const share = (cookie: string, policyVersion = '1') =>
+const share = (cookie: string, policyVersion = '2026-02-01') =>
   consent(cookie, { kind: 'traces', policyVersion, granted: true });
 const upload = (cookie: string, setId: string) =>
   call(`/traces/${setId}`, { method: 'PUT', headers: { cookie }, body: trace(setId) });
@@ -82,7 +82,7 @@ describe('signing in to Google after sharing anonymously', () => {
     expect(await me(google)).toMatchObject({
       name: 'Mia Park',
       isAnonymous: false,
-      consents: [{ kind: 'traces', policyVersion: '1' }],
+      consents: [{ kind: 'traces', policyVersion: '2026-02-01' }],
     });
     const googleId = await idOf(google);
     expect(await counts(googleId)).toEqual({
@@ -122,14 +122,16 @@ describe('signing in to Google after sharing anonymously', () => {
     const otherPhone = await signIn(who);
     const googleId = await idOf(otherPhone);
     // Sharing there already, under an older policy: the anonymous grant, under the newer one, replaces it.
-    await share(otherPhone, '0');
+    await share(otherPhone, '2026-01-01');
     await push(otherPhone, [create('mine-c', 'mine-v'), done('mine-w', null, ['mine-s'])]);
     const before = await pull(otherPhone);
 
     const anon = await sharer('joined');
     const google = await link(who, anon.cookie);
     expect(await idOf(google)).toBe(googleId);
-    expect(await me(google)).toMatchObject({ consents: [{ kind: 'traces', policyVersion: '1' }] });
+    expect(await me(google)).toMatchObject({
+      consents: [{ kind: 'traces', policyVersion: '2026-02-01' }],
+    });
 
     const after = await pull(otherPhone, before.cursor);
     expect(after.rows.map((r) => [r.entity, r.row.id])).toEqual([
@@ -143,8 +145,8 @@ describe('signing in to Google after sharing anonymously', () => {
     // Its own rows are untouched, and both grants are kept as proof.
     expect(await count('workouts', googleId)).toBe(2);
     expect(await grants(googleId)).toEqual([
-      { policy_version: '0', replaced: 1 },
-      { policy_version: '1', replaced: 0 },
+      { policy_version: '2026-01-01', replaced: 1 },
+      { policy_version: '2026-02-01', replaced: 0 },
     ]);
     expect(await count('consents', anon.id)).toBe(0);
     expect(Sentry.captureMessage).not.toHaveBeenCalled();
@@ -179,8 +181,8 @@ describe('signing in to Google after sharing anonymously', () => {
     expect(await count('workouts', anon.id)).toBe(1);
     // Both said yes to the same policy: Google's stays in force, the anonymous one is kept, replaced.
     expect(await grants(await idOf(google))).toEqual([
-      { policy_version: '1', replaced: 0 },
-      { policy_version: '1', replaced: 1 },
+      { policy_version: '2026-02-01', replaced: 0 },
+      { policy_version: '2026-02-01', replaced: 1 },
     ]);
     expect(Sentry.captureMessage).toHaveBeenCalledWith(
       'merge left rows under the anonymous account',

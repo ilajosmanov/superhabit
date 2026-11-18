@@ -98,7 +98,7 @@ type Context = Counting & {
   onFailure?: () => void;
   /** The camera dropped the video output: nothing more is filmed this session. */
   videoLost: boolean;
-  /** Too little free space at the start: the session counts without filming. */
+  /** Too little free space, at the start or before a take: the session counts without filming from then on. */
   lowSpace: boolean;
   stepS: number;
   stepStartedAt: number | null;
@@ -586,7 +586,13 @@ export const workoutSession = session.createMachine({
               },
             },
           },
-          entry: sendTo('camcorder', ({ context }) => ({ type: 'roll', setId: context.setId })),
+          // Space is checked per take: a long filmed session can use up what it started with. The video
+          // output stays bound, so a take still finishing isn't cut.
+          entry: enqueueActions(({ context, enqueue }) => {
+            if (context.lowSpace) return;
+            if (context.video !== undefined && !roomToFilm()) enqueue.assign({ lowSpace: true });
+            else enqueue.sendTo('camcorder', { type: 'roll', setId: context.setId });
+          }),
           exit: [sendTo('camcorder', { type: 'cut' }), assign({ take: null })],
         },
       },

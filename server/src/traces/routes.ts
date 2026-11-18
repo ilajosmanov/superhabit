@@ -17,9 +17,10 @@ export const traceRoutes = new Hono<SignedInRoute>()
    */
   .put(
     '/traces/:setId',
-    bodyLimit({ maxSize: MAX_BYTES, onError: (c) => c.json({ error: 'over 8 MB' }, 413) }),
+    // Signed in first: a stranger's chunked upload is turned away before it's read.
     signedIn,
     accountLimit,
+    bodyLimit({ maxSize: MAX_BYTES, onError: (c) => c.json({ error: 'over 8 MB' }, 413) }),
     async (c) => {
       const setId = c.req.param('setId');
       if (!SET_ID.test(setId)) return c.json({ error: 'not a set id' }, 400);

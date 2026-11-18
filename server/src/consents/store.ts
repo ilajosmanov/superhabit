@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, notExists, sql } from 'drizzle-orm';
 
 import type { Db } from '../db/db';
 import { consents, user } from '../db/schema';
@@ -38,8 +38,9 @@ export async function changeConsent(
 }
 
 /**
- * Gives (`granted`) or withdraws the consent of `kind`. Giving the one in force again changes nothing; a new
- * policy replaces it. Every grant stays as proof, stamped when replaced or withdrawn.
+ * Gives (`granted`) or withdraws the consent of `kind`. Giving the one in force again changes nothing; a newer
+ * policy replaces it, an older one (an old app's grant arriving late) changes nothing. Versions are dates
+ * (`2026-11-14`), so they compare as text. Every grant stays as proof, stamped when replaced or withdrawn.
  */
 async function setConsent(db: Db, userId: string, { kind, policyVersion, granted }: ConsentChange) {
   const now = Date.now();
@@ -51,7 +52,7 @@ async function setConsent(db: Db, userId: string, { kind, policyVersion, granted
   const withdraw = db
     .update(consents)
     .set({ withdrawnAt: now })
-    .where(granted ? and(inForce, ne(consents.policyVersion, policyVersion)) : inForce);
+    .where(granted ? and(inForce, lt(consents.policyVersion, policyVersion)) : inForce);
   if (!granted) return withdraw;
   // In the same transaction, and only while the account exists and none is in force: a double tap adds one
   // grant, and a grant racing the account's deletion adds none.

@@ -91,7 +91,11 @@ export function DeletePage({ state }: { state: DeletePageState }) {
             )}
             <ul>
               <li>Your sign-in goes at once, and every phone is signed out.</li>
-              <li>Everything else we hold about you is deleted within 30 days.</li>
+              <li>
+                Everything else we hold about you is deleted within 24 hours, and from our host's
+                backups within 30 more days. We keep only a note that an account was deleted, and
+                when.
+              </li>
               <li>Workouts and videos on your phone stay there until you delete the app.</li>
             </ul>
           </main>

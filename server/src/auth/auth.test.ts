@@ -33,8 +33,12 @@ describe('sign-in', () => {
     const elsewhere = await googleToken(ann, 'another-app.apps.googleusercontent.com');
     expect(await trySignIn(elsewhere, ipOf(ann))).toBeNull();
     expect(await me('')).toBe(401);
-    const change = { kind: 'traces', policyVersion: '1', granted: true };
+    const change = { kind: 'traces', policyVersion: '2026-02-01', granted: true };
     expect((await consent('', change)).status).toBe(401);
+    // Turned away before its body is read: a stranger's upload costs nothing.
+    const upload = { method: 'PUT', body: new Uint8Array(9 * 1024 * 1024) };
+    expect((await call('/traces/set-1', upload)).status).toBe(401);
+    expect((await call('/sync', { ...upload, method: 'POST' })).status).toBe(401);
   });
 
   it('lets the app sign out, and refuses the same request from a web page', async () => {
@@ -100,7 +104,7 @@ describe('sign-in', () => {
       call('/consent', {
         method: 'PUT',
         headers: { cookie, 'content-type': 'application/json', ...headers },
-        body: JSON.stringify({ kind: 'traces', policyVersion: '1', granted: true }),
+        body: JSON.stringify({ kind: 'traces', policyVersion: '2026-02-01', granted: true }),
       });
     expect((await share({ origin: 'https://evil.example' })).status).toBe(403);
     expect(await me(cookie)).toMatchObject({ consents: [] });

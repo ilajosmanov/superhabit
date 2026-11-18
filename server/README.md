@@ -54,8 +54,9 @@ location, and approximate.
   force the newer policy's stays (Google's on a tie), the other stamped replaced; the moved rows go to the
   end of the pull log so the account's other phones pull them, and the anonymous user is deleted.
 - `GET /me`: id, name, image (from Google), `isAnonymous` and the consents in force.
-- `PUT /consent` `{ kind: 'traces' | 'video', policyVersion, granted }`. Withdrawing traces deletes the
-  account's shared traces.
+- `PUT /consent` `{ kind: 'traces' | 'video', policyVersion, granted }`, 60 a minute per account. A grant
+  of a newer policy replaces the one in force, of an older one changes nothing. Withdrawing traces deletes
+  the account's shared traces.
 - `PUT /traces/<set>`: a set's `.sht` file, at most 8 MB, 60 a minute per account, kept in R2
   (`reprepgo-traces`, eastern North America) at `traces/<set>.sht` with a `traces` row, written
   first so every file has one. Taken only while the account shares (else 403), for a set it has synced
