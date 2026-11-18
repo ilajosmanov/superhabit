@@ -39,6 +39,14 @@ const NO_HAPTICS = {
   message: "Use haptic() from '@/components/haptics'; see CODING_STANDARDS.md.",
 };
 
+// The module-level router is one global that every navigation root binds and unbinds; when Android recreates
+// the activity, the old root's unbind can land after the new root's bind and every call throws. useRouter() reads its root.
+const NO_GLOBAL_ROUTER = {
+  name: 'expo-router',
+  importNames: ['router'],
+  message: 'Use useRouter(): the global router stays unbound after Android recreates the activity.',
+};
+
 /** Shared UI: below every feature. */
 const COMPONENTS_BANS = [
   '@/app/**',
@@ -88,7 +96,7 @@ const serverLayer = (
 });
 
 /**
- * `files` may import neither `banned` nor `paths`, nor expo-haptics unless `haptics`; no file climbs out of its
+ * `files` may import neither `banned` nor `paths`, nor the global router, nor expo-haptics unless `haptics`; no file climbs out of its
  * folder with `../`, so bans hold.
  */
 const layer = (
@@ -102,7 +110,7 @@ const layer = (
     'no-restricted-imports': [
       'error',
       {
-        paths: haptics ? paths : [...paths, NO_HAPTICS],
+        paths: [...paths, NO_GLOBAL_ROUTER, ...(haptics ? [] : [NO_HAPTICS])],
         patterns: [
           { regex: '^\\.\\./', message: "Import across folders with '@/'." },
           ...(banned.length

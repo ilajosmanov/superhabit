@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 import { ExerciseStack } from './exercise-stack';
@@ -242,6 +242,7 @@ export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
 /** No run going: someone stretching as the day starts, what joining a challenge brings here, and the way
  * to the catalog. */
 export function NothingPlanned() {
+  const router = useRouter();
   const colors = useColors();
   const { width } = useWindowDimensions();
   const night = useNight();
