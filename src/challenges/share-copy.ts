@@ -13,6 +13,7 @@ import {
   ICON_CROP,
   loadBrand,
   type CardStats,
+  type BarSlot,
   type CountSlot,
 } from './share-card';
 import { freshSharedClip } from '@/storage/set-files';
@@ -24,8 +25,10 @@ const BIT_RATE = 3_000_000;
 const CARD_WIDTH = 0.62;
 const CARD_MARGIN = 0.05;
 
-/** Instagram's own buttons, its reply bar and a Reel's caption, cover a video's bottom fifth. */
-const ABOVE_INSTAGRAM = 0.2;
+/** The live card: a little over a third of the short side, as it stays on screen the whole video. */
+const LIVE_WIDTH = 0.34;
+/** A Reel's caption and buttons cover about the bottom seventh of a full-height video. */
+const ABOVE_INSTAGRAM = 0.14;
 
 /**
  * What the copy is: with the mark or without (paid), only the take's last `keep` seconds if set, and the
@@ -43,8 +46,17 @@ type Placed = {
   image: SkImage;
   x: number;
   y: number;
-  /** `shift`: per rep count, how far right it is drawn, so that reps end where the widest does. */
-  live?: { count: LiveCount; slot: CountSlot; from: number; shift: readonly number[] };
+  /**
+   * `shift`: per rep count, how far right it is drawn, so that reps end where the widest does. `bar`: the
+   * progress bar's fill, full at `full` (the goal in the count's units); none without a goal.
+   */
+  live?: {
+    count: LiveCount;
+    slot: CountSlot;
+    from: number;
+    shift: readonly number[];
+    bar: (BarSlot & { full: number }) | null;
+  };
 };
 
 // shortcut: relies on patches/@azzapp__react-native-skia-video@0.10.1.patch (glFinish, or every frame comes out one
@@ -157,8 +169,9 @@ function encoderFor(width: number, height: number) {
 
 /**
  * The stats card for a video whose short side is `short` px and height `tall`, in its bottom-left corner:
- * above the bottom edge by twice the margin (players and share previews put controls there), or above
- * Instagram's buttons when it is live. A live card leaves its count to each frame, `from` s into the take.
+ * above the bottom edge by twice the margin (players and share previews put controls there). Live, the
+ * smaller live card, above a Reel's caption; it leaves its count and bar to each frame, `from` s into the
+ * take.
  */
 async function placeCard(
   { stats, named, live }: NonNullable<CopyOptions['card']>,
@@ -166,15 +179,15 @@ async function placeCard(
   tall: number,
   from: number,
 ): Promise<Placed> {
-  const width = Math.round(short * CARD_WIDTH);
   const x = short * CARD_MARGIN;
   if (!live) {
-    const image = await drawCard(stats, width, named);
+    const image = await drawCard(stats, Math.round(short * CARD_WIDTH), named);
     return { image, x, y: tall - image.height() - 2 * short * CARD_MARGIN };
   }
   const end = live.value.at(-1) ?? 0;
   const widest = countText(live.hold, end);
-  const { image, count } = await drawLiveCard(stats, width, named, widest);
+  const drawn = await drawLiveCard(stats, Math.round(short * LIVE_WIDTH), widest);
+  const { image, count } = drawn;
   const y = tall * (1 - ABOVE_INSTAGRAM) - image.height();
   // Reps sit against their target like a scoreboard's; a stopwatch keeps its left edge.
   const room = count.font.measureText(widest).width;
@@ -182,7 +195,9 @@ async function placeCard(
     ? []
     : Array.from({ length: end + 1 }, (_, n) => room - count.font.measureText(String(n)).width);
   const slot = { ...count, x: x + count.x, y: y + count.y };
-  return { image, x, y, live: { count: live, slot, from, shift } };
+  const full = stats.goal === undefined ? 0 : stats.goal * (live.hold ? 1000 : 1);
+  const bar = drawn.bar && { ...drawn.bar, x: x + drawn.bar.x, y: y + drawn.bar.y, full };
+  return { image, x, y, live: { count: live, slot, from, shift, bar } };
 }
 
 /** The library opens plain paths, not `file://` uris. */
@@ -238,6 +253,17 @@ function drawCopy(mark: Mark | undefined, card: Placed | undefined): FrameDrawer
       const paint = now >= count.litFrom ? slot.lit : slot.plain;
       const x = slot.x + (shift[now] ?? 0);
       canvas.drawText(countText(count.hold, now), x, slot.y, paint, slot.font);
+      const { bar } = live;
+      const filled = bar && Math.min(1, now / bar.full) * bar.width;
+      if (bar && filled)
+        canvas.drawRRect(
+          Skia.RRectXY(
+            Skia.XYWHRect(bar.x, bar.y, filled, bar.height),
+            bar.height / 2,
+            bar.height / 2,
+          ),
+          bar.paint,
+        );
     }
   };
 }
