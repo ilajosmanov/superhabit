@@ -73,6 +73,7 @@ vi.mock('./share-card', async (actual) => ({
       plain: 'chalk',
       lit: 'amber',
     },
+    bar: { x: 20, y: 200, width: 100, height: 4, paint: 'amber' },
   })),
 }));
 const { drawCard, drawLiveCard } = await import('./share-card');
@@ -239,22 +240,29 @@ describe('making a copy of a take to share', () => {
     loaded(32);
     await made;
     // Sized for the count at its end.
-    expect(drawLiveCard).toHaveBeenCalledWith(stats, Math.round(720 * 0.62), true, '12');
+    expect(drawLiveCard).toHaveBeenCalledWith(stats, Math.round(720 * 0.34), '12');
     const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
-    const canvas = { drawImage: vi.fn(), drawText: vi.fn() };
+    const canvas = { drawImage: vi.fn(), drawText: vi.fn(), drawRRect: vi.fn() };
     // The copy keeps the last 20 s: its 0 is the take's 12 s.
     for (const currentTime of [0, 19.5, -15])
       if (drawFrame)
         Reflect.apply(drawFrame, undefined, [
           { canvas, frames: {}, width: 720, height: 1280, currentTime },
         ]);
-    // A fifth of the height up from the bottom.
-    expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 36, 1280 * 0.8 - 300, expect.anything());
+    // Above a Reel's caption, the bottom seventh.
+    const top = 1280 * (1 - 0.14) - 300;
+    expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 36, top, expect.anything());
     expect(canvas.drawText.mock.calls).toEqual([
-      ['11', 36 + 20, 1280 * 0.8 - 300 + 150, 'amber', expect.anything()],
-      ['12', 36 + 20, 1280 * 0.8 - 300 + 150, 'amber', expect.anything()],
+      ['11', 36 + 20, top + 150, 'amber', expect.anything()],
+      ['12', 36 + 20, top + 150, 'amber', expect.anything()],
       // Before the first rep, 0 on its own figure, right-aligned with the widest and not lit.
-      ['0', 36 + 20 + 10, 1280 * 0.8 - 300 + 150, 'chalk', expect.anything()],
+      ['0', 36 + 20 + 10, top + 150, 'chalk', expect.anything()],
+    ]);
+    // The bar is full from the goal on, and has no fill at 0.
+    const full = { rect: { x: 36 + 20, y: top + 200, width: 100, height: 4 } };
+    expect(canvas.drawRRect.mock.calls).toEqual([
+      [full, 'amber'],
+      [full, 'amber'],
     ]);
   });
 });
