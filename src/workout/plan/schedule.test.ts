@@ -8,7 +8,7 @@ import {
   storedPlan,
   type Challenge,
 } from './plan';
-import { weeklySchedule, resizeSchedule } from './schedule';
+import { weeklySchedule } from './schedule';
 
 const challenge: Challenge = {
   name: 'Alternate days',
@@ -39,21 +39,20 @@ it.each([[], ['training', 'unknown', 'rest']].map((schedule) => ({ schedule })))
   },
 );
 
-it('expands weekly training into calendar days and repeats that calendar when lengthened', () => {
-  const week = weeklySchedule(7, [1, 4]);
-  expect(week).toEqual(['training', 'rest', 'rest', 'training', 'rest', 'rest', 'rest']);
-  expect(resizeSchedule(week, 9)).toEqual([
+it('refuses to save a calendar whose length disagrees with the duration', () => {
+  expect(() => defineChallenge({ ...challenge, days: 4 })).toThrow('schedule');
+});
+
+it('expands weekly training into calendar days', () => {
+  expect(weeklySchedule(7, [1, 4])).toEqual([
     'training',
     'rest',
     'rest',
     'training',
     'rest',
     'rest',
-    'rest',
-    'training',
     'rest',
   ]);
-  expect(resizeSchedule(week, 2)).toEqual(['training', 'rest']);
   expect(() => weeklySchedule(7, [0])).toThrow();
   expect(() => weeklySchedule(1, [4])).toThrow();
 });

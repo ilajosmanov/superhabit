@@ -18,7 +18,7 @@ vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.2.3' } }
 /** A workout at noon on `day` with one set; saved with Done unless `open`. */
 function train(day: string, { counted = 10, open = false } = {}) {
   vi.useFakeTimers({ now: new Date(`${day}T12:00:00`) });
-  const workout = workoutStart(`w-${day}`, { runId: null, versionId: null });
+  const workout = workoutStart(`w-${day}`, { runId: null, versionId: null }, new Date());
   logSet(workout, {
     id: `s-${day}`,
     workoutId: workout.id,

@@ -52,7 +52,7 @@ export type ScoredSet = {
 };
 
 /** A set's points: its work up to its goal (a Max goal has no cap), weighted by the exercise. */
-export function setPoints({ exercise, goal: raw, reps, heldMs }: Omit<ScoredSet, 'day'>) {
+function setPoints({ exercise, goal: raw, reps, heldMs }: Omit<ScoredSet, 'day'>) {
   // Own keys only: `constructor` is no exercise.
   if (!Object.hasOwn(EFFORT, exercise)) return 0;
   const effort = EFFORT[exercise];

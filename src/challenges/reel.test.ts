@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import { set as kept } from '@/challenges/__fixtures__/progress';
 import { expand, reps, seconds } from '@/workout/plan/plan';
-import { after, dayReel, pointAt, reelOf } from './reel';
+import { dayReel, pointAt, reelOf } from './reel';
 import type { StepResult } from '@/workout/plan/results';
 
 const set = (seconds: number, takes: string[]): StepResult => ({
@@ -32,12 +32,6 @@ describe('the reel', () => {
       [0, ['a']],
       [2, ['b', 'c']],
     ]);
-  });
-
-  it('plays file after file, then starts over', () => {
-    expect(after(clips, { clip: 0, part: 0 })).toEqual({ clip: 1, part: 0 });
-    expect(after(clips, { clip: 1, part: 0 })).toEqual({ clip: 1, part: 1 });
-    expect(after(clips, { clip: 1, part: 1 })).toEqual({ clip: 0, part: 0 });
   });
 
   it.each([

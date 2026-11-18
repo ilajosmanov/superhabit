@@ -97,14 +97,15 @@ function fake(file: string) {
 
 function reel(missing: readonly string[] = []) {
   // As the screen makes them: the first holding the start, playing; the second the file after it.
-  const players = [fake('a'), fake('b')] as const;
+  const source = openReel(clips, { clip: 0, part: 0 });
+  const players = [fake(source.first), fake(source.next)] as const;
   players[0].play();
   // Files deleted since the reel was listed fail as the players are made, before the reel listens.
   for (const player of players) if (missing.includes(player.file)) player.status = 'error';
   const onProgress = vi.fn<(along: number, glide: boolean) => void>();
   const onUnavailable = vi.fn();
   const actor = createActor(reelPlayback, {
-    input: { clips, players, start: { clip: 0, part: 0 }, onProgress, onUnavailable },
+    input: { clips, players, start: source.start, onProgress, onUnavailable },
   }).start();
   const on = () => players.map(({ file, playing }) => (playing ? file : `(${file})`)).join(' ');
   return {

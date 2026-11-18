@@ -207,6 +207,8 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
       caption: 'Keep your body straight',
       started: true,
     });
+    vi.advanceTimersByTime(1000);
+    expect(view().flash).toBeNull();
     hold(500, plank({}));
     expect(spoken()).toEqual(['Go', 'Keep your body straight']);
     actor.send({ type: 'end' });

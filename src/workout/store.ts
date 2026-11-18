@@ -15,7 +15,7 @@ import { readAttempts, type StepResult } from '@/workout/plan/results';
 export type LogTarget = { runId: string | null; versionId: string | null };
 
 /** A workout as it opens: where and when it started, never recomputed. */
-export function workoutStart(id: string, target: LogTarget, now = new Date()) {
+export function workoutStart(id: string, target: LogTarget, now: Date) {
   return {
     id,
     ...target,

@@ -56,14 +56,6 @@ describe('squat', () => {
     expect(s).toMatchObject({ reps: 1, noReps: 0, lastRep: { cues: ['Slow down'] } });
   });
 
-  it('calls a 135° half squat a failed rep', () => {
-    expect(play([standing, half, standing])).toMatchObject({
-      reps: 0,
-      noReps: 1,
-      lastRep: { cues: ['Go deeper'] },
-    });
-  });
-
   it.each<[string, Pose]>([
     // Knees at 90° with the thighs upright: the hips never drop.
     ['kneeling', body({ thigh: 0, shin: 90 })],

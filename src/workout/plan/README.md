@@ -101,7 +101,7 @@ count up (ours' push-up squat crossover). Constructors check structure;
 
 `Challenge.schedule` optionally lists `'training' | 'rest'`, one entry per calendar day, including at
 least one training day. Without it every day is training. Day 1 is the join day, not Monday.
-`weeklySchedule(28, [1, 3, 5])` authors a calendar; `resizeSchedule` truncates or repeats its pattern.
+`weeklySchedule(28, [1, 3, 5])` authors a calendar.
 
 `storedPlan` keeps the existing storage shapes: an array of parts, or
 `{ type: 'scheduled', session: parts, schedule }`. The envelope's `session` key is a storage field;

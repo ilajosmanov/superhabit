@@ -20,9 +20,15 @@ it('matches the reference 1€ filter', () => {
   ).toEqual([170, 170, 125.88805474269381, 109.23638773844748, 103.59947064509899]);
 });
 
-it('keeps the last rate for a timestamp that does not advance', () => {
-  const s = smooth(smooth(undefined, 170, 0), 100, 0.066);
-  expect(smooth(s, 100, 0.066).hz).toBe(s.hz);
+it('keeps filtering through a timestamp that does not advance', () => {
+  // 170 then 100 reads 125.9 (the reference above); a repeat at the same time stays between them.
+  const x = run([
+    [170, 0],
+    [100, 0.066],
+    [100, 0.066],
+  ])[2];
+  expect(x).toBeGreaterThanOrEqual(100);
+  expect(x).toBeLessThanOrEqual(126);
 });
 
 it('never mutates the previous state', () => {

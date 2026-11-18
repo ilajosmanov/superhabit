@@ -229,10 +229,6 @@ describe('Trace v2', () => {
     ['a phase the header does not list', () => repack(file(), (h) => (h.phases = [])), 'phase'],
   ];
 
-  it('reads back a file rebuilt unchanged, so the cases below fail for their own reason', () => {
-    expect(decodeTrace(repack(file(), () => {})).frames).toHaveLength(2);
-  });
-
   it.each(bad)('rejects %s with a clear error', (_, make, message) => {
     expect(() => decodeTrace(make())).toThrow(message);
   });

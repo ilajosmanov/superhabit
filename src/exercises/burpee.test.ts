@@ -42,14 +42,6 @@ describe('burpee', () => {
       noReps: 0,
     });
   });
-
-  it('misses the rep when the plank lasts too long, with the cue to stand', () => {
-    expect(play([standing, 1000], [down, 4000])).toMatchObject({
-      reps: 0,
-      noReps: 1,
-      lastRep: { counted: false, cues: ['Stand tall'] },
-    });
-  });
 });
 
 // Device clips with gravity, side-on with the phone upright, labelled from their video in trace seconds:

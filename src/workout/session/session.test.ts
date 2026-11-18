@@ -98,7 +98,7 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
     actor.stop();
   });
 
-  it('keeps the first counting timestamp across pause and replaces it on restart', () => {
+  it('keeps the first counting timestamp across pause', () => {
     vi.useFakeTimers({ now: NOW });
     const resumed = createActor(workoutSession, {
       input: { ...LOG, challenge: squatTest },
@@ -115,8 +115,10 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
       endedAt: NOW + 7000,
     });
     resumed.stop();
+  });
 
-    vi.setSystemTime(NOW);
+  it('replaces the first counting timestamp on restart', () => {
+    vi.useFakeTimers({ now: NOW });
     const actor = createActor(workoutSession, { input: { ...LOG, challenge: squatTest } }).start();
     const { workoutId, setId } = actor.getSnapshot().context;
     vi.advanceTimersByTime(1000);

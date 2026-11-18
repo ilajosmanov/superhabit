@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { addDays, RATES, setPoints, weekPoints } from './points';
+import { addDays, RATES, weekPoints } from './points';
 
 const reps = (exercise: string, goal: object, n: number) => ({
   exercise,
@@ -19,21 +19,34 @@ describe('points', () => {
     expect(weekPoints([work], kept)).toBe(100);
   });
   it('scores the work done, up to the goal, weighted by how hard the exercise is', () => {
-    const squats = (n: number) => setPoints(reps('squat', { type: 'reps', n: 10 }, n));
-    expect(squats(10)).toBeCloseTo(10);
-    expect(squats(5)).toBeCloseTo(5);
-    expect(squats(30)).toBeCloseTo(10);
-    expect(setPoints(reps('squat', { type: 'max' }, 30))).toBeCloseTo(30);
+    // One set in a week with no streak: its points alone.
+    const score = (set: ReturnType<typeof reps>) =>
+      weekPoints([{ day: '2026-11-20', ...set }], new Set());
+    const squats = (n: number) => score(reps('squat', { type: 'reps', n: 10 }, n));
+    expect(squats(10)).toBe(10);
+    expect(squats(5)).toBe(5);
+    expect(squats(30)).toBe(10);
+    expect(score(reps('squat', { type: 'max' }, 30))).toBe(30);
     // 7.5 MET × 6.9 s against the squat's 3.8 × 2.57.
-    expect(setPoints(reps('burpee', { type: 'reps', n: 10 }, 10))).toBeCloseTo(53, 0);
+    expect(score(reps('burpee', { type: 'reps', n: 10 }, 10))).toBe(53);
     const plank = (heldMs: number) =>
-      setPoints({ exercise: 'plank', goal: { type: 'seconds', n: 30 }, reps: 0, heldMs });
-    expect(plank(30_000)).toBeCloseTo(8.6, 1);
-    expect(plank(90_000)).toBeCloseTo(plank(30_000));
-    expect(setPoints(reps('handstand', { type: 'reps', n: 10 }, 10))).toBe(0);
-    expect(setPoints(reps('constructor', { type: 'reps', n: 10 }, 10))).toBe(0);
+      score({ exercise: 'plank', goal: { type: 'seconds', n: 30 }, reps: 0, heldMs });
+    // 2.8 MET × 30 s: 8.6.
+    expect(plank(30_000)).toBe(9);
+    expect(plank(90_000)).toBe(9);
+    // The week rounds once: three 8.6s make 26, where rounding each set would give 27.
+    const planks = Array.from({ length: 3 }, () => ({
+      day: '2026-11-20',
+      exercise: 'plank',
+      goal: { type: 'seconds', n: 30 },
+      reps: 0,
+      heldMs: 30_000,
+    }));
+    expect(weekPoints(planks, new Set())).toBe(26);
+    expect(score(reps('handstand', { type: 'reps', n: 10 }, 10))).toBe(0);
+    expect(score(reps('constructor', { type: 'reps', n: 10 }, 10))).toBe(0);
     // A goal below zero is no goal: it can't take points away.
-    expect(setPoints(reps('squat', { type: 'reps', n: -5 }, 10))).toBeCloseTo(10);
+    expect(score(reps('squat', { type: 'reps', n: -5 }, 10))).toBe(10);
   });
 
   it('adds 5% for each streak day before this one, up to 50%, and a frozen day keeps the streak', () => {

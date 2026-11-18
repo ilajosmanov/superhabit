@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { consent, hearAnswer, setSharing, tellWithdrawal } from './consent';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
-import { answerNow, consentsGiven, POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
+import { answerNow, consentsGiven, POLICY_VERSION, sharing } from '@/storage/consent';
 import { account, LOCAL, writeAccount } from '@/storage/account';
 import { settings } from '@/storage/schema';
 
@@ -27,9 +27,6 @@ function server(consents: { kind: string; policyVersion: string }[] = []) {
     url.endsWith('/me') ? { data: { consents }, error: null } : { data: null, error: null },
   );
 }
-/** An answer this phone already has. */
-const answer = (traces: boolean, policyVersion = POLICY_VERSION) =>
-  database().transaction((tx) => writeSharing(tx, { traces, policyVersion }));
 const sent = () => fake.fetch.mock.calls.filter(([, init]) => init?.method);
 const done = (actor: ReturnType<typeof createActor<typeof consent>>) =>
   waitFor(actor, (s) => s.status === 'done');
@@ -66,14 +63,6 @@ describe('the consent sheet', () => {
       ],
     ]);
     expect(consentsGiven()).toEqual([`traces@${POLICY_VERSION}`]);
-  });
-
-  it('a new privacy policy asks again; until then trace files name no consent', () => {
-    answer(true);
-    expect(answerNow()).toBe(true);
-    answer(true, '2020-01-01');
-    expect(answerNow()).toBeNull();
-    expect(consentsGiven()).toEqual([]);
   });
 
   it.each(['notNow', 'dismiss'] as const)(

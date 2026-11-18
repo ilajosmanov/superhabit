@@ -96,7 +96,6 @@ it.each([
     },
   ],
   ['test with one training day', [{ ...part, steps: [{ ...row, test: true }] }], 1],
-  ['the old rung goal', [{ ...ladder, steps: [{ ...row, goal: { type: 'rung', step: 1 } }] }]],
   ['zero climb', [{ ...ladder, steps: [{ ...row, goal: { type: 'reps', n: 1, climb: 0 } }] }]],
   [
     'negative climb',

@@ -14,7 +14,8 @@ import {
   ribbon,
   setDays,
   setGoal,
-  setGrowth,
+  setGrowing,
+  setGrowthEnd,
   setOrder,
   setPartClimbs,
   setClimbs,
@@ -90,13 +91,20 @@ describe('calendar and day-by-day previews', () => {
 
   it('grows across training days and tests on the final training day before closing recovery', () => {
     let d = setDays(fromShape('one'), 7);
-    d = setGoal(d, at, { type: 'reps', n: 10 });
-    d = setGrowth(d, at, 30);
+    d = setGoal(d, at, { type: 'reps', n: 10, last: 30 });
     d = setTest(d, at, true);
     d = restOnWeekday(restOnWeekday(d, 6, '2026-11-09', true), 5, '2026-11-09', true);
     expect(growthBars(d, at)).toEqual([10, 17, 23, 30, 'max', 'rest', 'rest']);
     expect(growthBars(setTest(d, at, false), at)).toEqual([10, 15, 20, 25, 30, 'rest', 'rest']);
-    expect(growthBars(setGrowth(d, at, null), at)).toEqual([10, 10, 10, 10, 'max', 'rest', 'rest']);
+    expect(growthBars(setGrowing(d, at, false), at)).toEqual([
+      10,
+      10,
+      10,
+      10,
+      'max',
+      'rest',
+      'rest',
+    ]);
     expect(setDays(d, 2)).toBe(d);
     const growthOnly = setTest(d, at, false);
     expect(setDays(growthOnly, 1)).toBe(growthOnly);
@@ -104,14 +112,14 @@ describe('calendar and day-by-day previews', () => {
 
   it('refuses calendar edits that leave too few training days for growth or a test', () => {
     const start = '2026-11-09';
-    const growth = setGrowth(setDays(fromShape('one'), 2), at, 40);
+    const growth = setGrowing(setDays(fromShape('one'), 2), at, true);
     expect(restOnWeekday(growth, 0, start, true)).toBe(growth);
-    expect(setGrowth(growth, at, 0)).toBe(growth);
+    expect(setGrowthEnd(growth, at, 'to', 0)).toBe(growth);
     const test = setTest(setDays(fromShape('one'), 2), at, true);
     expect(setDays(test, 1)).toBe(test);
     expect(restOnWeekday(test, 1, start, true)).toBe(test);
     const max = setGoal(fromShape('one'), at, { type: 'max' });
-    expect(growthBars(setGrowth(max, at, 30), at)).toEqual(Array(21).fill('max'));
+    expect(growthBars(setGrowthEnd(max, at, 'to', 30), at)).toEqual(Array(21).fill('max'));
   });
 
   it('previews an imported calendar beginning on recovery without trying to run its first day', () => {

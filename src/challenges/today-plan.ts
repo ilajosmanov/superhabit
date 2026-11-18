@@ -42,7 +42,7 @@ const goalWords = (goal: Goal) =>
       : 'Max';
 
 /** A session in a few words: one set as its goal, repeats of one set as "3 × 10 reps", else its rounds or sets. */
-export function taskOf(session: Session): string {
+function taskOf(session: Session): string {
   const sets = expand(session).filter((step) => step.exercise !== 'rest');
   const [first] = sets;
   if (!first) return '';

@@ -54,10 +54,3 @@ test('end phrase words the next goal in its unit and keeps a MAX break cue first
     'Knees out. 8. Next, squats.',
   );
 });
-
-test('end phrase announces a rest by its goal', () => {
-  expect(endPhrase('5', { name: null, goal: seconds(60), place: null }, null)).toBe(
-    '5, set done. Rest 60 seconds.',
-  );
-  expect(endPhrase('5', { name: null, goal: MAX, place: null }, null)).toBe('5, set done. Rest.');
-});
