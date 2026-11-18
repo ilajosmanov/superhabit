@@ -117,12 +117,19 @@ export function freshSharedClip(now = Date.now()) {
   return new File(folder, `reprepgo-${now}.mp4`);
 }
 
-/** Deletes the clips made to share over a day ago, cancelled makes' leftovers included. */
+/** A new file for a stats card sent with a clip as Instagram's sticker, named like the clips. */
+export function freshSharedSticker(now = Date.now()) {
+  const folder = sharedFolder();
+  folder.create({ intermediates: true, idempotent: true });
+  return new File(folder, `reprepgo-${now}.png`);
+}
+
+/** Deletes the clips and stickers made to share over a day ago, cancelled makes' leftovers included. */
 export function sweepSharedClips(now = Date.now()) {
   const folder = sharedFolder();
   if (!folder.exists) return;
   for (const old of folder.list())
-    if (old instanceof File && Number(/(\d+)\.mp4$/.exec(old.name)?.[1]) < now - SHARED_FOR)
+    if (old instanceof File && Number(/(\d+)\.(?:mp4|png)$/.exec(old.name)?.[1]) < now - SHARED_FOR)
       remove(old);
 }
 
