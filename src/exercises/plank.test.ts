@@ -5,7 +5,8 @@ import { measurePlank, type PlankSample } from './positions/plank';
 import type { HoldState } from '@/exercises/kinds/hold';
 import type { Pose } from '@/exercises/body/geometry';
 import { plank as pose } from './__fixtures__/plank';
-import { loadTrace, toPose, traceFiles } from './__fixtures__/replay';
+import { loadTrace, traceFiles } from './__fixtures__/replay';
+import { toPose } from './replay';
 
 const FRAME = 66;
 const play = (body: Pose | null, from: number, to: number, state = plank.initial): HoldState => {

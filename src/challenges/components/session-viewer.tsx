@@ -1,4 +1,6 @@
-import * as Sharing from 'expo-sharing';
+import { useMachine } from '@xstate/react';
+import { useEvent } from 'expo';
+import type { VideoPlayer } from 'expo-video';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   GestureDetector,
@@ -17,6 +19,10 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useRef } from 'react';
 
 import { OVER_VIDEO, Screens, useReel } from './reel-player';
+import { CardPlacer } from './card-placer';
+import { ShareMenu } from './share-menu';
+import { useAccount } from '@/account/account-live';
+import { useStreak } from '@/streak/streak-live';
 import { IconButton } from '@/components/icon-button';
 import { haptic } from '@/components/haptics';
 import { EXERCISES } from '@/exercises/registry';
@@ -24,7 +30,17 @@ import { Night } from '@/components/colors';
 import { dark as colors } from '@/theme';
 import { isHold } from '@/challenges/hold';
 import { pointAt, weight, type Clip, type Spot } from '@/challenges/reel';
+import type { SetGot } from '@/challenges/live-count';
+import type { CardStats } from '@/challenges/share-card';
+import { shareClip, type ShareProblem } from '@/challenges/shared-clip';
+import { shareRows, type ShareTarget } from '@/challenges/share-targets';
 import { setShare } from '@/workout/plan/results';
+
+const PROBLEMS: Record<ShareProblem, string> = {
+  gone: 'THIS VIDEO IS NO LONGER ON YOUR PHONE',
+  make: "COULDN'T MAKE THE VIDEO · TRY AGAIN",
+  short: 'A REEL NEEDS 3 S OR MORE',
+};
 
 export function SessionViewer({
   clips: available,
@@ -40,6 +56,9 @@ export function SessionViewer({
   const { top, bottom } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { clips, players, front, shown, spot, go, progress } = useReel(available, start, onClose);
+  const { paid } = useAccount();
+  const streak = useStreak();
+  const [sharing, send] = useMachine(shareClip);
   const close = () => onClose(spot);
   const last = spot.clip === clips.length - 1;
   const step = (by: 1 | -1) => {
@@ -75,12 +94,31 @@ export function SessionViewer({
   }));
   const content = useAnimatedStyle(() => ({ transform: [{ translateY: drag.get() }] }));
 
-  const { set, result } = clips[spot.clip];
+  const { set, result, takes } = clips[spot.clip];
+  const take = takes[spot.part];
   const { name } = EXERCISES[result.exercise];
   const hold = isHold(result.exercise);
   const got = hold ? result.heldMs / 1000 : result.reps;
   const rounds = clips.some((clip) => clip.result.round > 1);
   const goal = result.goal.type === 'max' ? '' : `/${result.goal.n}${hold ? 'S' : ''}`;
+  const label = `SET ${set + 1} OF ${sets}${rounds ? ` · ROUND ${result.round}` : ''}`;
+  const met = setShare(result.goal, got) >= 1;
+  const problem = sharing.context.problem?.path === take ? sharing.context.problem.kind : null;
+  const stats: CardStats = {
+    set: label,
+    exercise: name,
+    count: Math.floor(got),
+    goal: result.goal.type === 'max' ? undefined : result.goal.n,
+    hold,
+    met,
+    streak: streak.current,
+  };
+  const saved: SetGot = {
+    exercise: result.exercise,
+    amount: hold ? result.heldMs : result.reps,
+    goal: stats.goal,
+    met,
+  };
   return (
     <Modal
       visible
@@ -123,13 +161,37 @@ export function SessionViewer({
                 style={{ top: top + 8 }}
               >
                 <IconButton icon="close" label="Close" fill={OVER_VIDEO} onPress={close} />
-                <IconButton
-                  icon="share"
-                  label="Send this set"
-                  fill={OVER_VIDEO}
-                  onPress={() => void shareTake(clips[spot.clip].takes[spot.part])}
+                <ShareButton
+                  key={take}
+                  player={shown}
+                  instagram={sharing.context.instagram}
+                  disabled={!sharing.matches('idle')}
+                  onShare={(target) =>
+                    send({
+                      type: 'share',
+                      path: take,
+                      marked: !paid,
+                      target,
+                      stats,
+                      got: saved,
+                    })
+                  }
                 />
               </View>
+              {((sharing.matches('making') && sharing.context.copying) ||
+                sharing.matches('reading') ||
+                problem) && (
+                <Text
+                  className="absolute right-5 font-label text-xs tracking-widest text-soft"
+                  style={{ top: top + 64 }}
+                >
+                  {problem
+                    ? PROBLEMS[problem]
+                    : sharing.matches('reading')
+                      ? 'READYING YOUR CARD'
+                      : `MAKING THE VIDEO · ${Math.round(sharing.context.done * 100)}%`}
+                </Text>
+              )}
               <View
                 className="absolute inset-x-0 gap-4 px-5 pt-16"
                 style={{
@@ -140,9 +202,7 @@ export function SessionViewer({
               >
                 <View className="flex-row items-end justify-between gap-4">
                   <View className="shrink gap-1.5">
-                    <Text className="font-label text-xs tracking-widest text-soft">
-                      {`SET ${set + 1} OF ${sets}${rounds ? ` · ROUND ${result.round}` : ''}`}
-                    </Text>
+                    <Text className="font-label text-xs tracking-widest text-soft">{label}</Text>
                     <Text
                       numberOfLines={1}
                       className="font-sans text-3xl font-light tracking-tight text-chalk capitalize"
@@ -154,7 +214,7 @@ export function SessionViewer({
                     <Text
                       className="font-sans text-6xl font-extralight leading-numeral tracking-tighter"
                       style={{
-                        color: setShare(result.goal, got) >= 1 ? colors.accent : colors.chalk,
+                        color: met ? colors.accent : colors.chalk,
                       }}
                     >
                       {Math.floor(got)}
@@ -166,9 +226,40 @@ export function SessionViewer({
               </View>
             </Animated.View>
           </GestureDetector>
+          {sharing.context.placing && (
+            <CardPlacer
+              placing={sharing.context.placing}
+              making={sharing.matches('making') ? sharing.context.done : null}
+              onShare={(place) => send(place ? { type: 'place', place } : { type: 'plain' })}
+              onCancel={() => send({ type: 'cancel' })}
+            />
+          )}
         </GestureHandlerRootView>
       </Night>
     </Modal>
+  );
+}
+
+function ShareButton({
+  player,
+  instagram,
+  disabled,
+  onShare,
+}: {
+  player: VideoPlayer;
+  instagram: boolean;
+  disabled: boolean;
+  onShare: (target: ShareTarget) => void;
+}) {
+  const duration = useEvent(player, 'sourceLoad')?.duration ?? player.duration;
+  return (
+    <ShareMenu
+      label="Send this set"
+      fill={OVER_VIDEO}
+      disabled={disabled}
+      rows={shareRows(duration, instagram)}
+      onPick={onShare}
+    />
   );
 }
 
@@ -233,18 +324,4 @@ function Segment({
       <Animated.View className="h-full bg-chalk" style={fill} />
     </View>
   );
-}
-
-// shortcut: shares the file as filmed, with no watermark; the Monetization Plan marks free clips, so add
-// it before pilots share any (it needs a re-encode step, and its own plan).
-async function shareTake(uri: string) {
-  try {
-    if (await Sharing.isAvailableAsync())
-      await Sharing.shareAsync(uri, {
-        mimeType: uri.endsWith('.mov') ? 'video/quicktime' : 'video/mp4',
-        dialogTitle: 'Send this set',
-      });
-  } catch (error) {
-    console.warn('[share] could not share a set', error);
-  }
 }

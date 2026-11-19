@@ -16,7 +16,7 @@ export type TodayRow = {
   days: number;
   state: ReturnType<typeof todayState>;
   status: string;
-  sets: readonly number[];
+  bars: readonly number[];
   task: string;
 };
 
@@ -42,6 +42,22 @@ function taskOf(session: Session): string {
   const [block] = session;
   if (session.length === 1 && block.rounds > 1) return `${block.rounds} rounds`;
   return `${sets.length} sets`;
+}
+
+const PIECES = 20;
+
+function barsOf(session: Session, done: readonly number[]): number[] {
+  const sets = expand(session).filter((step) => step.exercise !== 'rest');
+  const [only] = sets;
+  if (sets.length !== 1 || only.goal.type !== 'reps')
+    return sets.map(({ goal }, i) => setShare(goal, done[i] ?? 0));
+  const { n } = only.goal;
+  const unit = n <= PIECES ? 1 : Math.ceil(n / PIECES / 5) * 5;
+  const got = done[0] ?? 0;
+  return Array.from({ length: Math.ceil(n / unit) }, (_, i) => {
+    const size = Math.min(unit, n - i * unit);
+    return Math.min(1, Math.max(0, (got - i * unit) / size));
+  });
 }
 
 export type TodayPlan = {
@@ -73,12 +89,7 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
         days: run.days,
         state,
         status: todayWord(run),
-        sets:
-          state === 'rest' || !today?.session
-            ? []
-            : expand(today.session)
-                .filter((step) => step.exercise !== 'rest')
-                .map(({ goal }, i) => setShare(goal, today.done[i] ?? 0)),
+        bars: state === 'rest' || !today?.session ? [] : barsOf(today.session, today.done),
         task: state === 'rest' || !today?.session ? '' : taskOf(today.session),
       };
       kept.set(entry, row);

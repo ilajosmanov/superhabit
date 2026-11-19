@@ -16,7 +16,11 @@ const kept = vi.hoisted(() => ({
 vi.mock('@/storage/account', () => ({ account: kept.account }));
 const traces = vi.hoisted(() => ({ settle: vi.fn(async (_answer: boolean | null) => {}) }));
 vi.mock('@/storage/consent', () => ({ answerNow: () => true }));
-vi.mock('@/storage/set-files', () => ({ settleUnasked: traces.settle }));
+const shared = vi.hoisted(() => ({ sweep: vi.fn() }));
+vi.mock('@/storage/set-files', () => ({
+  settleUnasked: traces.settle,
+  sweepSharedClips: shared.sweep,
+}));
 vi.mock('@/account/adopt', () => ({ finishAdopting: () => {} }));
 vi.mock('@/account/store', () => ({}));
 vi.mock('@/account/session', async () => {
@@ -265,9 +269,10 @@ describe('startup', () => {
     expect(videos.deleteOrphans).toHaveBeenCalledTimes(1);
   });
 
-  it('writes freezes and deletes old videos once ready, and again on each new day', async () => {
+  it('writes freezes and deletes old videos and shared clips once ready, and again on each new day', async () => {
     freezes.keep.mockClear();
     videos.deleteOld.mockClear();
+    shared.sweep.mockClear();
     const actor = createActor(
       startup.provide({ actors: { migrate: fine, seed: fine, check: nothingOpen } }),
     ).start();
@@ -277,11 +282,13 @@ describe('startup', () => {
     const { today } = actor.getSnapshot().context;
     expect(freezes.keep).toHaveBeenCalledWith(today);
     expect(videos.deleteOld).toHaveBeenCalledWith(today);
+    expect(shared.sweep).toHaveBeenCalledTimes(1);
 
     actor.send({ type: 'day', day: '2030-01-02' });
     expect(freezes.keep).toHaveBeenLastCalledWith('2030-01-02');
     expect(videos.deleteOld).toHaveBeenLastCalledWith('2030-01-02');
     expect(freezes.keep).toHaveBeenCalledTimes(2);
+    expect(shared.sweep).toHaveBeenCalledTimes(2);
     actor.stop();
   });
 

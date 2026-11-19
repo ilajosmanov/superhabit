@@ -86,26 +86,12 @@ const STATE_ICON = {
   rest: 'remove',
 } as const;
 
-function SetBars({ sets }: { sets: readonly number[] }) {
-  const colors = useColors();
-  const current = sets.findIndex((share) => share < 1);
+function Bars({ bars }: { bars: readonly number[] }) {
   return (
     <View className="flex-row gap-1" aria-hidden>
-      {sets.map((share, i) => (
-        <View
-          key={i}
-          className="h-2 flex-1 overflow-hidden rounded-full"
-          style={
-            share >= 1
-              ? { backgroundColor: colors.accent }
-              : i === current
-                ? { borderWidth: 1, borderColor: colors.accent }
-                : { backgroundColor: colors.line }
-          }
-        >
-          {i === current && share > 0 && (
-            <View className="h-full bg-accent" style={{ width: `${share * 100}%` }} />
-          )}
+      {bars.map((share, i) => (
+        <View key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+          {share > 0 && <View className="h-full bg-accent" style={{ width: `${share * 100}%` }} />}
         </View>
       ))}
     </View>
@@ -148,7 +134,7 @@ function Row({ row }: { row: TodayRow }) {
           </View>
           <Icon name={STATE_ICON[row.state]} size={20} color={open ? colors.chalk : colors.muted} />
         </View>
-        {open && row.sets.length > 0 && <SetBars sets={row.sets} />}
+        {open && row.bars.length > 0 && <Bars bars={row.bars} />}
         <Text className="font-label text-xs tracking-widest text-muted">
           DAY {row.day} OF {row.days}
         </Text>
