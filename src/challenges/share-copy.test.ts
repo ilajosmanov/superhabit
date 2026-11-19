@@ -50,11 +50,16 @@ vi.mock('@shopify/react-native-skia', () => ({
 
 vi.mock('expo-file-system', () => {
   class Directory {
+    static deleted: string[] = [];
     readonly uri: string;
+    readonly exists = true;
     constructor(...parts: (string | { uri: string })[]) {
       this.uri = parts.map((part) => (typeof part === 'string' ? part : part.uri)).join('/');
     }
     create() {}
+    delete() {
+      Directory.deleted.push(this.uri);
+    }
   }
   return { Paths: { cache: { uri: 'file:///cache' } }, Directory, File: Directory };
 });
@@ -122,6 +127,17 @@ describe('making a copy of a take to share', () => {
     await expect(made).rejects.toThrow();
     expect(exportVideoComposition).not.toHaveBeenCalled();
     expect(player.release).toHaveBeenCalled();
+  });
+
+  it('deletes the half-made file when the export is cancelled or fails', async () => {
+    const { File } = await import('expo-file-system');
+    vi.mocked(exportVideoComposition).mockRejectedValueOnce(new Error('aborted'));
+    const made = makeShareCopy(TAKE, MARKED, new AbortController().signal, () => {});
+    loaded(12);
+    await expect(made).rejects.toThrow('aborted');
+    const out = vi.mocked(exportVideoComposition).mock.lastCall?.[0].outPath;
+    expect(Reflect.get(File, 'deleted')).toEqual([expect.stringContaining('/cache/shared/')]);
+    expect(out).toContain('/cache/shared/');
   });
 
   it('measures a take that was ready before it was asked', async () => {

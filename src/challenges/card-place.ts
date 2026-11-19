@@ -3,7 +3,7 @@ export type CardPlace = { x: number; y: number; width: number };
 const INSTAGRAM_SHAPE = 9 / 16;
 const BELOW_INSTAGRAM = 0.1;
 const MARGIN = 0.05;
-const CARD_WIDTHS = { start: 0.32, least: 0.1, most: 0.8 } as const;
+const CARD_WIDTHS = { start: 0.6, least: 0.1, most: 0.8 } as const;
 
 export function reelCrop(wide: number, tall: number) {
   const cut = Math.max(0, (wide - tall * INSTAGRAM_SHAPE) / 2) / wide;

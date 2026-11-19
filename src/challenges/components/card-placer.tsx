@@ -1,4 +1,5 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   GestureDetector,
@@ -9,25 +10,28 @@ import {
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IconButton } from '@/components/icon-button';
 import { PrimaryButton } from '@/components/primary-button';
-import { TextButton } from '@/components/text-button';
+import { SwitchRow } from '@/components/switch-row';
 import { dark as colors } from '@/theme';
 import { keepOn, reelCrop, startPlace, type CardPlace } from '@/challenges/card-place';
 import type { Placing } from '@/challenges/shared-clip';
 
-const BELOW = 170;
+const AROUND = 300;
 
 export function CardPlacer({
   placing: { take, card, video, target },
-  onPlace,
-  onPlain,
+  making,
+  onShare,
   onCancel,
 }: {
   placing: Placing;
-  onPlace: (place: CardPlace) => void;
-  onPlain: () => void;
+  making: number | null;
+  onShare: (place: CardPlace | null) => void;
   onCancel: () => void;
 }) {
+  const [stats, setStats] = useState(true);
+  const moving = stats && making === null;
   const { width: screen, height: tall } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
   const player = useVideoPlayer(take, (p) => {
@@ -36,7 +40,7 @@ export function CardPlacer({
     p.play();
   });
   const shape = video.width / video.height;
-  const boxWidth = Math.min(screen - 32, (tall - top - bottom - BELOW) * shape);
+  const boxWidth = Math.min(screen - 32, (tall - top - bottom - AROUND) * shape);
   const boxHeight = boxWidth / shape;
   const short = Math.min(boxWidth, boxHeight);
   const { width: wide, height: high } = video;
@@ -60,6 +64,7 @@ export function CardPlacer({
     size.set(kept.width);
   };
   const pan = usePanGesture({
+    enabled: moving,
     maxPointers: 1,
     onBegin: remember,
     onUpdate: (e) => {
@@ -72,6 +77,7 @@ export function CardPlacer({
     },
   });
   const pinch = usePinchGesture({
+    enabled: moving,
     onBegin: remember,
     onUpdate: (e) => {
       const was = from.get();
@@ -92,62 +98,82 @@ export function CardPlacer({
     height: size.get() * short * aspect,
   }));
 
+  const where = target === 'reel' ? 'Reel' : 'Story';
+
   return (
-    <GestureDetector gesture={gestures}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.ground }]}>
+      <GestureDetector gesture={gestures}>
+        <View className="flex-1 items-center" style={{ paddingTop: top + 8 }}>
+          <View className="mb-3 w-full flex-row items-center justify-between px-4">
+            <IconButton icon="close" label="Cancel" fill={colors.surface} onPress={onCancel} />
+            <Text className="font-label text-xs tracking-widest text-soft">
+              {`INSTAGRAM ${where.toUpperCase()}`}
+            </Text>
+            <View className="size-12" />
+          </View>
+          <View
+            accessibilityLabel={
+              stats
+                ? 'Your video with its live stats. Drag to move them, pinch to resize them.'
+                : 'Your video, without stats.'
+            }
+            style={{ width: boxWidth, height: boxHeight }}
+            className="overflow-hidden rounded-2xl"
+          >
+            <VideoView
+              player={player}
+              style={StyleSheet.absoluteFill}
+              contentFit="fill"
+              nativeControls={false}
+            />
+            {target === 'reel' && crop.left > 0 && (
+              <>
+                <View
+                  pointerEvents="none"
+                  className="absolute inset-y-0 left-0 bg-ground/60"
+                  style={{ width: crop.left * boxWidth }}
+                />
+                <View
+                  pointerEvents="none"
+                  className="absolute inset-y-0 right-0 bg-ground/60"
+                  style={{ width: (1 - crop.right) * boxWidth }}
+                />
+              </>
+            )}
+            {stats && (
+              <Animated.Image
+                source={{ uri: card.uri }}
+                resizeMode="stretch"
+                style={[{ position: 'absolute' }, placed]}
+              />
+            )}
+          </View>
+          <Text className="mt-3 font-label text-xs tracking-widest text-soft">
+            {making !== null
+              ? `MAKING THE VIDEO · ${Math.round(making * 100)}%`
+              : stats
+                ? 'DRAG TO MOVE · PINCH TO RESIZE'
+                : ' '}
+          </Text>
+        </View>
+      </GestureDetector>
       <View
-        style={[StyleSheet.absoluteFill, { backgroundColor: colors.ground, paddingTop: top + 12 }]}
-        className="items-center"
+        className="gap-5 rounded-t-3xl bg-surface px-5 pt-5"
+        style={{ paddingBottom: bottom + 16 }}
       >
-        <Text className="mb-3 font-label text-xs tracking-widest text-soft">
-          {target === 'reel' ? 'PLACE YOUR CARD · REEL' : 'PLACE YOUR CARD · STORY'}
-        </Text>
-        <View
-          accessibilityLabel="Your video with its card. Drag to move the card, pinch to resize it."
-          style={{ width: boxWidth, height: boxHeight }}
-          className="overflow-hidden rounded-2xl"
-        >
-          <VideoView
-            player={player}
-            style={StyleSheet.absoluteFill}
-            contentFit="fill"
-            nativeControls={false}
-          />
-          {target === 'reel' && crop.left > 0 && (
-            <>
-              <View
-                pointerEvents="none"
-                className="absolute inset-y-0 left-0 bg-ground/60"
-                style={{ width: crop.left * boxWidth }}
-              />
-              <View
-                pointerEvents="none"
-                className="absolute inset-y-0 right-0 bg-ground/60"
-                style={{ width: (1 - crop.right) * boxWidth }}
-              />
-            </>
-          )}
-          <Animated.Image
-            source={{ uri: card.uri }}
-            resizeMode="stretch"
-            style={[{ position: 'absolute' }, placed]}
-          />
-        </View>
-        <Text className="mt-3 font-label text-xs tracking-widest text-soft">
-          DRAG TO MOVE · PINCH ANYWHERE TO RESIZE
-        </Text>
-        <View
-          className="absolute inset-x-0 flex-row items-center justify-between gap-4 px-5"
-          style={{ bottom: bottom + 16 }}
-        >
-          <TextButton label="Cancel" color={colors.chalk} onPress={onCancel} />
-          <TextButton label="Without stats" color={colors.chalk} onPress={onPlain} />
-          <PrimaryButton
-            label="Share"
-            className="h-14 flex-1"
-            onPress={() => onPlace({ x: x.get(), y: y.get(), width: size.get() })}
-          />
-        </View>
+        <SwitchRow
+          label="Live stats"
+          note="Your count, running with the video"
+          value={stats}
+          onChange={setStats}
+          disabled={making !== null}
+        />
+        <PrimaryButton
+          label={making !== null ? 'Making the video…' : `Share to ${where}`}
+          disabled={making !== null}
+          onPress={() => onShare(stats ? { x: x.get(), y: y.get(), width: size.get() } : null)}
+        />
       </View>
-    </GestureDetector>
+    </View>
   );
 }

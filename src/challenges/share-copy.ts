@@ -98,6 +98,9 @@ export async function makeShareCopy(
       abortSignal: signal,
       onProgress: ({ framesCompleted, nbFrames }) =>
         onDone(Math.min(1, framesCompleted / nbFrames)),
+    }).catch((error: unknown) => {
+      if (out.exists) out.delete();
+      throw error;
     });
     return out.uri;
   } finally {

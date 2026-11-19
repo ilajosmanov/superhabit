@@ -223,11 +223,11 @@ export function SessionViewer({
               </View>
             </Animated.View>
           </GestureDetector>
-          {sharing.matches('placing') && sharing.context.placing && (
+          {sharing.context.placing && (
             <CardPlacer
               placing={sharing.context.placing}
-              onPlace={(place) => send({ type: 'place', place })}
-              onPlain={() => send({ type: 'plain' })}
+              making={sharing.matches('making') ? sharing.context.done : null}
+              onShare={(place) => send({ type: 'place', place })}
               onCancel={() => send({ type: 'cancel' })}
             />
           )}

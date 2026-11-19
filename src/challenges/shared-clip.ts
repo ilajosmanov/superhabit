@@ -21,7 +21,7 @@ type Share = {
   got: SetGot;
 };
 type Request = Omit<Share, 'type'>;
-type Placed = { type: 'place'; place: CardPlace } | { type: 'plain' } | { type: 'cancel' };
+type Placed = { type: 'place'; place: CardPlace | null } | { type: 'cancel' };
 export type Placing = {
   take: string;
   live: LiveCount;
@@ -238,10 +238,11 @@ export const shareClip = setup<
           target: 'making',
           actions: assign({
             card: ({ context, event }) =>
-              context.placing && { count: context.placing.live, place: event.place },
+              event.place && context.placing
+                ? { count: context.placing.live, place: event.place }
+                : 'none',
           }),
         },
-        plain: { target: 'making', actions: assign({ card: 'none' }) },
         cancel: { target: 'idle', actions: assign({ placing: null, request: null }) },
       },
     },
@@ -259,6 +260,7 @@ export const shareClip = setup<
         },
         progress: { actions: assign({ done: ({ event }) => event.done }) },
         made: { target: 'sending', actions: assign({ placing: null }) },
+        cancel: { target: 'idle', actions: assign({ placing: null, request: null }) },
         failed: {
           target: 'idle',
           actions: [

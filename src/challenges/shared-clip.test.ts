@@ -222,6 +222,7 @@ describe('sharing a take to Instagram', () => {
     actor.send({ type: 'place', place });
     await settle();
     expect(actor.getSnapshot().context.copying).toBe(true);
+    expect(actor.getSnapshot().context.placing).not.toBeNull();
     expect(makeShareCopy).toHaveBeenCalledWith(
       TAKE,
       { mark: false, keep: 20, card: { stats: STATS, named: true, live: { count: LIVE, place } } },
@@ -250,6 +251,24 @@ describe('sharing a take to Instagram', () => {
     actor.send(share('reel', 10, false));
     await settle();
     expect(actor.getSnapshot().value).toBe('placing');
+    vi.mocked(loadLiveCount).mockResolvedValue(null);
+  });
+
+  it('stops making the video when the user closes the placer, and sends nothing', async () => {
+    vi.mocked(loadLiveCount).mockResolvedValue(LIVE);
+    const make = pendingMake();
+    const actor = createActor(shareClip).start();
+    actor.send(share('story', 43, false));
+    await settle();
+    actor.send({ type: 'place', place: { x: 0.3, y: 0.5, width: 0.4 } });
+    await settle();
+    actor.send({ type: 'cancel' });
+    expect(make.signal?.aborted).toBe(true);
+    expect(actor.getSnapshot().value).toBe('idle');
+    expect(actor.getSnapshot().context.placing).toBeNull();
+    make.finish?.('file:///cache/shared/1.mp4');
+    await settle();
+    expect(shareToStory).not.toHaveBeenCalled();
     vi.mocked(loadLiveCount).mockResolvedValue(null);
   });
 
@@ -282,13 +301,13 @@ describe('sharing a take to Instagram', () => {
     );
   });
 
-  it('shares a paid take without its stats when the user picks Without stats', async () => {
+  it('shares a paid take without its stats when the user turns them off', async () => {
     vi.mocked(loadLiveCount).mockResolvedValue(LIVE);
     pendingMake();
     const actor = createActor(shareClip).start();
     actor.send(share('story', 43, false));
     await settle();
-    actor.send({ type: 'plain' });
+    actor.send({ type: 'place', place: null });
     await settle();
     expect(makeShareCopy).toHaveBeenCalledWith(
       TAKE,
@@ -301,7 +320,7 @@ describe('sharing a take to Instagram', () => {
     const reel = createActor(shareClip).start();
     reel.send(share('reel', 10, false));
     await settle();
-    reel.send({ type: 'plain' });
+    reel.send({ type: 'place', place: null });
     await settle();
     expect(makeShareCopy).not.toHaveBeenCalled();
     expect(makeSticker).not.toHaveBeenCalled();
