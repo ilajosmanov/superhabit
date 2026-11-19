@@ -65,6 +65,7 @@ export function CardPlacer({
   };
   const pan = usePanGesture({
     enabled: moving,
+    cancelsJSResponder: false,
     maxPointers: 1,
     onBegin: remember,
     onUpdate: (e) => {
@@ -78,6 +79,7 @@ export function CardPlacer({
   });
   const pinch = usePinchGesture({
     enabled: moving,
+    cancelsJSResponder: false,
     onBegin: remember,
     onUpdate: (e) => {
       const was = from.get();
