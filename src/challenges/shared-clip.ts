@@ -78,7 +78,7 @@ async function prepare(
     return makeShareCopy(path, options, signal, report);
   };
   if (target === 'more')
-    return { uri: await copy({ mark: false, card: { stats, named: marked } }) };
+    return { uri: await copy({ mark: marked, card: { stats, named: marked } }) };
   const fitted = fit(target, seconds);
   const keep = fitted.ok ? fitted.keep : undefined;
   if (live) {

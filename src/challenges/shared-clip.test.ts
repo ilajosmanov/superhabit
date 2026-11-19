@@ -97,13 +97,13 @@ describe('sharing a take', () => {
     expect(actor.getSnapshot().value).toBe('idle');
   });
 
-  it('sends a free take only once its copy is made, our name on the card, with progress meanwhile', async () => {
+  it('sends a free take only once its copy is made, with the mark and our name on the card, progress meanwhile', async () => {
     const make = pendingMake();
     const actor = createActor(shareClip).start();
     actor.send(share('more', 10, true));
     expect(makeShareCopy).toHaveBeenCalledWith(
       TAKE,
-      { mark: false, card: { stats: STATS, named: true } },
+      { mark: true, card: { stats: STATS, named: true } },
       expect.anything(),
       expect.anything(),
     );
