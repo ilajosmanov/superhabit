@@ -11,6 +11,7 @@ import { countAt, countText, smoothAt, type LiveCount } from './live-count';
 import {
   drawCard,
   drawLiveCard,
+  fillBar,
   ICON_CROP,
   loadBrand,
   type CardStats,
@@ -44,7 +45,7 @@ type Placed = {
   y: number;
   /**
    * `shift`: per rep count, how far right it is drawn, so that reps end where the widest does. `bar`: the
-   * progress bar's fill, full at `full` (the goal in the count's units); none without a goal.
+   * progress toward the goal, full at `full` (the goal in the count's units); none without a goal.
    */
   live?: {
     count: LiveCount;
@@ -252,18 +253,8 @@ function drawCopy(mark: Mark | undefined, card: Placed | undefined): FrameDrawer
       const x = slot.x + (shift[now] ?? 0);
       canvas.drawText(countText(count.hold, now), x, slot.y, paint, slot.font);
       const { bar } = live;
-      // The bar glides to each new rep; a hold's clock already runs smoothly.
-      const filled =
-        bar && Math.min(1, smoothAt(count, live.from + currentTime) / bar.full) * bar.width;
-      if (bar && filled)
-        canvas.drawRRect(
-          Skia.RRectXY(
-            Skia.XYWHRect(bar.x, bar.y, filled, bar.height),
-            bar.height / 2,
-            bar.height / 2,
-          ),
-          bar.paint,
-        );
+      // Each rep's segment fills over a short glide; a hold's bar runs with its clock.
+      if (bar) fillBar(canvas, bar, smoothAt(count, live.from + currentTime) / bar.full);
     }
   };
 }

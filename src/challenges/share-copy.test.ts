@@ -73,7 +73,7 @@ vi.mock('./share-card', async (actual) => ({
       plain: 'chalk',
       lit: 'amber',
     },
-    bar: { x: 20, y: 200, width: 100, height: 4, paint: 'amber' },
+    bar: { x: 20, y: 200, width: 100, height: 4, segments: 0, gap: 2, paint: 'amber' },
   })),
 }));
 const { drawCard, drawLiveCard } = await import('./share-card');

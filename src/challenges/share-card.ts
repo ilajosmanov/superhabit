@@ -1,6 +1,8 @@
 import {
   loadData,
+  PaintStyle,
   Skia,
+  type SkRRect,
   type SkFont,
   type SkImage,
   type SkPaint,
@@ -146,46 +148,97 @@ export async function drawCard(stats: CardStats, width: number, named: boolean):
 
 /** Where the live card's count goes, its font and its paints: not lit yet, and lit (the goal met). */
 export type CountSlot = { x: number; y: number; font: SkFont; plain: SkPaint; lit: SkPaint };
-/** The live card's progress bar: its track is drawn, its fill (`paint`) grows to `width` at the goal. */
-export type BarSlot = { x: number; y: number; width: number; height: number; paint: SkPaint };
+/**
+ * The live card's progress toward its goal, its track drawn: a segment per rep (`segments`, `gap` px
+ * apart), or one bar (`segments` 0) for a hold or a goal of many reps. `fillBar` lights it.
+ */
+export type BarSlot<P = SkPaint> = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  segments: number;
+  gap: number;
+  paint: P;
+};
+
+/** Past this many reps a goal gets one bar: its segments would be too thin to tell apart. */
+const MOST_SEGMENTS = 20;
+
+/** A hold's goal as a clock, to the second ("0:30"). */
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+/** Lights `bar` up to `part` of its goal (0 to 1): whole segments, and the one being reached in part. */
+export function fillBar<P>(
+  canvas: { drawRRect(rect: SkRRect, paint: P): void },
+  bar: BarSlot<P>,
+  part: number,
+) {
+  'worklet';
+  const { x, y, width, height, segments, gap, paint } = bar;
+  const done = Math.min(1, Math.max(0, part));
+  const round = height / 2;
+  if (segments === 0) {
+    if (done > 0)
+      canvas.drawRRect(
+        Skia.RRectXY(Skia.XYWHRect(x, y, width * done, height), round, round),
+        paint,
+      );
+    return;
+  }
+  const each = (width - gap * (segments - 1)) / segments;
+  const lit = done * segments;
+  for (let i = 0; i < segments && i < lit; i++) {
+    const filled = Math.min(1, lit - i) * each;
+    canvas.drawRRect(
+      Skia.RRectXY(Skia.XYWHRect(x + i * (each + gap), y, filled, height), round, round),
+      paint,
+    );
+  }
+}
 
 /**
- * The card a video draws its count into, `width` px wide: smaller and quieter than the stats card, as it
- * stays on screen for the whole video. The exercise, then the count with its target (left for the video
- * to draw, sized so that `widest`, the count at its end, fits), a thin bar toward the goal when there is
- * one (its fill left for the video too), and our name. Says where the count and the bar's fill go.
+ * The card a video draws its count into, `width` px wide, on a dark glass: the exercise in spaced
+ * capitals with our mark, then the count and its goal at one size (the goal faded; the count left for
+ * the video to draw, sized so that `widest`, the count at its end, fits), and its progress: a segment
+ * per rep, or one bar for a hold (its fill left for the video too). Says where the count and bar go.
  */
 export async function drawLiveCard(stats: CardStats, width: number, widest: string) {
   const { icon, sans, mono } = await loadBrand();
-  const text = cardText(stats);
+  const { hold, goal } = stats;
   const u = width / 100;
   const pad = 8 * u;
   const inner = width - 2 * pad;
   const font = (face: SkTypeface, size: number) => Skia.Font(face, size);
-  const top = (f: SkFont) => -f.getMetrics().ascent;
-  const name = text.name.toUpperCase();
-  // A long exercise name shrinks to one line.
-  const labelSize = 6 * u;
-  const labelWide = font(mono, labelSize).measureText(name).width;
-  const label = font(mono, labelWide > inner ? (labelSize * inner) / labelWide : labelSize);
-  const unit = font(mono, 7 * u);
-  const brandName = font(sans, 5.5 * u);
-  // The count at its widest fits beside its target; a stopwatch shrinks to it.
-  const countSize = 34 * u;
-  const room = inner - 2 * u - unit.measureText(text.unit).width;
-  const wide = font(sans, countSize).measureText(widest).width;
-  const count = font(sans, wide > room ? (countSize * room) / wide : countSize);
+  const iconHeight = 3.6 * u;
+  const iconWidth = (iconHeight * ICON_CROP.width) / ICON_CROP.height;
 
-  const labelY = pad + top(label);
-  // The numeral by its own glyphs: a font's ascent leaves a gap above figures.
+  // The exercise in spaced capitals, shrunk to fit beside the mark.
+  const name = stats.exercise.toUpperCase();
+  // Exercise names are plain letters: one glyph per character.
+  const chars = Array.from({ length: name.length }, (_, i) => name.charAt(i));
+  const tracking = 0.7 * u;
+  const spacedWidth = (f: SkFont) =>
+    chars.reduce((sum, ch) => sum + f.measureText(ch).width + tracking, -tracking);
+  const labelRoom = inner - iconWidth - 3 * u;
+  const labelSize = 4.8 * u;
+  const labelWide = spacedWidth(font(mono, labelSize));
+  const label = font(mono, labelWide > labelRoom ? (labelSize * labelRoom) / labelWide : labelSize);
+
+  // The count and its goal at one size, as large as fits.
+  const goalText = goal === undefined ? '' : ` / ${hold ? clock(goal) : goal}`;
+  const countSize = 19 * u;
+  const wide = font(sans, countSize).measureText(widest + goalText).width;
+  const count = font(sans, wide > inner ? (countSize * inner) / wide : countSize);
+
+  const labelY = pad + -label.getMetrics().ascent;
+  // The numerals by their own glyphs: a font's ascent leaves a gap above figures.
   const countBox = count.measureText(widest);
-  const countY = labelY + label.getMetrics().descent + 3 * u - countBox.y;
-  const barHeight = 1.8 * u;
-  const barY = countY + 5 * u;
-  const hasBar = stats.goal !== undefined;
-  const iconHeight = 4.4 * u;
-  const brandY = (hasBar ? barY + barHeight : countY) + 6 * u + iconHeight / 2;
-  const tall = Math.ceil(brandY + iconHeight / 2 + pad);
+  const countY = labelY + 3.5 * u - countBox.y;
+  const barHeight = 2.6 * u;
+  const barY = countY + 4.5 * u;
+  const tall = Math.ceil((goal === undefined ? countY : barY + barHeight) + pad);
 
   const surface = Skia.Surface.Make(Math.ceil(width), tall);
   if (!surface) throw new Error('no surface for the live card');
@@ -195,34 +248,56 @@ export async function drawLiveCard(stats: CardStats, width: number, widest: stri
     p.setColor(Skia.Color(color));
     return p;
   };
-  const corner = 9 * u;
+  const corner = 9.5 * u;
+  const card = Skia.RRectXY(Skia.XYWHRect(0, 0, width, tall), corner, corner);
+  canvas.drawRRect(card, paint('rgba(13, 14, 11, 0.5)'));
+  // A hairline edge, as on glass.
+  const edge = paint('rgba(242, 240, 232, 0.12)');
+  edge.setStyle(PaintStyle.Stroke);
+  edge.setStrokeWidth(Math.max(1, 0.4 * u));
   canvas.drawRRect(
-    Skia.RRectXY(Skia.XYWHRect(0, 0, width, tall), corner, corner),
-    paint('rgba(13, 14, 11, 0.6)'),
+    Skia.RRectXY(Skia.XYWHRect(0.5, 0.5, width - 1, tall - 1), corner, corner),
+    edge,
   );
-  canvas.drawText(name, pad, labelY, paint(colors.soft), label);
-  canvas.drawText(text.unit, pad + countBox.width + 2 * u, countY, paint(colors.soft), unit);
-  const bar: BarSlot | null = hasBar
-    ? { x: pad, y: barY, width: inner, height: barHeight, paint: paint(colors.accent) }
-    : null;
-  if (bar)
-    canvas.drawRRect(
-      Skia.RRectXY(Skia.XYWHRect(pad, barY, inner, barHeight), barHeight / 2, barHeight / 2),
-      paint('rgba(242, 240, 232, 0.18)'),
-    );
-  const iconWidth = (iconHeight * ICON_CROP.width) / ICON_CROP.height;
-  const iconAt = Skia.XYWHRect(pad, brandY - iconHeight / 2, iconWidth, iconHeight);
-  canvas.drawImageRect(icon, ICON_CROP, iconAt, Skia.Paint());
-  // Centred on the row by the font's own height (ascent is negative).
-  const { ascent, descent } = brandName.getMetrics();
-  const nameX = pad + iconWidth + 1.5 * u;
+
+  const soft = paint('rgba(242, 240, 232, 0.6)');
+  let at = pad;
+  for (const ch of chars) {
+    canvas.drawText(ch, at, labelY, soft, label);
+    at += label.measureText(ch).width + tracking;
+  }
+  const mark = Skia.Paint();
+  mark.setAlphaf(0.6);
+  canvas.drawImageRect(
+    icon,
+    ICON_CROP,
+    Skia.XYWHRect(width - pad - iconWidth, labelY - iconHeight, iconWidth, iconHeight),
+    mark,
+  );
   canvas.drawText(
-    NAME,
-    nameX,
-    brandY - (ascent + descent) / 2,
-    paint('rgba(242, 240, 232, 0.7)'),
-    brandName,
+    goalText,
+    pad + countBox.width,
+    countY,
+    paint('rgba(242, 240, 232, 0.32)'),
+    count,
   );
+
+  let bar: BarSlot | null = null;
+  if (goal !== undefined) {
+    const segments = !hold && goal <= MOST_SEGMENTS ? goal : 0;
+    bar = {
+      x: pad,
+      y: barY,
+      width: inner,
+      height: barHeight,
+      segments,
+      gap: 2 * u,
+      paint: paint(colors.accent),
+    };
+    // The track: what is left to do.
+    const track = { ...bar, paint: paint('rgba(242, 240, 232, 0.18)') };
+    fillBar(canvas, track, 1);
+  }
   surface.flush();
   const slot: CountSlot = {
     x: pad,
@@ -236,23 +311,17 @@ export async function drawLiveCard(stats: CardStats, width: number, widest: stri
 
 /**
  * The live card as it ends, for placing it before the video is made: its count at `widest` (lit when the
- * goal was met) and its bar as far as the set got, as a PNG in the shared cache. Resolves to its uri and
- * its height as a part of its width.
+ * goal was met) and its progress as far as the set got (`done`, 0 to 1), as a PNG in the shared cache.
+ * Resolves to its uri and its height as a part of its width.
  */
 export async function makeLivePreview(stats: CardStats, widest: string, done: number) {
-  const width = 600;
-  const { image, count, bar } = await drawLiveCard(stats, width, widest);
+  const { image, count, bar } = await drawLiveCard(stats, 600, widest);
   const surface = Skia.Surface.Make(image.width(), image.height());
   if (!surface) throw new Error('no surface for the live card');
   const canvas = surface.getCanvas();
   canvas.drawImage(image, 0, 0, Skia.Paint());
   canvas.drawText(widest, count.x, count.y, stats.met ? count.lit : count.plain, count.font);
-  const filled = bar && Math.min(1, done) * bar.width;
-  if (bar && filled)
-    canvas.drawRRect(
-      Skia.RRectXY(Skia.XYWHRect(bar.x, bar.y, filled, bar.height), bar.height / 2, bar.height / 2),
-      bar.paint,
-    );
+  if (bar) fillBar(canvas, bar, done);
   surface.flush();
   const file = freshSharedSticker();
   await file.write(surface.makeImageSnapshot().encodeToBytes());
