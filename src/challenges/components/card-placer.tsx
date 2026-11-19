@@ -49,7 +49,7 @@ export function CardPlacer({
   const { aspect } = card;
   const crop = reelCrop(wide, high);
 
-  const start = startPlace(wide, high);
+  const start = startPlace(wide, high, card.natural);
   const x = useSharedValue(start.x);
   const y = useSharedValue(start.y);
   const size = useSharedValue(start.width);

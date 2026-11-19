@@ -10,8 +10,11 @@ const INSTAGRAM_SHAPE = 9 / 16;
 const BELOW_INSTAGRAM = 0.1;
 /** From the edge, as a part of the short side. */
 const MARGIN = 0.05;
-/** The card's width to start with, and as small and as large as it can be made (parts of the short side). */
-export const CARD_WIDTHS = { start: 0.32, least: 0.2, most: 0.7 } as const;
+/**
+ * The card's width to start with (for a card of `natural` 1; its width follows what it holds), and as
+ * small and as large as it can be made (parts of the short side).
+ */
+export const CARD_WIDTHS = { start: 0.32, least: 0.1, most: 0.8 } as const;
 
 /** What a Reel keeps of a video `wide` × `tall`: the left and right edges of its 9:16 middle, as parts of the width. */
 export function reelCrop(wide: number, tall: number) {
@@ -19,13 +22,16 @@ export function reelCrop(wide: number, tall: number) {
   return { left: cut, right: 1 - cut };
 }
 
-/** Where the card starts: top-left, inside what a Reel keeps, below Instagram's top row. */
-export function startPlace(wide: number, tall: number): CardPlace {
+/**
+ * Where the card starts: top-left, inside what a Reel keeps, below Instagram's top row, at the same
+ * scale whatever it holds: `natural` is its width at that scale, as a part of the start width.
+ */
+export function startPlace(wide: number, tall: number, natural = 1): CardPlace {
   const short = Math.min(wide, tall);
   return {
     x: reelCrop(wide, tall).left + (short * MARGIN) / wide,
     y: BELOW_INSTAGRAM,
-    width: CARD_WIDTHS.start,
+    width: Math.min(CARD_WIDTHS.most, Math.max(CARD_WIDTHS.least, CARD_WIDTHS.start * natural)),
   };
 }
 
