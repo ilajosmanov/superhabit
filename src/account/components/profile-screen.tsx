@@ -8,7 +8,7 @@ import { me, sharingShown } from '@/account/me';
 import type { Pro } from '@/account/store';
 import { Avatar } from '@/components/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { ProCard } from './pro-card';
+import { ProCard, STORE } from './pro-card';
 import { ProfileFeedback } from './profile-feedback';
 import { SignInCard } from './sign-in-card';
 import { SERVER_URL } from '@/account/server';
@@ -175,6 +175,9 @@ export function ProfileScreen({
               : state.context.removing
                 ? "Your workouts, challenges and videos go from this phone. Your account stays: on Pro, signing in brings back what's synced. Videos and anything not synced yet are gone for good."
                 : "Your workouts, challenges and videos go from this phone, and everything we hold about you goes from our server. It can't be undone.",
+            !state.context.removing &&
+              pro &&
+              `Deleting doesn't cancel Pro: cancel it in ${STORE} first, or it keeps renewing.`,
             state.context.removing &&
               unsentNo &&
               "You turned Train the coach off, and our server hasn't heard yet: sign in first, or what you shared stays shared.",

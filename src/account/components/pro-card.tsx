@@ -7,7 +7,7 @@ import { TonalButton } from '@/components/tonal-button';
 import { useToday } from '@/components/today';
 import { daysBetween, today as dayOf } from '@/lib/day';
 
-const STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
+export const STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
 
 const dateWords = (iso: string) =>
   new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });

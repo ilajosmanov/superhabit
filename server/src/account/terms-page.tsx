@@ -54,17 +54,20 @@ export function TermsPage() {
               <h2>Your account</h2>
               <p>
                 You can use RepRepGo without an account. Signing in with Google lets you join the
-                weekly leagues and keep your workouts in your account. You can delete your account
-                at any time from Profile in the app.
+                weekly leagues and keeps your workouts in your account. You can delete your account
+                at any time from Profile in the app, or at <a href="/delete">reprepgo.app/delete</a>
+                . Deleting your account does not cancel a Pro subscription: cancel it in the store
+                first (below).
               </p>
             </section>
 
             <section>
               <h2>RepRepGo Pro</h2>
               <p>
-                Pro adds sync across phones (your workouts and challenges come back on any phone you
-                sign in on), unlimited complex challenges and streak freezes. Everything else stays
-                free.
+                Pro adds sync across phones: what your account holds comes back on any phone you
+                sign in on with the same Google account. Without Pro your workouts still go to your
+                account, for the leagues, but don’t come back to another phone. Pro also adds
+                unlimited complex challenges and streak freezes. Everything else stays free.
               </p>
               <ul>
                 <li>
@@ -72,17 +75,22 @@ export function TermsPage() {
                   Store. The price and any free trial are shown before you buy.
                 </li>
                 <li>
-                  It renews automatically until you cancel. Cancel in your Google Play or App Store
-                  subscriptions at least 24 hours before it renews; Pro stays until the end of the
-                  period you paid for.
+                  It renews automatically until you cancel. Cancel before it renews: in the Play
+                  Store, your profile › Payments &amp; subscriptions › Subscriptions; on iPhone,
+                  Settings › your name › Subscriptions, at least 24 hours before. Pro stays until
+                  the end of the period you paid for.
                 </li>
                 <li>
-                  If you cancel during a free trial, you are not charged. Payments and refunds are
-                  handled by Google Play or the App Store under their terms.
+                  A free trial, when offered, becomes a paid subscription when it ends unless you
+                  cancel before then (on iPhone, at least 24 hours before). Cancelled in time, it
+                  costs nothing. Payments and refunds are handled by Google Play or the App Store
+                  under their terms.
                 </li>
                 <li>
-                  When Pro ends, your workouts stay on your phone and in your account; only the Pro
-                  features stop.
+                  When Pro ends, nothing is deleted: your workouts stay on your phone and in your
+                  account, but stop coming back to other phones. Challenges you built stay; new
+                  complex ones count towards Free’s two. Your streak is counted without freezes
+                  again, including days a freeze covered.
                 </li>
               </ul>
             </section>
@@ -99,11 +107,11 @@ export function TermsPage() {
             <section>
               <h2>Changes and responsibility</h2>
               <p>
-                We keep improving RepRepGo and may change or stop features. If we change what Pro
-                includes or these terms in a way that matters, we will tell you in the app first.
-                The app is provided as it is: as far as the law allows, we are not liable for
-                indirect losses or for injuries from exercise. Nothing here limits our liability
-                where the law does not allow it, or your rights as a consumer.
+                We keep improving RepRepGo and may change or stop features, and update these terms:
+                the date at the top shows when they last changed. The app is provided as it is: as
+                far as the law allows, we are not liable for indirect losses or for injuries from
+                exercise. Nothing here limits our liability where the law does not allow it, or your
+                rights as a consumer.
               </p>
             </section>
 
