@@ -105,12 +105,12 @@ it('puts a partial circuit before untouched runs and completed runs, with one fi
   const plan = todayPlan(yourRuns(data, today));
 
   expect(
-    plan.rows.map(({ runId, state, status, sets }) => ({ runId, state, status, sets })),
+    plan.rows.map(({ runId, state, status, bars }) => ({ runId, state, status, bars })),
   ).toEqual([
-    { runId: 'started', state: 'started', status: 'TODAY 50%', sets: [1, 0.5, 0.5, 0] },
-    { runId: 'due-b', state: 'due', status: 'DUE TODAY', sets: [0, 0, 0, 0] },
-    { runId: 'due-a', state: 'due', status: 'DUE TODAY', sets: [0, 0, 0, 0] },
-    { runId: 'done', state: 'done', status: 'DONE TODAY', sets: [1, 1, 1, 1] },
+    { runId: 'started', state: 'started', status: 'TODAY 50%', bars: [1, 0.5, 0.5, 0] },
+    { runId: 'due-b', state: 'due', status: 'DUE TODAY', bars: [0, 0, 0, 0] },
+    { runId: 'due-a', state: 'due', status: 'DUE TODAY', bars: [0, 0, 0, 0] },
+    { runId: 'done', state: 'done', status: 'DONE TODAY', bars: [1, 1, 1, 1] },
   ]);
   expect(plan.rows[0]).toMatchObject({
     challengeId: 'c',
@@ -141,13 +141,32 @@ it('keeps scheduled rest after done, without a due count or fills even when a wo
   const plan = todayPlan(yourRuns(data, today));
 
   expect(
-    plan.rows.map(({ runId, state, status, sets }) => ({ runId, state, status, sets })),
+    plan.rows.map(({ runId, state, status, bars }) => ({ runId, state, status, bars })),
   ).toEqual([
-    { runId: 'done', state: 'done', status: 'DONE TODAY', sets: [1] },
-    { runId: 'rest', state: 'rest', status: 'REST DAY', sets: [] },
+    { runId: 'done', state: 'done', status: 'DONE TODAY', bars: Array(10).fill(1) },
+    { runId: 'rest', state: 'rest', status: 'REST DAY', bars: [] },
   ]);
   expect(plan).toMatchObject({ left: 0, counted: 1 });
   expect(plan.tomorrow).toEqual({ exercises: ['pushup'], sets: 2 });
+});
+
+it('splits a lone rep set into a piece per rep, or per 5 reps past 20', () => {
+  const lone = (n: number): Session => [
+    { steps: [{ exercise: 'pushup', goal: reps(n) }], rounds: 1 },
+  ];
+  const data = library(
+    [version('v1', { plan: lone(2) }), version('v2', { challengeId: 'big', plan: lone(52) })],
+    [run('small'), run('big', { challengeId: 'big' })],
+    [workout('a', 'small'), workout('b', 'big', { versionId: 'v2' })],
+    [set('a', 1, { goal: reps(2) }), set('b', 12, { goal: reps(52) })],
+  );
+
+  const bars = Object.fromEntries(
+    todayPlan(yourRuns(data, today)).rows.map(({ runId, bars }) => [runId, bars]),
+  );
+
+  expect(bars.small).toEqual([1, 0]);
+  expect(bars.big).toEqual([1, 1, 0.4, 0, 0, 0, 0, 0, 0, 0, 0]);
 });
 
 it('leaves a final-day run out of tomorrow and returns null when it is the only run', () => {
@@ -159,7 +178,7 @@ it('leaves a final-day run out of tomorrow and returns null when it is the only 
   );
 
   expect(todayPlan(yourRuns(data, today))).toMatchObject({
-    rows: [{ runId: 'last', day: 3, days: 3, state: 'done', sets: [1] }],
+    rows: [{ runId: 'last', day: 3, days: 3, state: 'done', bars: Array(10).fill(1) }],
     left: 0,
     counted: 1,
     tomorrow: null,
@@ -225,9 +244,9 @@ it("shows today's try as it was done on its old version, but lists tomorrow in r
     exercises: ['pushup'],
     state: 'started',
     status: 'TODAY 50%',
-    sets: [0.5],
+    bars: [...Array(5).fill(1), ...Array(5).fill(0)],
   });
-  expect(plan.rows[1]).toMatchObject({ runId: 'core', sets: [0] });
+  expect(plan.rows[1]).toMatchObject({ runId: 'core', bars: [0] });
   expect(plan.tomorrow).toEqual({ exercises: ['squat', 'plank'], sets: 3 });
 });
 
@@ -253,7 +272,13 @@ it('fills a daily total as one set from every saved try, leaving an open workout
   );
 
   expect(todayPlan(yourRuns(data, today))).toMatchObject({
-    rows: [{ state: 'started', status: 'TODAY 64%', sets: [0.64] }],
+    rows: [
+      {
+        state: 'started',
+        status: 'TODAY 64%',
+        bars: [...Array(12).fill(1), 0.8, ...Array(7).fill(0)],
+      },
+    ],
     left: 1,
     counted: 1,
     tomorrow: { exercises: ['pushup'], sets: 1 },
@@ -303,7 +328,7 @@ it("fills a growing goal against today's number, not day 1's", () => {
   );
 
   expect(todayPlan(yourRuns(data, today)).rows[0]).toMatchObject({ day: 3, state: 'started' });
-  expect(todayPlan(yourRuns(data, today)).rows[0].sets[0]).toBeCloseTo(2 / 3);
+  expect(todayPlan(yourRuns(data, today)).rows[0].bars).toEqual([1, 1, 1, 1, 0, 0]);
 });
 
 it('words what today asks the way Home reads it', () => {
