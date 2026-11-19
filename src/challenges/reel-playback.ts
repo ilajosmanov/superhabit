@@ -14,12 +14,17 @@ type Player = Pick<
   | 'seekBy'
   | 'replaceAsync'
   | 'addListener'
->;
+> & {
+  generateThumbnailsAsync: (at: number) => Promise<readonly { width: number; height: number }[]>;
+};
 
 type Events =
   | { type: 'go'; to: Spot; along: number }
   | { type: 'ended'; i: number }
   | { type: 'loaded'; i: number; duration: number }
+  | { type: 'shaped'; i: number; shape: number }
+  | { type: 'hold' }
+  | { type: 'release' }
   | { type: 'played'; i: number; currentTime: number }
   | { type: 'failed'; i: number }
   | AwayEvent;
@@ -38,6 +43,8 @@ type Context = Omit<Input, 'start'> & {
   into: number;
   broken: readonly boolean[];
   skipped: number;
+  shapes: readonly (number | null)[];
+  held: boolean;
 };
 
 const same = (a: Spot, b: Spot) => a.clip === b.clip && a.part === b.part;
@@ -58,9 +65,24 @@ function load({ clips, players, front }: Context, to: Spot) {
 }
 
 const listen = fromCallback<Events, readonly Player[], Events>(({ input: players, sendBack }) => {
+  const loads = players.map(() => 0);
+  let stopped = false;
+  const shapeOf = (player: Player, i: number) => {
+    const load = ++loads[i];
+    player.generateThumbnailsAsync(0).then(
+      ([still]) => {
+        if (!stopped && still && load === loads[i])
+          sendBack({ type: 'shaped', i, shape: still.width / still.height });
+      },
+      (error) => console.warn("[reel] could not read a take's shape", error),
+    );
+  };
   const subscriptions = players.flatMap((player, i) => [
     player.addListener('playToEnd', () => sendBack({ type: 'ended', i })),
-    player.addListener('sourceLoad', ({ duration }) => sendBack({ type: 'loaded', i, duration })),
+    player.addListener('sourceLoad', ({ duration }) => {
+      sendBack({ type: 'loaded', i, duration });
+      shapeOf(player, i);
+    }),
     player.addListener('timeUpdate', ({ currentTime }) =>
       sendBack({ type: 'played', i, currentTime }),
     ),
@@ -70,8 +92,12 @@ const listen = fromCallback<Events, readonly Player[], Events>(({ input: players
   ]);
   players.forEach((player, i) => {
     if (player.status === 'error') sendBack({ type: 'failed', i });
+    if (player.status === 'readyToPlay') shapeOf(player, i);
   });
-  return () => subscriptions.forEach((subscription) => subscription.remove());
+  return () => {
+    stopped = true;
+    subscriptions.forEach((subscription) => subscription.remove());
+  };
 });
 
 export const reelPlayback = setup<
@@ -120,7 +146,7 @@ export const reelPlayback = setup<
   },
   actions: {
     advance: enqueueActions(
-      ({ context: { clips, players, spot, front, broken, onProgress }, enqueue }) => {
+      ({ context: { clips, players, spot, front, broken, shapes, onProgress }, enqueue }) => {
         const next = after(clips, spot);
         enqueue(() => {
           players[1 - front].play();
@@ -132,13 +158,19 @@ export const reelPlayback = setup<
           spot: next,
           front: 1 - front,
           broken: [0, 1].map((i) => i !== front && broken[i]),
+          shapes: shapes.map((shape, i) => (i === front ? null : shape)),
         });
       },
     ),
     jump: enqueueActions(({ context, event, enqueue }) => {
       if (event.type !== 'go') return;
       enqueue(() => load(context, event.to));
-      enqueue.assign({ spot: event.to, into: event.along, broken: [false, false] });
+      enqueue.assign({
+        spot: event.to,
+        into: event.along,
+        broken: [false, false],
+        shapes: [null, null],
+      });
     }),
     passOver: enqueueActions(({ context, event, enqueue }) => {
       const to = after(context.clips, after(context.clips, context.spot));
@@ -151,6 +183,7 @@ export const reelPlayback = setup<
         spot: to,
         into: 0,
         broken: [false, false],
+        shapes: [null, null],
         skipped: context.skipped + missing(context, event),
       });
     }),
@@ -182,7 +215,9 @@ export const reelPlayback = setup<
       if (event.type === 'played' && duration > 0)
         onProgress(share(clips, spot, Math.min(1, event.currentTime / duration)), true);
     },
-    resume: ({ context: { players, front } }) => players[front].play(),
+    resume: ({ context: { players, front, held } }) => {
+      if (!held) players[front].play();
+    },
   },
 }).createMachine({
   context: ({ input: { start, ...input } }) => ({
@@ -192,6 +227,8 @@ export const reelPlayback = setup<
     into: 0,
     broken: [false, false],
     skipped: 0,
+    shapes: [null, null],
+    held: false,
   }),
   invoke: [{ src: 'listen', input: ({ context }) => context.players }, { src: 'away' }],
   initial: 'playing',
@@ -218,8 +255,23 @@ export const reelPlayback = setup<
       },
     ],
     loaded: { actions: 'loadedOne' },
+    shaped: {
+      actions: assign({
+        shapes: ({ context, event }) =>
+          context.shapes.map((shape, i) =>
+            event.type === 'shaped' && event.i === i ? event.shape : shape,
+          ),
+      }),
+    },
     played: { guard: 'front', actions: 'played' },
     back: { actions: 'resume' },
+    hold: {
+      actions: [
+        assign({ held: true }),
+        ({ context: { players, front } }) => players[front].pause(),
+      ],
+    },
+    release: { actions: [assign({ held: false }), 'resume'] },
   },
   states: {
     unavailable: { type: 'final' },

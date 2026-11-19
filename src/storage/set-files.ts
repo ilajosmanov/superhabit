@@ -83,12 +83,6 @@ export function reserveVideo(setId: string, take: number) {
 const SHARED_FOR = 24 * 60 * 60 * 1000;
 const sharedFolder = () => new Directory(Paths.cache, 'shared');
 
-export function freshSharedClip(now = Date.now()) {
-  const folder = sharedFolder();
-  folder.create({ intermediates: true, idempotent: true });
-  return new File(folder, `reprepgo-${now}.mp4`);
-}
-
 export function freshSharedSticker(now = Date.now()) {
   const folder = sharedFolder();
   folder.create({ intermediates: true, idempotent: true });

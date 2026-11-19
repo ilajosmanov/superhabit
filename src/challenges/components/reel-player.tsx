@@ -37,8 +37,20 @@ export function useReel(clips: readonly Clip[], start: Spot, onUnavailable: (at:
   });
   const spot = useSelector(reel, (s) => s.context.spot);
   const front = useSelector(reel, (s) => s.context.front);
+  const shape = useSelector(reel, (s) => s.context.shapes[s.context.front]);
   const go = (to: Spot, along = 0) => reel.send({ type: 'go', to, along });
-  return { clips: source.clips, players, front, shown: players[front], spot, go, progress };
+  const pause = (held: boolean) => reel.send({ type: held ? 'hold' : 'release' });
+  return {
+    clips: source.clips,
+    players,
+    front,
+    shown: players[front],
+    shape,
+    spot,
+    go,
+    pause,
+    progress,
+  };
 }
 
 export function Screens({

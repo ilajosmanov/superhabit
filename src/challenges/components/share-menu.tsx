@@ -19,20 +19,26 @@ export function ShareMenu({
   rows,
   fill,
   disabled,
+  onOpenChange,
   onPick,
 }: {
   label: string;
   rows: readonly ShareRow[];
   fill: string;
   disabled: boolean;
+  onOpenChange: (open: boolean) => void;
   onPick: (target: ShareTarget) => void;
 }) {
   const colors = useColors();
   const [open, setOpen] = useState(false);
   const sheet = useRef<SheetHandle>(null);
+  const toggle = (now: boolean) => {
+    setOpen(now);
+    onOpenChange(now);
+  };
   const pick = (target: ShareTarget) =>
     void (sheet.current?.hide() ?? Promise.resolve()).then(() => {
-      setOpen(false);
+      toggle(false);
       onPick(target);
     });
   return (
@@ -42,9 +48,9 @@ export function ShareMenu({
         label={label}
         fill={fill}
         disabled={disabled}
-        onPress={() => (rows.length === 1 ? onPick(rows[0].target) : setOpen(true))}
+        onPress={() => (rows.length === 1 ? onPick(rows[0].target) : toggle(true))}
       />
-      <Sheet ref={sheet} open={open} onDismiss={() => setOpen(false)}>
+      <Sheet ref={sheet} open={open} onDismiss={() => toggle(false)}>
         <Text className="font-label text-xs tracking-widest text-soft">{label.toUpperCase()}</Text>
         <View className="-mx-6">
           {rows.map(({ target, title, note, enabled }) => (

@@ -33,6 +33,5 @@ minimumReleaseAgeExclude:
   - auth@1.7.20
   - better-auth@1.7.20
 patchedDependencies:
-  '@azzapp/react-native-skia-video@0.10.1': patches/@azzapp__react-native-skia-video@0.10.1.patch
   expo-symbols@58.0.5: patches/expo-symbols@58.0.5.patch
   react-native-css@3.1.0-rc.1: patches/react-native-css@3.1.0-rc.1.patch

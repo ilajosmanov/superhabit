@@ -16,12 +16,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { OVER_VIDEO, Screens, useReel } from './reel-player';
-import { CardPlacer } from './card-placer';
 import { ShareMenu } from './share-menu';
-import { useAccount } from '@/account/account-live';
 import { useStreak } from '@/streak/streak-live';
 import { IconButton } from '@/components/icon-button';
 import { haptic } from '@/components/haptics';
@@ -30,16 +28,16 @@ import { Night } from '@/components/colors';
 import { dark as colors } from '@/theme';
 import { isHold } from '@/challenges/hold';
 import { pointAt, weight, type Clip, type Spot } from '@/challenges/reel';
-import type { SetGot } from '@/challenges/live-count';
 import type { CardStats } from '@/challenges/share-card';
 import { shareClip, type ShareProblem } from '@/challenges/shared-clip';
 import { shareRows, type ShareTarget } from '@/challenges/share-targets';
 import { setShare } from '@/workout/plan/results';
 
+const FADE = 64;
+
 const PROBLEMS: Record<ShareProblem, string> = {
   gone: 'THIS VIDEO IS NO LONGER ON YOUR PHONE',
-  make: "COULDN'T MAKE THE VIDEO · TRY AGAIN",
-  short: 'A REEL NEEDS 3 S OR MORE',
+  make: "COULDN'T MAKE THE CARD · TRY AGAIN",
 };
 
 export function SessionViewer({
@@ -55,8 +53,12 @@ export function SessionViewer({
 }) {
   const { top, bottom } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { clips, players, front, shown, spot, go, progress } = useReel(available, start, onClose);
-  const { paid } = useAccount();
+  const { clips, players, front, shown, shape, spot, go, pause, progress } = useReel(
+    available,
+    start,
+    onClose,
+  );
+  const [edges, setEdges] = useState({ above: 0, below: 0 });
   const streak = useStreak();
   const [sharing, send] = useMachine(shareClip);
   const close = () => onClose(spot);
@@ -103,6 +105,11 @@ export function SessionViewer({
   const goal = result.goal.type === 'max' ? '' : `/${result.goal.n}${hold ? 'S' : ''}`;
   const label = `SET ${set + 1} OF ${sets}${rounds ? ` · ROUND ${result.round}` : ''}`;
   const met = setShare(result.goal, got) >= 1;
+  const room = edges.below - edges.above;
+  const fits = shape !== null && width / shape <= room;
+  const screen = fits
+    ? { position: 'absolute' as const, left: 0, right: 0, top: edges.above - top, height: room }
+    : StyleSheet.absoluteFill;
   const problem = sharing.context.problem?.path === take ? sharing.context.problem.kind : null;
   const stats: CardStats = {
     set: label,
@@ -112,12 +119,6 @@ export function SessionViewer({
     hold,
     met,
     streak: streak.current,
-  };
-  const saved: SetGot = {
-    exercise: result.exercise,
-    amount: hold ? result.heldMs : result.reps,
-    goal: stats.goal,
-    met,
   };
   return (
     <Modal
@@ -154,11 +155,16 @@ export function SessionViewer({
                 onPressOut={() => shown.play()}
                 className="flex-1"
               >
-                <Screens players={players} front={front} fit="contain" />
+                <View style={screen} pointerEvents="none">
+                  <Screens players={players} front={front} fit="contain" />
+                </View>
               </Pressable>
               <View
                 className="absolute inset-x-0 flex-row justify-between px-4"
                 style={{ top: top + 8 }}
+                onLayout={({ nativeEvent: { layout } }) =>
+                  setEdges((was) => ({ ...was, above: layout.y + layout.height }))
+                }
               >
                 <IconButton icon="close" label="Close" fill={OVER_VIDEO} onPress={close} />
                 <ShareButton
@@ -166,36 +172,26 @@ export function SessionViewer({
                   player={shown}
                   instagram={sharing.context.instagram}
                   disabled={!sharing.matches('idle')}
-                  onShare={(target) =>
-                    send({
-                      type: 'share',
-                      path: take,
-                      marked: !paid,
-                      target,
-                      stats,
-                      got: saved,
-                    })
-                  }
+                  onHold={pause}
+                  onShare={(target) => send({ type: 'share', path: take, target, stats })}
                 />
               </View>
-              {((sharing.matches('making') && sharing.context.copying) ||
-                sharing.matches('reading') ||
-                problem) && (
+              {problem && (
                 <Text
                   className="absolute right-5 font-label text-xs tracking-widest text-soft"
                   style={{ top: top + 64 }}
                 >
-                  {problem
-                    ? PROBLEMS[problem]
-                    : sharing.matches('reading')
-                      ? 'READYING YOUR CARD'
-                      : `MAKING THE VIDEO · ${Math.round(sharing.context.done * 100)}%`}
+                  {PROBLEMS[problem]}
                 </Text>
               )}
               <View
-                className="absolute inset-x-0 gap-4 px-5 pt-16"
+                className="absolute inset-x-0 gap-4 px-5"
+                onLayout={({ nativeEvent: { layout } }) =>
+                  setEdges((was) => ({ ...was, below: layout.y + FADE }))
+                }
                 style={{
                   bottom: 0,
+                  paddingTop: FADE,
                   paddingBottom: bottom + 28,
                   backgroundImage: `linear-gradient(180deg, transparent 0%, ${colors.ground}D9 45%)`,
                 }}
@@ -226,14 +222,6 @@ export function SessionViewer({
               </View>
             </Animated.View>
           </GestureDetector>
-          {sharing.context.placing && (
-            <CardPlacer
-              placing={sharing.context.placing}
-              making={sharing.matches('making') ? sharing.context.done : null}
-              onShare={(place) => send(place ? { type: 'place', place } : { type: 'plain' })}
-              onCancel={() => send({ type: 'cancel' })}
-            />
-          )}
         </GestureHandlerRootView>
       </Night>
     </Modal>
@@ -244,11 +232,13 @@ function ShareButton({
   player,
   instagram,
   disabled,
+  onHold,
   onShare,
 }: {
   player: VideoPlayer;
   instagram: boolean;
   disabled: boolean;
+  onHold: (held: boolean) => void;
   onShare: (target: ShareTarget) => void;
 }) {
   const duration = useEvent(player, 'sourceLoad')?.duration ?? player.duration;
@@ -258,6 +248,7 @@ function ShareButton({
       fill={OVER_VIDEO}
       disabled={disabled}
       rows={shareRows(duration, instagram)}
+      onOpenChange={onHold}
       onPick={onShare}
     />
   );

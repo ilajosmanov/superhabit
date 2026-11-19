@@ -26,6 +26,9 @@ export function ShareMenu({
   rows: readonly ShareRow[];
   fill: string;
   disabled: boolean;
+  // shortcut: never called, @expo/ui's SwiftUI Menu reports no open or close, so the reel keeps playing
+  // under it; call it once Menu gets an open callback.
+  onOpenChange: (open: boolean) => void;
   onPick: (target: ShareTarget) => void;
 }) {
   if (rows.length === 1)

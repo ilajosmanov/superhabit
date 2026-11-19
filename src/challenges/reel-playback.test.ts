@@ -71,6 +71,7 @@ function fake(file: string) {
       on[event] = listener;
       return { remove: () => void delete on[event] };
     },
+    generateThumbnailsAsync: () => Promise.resolve([{ width: 1280, height: 720 }]),
     listening: () => Object.keys(on),
     load: () => {
       player.status = 'readyToPlay';
@@ -99,11 +100,12 @@ function fake(file: string) {
   return player;
 }
 
-function reel(missing: readonly string[] = []) {
+function reel(missing: readonly string[] = [], loaded = false) {
   const source = openReel(clips, { clip: 0, part: 0 });
   const players = [fake(source.first), fake(source.next)] as const;
   players[0].play();
   for (const player of players) if (missing.includes(player.file)) player.status = 'error';
+  if (loaded) players[0].status = 'readyToPlay';
   const onProgress = vi.fn<(along: number, glide: boolean) => void>();
   const onUnavailable = vi.fn();
   const actor = createActor(reelPlayback, {
@@ -121,6 +123,18 @@ function reel(missing: readonly string[] = []) {
 }
 
 describe('the reel playback', () => {
+  it("learns each take's upright shape once it loads, so a landscape take can sit between the controls", async () => {
+    const { players, actor } = reel();
+    expect(actor.getSnapshot().context.shapes).toEqual([null, null]);
+    players[0].load();
+    await vi.waitFor(() => expect(actor.getSnapshot().context.shapes).toEqual([1280 / 720, null]));
+  });
+
+  it('learns the shape of a take that loaded before the reel started listening', async () => {
+    const { actor } = reel([], true);
+    await vi.waitFor(() => expect(actor.getSnapshot().context.shapes).toEqual([1280 / 720, null]));
+  });
+
   it('ends each file straight into the next, the other player loading the one after', () => {
     const { players, on, spot } = reel();
     players[0].end();
@@ -221,6 +235,17 @@ describe('the reel playback', () => {
     for (const player of players) player.pause();
     app.onChange('active');
     expect(on()).toBe('(c) b');
+  });
+
+  it('stays paused while held, even when the app comes back, and plays on release', () => {
+    const { players, actor, on } = reel();
+    actor.send({ type: 'hold' });
+    app.onChange('background');
+    app.onChange('active');
+    expect(on()).toBe('(a) (b)');
+    actor.send({ type: 'release' });
+    expect(on()).toBe('a (b)');
+    expect(players[1].playing).toBe(false);
   });
 
   it('stops listening to the players when it stops', () => {
