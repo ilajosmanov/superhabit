@@ -19,6 +19,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useRef } from 'react';
 
 import { OVER_VIDEO, Screens, useReel } from './reel-player';
+import { CardPlacer } from './card-placer';
 import { ShareMenu } from './share-menu';
 import { useAccount } from '@/account/account-live';
 import { useStreak } from '@/streak/streak-live';
@@ -188,6 +189,7 @@ export function SessionViewer({
                 />
               </View>
               {((sharing.matches('making') && sharing.context.copying) ||
+                sharing.matches('reading') ||
                 sharing.context.problem) && (
                 // The machine announces making and failing; a screen reader can still read the percent here.
                 <Text
@@ -198,7 +200,9 @@ export function SessionViewer({
                     ? 'THIS VIDEO IS NO LONGER ON YOUR PHONE'
                     : sharing.context.problem === 'make'
                       ? "COULDN'T MAKE THE VIDEO · TRY AGAIN"
-                      : `MAKING THE VIDEO · ${Math.round(sharing.context.done * 100)}%`}
+                      : sharing.matches('reading')
+                        ? 'READYING YOUR CARD'
+                        : `MAKING THE VIDEO · ${Math.round(sharing.context.done * 100)}%`}
                 </Text>
               )}
               <View
@@ -235,6 +239,13 @@ export function SessionViewer({
               </View>
             </Animated.View>
           </GestureDetector>
+          {sharing.matches('placing') && sharing.context.placing && (
+            <CardPlacer
+              placing={sharing.context.placing}
+              onPlace={(place) => send({ type: 'place', place })}
+              onCancel={() => send({ type: 'cancel' })}
+            />
+          )}
         </GestureHandlerRootView>
       </Night>
     </Modal>

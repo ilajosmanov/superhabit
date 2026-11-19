@@ -5,9 +5,10 @@ import { AccessibilityInfo } from 'react-native';
 import { isInstalled, shareToReel, shareToStory } from 'reprepgo-instagram-share';
 import { assertEvent, assign, fromCallback, fromPromise, setup } from 'xstate';
 
-import { loadLiveCount, type SetGot } from './live-count';
-import { makeSticker, type CardStats } from './share-card';
-import { makeShareCopy, type CopyOptions } from './share-copy';
+import type { CardPlace } from './card-place';
+import { countText, loadLiveCount, type LiveCount, type SetGot } from './live-count';
+import { makeLivePreview, makeSticker, type CardStats } from './share-card';
+import { makeShareCopy, measure, type CopyOptions } from './share-copy';
 import { fit, needsCopy, type ShareTarget } from './share-targets';
 
 type Share = {
@@ -22,6 +23,20 @@ type Share = {
   stats: CardStats;
   /** The same, as saved: a paid share to Instagram draws the count running with the video from it. */
   got: SetGot;
+};
+type Request = Omit<Share, 'type'>;
+/** The user left the live card here, or doesn't send it after all. */
+type Placed = { type: 'place'; place: CardPlace } | { type: 'cancel' };
+/**
+ * A paid share to Instagram waiting for the user to place its live card: the count over the take, the
+ * card as it ends (a PNG, its height as a part of its width), and the take's size.
+ */
+export type Placing = {
+  take: string;
+  live: LiveCount;
+  card: { uri: string; aspect: number };
+  video: { width: number; height: number };
+  target: 'story' | 'reel';
 };
 type Made =
   /** A new video is being made, which takes a while. */
@@ -52,13 +67,32 @@ async function liveCountOf(path: string, got: SetGot) {
 }
 
 /**
+ * What a paid share to Instagram needs to place its live card, or null when the set's trace can't tell
+ * its count (the card then goes as a sticker).
+ */
+const ready = fromPromise<Placing | null, Request>(async ({ input, signal }) => {
+  const { path, got, stats, target } = input;
+  if (target === 'more') return null;
+  const live = await liveCountOf(path, got);
+  if (!live) return null;
+  const end = live.value.at(-1) ?? 0;
+  const full = stats.goal === undefined ? end : stats.goal * (live.hold ? 1000 : 1);
+  const [video, card] = await Promise.all([
+    measure(path, signal),
+    makeLivePreview(stats, countText(live.hold, end), full > 0 ? end / full : 1),
+  ]);
+  return { take: path, live, card, video: { width: video.width, height: video.height }, target };
+});
+
+/**
  * What goes: for More…, a copy with the stats card drawn in (our name on it when free, in place of the
- * mark). For Instagram, paid: a copy with the card drawn in and its count running with the video (reps
- * as they count, a hold's clock), when the set's trace can tell it. Otherwise the card as a sticker the
- * user can move, and the take as filmed, or a copy when it needs the mark (free) or trimming.
+ * mark). For Instagram, paid with a live count: a copy with the live card drawn where the user placed
+ * it, its count running with the video (reps as they count, a hold's clock). Otherwise the card as a
+ * sticker the user can move, and the take as filmed, or a copy when it needs the mark (free) or trimming.
  */
 async function prepare(
-  { path, target, seconds, marked, stats, got }: Omit<Share, 'type'>,
+  { path, target, seconds, marked, stats }: Request,
+  live: { count: LiveCount; place: CardPlace } | null,
   signal: AbortSignal,
   report: (done: number) => void,
   copying: () => void,
@@ -71,16 +105,18 @@ async function prepare(
     return { uri: await copy({ mark: false, card: { stats, named: marked } }) };
   const fitted = fit(target, seconds);
   const keep = fitted.ok ? fitted.keep : undefined;
-  const live = marked ? null : await liveCountOf(path, got);
-  signal.throwIfAborted();
-  if (live) return { uri: await copy({ mark: false, keep, card: { stats, named: true, live } }) };
+  if (live) {
+    const card = { stats, named: true, live: live.count, place: live.place };
+    return { uri: await copy({ mark: false, keep, card }) };
+  }
   const sticker = await makeSticker(stats);
   signal.throwIfAborted();
   const uri = needsCopy(fitted, marked) ? await copy({ mark: marked, keep }) : path;
   return { uri, sticker };
 }
 
-const make = fromCallback<Made, Omit<Share, 'type'>>(({ input, sendBack }) => {
+type MakeInput = Request & { live: { count: LiveCount; place: CardPlace } | null };
+const make = fromCallback<Made, MakeInput>(({ input: { live, ...request }, sendBack }) => {
   const abort = new AbortController();
   // Whole percents only: the library reports every frame, and each report re-renders the viewer.
   let shown = 0;
@@ -89,7 +125,7 @@ const make = fromCallback<Made, Omit<Share, 'type'>>(({ input, sendBack }) => {
     if (percent > shown) sendBack({ type: 'progress', done: (shown = percent) });
   };
   const copying = () => sendBack({ type: 'copying' });
-  prepare(input, abort.signal, report, copying).then(
+  prepare(request, live, abort.signal, report, copying).then(
     (made) => sendBack({ type: 'made', ...made }),
     (error: unknown) => {
       if (abort.signal.aborted) return;
@@ -148,11 +184,25 @@ export const shareClip = setup<
     problem: ShareProblem | null;
     target: ShareTarget;
     instagram: boolean;
+    /** The share asked for, while it is read, placed or made. */
+    request: Request | null;
+    /** The live card waiting to be placed (`placing`), and where the user left it. */
+    placing: Placing | null;
+    place: CardPlace | null;
   },
-  Share | Made,
-  { make: typeof make; send: typeof send; instagram: typeof instagram }
->({ actors: { make, send, instagram } }).createMachine({
-  context: { done: 0, copying: false, problem: null, target: 'more', instagram: false },
+  Share | Placed | Made,
+  { make: typeof make; send: typeof send; instagram: typeof instagram; ready: typeof ready }
+>({ actors: { make, send, instagram, ready } }).createMachine({
+  context: {
+    done: 0,
+    copying: false,
+    problem: null,
+    target: 'more',
+    instagram: false,
+    request: null,
+    placing: null,
+    place: null,
+  },
   // Asked once per viewer: Instagram is rarely installed while one is open, and the share falls back if it went.
   invoke: {
     src: 'instagram',
@@ -174,26 +224,66 @@ export const shareClip = setup<
           {
             // A Reel under 3 s is refused here too, though the menu already turns it off.
             guard: ({ event }) => fit(event.target, event.seconds).ok,
-            target: 'making',
+            // Paid, to Instagram: the live card is read first, for the user to place.
+            target: 'reading',
             actions: [
               assign({
                 done: 0,
                 problem: null,
                 copying: false,
                 target: ({ event }) => event.target,
+                request: ({ event }) => {
+                  const { type: _, ...request } = event;
+                  return request;
+                },
+                placing: null,
+                place: null,
               }),
             ],
           },
         ],
       },
     },
+    reading: {
+      always: {
+        guard: ({ context }) => !!context.request?.marked || context.target === 'more',
+        target: 'making',
+      },
+      invoke: {
+        src: 'ready',
+        input: ({ context }) => {
+          if (!context.request) throw new Error('reading without a share');
+          return context.request;
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output !== null,
+            target: 'placing',
+            actions: assign({ placing: ({ event }) => event.output }),
+          },
+          { target: 'making' },
+        ],
+        onError: {
+          target: 'making',
+          actions: ({ event }) =>
+            console.warn('[share] could not ready the live card', event.error),
+        },
+      },
+    },
+    // The user moves and sizes the live card over the take, then sends it, or doesn't.
+    placing: {
+      on: {
+        place: { target: 'making', actions: assign({ place: ({ event }) => event.place }) },
+        cancel: { target: 'idle', actions: assign({ placing: null, request: null }) },
+      },
+    },
     making: {
       invoke: {
         src: 'make',
-        input: ({ event }) => {
-          assertEvent(event, 'share');
-          const { path, seconds, marked, target, stats, got } = event;
-          return { path, seconds, marked, target, stats, got };
+        input: ({ context: { request, placing, place } }) => {
+          if (!request) throw new Error('making without a share');
+          const live = placing && place ? { count: placing.live, place } : null;
+          return { ...request, live };
         },
       },
       on: {
@@ -202,7 +292,7 @@ export const shareClip = setup<
           actions: [assign({ copying: true }), () => announce('Making the video')],
         },
         progress: { actions: assign({ done: ({ event }) => event.done }) },
-        made: 'sending',
+        made: { target: 'sending', actions: assign({ placing: null }) },
         failed: {
           target: 'idle',
           actions: [

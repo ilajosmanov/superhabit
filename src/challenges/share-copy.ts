@@ -6,6 +6,7 @@ import {
 import { Skia, type SkCanvas, type SkFont, type SkImage } from '@shopify/react-native-skia';
 import { createVideoPlayer } from 'expo-video';
 
+import { startPlace, type CardPlace } from './card-place';
 import { countAt, countText, smoothAt, type LiveCount } from './live-count';
 import {
   drawCard,
@@ -25,22 +26,15 @@ const BIT_RATE = 3_000_000;
 const CARD_WIDTH = 0.62;
 const CARD_MARGIN = 0.05;
 
-/** The live card: about a third of the short side, as it stays on screen the whole video. */
-const LIVE_WIDTH = 0.32;
-/** Instagram's own top row (a Reel's title, a Story's name) covers about the top tenth. */
-const BELOW_INSTAGRAM = 0.1;
-/** The shape Instagram fills: a wider video loses its sides in a Reel and in the Story viewer. */
-const INSTAGRAM_SHAPE = 9 / 16;
-
 /**
  * What the copy is: with the mark or without (paid), only the take's last `keep` seconds if set, and the
  * stats card drawn in its bottom-left corner if given (`named`: with our name on it). With `live` the
- * card's count runs with the video, and the card sits above Instagram's buttons, where it goes.
+ * smaller live card instead, its count running with the video, where `place` puts it (or where it starts).
  */
 export type CopyOptions = {
   mark: boolean;
   keep?: number;
-  card?: { stats: CardStats; named: boolean; live?: LiveCount };
+  card?: { stats: CardStats; named: boolean; live?: LiveCount; place?: CardPlace };
 };
 
 /** The card drawn into the copy, where it goes, and for a live one its count, from `from` s of the take. */
@@ -117,7 +111,7 @@ export async function makeShareCopy(
  * The file's length (s) and the size it is watched at, read by a player of its own: the replay's players
  * move on to other takes. Thumbnails come out upright on both platforms.
  */
-async function measure(path: string, signal: AbortSignal) {
+export async function measure(path: string, signal: AbortSignal) {
   const player = createVideoPlayer(path);
   const subscriptions: { remove: () => void }[] = [];
   try {
@@ -171,12 +165,11 @@ function encoderFor(width: number, height: number) {
 
 /**
  * The stats card for a video `wide` × `tall` px, in its bottom-left corner: above the bottom edge by
- * twice the margin (players and share previews put controls there). Live, the smaller live card in its
- * top-left corner, inside what Instagram shows of it; it leaves its count and bar to each frame, `from` s
- * into the take.
+ * twice the margin (players and share previews put controls there). Live, the smaller live card where
+ * the user placed it; it leaves its count and bar to each frame, `from` s into the take.
  */
 async function placeCard(
-  { stats, named, live }: NonNullable<CopyOptions['card']>,
+  { stats, named, live, place }: NonNullable<CopyOptions['card']>,
   wide: number,
   tall: number,
   from: number,
@@ -187,13 +180,12 @@ async function placeCard(
     const x = short * CARD_MARGIN;
     return { image, x, y: tall - image.height() - 2 * short * CARD_MARGIN };
   }
-  // In from the left by what a 9:16 crop cuts off, then the margin; below Instagram's top row.
-  const cut = Math.max(0, (wide - tall * INSTAGRAM_SHAPE) / 2);
-  const x = cut + short * CARD_MARGIN;
-  const y = tall * BELOW_INSTAGRAM;
+  const at = place ?? startPlace(wide, tall);
+  const x = at.x * wide;
+  const y = at.y * tall;
   const end = live.value.at(-1) ?? 0;
   const widest = countText(live.hold, end);
-  const drawn = await drawLiveCard(stats, Math.round(short * LIVE_WIDTH), widest);
+  const drawn = await drawLiveCard(stats, Math.round(short * at.width), widest);
   const { image, count } = drawn;
   // Reps sit against their target like a scoreboard's; a stopwatch keeps its left edge.
   const room = count.font.measureText(widest).width;
