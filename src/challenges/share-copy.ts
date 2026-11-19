@@ -60,11 +60,11 @@ type Placed = {
 // late and the first black); drop it once upstream fixes the Android frame handoff.
 export async function makeShareCopy(
   path: string,
+  { duration: whole, width, height }: Take,
   { mark, keep, card }: CopyOptions,
   signal: AbortSignal,
   onDone: (done: number) => void,
 ) {
-  const { duration: whole, width, height } = await measure(path, signal);
   const duration = keep !== undefined && whole > keep ? keep : whole;
   let size = { width, height, frameRate: FPS, bitRate: BIT_RATE };
   let encoderName: string | undefined;
@@ -98,9 +98,6 @@ export async function makeShareCopy(
       abortSignal: signal,
       onProgress: ({ framesCompleted, nbFrames }) =>
         onDone(Math.min(1, framesCompleted / nbFrames)),
-    }).catch((error: unknown) => {
-      if (out.exists) out.delete();
-      throw error;
     });
     return out.uri;
   } finally {
@@ -109,7 +106,9 @@ export async function makeShareCopy(
   }
 }
 
-export async function measure(path: string, signal: AbortSignal) {
+export type Take = { duration: number; width: number; height: number };
+
+export async function measure(path: string, signal: AbortSignal): Promise<Take> {
   const player = createVideoPlayer(path);
   const subscriptions: { remove: () => void }[] = [];
   try {

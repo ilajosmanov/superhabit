@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { makeShareCopy } from './share-copy';
+import { makeShareCopy, measure } from './share-copy';
 
 type Listener = (payload: { duration?: number; status?: string }) => void;
 const { player } = vi.hoisted(() => {
@@ -50,16 +50,11 @@ vi.mock('@shopify/react-native-skia', () => ({
 
 vi.mock('expo-file-system', () => {
   class Directory {
-    static deleted: string[] = [];
     readonly uri: string;
-    readonly exists = true;
     constructor(...parts: (string | { uri: string })[]) {
       this.uri = parts.map((part) => (typeof part === 'string' ? part : part.uri)).join('/');
     }
     create() {}
-    delete() {
-      Directory.deleted.push(this.uri);
-    }
   }
   return { Paths: { cache: { uri: 'file:///cache' } }, Directory, File: Directory };
 });
@@ -88,6 +83,7 @@ const { drawCard, drawLiveCard } = await import('./share-card');
 
 const TAKE = 'file:///documents/local/videos/set-1-0.mp4';
 const MARKED = { mark: true };
+const take = (duration: number, width = 720) => ({ duration, width, height: 1280 });
 
 afterEach(() => {
   player.listeners.clear();
@@ -95,13 +91,37 @@ afterEach(() => {
   delete process.env.EXPO_OS;
 });
 
+describe('measuring a take', () => {
+  it('reads its length and upright size from a player it then lets go', async () => {
+    const measured = measure(TAKE, new AbortController().signal);
+    loaded(12);
+    expect(await measured).toEqual({ duration: 12, width: 720, height: 1280 });
+    expect(createVideoPlayer).toHaveBeenCalledWith(TAKE);
+    expect(player.release).toHaveBeenCalled();
+  });
+
+  it('measures a take that was ready before it was asked', async () => {
+    Object.assign(player, { status: 'readyToPlay', duration: 9 });
+    expect((await measure(TAKE, new AbortController().signal)).duration).toBe(9);
+  });
+
+  it('stops when cancelled, and gives up on a take that fails to load', async () => {
+    const abort = new AbortController();
+    const cancelled = measure(TAKE, abort.signal);
+    abort.abort();
+    await expect(cancelled).rejects.toThrow();
+    expect(player.release).toHaveBeenCalled();
+
+    const broken = measure(TAKE, new AbortController().signal);
+    player.listeners.get('statusChange')?.({ status: 'error' });
+    await expect(broken).rejects.toThrow();
+  });
+});
+
 describe('making a copy of a take to share', () => {
   it('encodes the take at its own length and upright size, with an encoder named on Android', async () => {
     process.env.EXPO_OS = 'android';
-    const made = makeShareCopy(TAKE, MARKED, new AbortController().signal, () => {});
-    loaded(12);
-    const uri = await made;
-    expect(createVideoPlayer).toHaveBeenCalledWith(TAKE);
+    const uri = await makeShareCopy(TAKE, take(12), MARKED, new AbortController().signal, () => {});
     expect(exportVideoComposition).toHaveBeenCalledWith(
       expect.objectContaining({
         videoComposition: expect.objectContaining({
@@ -116,53 +136,16 @@ describe('making a copy of a take to share', () => {
         outPath: uri.replace('file://', ''),
       }),
     );
-    expect(player.release).toHaveBeenCalled();
-  });
-
-  it('makes no file when cancelled while it prepares', async () => {
-    const abort = new AbortController();
-    const made = makeShareCopy(TAKE, MARKED, abort.signal, () => {});
-    loaded(12);
-    abort.abort();
-    await expect(made).rejects.toThrow();
-    expect(exportVideoComposition).not.toHaveBeenCalled();
-    expect(player.release).toHaveBeenCalled();
-  });
-
-  it('deletes the half-made file when the export is cancelled or fails', async () => {
-    const { File } = await import('expo-file-system');
-    vi.mocked(exportVideoComposition).mockRejectedValueOnce(new Error('aborted'));
-    const made = makeShareCopy(TAKE, MARKED, new AbortController().signal, () => {});
-    loaded(12);
-    await expect(made).rejects.toThrow('aborted');
-    const out = vi.mocked(exportVideoComposition).mock.lastCall?.[0].outPath;
-    expect(Reflect.get(File, 'deleted')).toEqual([expect.stringContaining('/cache/shared/')]);
-    expect(out).toContain('/cache/shared/');
-  });
-
-  it('measures a take that was ready before it was asked', async () => {
-    Object.assign(player, { status: 'readyToPlay', duration: 9 });
-    await makeShareCopy(TAKE, MARKED, new AbortController().signal, () => {});
-    expect(exportVideoComposition).toHaveBeenCalledWith(
-      expect.objectContaining({ videoComposition: expect.objectContaining({ duration: 9 }) }),
-    );
-  });
-
-  it('gives up on a take that fails to load', async () => {
-    const made = makeShareCopy(TAKE, MARKED, new AbortController().signal, () => {});
-    player.listeners.get('statusChange')?.({ status: 'error' });
-    await expect(made).rejects.toThrow();
-    expect(exportVideoComposition).not.toHaveBeenCalled();
   });
 
   it('keeps only the last seconds asked for, from the take as measured', async () => {
     const made = makeShareCopy(
       TAKE,
+      take(43.2),
       { mark: true, keep: 20 },
       new AbortController().signal,
       () => {},
     );
-    loaded(43.2);
     await made;
     expect(exportVideoComposition).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -177,11 +160,11 @@ describe('making a copy of a take to share', () => {
   it('sends a take shorter than the limit whole', async () => {
     const made = makeShareCopy(
       TAKE,
+      take(12),
       { mark: false, keep: 60 },
       new AbortController().signal,
       () => {},
     );
-    loaded(12);
     await made;
     expect(exportVideoComposition).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -195,8 +178,7 @@ describe('making a copy of a take to share', () => {
 
   it('draws the mark on a free copy and none on a paid one', async () => {
     const drawn = async (mark: boolean) => {
-      const made = makeShareCopy(TAKE, { mark }, new AbortController().signal, () => {});
-      loaded(12);
+      const made = makeShareCopy(TAKE, take(12), { mark }, new AbortController().signal, () => {});
       await made;
       const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
       const canvas = { drawRRect: vi.fn(), drawImageRect: vi.fn(), drawText: vi.fn() };
@@ -219,11 +201,11 @@ describe('making a copy of a take to share', () => {
     };
     const made = makeShareCopy(
       TAKE,
+      take(12),
       { mark: false, card: { stats, named: true } },
       new AbortController().signal,
       () => {},
     );
-    loaded(12);
     await made;
     expect(drawCard).toHaveBeenCalledWith(stats, Math.round(720 * 0.62), true);
     const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
@@ -249,11 +231,11 @@ describe('making a copy of a take to share', () => {
     const live = { count, place: { x: 0.05, y: 0.1, width: 0.16 } };
     const made = makeShareCopy(
       TAKE,
+      take(32),
       { mark: false, keep: 20, card: { stats, named: true, live } },
       new AbortController().signal,
       () => {},
     );
-    loaded(32);
     await made;
     expect(drawLiveCard).toHaveBeenLastCalledWith(stats, Math.round(720 * 0.16), '12');
     const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
@@ -286,7 +268,6 @@ describe('making a copy of a take to share', () => {
   });
 
   it('draws the live card where the user placed it', async () => {
-    player.generateThumbnailsAsync = async () => [{ width: 960, height: 1280 }];
     const stats = {
       set: 'SET 1 OF 1',
       exercise: 'squats',
@@ -301,11 +282,11 @@ describe('making a copy of a take to share', () => {
     };
     const made = makeShareCopy(
       TAKE,
+      take(5, 960),
       { mark: false, card: { stats, named: true, live } },
       new AbortController().signal,
       () => {},
     );
-    loaded(5);
     await made;
     const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
     const canvas = {
@@ -321,8 +302,7 @@ describe('making a copy of a take to share', () => {
       Reflect.apply(drawFrame, undefined, [
         { canvas, frames: {}, width: 960, height: 1280, currentTime: 2 },
       ]);
-    expect(drawLiveCard).toHaveBeenLastCalledWith(stats, Math.round(960 * 0.2), '1');
-    expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 960 * 0.3, 1280 * 0.4, expect.anything());
-    player.generateThumbnailsAsync = async () => [{ width: 720, height: 1280 }];
+    expect(drawLiveCard).toHaveBeenLastCalledWith(stats, 192, '1');
+    expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 288, 512, expect.anything());
   });
 });

@@ -61,9 +61,24 @@ describe('a live hold', () => {
     ]);
   });
 
-  it('stops at the hold as saved when the replay runs a little long, and is off past a second', () => {
+  it('ends on the hold as saved when the replay is a little off, and is off past a second', () => {
     expect(liveCount(held, ONE, { ...PLANK, amount: 29_400 }, true)?.value.at(-1)).toBe(29_400);
+    expect(liveCount(held, ONE, { ...PLANK, amount: 30_700 }, true)?.value.at(-1)).toBe(30_700);
     expect(liveCount(held, ONE, { ...PLANK, amount: 28_000 }, true)).toBeNull();
+  });
+
+  it("ends a first take where the hold was when it stopped filming, not on the set's total", () => {
+    const paused = frames(0, 50_000, (t) => ({
+      heldMs:
+        t < 22_000
+          ? Math.max(0, t - 12_000)
+          : t < 30_000
+            ? 10_000
+            : Math.min(30_000, 10_000 + t - 30_000),
+    }));
+    const first = { startMs: 11_000, endMs: 22_000, videoAnchorMs: 11_000 };
+    const live = liveCount(paused, first, PLANK, true);
+    expect(live?.value.at(-1)).toBe(10_000);
   });
 });
 

@@ -21,9 +21,9 @@ describe('fitting a take to where it goes', () => {
     expect(fit('more', 600)).toEqual({ ok: true });
   });
 
-  it('keeps the limit when the length is not known yet, so the copy trims if it must', () => {
-    expect(fit('story', 0)).toEqual({ ok: true, keep: 20 });
-    expect(fit('reel', Number.NaN)).toEqual({ ok: true, keep: 60 });
+  it('allows a target before the length is known, with no trim noted', () => {
+    expect(fit('story', 0)).toEqual({ ok: true });
+    expect(fit('reel', Number.NaN)).toEqual({ ok: true });
   });
 });
 

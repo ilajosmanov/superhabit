@@ -8,7 +8,7 @@ type Fit = { ok: true; keep?: number; note?: string } | { ok: false; note: strin
 export function fit(target: ShareTarget, seconds: number): Fit {
   if (target === 'more') return { ok: true };
   const longest = LONGEST[target];
-  if (!(seconds > 0)) return { ok: true, keep: longest };
+  if (!(seconds > 0)) return { ok: true };
   if (target === 'reel' && seconds < SHORTEST_REEL) return { ok: false, note: 'Under 3 s' };
   if (seconds > longest) return { ok: true, keep: longest, note: `Last ${longest} s` };
   return { ok: true };

@@ -8,21 +8,20 @@ import { assign, fromCallback, fromPromise, setup } from 'xstate';
 import type { CardPlace } from './card-place';
 import { countText, loadLiveCount, type LiveCount, type SetGot } from './live-count';
 import { makeLivePreview, makeSticker, type CardStats } from './share-card';
-import { makeShareCopy, measure, type CopyOptions } from './share-copy';
+import { makeShareCopy, measure, type CopyOptions, type Take } from './share-copy';
 import { fit, needsCopy, type ShareTarget } from './share-targets';
 import { appAway, type AwayEvent } from '@/workout/session/app-away';
 
 type Share = {
   type: 'share';
   path: string;
-  seconds: number;
   marked: boolean;
   target: ShareTarget;
   stats: CardStats;
   got: SetGot;
 };
 type Request = Omit<Share, 'type'>;
-type Placed = { type: 'place'; place: CardPlace | null } | { type: 'cancel' };
+type Placed = { type: 'place'; place: CardPlace } | { type: 'plain' } | { type: 'cancel' };
 export type Placing = {
   take: string;
   live: LiveCount;
@@ -30,12 +29,18 @@ export type Placing = {
   video: { width: number; height: number };
   target: 'story' | 'reel';
 };
+type Card =
+  | { kind: 'sticker' }
+  | { kind: 'drawn' }
+  | { kind: 'plain' }
+  | { kind: 'live'; count: LiveCount; place: CardPlace };
 type Made =
   | { type: 'copying' }
   | { type: 'progress'; done: number }
   | { type: 'made'; uri: string; sticker?: string }
   | { type: 'failed' };
-type Problem = { kind: 'make' | 'gone'; path: string };
+export type ShareProblem = 'make' | 'gone' | 'short';
+type Problem = { kind: ShareProblem; path: string };
 
 const META_APP_ID: string = Constants.expoConfig?.extra?.metaAppId ?? '';
 
@@ -53,52 +58,58 @@ async function liveCountOf(path: string, got: SetGot) {
   }
 }
 
-const ready = fromPromise<Placing | null, Request>(async ({ input, signal }) => {
-  const { path, got, stats, target } = input;
-  if (target === 'more') throw new Error('no live card for the share sheet');
-  const live = await liveCountOf(path, got);
-  if (!live) return null;
-  const end = live.value.at(-1) ?? 0;
-  const full = stats.goal === undefined ? end : stats.goal * (live.hold ? 1000 : 1);
-  const [video, card] = await Promise.all([
-    measure(path, signal),
-    makeLivePreview(stats, countText(live.hold, end), full > 0 ? end / full : 1),
-  ]);
-  return { take: path, live, card, video: { width: video.width, height: video.height }, target };
-});
+const ready = fromPromise<Placing | null, { request: Request; take: Take }>(
+  async ({ input: { request, take } }) => {
+    const { path, got, stats, target } = request;
+    if (target === 'more') throw new Error('no live card for the share sheet');
+    const live = await liveCountOf(path, got);
+    if (!live) return null;
+    const end = live.value.at(-1) ?? 0;
+    const full = stats.goal === undefined ? end : stats.goal * (live.hold ? 1000 : 1);
+    const card = await makeLivePreview(stats, countText(live.hold, end), full > 0 ? end / full : 1);
+    return { take: path, live, card, video: { width: take.width, height: take.height }, target };
+  },
+);
 
-type LiveCard = { count: LiveCount; place: CardPlace };
+function firstCard({ marked, target }: Request): Card {
+  if (target === 'more') return { kind: marked ? 'drawn' : 'plain' };
+  return { kind: 'sticker' };
+}
 
 async function prepare(
   { path, target, marked, stats }: Request,
-  card: LiveCard | 'none' | null,
+  take: Take,
+  card: Card,
   signal: AbortSignal,
   report: (done: number) => void,
   copying: () => void,
 ) {
-  const copy = (options: CopyOptions) => {
+  const fitted = fit(target, take.duration);
+  const keep = fitted.ok ? fitted.keep : undefined;
+  const copy = (options: Omit<CopyOptions, 'mark' | 'keep'> = {}) => {
     copying();
-    return makeShareCopy(path, options, signal, report);
+    return makeShareCopy(path, take, { mark: marked, keep, ...options }, signal, report);
   };
-  if (target === 'more') {
-    if (!marked) return { uri: path };
-    return { uri: await copy({ mark: true, card: { stats, named: true } }) };
+  const bare = async () => (needsCopy(fitted, marked) ? copy() : path);
+  switch (card.kind) {
+    case 'plain':
+      return { uri: await bare() };
+    case 'drawn':
+      return { uri: await copy({ card: { stats, named: marked } }) };
+    case 'live': {
+      const { count, place } = card;
+      return { uri: await copy({ card: { stats, named: true, live: { count, place } } }) };
+    }
+    case 'sticker': {
+      const sticker = await makeSticker(stats);
+      signal.throwIfAborted();
+      return { uri: await bare(), sticker };
+    }
   }
-  const fitted = fit(target, (await measure(path, signal)).duration);
-  if (!fitted.ok) throw new Error(`the take does not fit Instagram's ${target}: ${fitted.note}`);
-  const { keep } = fitted;
-  if (card === 'none')
-    return { uri: keep === undefined ? path : await copy({ mark: false, keep }) };
-  if (card)
-    return { uri: await copy({ mark: false, keep, card: { stats, named: true, live: card } }) };
-  const sticker = await makeSticker(stats);
-  signal.throwIfAborted();
-  const uri = needsCopy(fitted, marked) ? await copy({ mark: marked, keep }) : path;
-  return { uri, sticker };
 }
 
-type MakeInput = Request & { card: LiveCard | 'none' | null };
-const make = fromCallback<Made, MakeInput>(({ input: { card, ...request }, sendBack }) => {
+type MakeInput = { request: Request; take: Take; card: Card };
+const make = fromCallback<Made, MakeInput>(({ input: { request, take, card }, sendBack }) => {
   const abort = new AbortController();
   let shown = 0;
   const report = (done: number) => {
@@ -106,7 +117,7 @@ const make = fromCallback<Made, MakeInput>(({ input: { card, ...request }, sendB
     if (percent > shown) sendBack({ type: 'progress', done: (shown = percent) });
   };
   const copying = () => sendBack({ type: 'copying' });
-  prepare(request, card, abort.signal, report, copying).then(
+  prepare(request, take, card, abort.signal, report, copying).then(
     (made) => sendBack({ type: 'made', ...made }),
     (error: unknown) => {
       if (abort.signal.aborted) return;
@@ -144,51 +155,48 @@ const send = fromPromise<void, { uri: string; sticker?: string; target: ShareTar
 
 const instagram = fromPromise<boolean>(() => isInstalled());
 
-function started(event: Share) {
-  const { type: _, ...request } = event;
-  return {
-    done: 0,
-    problem: null,
-    copying: false,
-    target: request.target,
-    request,
-    placing: null,
-    card: null,
-  };
+const measuring = fromPromise<Take, string>(({ input, signal }) => measure(input, signal));
+
+type Context = {
+  instagram: boolean;
+  away: boolean;
+  problem: Problem | null;
+  request: Request | null;
+  take: Take | null;
+  card: Card | null;
+  placing: Placing | null;
+  copying: boolean;
+  done: number;
+  made: { uri: string; sticker?: string } | null;
+};
+
+function need<T>(value: T | null, step: string): T {
+  if (value === null) throw new Error(`${step} without its share`);
+  return value;
 }
 
 export const shareClip = setup<
-  {
-    done: number;
-    copying: boolean;
-    problem: Problem | null;
-    target: ShareTarget;
-    instagram: boolean;
-    request: Request | null;
-    placing: Placing | null;
-    card: LiveCard | 'none' | null;
-    away: boolean;
-    made: { uri: string; sticker?: string } | null;
-  },
+  Context,
   Share | Placed | Made | AwayEvent,
   {
     make: typeof make;
     send: typeof send;
     instagram: typeof instagram;
     ready: typeof ready;
+    measuring: typeof measuring;
     away: typeof appAway;
   }
->({ actors: { make, send, instagram, ready, away: appAway } }).createMachine({
+>({ actors: { make, send, instagram, ready, measuring, away: appAway } }).createMachine({
   context: {
-    done: 0,
-    copying: false,
-    problem: null,
-    target: 'more',
     instagram: false,
-    request: null,
-    placing: null,
-    card: null,
     away: false,
+    problem: null,
+    request: null,
+    take: null,
+    card: null,
+    placing: null,
+    copying: false,
+    done: 0,
     made: null,
   },
   invoke: [
@@ -205,6 +213,15 @@ export const shareClip = setup<
   initial: 'idle',
   states: {
     idle: {
+      entry: assign({
+        request: null,
+        take: null,
+        card: null,
+        placing: null,
+        copying: false,
+        done: 0,
+        made: null,
+      }),
       on: {
         share: [
           {
@@ -215,38 +232,81 @@ export const shareClip = setup<
             ],
           },
           {
-            guard: ({ event }) =>
-              fit(event.target, event.seconds).ok && (event.marked || event.target === 'more'),
-            target: 'making',
-            actions: assign(({ event }) => started(event)),
-          },
-          {
-            guard: ({ event }) => fit(event.target, event.seconds).ok,
-            target: 'reading',
-            actions: assign(({ event }) => started(event)),
+            target: 'measuring',
+            actions: assign(({ event }) => {
+              const { type: _, ...request } = event;
+              return { request, problem: null };
+            }),
           },
         ],
+      },
+    },
+    measuring: {
+      invoke: {
+        src: 'measuring',
+        input: ({ context }) => need(context.request, 'measuring').path,
+        onDone: [
+          {
+            guard: ({ context, event }) =>
+              !fit(need(context.request, 'measuring').target, event.output.duration).ok,
+            target: 'idle',
+            actions: [
+              assign({
+                problem: ({ context }) =>
+                  context.request && { kind: 'short' as const, path: context.request.path },
+              }),
+              () => announce('A Reel needs at least 3 seconds.'),
+            ],
+          },
+          {
+            guard: ({ context }) => {
+              const { marked, target } = need(context.request, 'measuring');
+              return !marked && target !== 'more';
+            },
+            target: 'reading',
+            actions: assign({ take: ({ event }) => event.output }),
+          },
+          {
+            target: 'making',
+            actions: assign({
+              take: ({ event }) => event.output,
+              card: ({ context }) => firstCard(need(context.request, 'measuring')),
+            }),
+          },
+        ],
+        onError: {
+          target: 'idle',
+          actions: [
+            assign({
+              problem: ({ context }) =>
+                context.request && { kind: 'make' as const, path: context.request.path },
+            }),
+            () => announce("Couldn't make the video. Try again."),
+          ],
+        },
       },
     },
     reading: {
       invoke: {
         src: 'ready',
-        input: ({ context }) => {
-          if (!context.request) throw new Error('reading without a share');
-          return context.request;
-        },
+        input: ({ context }) => ({
+          request: need(context.request, 'reading'),
+          take: need(context.take, 'reading'),
+        }),
         onDone: [
           {
             guard: ({ event }) => event.output !== null,
             target: 'placing',
             actions: assign({ placing: ({ event }) => event.output }),
           },
-          { target: 'making' },
+          { target: 'making', actions: assign({ card: { kind: 'sticker' } }) },
         ],
         onError: {
           target: 'making',
-          actions: ({ event }) =>
-            console.warn('[share] could not ready the live card', event.error),
+          actions: [
+            assign({ card: { kind: 'sticker' } }),
+            ({ event }) => console.warn('[share] could not ready the live card', event.error),
+          ],
         },
       },
     },
@@ -255,22 +315,25 @@ export const shareClip = setup<
         place: {
           target: 'making',
           actions: assign({
-            card: ({ context, event }) =>
-              event.place && context.placing
-                ? { count: context.placing.live, place: event.place }
-                : 'none',
+            card: ({ context, event }) => ({
+              kind: 'live',
+              count: need(context.placing, 'placing').live,
+              place: event.place,
+            }),
           }),
         },
-        cancel: { target: 'idle', actions: assign({ placing: null, request: null }) },
+        plain: { target: 'making', actions: assign({ card: { kind: 'plain' } }) },
+        cancel: 'idle',
       },
     },
     making: {
       invoke: {
         src: 'make',
-        input: ({ context: { request, card } }) => {
-          if (!request) throw new Error('making without a share');
-          return { ...request, card };
-        },
+        input: ({ context }) => ({
+          request: need(context.request, 'making'),
+          take: need(context.take, 'making'),
+          card: need(context.card, 'making'),
+        }),
       },
       on: {
         copying: {
@@ -285,13 +348,13 @@ export const shareClip = setup<
           },
           { target: 'sending', actions: assign({ placing: null, made: ({ event }) => event }) },
         ],
-        cancel: { target: 'idle', actions: assign({ placing: null, request: null }) },
+        cancel: 'idle',
         failed: {
           target: 'idle',
           actions: [
             assign({
               problem: ({ context }) =>
-                context.request && { kind: 'make', path: context.request.path },
+                context.request && { kind: 'make' as const, path: context.request.path },
             }),
             () => announce("Couldn't make the video. Try again."),
           ],
@@ -304,10 +367,10 @@ export const shareClip = setup<
     sending: {
       invoke: {
         src: 'send',
-        input: ({ context: { made, target } }) => {
-          if (!made) throw new Error('sending nothing');
-          return { uri: made.uri, sticker: made.sticker, target };
-        },
+        input: ({ context }) => ({
+          ...need(context.made, 'sending'),
+          target: need(context.request, 'sending').target,
+        }),
         onDone: 'idle',
         onError: {
           target: 'idle',

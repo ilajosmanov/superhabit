@@ -178,8 +178,9 @@ export function CardPlacer({
   );
 }
 
-// shortcut: RNGH's Pressable, not our PrimaryButton, because after a drag RNGH 3.3 hands React Native the
-// next release about 105 dp off and RN's Pressable drops that tap; back to PrimaryButton once RNGH fixes it.
+// shortcut: RNGH's Pressable, not our PrimaryButton: after the card is dragged, RNGH 3.3 hands React Native
+// the next release ~105 dp off and RN's Pressable drops that tap; back to PrimaryButton once a drag then a
+// single tap starts Share on Android with it.
 function ShareButton({
   label,
   disabled,

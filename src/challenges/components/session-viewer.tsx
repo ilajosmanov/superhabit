@@ -32,9 +32,15 @@ import { isHold } from '@/challenges/hold';
 import { pointAt, weight, type Clip, type Spot } from '@/challenges/reel';
 import type { SetGot } from '@/challenges/live-count';
 import type { CardStats } from '@/challenges/share-card';
-import { shareClip } from '@/challenges/shared-clip';
+import { shareClip, type ShareProblem } from '@/challenges/shared-clip';
 import { shareRows, type ShareTarget } from '@/challenges/share-targets';
 import { setShare } from '@/workout/plan/results';
+
+const PROBLEMS: Record<ShareProblem, string> = {
+  gone: 'THIS VIDEO IS NO LONGER ON YOUR PHONE',
+  make: "COULDN'T MAKE THE VIDEO · TRY AGAIN",
+  short: 'A REEL NEEDS 3 S OR MORE',
+};
 
 export function SessionViewer({
   clips: available,
@@ -160,11 +166,10 @@ export function SessionViewer({
                   player={shown}
                   instagram={sharing.context.instagram}
                   disabled={!sharing.matches('idle')}
-                  onShare={(target, seconds) =>
+                  onShare={(target) =>
                     send({
                       type: 'share',
                       path: take,
-                      seconds,
                       marked: !paid,
                       target,
                       stats,
@@ -180,13 +185,11 @@ export function SessionViewer({
                   className="absolute right-5 font-label text-xs tracking-widest text-soft"
                   style={{ top: top + 64 }}
                 >
-                  {problem === 'gone'
-                    ? 'THIS VIDEO IS NO LONGER ON YOUR PHONE'
-                    : problem === 'make'
-                      ? "COULDN'T MAKE THE VIDEO · TRY AGAIN"
-                      : sharing.matches('reading')
-                        ? 'READYING YOUR CARD'
-                        : `MAKING THE VIDEO · ${Math.round(sharing.context.done * 100)}%`}
+                  {problem
+                    ? PROBLEMS[problem]
+                    : sharing.matches('reading')
+                      ? 'READYING YOUR CARD'
+                      : `MAKING THE VIDEO · ${Math.round(sharing.context.done * 100)}%`}
                 </Text>
               )}
               <View
@@ -227,7 +230,7 @@ export function SessionViewer({
             <CardPlacer
               placing={sharing.context.placing}
               making={sharing.matches('making') ? sharing.context.done : null}
-              onShare={(place) => send({ type: 'place', place })}
+              onShare={(place) => send(place ? { type: 'place', place } : { type: 'plain' })}
               onCancel={() => send({ type: 'cancel' })}
             />
           )}
@@ -246,7 +249,7 @@ function ShareButton({
   player: VideoPlayer;
   instagram: boolean;
   disabled: boolean;
-  onShare: (target: ShareTarget, seconds: number) => void;
+  onShare: (target: ShareTarget) => void;
 }) {
   const duration = useEvent(player, 'sourceLoad')?.duration ?? player.duration;
   return (
@@ -255,7 +258,7 @@ function ShareButton({
       fill={OVER_VIDEO}
       disabled={disabled}
       rows={shareRows(duration, instagram)}
-      onPick={(target) => onShare(target, duration)}
+      onPick={onShare}
     />
   );
 }
