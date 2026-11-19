@@ -22,42 +22,29 @@ const rowsFor = async (email: string) =>
   ).results;
 
 describe('waitlist', () => {
-  it('keeps the email lower-cased and trimmed, then sends you to the thanks, once per platform', async () => {
-    const joined = await post({ email: '  Ann@Example.COM ', platform: 'android' });
+  it('keeps the email lower-cased and trimmed for the iPhone list, once, then sends you to the thanks', async () => {
+    const joined = await post({ email: '  Ann@Example.COM ' });
     expect(joined.status).toBe(303);
-    expect(joined.headers.get('location')).toBe('/?joined=android#waitlist');
-    expect(await rowsFor('ann@example.com')).toEqual([
-      { email: 'ann@example.com', platform: 'android' },
-    ]);
-
+    expect(joined.headers.get('location')).toBe('/?joined=ios#waitlist');
     expect((await post({ email: 'ann@example.com', platform: 'android' })).status).toBe(303);
-    expect((await post({ email: 'ann@example.com', platform: 'ios' })).status).toBe(303);
     expect(await rowsFor('ann@example.com')).toEqual([
-      { email: 'ann@example.com', platform: 'android' },
       { email: 'ann@example.com', platform: 'ios' },
     ]);
   });
 
   it('shows the form again with the problem and what you typed, keeping nothing', async () => {
-    const badEmail = await post({ email: 'bob-at-example.com', platform: 'ios' });
+    const badEmail = await post({ email: 'bob-at-example.com' });
     expect(badEmail.status).toBe(400);
     expect(badEmail.headers.get('content-security-policy')).toContain("form-action 'self'");
     const page = await badEmail.text();
     expect(page).toContain('email address doesn’t look right');
     expect(page).toContain('value="bob-at-example.com"');
-    expect(page).toMatch(/value="ios"[^>]*checked/);
     expect(page).toMatch(/<input[^>]*name="email"[^>]*autofocus[^>]*aria-invalid="true"/);
     expect(page).toMatch(/aria-describedby="waitlist-problem"/);
 
-    const noPlatform = await post({ email: 'bob@example.com' });
-    expect(noPlatform.status).toBe(400);
-    const again = await noPlatform.text();
-    expect(again).toContain('Pick Android or iPhone');
-    expect(again).toContain('value="bob@example.com"');
-
-    const tooLong = await post({ email: `${'b'.repeat(250)}@example.com`, platform: 'ios' });
+    const tooLong = await post({ email: `${'b'.repeat(250)}@example.com` });
     expect(tooLong.status).toBe(400);
-    const huge = await post({ email: `${'b'.repeat(5000)}@example.com`, platform: 'ios' });
+    const huge = await post({ email: `${'b'.repeat(5000)}@example.com` });
     expect(huge.status).toBe(413);
 
     const { results } = await env.DB.prepare(
@@ -67,7 +54,7 @@ describe('waitlist', () => {
   });
 
   it("refuses another site's form, and a form with no Origin", async () => {
-    const fields = { email: 'carl@example.com', platform: 'android' };
+    const fields = { email: 'carl@example.com' };
     expect((await post(fields, 'https://evil.example')).status).toBe(403);
     const noOrigin = await call('/waitlist', { method: 'POST', body: new URLSearchParams(fields) });
     expect(noOrigin.status).toBe(403);
@@ -76,21 +63,20 @@ describe('waitlist', () => {
 
   it('takes 30 forms a minute from one IP', async () => {
     const send = async () =>
-      (await post({ email: 'dee@example.com', platform: 'ios' }, undefined, '192.0.2.9')).status;
+      (await post({ email: 'dee@example.com' }, undefined, '192.0.2.9')).status;
     const passed = await passedBeforeLimit(send, 30);
     expect(passed).toBeGreaterThanOrEqual(30);
     expect(passed).toBeLessThanOrEqual(60);
   });
 
-  it('thanks you for the platform you joined; any other `joined` is the plain form', async () => {
+  it('thanks iPhone joiners and keeps the Play link; any other `joined` is the plain form', async () => {
     const ios = await (await call('/?joined=ios')).text();
     expect(ios).toContain('on the App Store');
     expect(ios).not.toContain('<form');
-    const other = await (await call('/?joined=windows')).text();
+    expect(ios).toContain('play.google.com/store/apps/details?id=app.reprepgo');
+    const other = await (await call('/?joined=android')).text();
     expect(other).toContain('action="/waitlist"');
     expect(other).not.toContain('on the list');
     expect(other).not.toContain('autofocus');
-    expect(other).toMatch(/value="android"[^>]*checked/);
-    expect(other).not.toMatch(/value="ios"[^>]*checked/);
   });
 });

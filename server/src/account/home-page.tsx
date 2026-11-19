@@ -1,6 +1,5 @@
 import { raw } from 'hono/html';
 
-import type { Platform } from '../waitlist/store';
 import { DOCTYPE } from './privacy-page';
 import {
   CAMERA_SCENE,
@@ -23,6 +22,7 @@ export const HOME_PAGE_POLICY = [
 ].join('; ');
 
 const SITE = 'https://reprepgo.app';
+const PLAY = 'https://play.google.com/store/apps/details?id=app.reprepgo';
 const TITLE = 'RepRepGo';
 const DESCRIPTION =
   'Lean your phone against a wall and train. RepRepGo watches every rep and tells you what to fix.';
@@ -139,9 +139,7 @@ const ICON = (
   </svg>
 );
 
-export type Waitlist =
-  | { step: 'form'; problem?: string; email?: string; platform?: Platform }
-  | { step: 'joined'; platform: Platform };
+export type Waitlist = { step: 'form'; problem?: string; email?: string } | { step: 'joined' };
 
 export function HomePage({ waitlist = { step: 'form' } }: { waitlist?: Waitlist } = {}) {
   return (
@@ -214,17 +212,21 @@ export function HomePage({ waitlist = { step: 'form' } }: { waitlist?: Waitlist 
                   circuits and ladders to 21-15-9. Or make your own.
                 </p>
               </div>
-              <section class="waitlist" id="waitlist">
+              <section class="get" id="waitlist">
+                <a class="play" href={PLAY} target="_blank" rel="noopener">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 3.5v17l14-8.5z" />
+                  </svg>
+                  Get it on Google Play
+                </a>
                 {waitlist.step === 'joined' ? (
                   <p>
-                    You're on the list. We'll email you when RepRepGo is on{' '}
-                    {waitlist.platform === 'android' ? 'Google Play' : 'the App Store'}.
+                    You're on the list. We'll email you once, when RepRepGo is on the App Store.
                   </p>
                 ) : (
                   <>
                     <p>
-                      Coming soon to Android and iPhone. Leave your email and we'll write once, when
-                      it's ready for you.
+                      On iPhone? Leave your email and we'll write once, when it's on the App Store.
                     </p>
                     {waitlist.problem && (
                       <p class="problem" id="waitlist-problem" role="alert">
@@ -232,30 +234,6 @@ export function HomePage({ waitlist = { step: 'form' } }: { waitlist?: Waitlist 
                       </p>
                     )}
                     <form method="post" action="/waitlist">
-                      <fieldset
-                        class="phones"
-                        aria-describedby={waitlist.problem && 'waitlist-problem'}
-                      >
-                        <legend class="sr-only">Your phone</legend>
-                        {(
-                          [
-                            ['android', 'Android'],
-                            ['ios', 'iPhone'],
-                          ] as const
-                        ).map(([value, label]) => (
-                          <label key={value}>
-                            <input
-                              class="sr-only"
-                              type="radio"
-                              name="platform"
-                              value={value}
-                              required
-                              checked={(waitlist.platform ?? 'android') === value}
-                            />
-                            <span>{label}</span>
-                          </label>
-                        ))}
-                      </fieldset>
                       <div class="ask">
                         <label class="sr-only" for="email">
                           Email
@@ -319,22 +297,19 @@ h1{margin:0;font-weight:200;font-size:clamp(48px,11vw,84px);line-height:.98;lett
 .more p{margin:0;max-width:44ch;color:var(--muted)}
 .all{display:flex;flex-wrap:wrap;gap:6px 14px;margin-left:-4px}
 .all .fig{width:44px;height:44px;vertical-align:0;stroke:var(--soft)}
-.waitlist{display:flex;flex-direction:column;gap:12px}
-.waitlist p{margin:0;color:var(--soft)}
-.waitlist .problem{color:var(--mark)}
-.waitlist form{display:flex;flex-direction:column;gap:10px;max-width:440px}
+.get{display:flex;flex-direction:column;gap:12px;max-width:440px}
+.get p{margin:0;color:var(--soft)}
+.get .problem{color:var(--mark)}
+.play{display:flex;align-items:center;justify-content:center;gap:10px;height:56px;margin-bottom:20px;border-radius:999px;background:var(--accent);color:#0d0e0b;font-weight:500;font-size:18px;text-decoration:none}
+.play svg{width:20px;height:20px;fill:currentColor}
+.play:hover{filter:brightness(1.06)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.phones{display:grid;grid-template-columns:1fr 1fr;margin:0;padding:3px;border:1px solid var(--field);border-radius:999px;background:var(--surface)}
-.phones label{position:relative;cursor:pointer}
-.phones span{display:flex;align-items:center;justify-content:center;height:40px;border-radius:999px;color:var(--muted);font-weight:500;font-size:16px;transition:background .15s,color .15s}
-.phones label:hover span{color:var(--chalk)}
-.phones input:checked+span{background:var(--chalk);color:var(--ground)}
 .ask{display:flex;align-items:center;gap:6px;padding:5px 5px 5px 20px;border:1px solid var(--field);border-radius:999px;background:var(--surface)}
 .ask:focus-within{border-color:var(--chalk)}
 .ask input{flex:1;min-width:0;height:42px;padding:0;border:0;outline:0;background:none;color:var(--chalk);font:400 16px/1.5 "Geist Mono",ui-monospace,monospace}
 .ask input::placeholder{color:var(--muted)}
-.ask button{flex:none;height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--accent);color:#0d0e0b;font:500 16px/1 Geist,system-ui,sans-serif;cursor:pointer}
-a:focus-visible,.ask button:focus-visible,.phones input:focus-visible+span{outline:2px solid var(--mark);outline-offset:2px}
+.ask button{flex:none;height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--chalk);color:var(--ground);font:500 16px/1 Geist,system-ui,sans-serif;cursor:pointer}
+a:focus-visible,.ask button:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
 .ask:has(input:focus-visible){outline:2px solid var(--mark);outline-offset:3px}
 .scene{width:100%;height:auto;margin-top:28px}
 .view{fill:var(--accent);fill-opacity:.07}

@@ -8,7 +8,7 @@ import { signInLimit } from '../auth/sign-in-limit';
 import { fromAnotherSite, sessionOf, signedIn } from '../auth/signed-in';
 import { open } from '../db/db';
 import type { Route, SignedInRoute } from '../env';
-import { join, PLATFORMS } from '../waitlist/store';
+import { join } from '../waitlist/store';
 import { DELETE_PAGE_POLICY, DeletePage, type DeletePageState } from './delete-page';
 import { HOME_PAGE_POLICY, HomePage, type Waitlist } from './home-page';
 import { PRIVACY_PAGE_POLICY, PrivacyPage } from './privacy-page';
@@ -112,7 +112,6 @@ const home = (c: Context<Route>, waitlist?: Waitlist, status: 200 | 400 = 200) =
 
 const joining = z.object({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
-  platform: z.enum(PLATFORMS),
 });
 
 export const privacyRoutes = new Hono<Route>()
@@ -125,8 +124,7 @@ export const privacyRoutes = new Hono<Route>()
     return c.html(TermsPage());
   })
   .get('/', (c) => {
-    const platform = PLATFORMS.find((p) => p === c.req.query('joined'));
-    return home(c, platform && { step: 'joined', platform });
+    return home(c, c.req.query('joined') === 'ios' ? { step: 'joined' } : undefined);
   })
   .post(
     '/waitlist',
@@ -137,14 +135,11 @@ export const privacyRoutes = new Hono<Route>()
       const body = await c.req.parseBody();
       const parsed = joining.safeParse(body);
       if (parsed.success) {
-        await join(open(c.env), parsed.data.email, parsed.data.platform);
-        return c.redirect(`/?joined=${parsed.data.platform}#waitlist`, 303);
+        await join(open(c.env), parsed.data.email);
+        return c.redirect('/?joined=ios#waitlist', 303);
       }
       const email = typeof body.email === 'string' ? body.email : undefined;
-      const platform = PLATFORMS.find((p) => p === body.platform);
-      const problem = parsed.error.issues.some((issue) => issue.path[0] === 'email')
-        ? 'That email address doesn’t look right. Check it and try again.'
-        : 'Pick Android or iPhone.';
-      return home(c, { step: 'form', problem, email, platform }, 400);
+      const problem = 'That email address doesn’t look right. Check it and try again.';
+      return home(c, { step: 'form', problem, email }, 400);
     },
   );

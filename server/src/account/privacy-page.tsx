@@ -114,8 +114,8 @@ export function PrivacyPage() {
               </p>
               <p>
                 <strong>The waitlist.</strong> If you join the waitlist on our website, we keep your
-                email address and the phone you picked, only to email you once when the app is out
-                for it. Then we delete them. To be removed sooner, write to{' '}
+                email address, only to email you once when the iPhone app is out. Then we delete it.
+                To be removed sooner, write to{' '}
                 <a href="mailto:ceo@superfeedback.ai">ceo@superfeedback.ai</a>.
               </p>
             </section>
