@@ -240,7 +240,7 @@ describe('making a copy of a take to share', () => {
     loaded(32);
     await made;
     // Sized for the count at its end.
-    expect(drawLiveCard).toHaveBeenCalledWith(stats, Math.round(720 * 0.34), '12');
+    expect(drawLiveCard).toHaveBeenCalledWith(stats, Math.round(720 * 0.32), '12');
     const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
     const canvas = { drawImage: vi.fn(), drawText: vi.fn(), drawRRect: vi.fn() };
     // The copy keeps the last 20 s: its 0 is the take's 12 s.
@@ -249,8 +249,8 @@ describe('making a copy of a take to share', () => {
         Reflect.apply(drawFrame, undefined, [
           { canvas, frames: {}, width: 720, height: 1280, currentTime },
         ]);
-    // Above a Reel's caption, the bottom seventh.
-    const top = 1280 * (1 - 0.14) - 300;
+    // Below Instagram's top row, a tenth of the height.
+    const top = 1280 * 0.1;
     expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 36, top, expect.anything());
     expect(canvas.drawText.mock.calls).toEqual([
       ['11', 36 + 20, top + 150, 'amber', expect.anything()],
@@ -264,5 +264,35 @@ describe('making a copy of a take to share', () => {
       [full, 'amber'],
       [full, 'amber'],
     ]);
+  });
+
+  it('keeps a live card inside the 9:16 that Instagram shows of a wider video', async () => {
+    player.generateThumbnailsAsync = async () => [{ width: 960, height: 1280 }];
+    const stats = {
+      set: 'SET 1 OF 1',
+      exercise: 'squats',
+      count: 1,
+      hold: false,
+      met: true,
+      streak: 0,
+    };
+    const live = { hold: false, at: [1], value: [1], litFrom: 1 };
+    const made = makeShareCopy(
+      TAKE,
+      { mark: false, card: { stats, named: true, live } },
+      new AbortController().signal,
+      () => {},
+    );
+    loaded(5);
+    await made;
+    const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
+    const canvas = { drawImage: vi.fn(), drawText: vi.fn(), drawRRect: vi.fn() };
+    if (drawFrame)
+      Reflect.apply(drawFrame, undefined, [
+        { canvas, frames: {}, width: 960, height: 1280, currentTime: 2 },
+      ]);
+    // A 9:16 crop of 960 × 1280 keeps the middle 720 px: 120 off the left, then 5% of 960.
+    expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 120 + 48, 128, expect.anything());
+    player.generateThumbnailsAsync = async () => [{ width: 720, height: 1280 }];
   });
 });
