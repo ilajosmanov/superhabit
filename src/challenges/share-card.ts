@@ -200,9 +200,9 @@ export function fillBar<P>(
 
 /**
  * The card a video draws its count into, `width` px wide, on a dark glass: the exercise in spaced
- * capitals with our mark, then the count and its goal at one size (the goal faded; the count left for
- * the video to draw, sized so that `widest`, the count at its end, fits), and its progress: a segment
- * per rep, or one bar for a hold (its fill left for the video too). Says where the count and bar go.
+ * capitals, then the count and its goal at one size (the goal faded; the count left for the video to
+ * draw, sized so that `widest`, the count at its end, fits), its progress (a segment per rep, or one bar
+ * for a hold; its fill left for the video too), and our mark and name. Says where the count and bar go.
  */
 export async function drawLiveCard(stats: CardStats, width: number, widest: string) {
   const { icon, sans, mono } = await loadBrand();
@@ -221,7 +221,7 @@ export async function drawLiveCard(stats: CardStats, width: number, widest: stri
   const tracking = 0.7 * u;
   const spacedWidth = (f: SkFont) =>
     chars.reduce((sum, ch) => sum + f.measureText(ch).width + tracking, -tracking);
-  const labelRoom = inner - iconWidth - 3 * u;
+  const labelRoom = inner;
   const labelSize = 4.8 * u;
   const labelWide = spacedWidth(font(mono, labelSize));
   const label = font(mono, labelWide > labelRoom ? (labelSize * labelRoom) / labelWide : labelSize);
@@ -238,7 +238,10 @@ export async function drawLiveCard(stats: CardStats, width: number, widest: stri
   const countY = labelY + 3.5 * u - countBox.y;
   const barHeight = 2.6 * u;
   const barY = countY + 4.5 * u;
-  const tall = Math.ceil((goal === undefined ? countY : barY + barHeight) + pad);
+  // Our name last, small and faded, with the push-up line before it.
+  const brandName = font(sans, 4.4 * u);
+  const brandY = (goal === undefined ? countY : barY + barHeight) + 5 * u + iconHeight / 2;
+  const tall = Math.ceil(brandY + iconHeight / 2 + pad);
 
   const surface = Skia.Surface.Make(Math.ceil(width), tall);
   if (!surface) throw new Error('no surface for the live card');
@@ -271,8 +274,16 @@ export async function drawLiveCard(stats: CardStats, width: number, widest: stri
   canvas.drawImageRect(
     icon,
     ICON_CROP,
-    Skia.XYWHRect(width - pad - iconWidth, labelY - iconHeight, iconWidth, iconHeight),
+    Skia.XYWHRect(pad, brandY - iconHeight / 2, iconWidth, iconHeight),
     mark,
+  );
+  const { ascent, descent } = brandName.getMetrics();
+  canvas.drawText(
+    NAME,
+    pad + iconWidth + 1.5 * u,
+    brandY - (ascent + descent) / 2,
+    soft,
+    brandName,
   );
   canvas.drawText(
     goalText,
