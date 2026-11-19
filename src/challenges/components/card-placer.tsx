@@ -19,8 +19,9 @@ import type { Placing } from '@/challenges/shared-clip';
 const BELOW = 170;
 
 /**
- * Before a paid share opens Instagram: the take playing, with its live card as it ends over it. Drag
- * anywhere to move the card, pinch to size it; it stays whole on the video. For a Reel the sides a 9:16
+ * Before a paid share opens Instagram: the take playing, with its live card as it ends over it. As in
+ * Instagram's editor, a drag or a pinch anywhere on the screen moves or sizes the card, however small it
+ * is; it stays whole on the video. For a Reel the sides a 9:16
  * crop cuts off are dimmed. Share sends it where it was left; Cancel sends nothing.
  */
 export function CardPlacer({
@@ -100,14 +101,15 @@ export function CardPlacer({
   }));
 
   return (
-    <View
-      style={[StyleSheet.absoluteFill, { backgroundColor: colors.ground, paddingTop: top + 12 }]}
-      className="items-center"
-    >
-      <Text className="mb-3 font-label text-xs tracking-widest text-soft">
-        {target === 'reel' ? 'PLACE YOUR CARD · REEL' : 'PLACE YOUR CARD · STORY'}
-      </Text>
-      <GestureDetector gesture={gestures}>
+    // Like Instagram's editor: fingers anywhere on the screen move and size the card, not only on it.
+    <GestureDetector gesture={gestures}>
+      <View
+        style={[StyleSheet.absoluteFill, { backgroundColor: colors.ground, paddingTop: top + 12 }]}
+        className="items-center"
+      >
+        <Text className="mb-3 font-label text-xs tracking-widest text-soft">
+          {target === 'reel' ? 'PLACE YOUR CARD · REEL' : 'PLACE YOUR CARD · STORY'}
+        </Text>
         <View
           accessibilityLabel="Your video with its card. Drag to move the card, pinch to resize it."
           style={{ width: boxWidth, height: boxHeight }}
@@ -139,21 +141,21 @@ export function CardPlacer({
             style={[{ position: 'absolute' }, placed]}
           />
         </View>
-      </GestureDetector>
-      <Text className="mt-3 font-label text-xs tracking-widest text-soft">
-        DRAG TO MOVE · PINCH TO RESIZE
-      </Text>
-      <View
-        className="absolute inset-x-0 flex-row items-center justify-between gap-4 px-5"
-        style={{ bottom: bottom + 16 }}
-      >
-        <TextButton label="Cancel" color={colors.chalk} onPress={onCancel} />
-        <PrimaryButton
-          label="Share"
-          className="h-14 flex-1"
-          onPress={() => onPlace({ x: x.get(), y: y.get(), width: size.get() })}
-        />
+        <Text className="mt-3 font-label text-xs tracking-widest text-soft">
+          DRAG TO MOVE · PINCH ANYWHERE TO RESIZE
+        </Text>
+        <View
+          className="absolute inset-x-0 flex-row items-center justify-between gap-4 px-5"
+          style={{ bottom: bottom + 16 }}
+        >
+          <TextButton label="Cancel" color={colors.chalk} onPress={onCancel} />
+          <PrimaryButton
+            label="Share"
+            className="h-14 flex-1"
+            onPress={() => onPlace({ x: x.get(), y: y.get(), width: size.get() })}
+          />
+        </View>
       </View>
-    </View>
+    </GestureDetector>
   );
 }
