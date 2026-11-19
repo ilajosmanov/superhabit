@@ -6,7 +6,6 @@ import { makeSticker } from './share-card';
 import { makeShareCopy } from './share-copy';
 import { shareClip } from './shared-clip';
 
-// The native boundaries: the Skia export and card, the file system, Instagram and the share sheet.
 vi.mock('./share-copy', () => ({
   makeShareCopy: vi.fn(),
   measure: vi.fn(async () => ({ duration: 43, width: 720, height: 960 })),
@@ -15,7 +14,6 @@ vi.mock('./share-card', () => ({
   makeSticker: vi.fn(async () => STICKER),
   makeLivePreview: vi.fn(async () => ({ uri: PREVIEW, aspect: 0.6, natural: 0.8 })),
 }));
-// No trace by default: the set's count can't be told, so the card goes as a sticker.
 vi.mock('./live-count', () => ({
   loadLiveCount: vi.fn(async () => null),
   countText: (_hold: boolean, value: number) => String(value),
@@ -42,7 +40,6 @@ const { shareAsync } = await import('expo-sharing');
 const { isInstalled, shareToReel, shareToStory } = await import('reprepgo-instagram-share');
 
 const TAKE = 'file:///documents/local/videos/set-1-0.mov';
-// Hoisted: the card's fake hands it back.
 const { STICKER, PREVIEW } = vi.hoisted(() => ({
   STICKER: 'file:///cache/shared/reprepgo-1.png',
   PREVIEW: 'file:///cache/shared/reprepgo-2.png',
@@ -62,7 +59,6 @@ const settle = () => new Promise((resolve) => setTimeout(resolve));
 const share = (target: 'story' | 'reel' | 'more', seconds: number, marked: boolean) =>
   ({ type: 'share', path: TAKE, seconds, marked, target, stats: STATS, got: GOT }) as const;
 
-/** A make that waits for the test: `progress`, `finish` or `fail`; `signal` is what the machine aborts. */
 function pendingMake() {
   const make: {
     signal?: AbortSignal;
@@ -113,7 +109,6 @@ describe('sharing a take', () => {
     );
     make.progress?.(0.4);
     expect(actor.getSnapshot().context.done).toBe(0.4);
-    // The share button is off while it is made: a second press does nothing.
     actor.send(share('more', 10, true));
     expect(makeShareCopy).toHaveBeenCalledTimes(1);
     expect(shareAsync).not.toHaveBeenCalled();
@@ -200,7 +195,6 @@ describe('sharing a take to Instagram', () => {
   it('sends a paid Reel that fits as filmed, with its sticker and no copy made', async () => {
     const actor = createActor(shareClip).start();
     actor.send(share('reel', 10, false));
-    // Only the sticker is made: quick, so nothing says a video is being made.
     expect(actor.getSnapshot().context.copying).toBe(false);
     await settle();
     expect(makeShareCopy).not.toHaveBeenCalled();
@@ -214,7 +208,6 @@ describe('sharing a take to Instagram', () => {
     actor.send(share('story', 43, false));
     await settle();
     expect(loadLiveCount).toHaveBeenCalledWith(TAKE, GOT);
-    // Nothing is made until the user places the card: the card as it ends, over the take's size.
     expect(actor.getSnapshot().value).toBe('placing');
     expect(actor.getSnapshot().context.placing).toEqual({
       take: TAKE,

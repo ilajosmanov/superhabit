@@ -2,22 +2,18 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { countAt, countText, liveCount, smoothAt, type Counted, type SetGot } from './live-count';
 
-// The trace's files: these tests hand the replayed frames in themselves.
 vi.mock('@/storage/set-files', () => ({ takeOf: vi.fn(), traceOf: vi.fn() }));
 
-/** A frame every 100 ms from `from` to `to` (ms of the trace), its count from `count(t)`. */
 function frames(from: number, to: number, count: (t: number) => Partial<Counted>): Counted[] {
   const kept: Counted[] = [];
   for (let t = from; t <= to; t += 100) kept.push({ t, reps: 0, heldMs: 0, ...count(t) });
   return kept;
 }
 
-// The second take of a set: filmed from 10 s of the trace, its video's 0 at 10.2 s.
 const TAKE = { startMs: 10_000, endMs: 20_000, videoAnchorMs: 10_200 };
 const SQUATS: SetGot = { exercise: 'squat', amount: 5, goal: 5, met: true };
 
 describe('a live rep count', () => {
-  // Reps at 4, 8 (the first take), 12, 15 and 18 s of the trace.
   const reps = frames(0, 20_000, (t) => ({
     reps: [4000, 8000, 12_000, 15_000, 18_000].filter((at) => t >= at).length,
   }));
@@ -50,7 +46,6 @@ describe('a live rep count', () => {
 });
 
 describe('a live hold', () => {
-  // Held from 12 s of the trace, 100 ms a frame, to 30.0 s held at its end.
   const held = frames(0, 42_000, (t) => ({ heldMs: Math.min(30_000, Math.max(0, t - 12_000)) }));
   const PLANK: SetGot = { exercise: 'plank', amount: 30_000, goal: 30, met: true };
   const ONE = { startMs: 11_000, endMs: 42_000, videoAnchorMs: 11_000 };
@@ -59,7 +54,6 @@ describe('a live hold', () => {
     const live = liveCount(held, ONE, PLANK, true);
     expect(live?.litFrom).toBe(30_000);
     if (!live) return;
-    // Only the take's frames, and a second either side.
     expect(live.at[0]).toBe(-1);
     expect(live.at.at(-1)).toBe(31);
     expect([-5, 0.5, 1.05, 11.37, 40].map((s) => Math.round(countAt(live, s)))).toEqual([

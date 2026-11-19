@@ -2,9 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { makeShareCopy } from './share-copy';
 
-// The native boundaries: the take's own player, Skia, the encoder, and the cache folder.
 type Listener = (payload: { duration?: number; status?: string }) => void;
-// Shared with the hoisted module fakes below.
 const { player } = vi.hoisted(() => {
   const listeners = new Map<string, Listener>();
   return {
@@ -61,7 +59,6 @@ vi.mock('expo-file-system', () => {
   return { Paths: { cache: { uri: 'file:///cache' } }, Directory, File: Directory };
 });
 vi.mock('@/storage/account', () => ({ userId: () => 'local' }));
-// The card is drawn on its own surface (share-card.test.ts): here only its size and where it goes.
 const { CARD } = vi.hoisted(() => ({ CARD: { width: () => 200, height: () => 300 } }));
 vi.mock('./share-card', async (actual) => ({
   ...(await actual<typeof import('./share-card')>()),
@@ -71,7 +68,6 @@ vi.mock('./share-card', async (actual) => ({
     count: {
       x: 20,
       y: 150,
-      // Each figure 10 px wide.
       font: { measureText: (text: string) => ({ width: 10 * text.length }) },
       plain: 'chalk',
       lit: 'amber',
@@ -107,10 +103,8 @@ describe('making a copy of a take to share', () => {
             expect.objectContaining({ path: '/documents/local/videos/set-1-0.mp4', duration: 12 }),
           ],
         }),
-        // The size the encoder takes, not the thumbnail's.
         width: 704,
         height: 1264,
-        // Without it the library crashes natively (its issue #73).
         encoderName: 'c2.qti.avc.encoder',
         outPath: uri.replace('file://', ''),
       }),
@@ -121,7 +115,6 @@ describe('making a copy of a take to share', () => {
   it('makes no file when cancelled while it prepares', async () => {
     const abort = new AbortController();
     const made = makeShareCopy(TAKE, MARKED, abort.signal, () => {});
-    // Closed once the take has loaded, while the mark is still being prepared.
     loaded(12);
     abort.abort();
     await expect(made).rejects.toThrow();
@@ -189,7 +182,6 @@ describe('making a copy of a take to share', () => {
       await made;
       const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
       const canvas = { drawRRect: vi.fn(), drawImageRect: vi.fn(), drawText: vi.fn() };
-      // No frame decoded: only what is drawn over the video. A fake canvas, so called without its types.
       if (drawFrame)
         Reflect.apply(drawFrame, undefined, [{ canvas, frames: {}, width: 720, height: 1280 }]);
       return canvas.drawText.mock.calls.map(([text]) => text);
@@ -220,7 +212,6 @@ describe('making a copy of a take to share', () => {
     const canvas = { drawImage: vi.fn(), drawText: vi.fn() };
     if (drawFrame)
       Reflect.apply(drawFrame, undefined, [{ canvas, frames: {}, width: 720, height: 1280 }]);
-    // 5% of the short side in from the left, twice that up from the bottom.
     expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 36, 1280 - 300 - 72, expect.anything());
     expect(canvas.drawText).not.toHaveBeenCalled();
   });
@@ -244,7 +235,6 @@ describe('making a copy of a take to share', () => {
     );
     loaded(32);
     await made;
-    // Sized for the count at its end, at its own width: half the usual one here.
     expect(drawLiveCard).toHaveBeenLastCalledWith(stats, Math.round(720 * 0.16), '12');
     const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
     const canvas = {
@@ -256,22 +246,18 @@ describe('making a copy of a take to share', () => {
       clipRRect: vi.fn(),
       saveLayer: vi.fn(),
     };
-    // The copy keeps the last 20 s: its 0 is the take's 12 s.
     for (const currentTime of [0, 19.5, -15])
       if (drawFrame)
         Reflect.apply(drawFrame, undefined, [
           { canvas, frames: {}, width: 720, height: 1280, currentTime },
         ]);
-    // Below Instagram's top row, a tenth of the height.
     const top = 1280 * 0.1;
     expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 36, top, expect.anything());
     expect(canvas.drawText.mock.calls).toEqual([
       ['11', 36 + 20, top + 150, 'amber', expect.anything()],
       ['12', 36 + 20, top + 150, 'amber', expect.anything()],
-      // Before the first rep, 0 on its own figure, right-aligned with the widest and not lit.
       ['0', 36 + 20 + 10, top + 150, 'chalk', expect.anything()],
     ]);
-    // The bar is full from the goal on, and has no fill at 0.
     const full = { rect: { x: 36 + 20, y: top + 200, width: 100, height: 4 } };
     expect(canvas.drawRRect.mock.calls).toEqual([
       [full, 'amber'],
@@ -312,7 +298,6 @@ describe('making a copy of a take to share', () => {
       Reflect.apply(drawFrame, undefined, [
         { canvas, frames: {}, width: 960, height: 1280, currentTime: 2 },
       ]);
-    // A 9:16 crop of 960 × 1280 keeps the middle 720 px: 120 off the left, then 5% of 960.
     expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 120 + 48, 128, expect.anything());
     player.generateThumbnailsAsync = async () => [{ width: 720, height: 1280 }];
   });

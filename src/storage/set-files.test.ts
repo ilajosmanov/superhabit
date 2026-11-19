@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { sweepSharedClips, takeOf } from './set-files';
 
-// The cache folder, as a set of file uris.
 const { cache } = vi.hoisted(() => ({ cache: new Set<string>() }));
 vi.mock('expo-file-system', () => {
   class Directory {

@@ -218,7 +218,6 @@ describe('the reel playback', () => {
     const { players, on } = reel();
     players[0].end();
     app.onChange('background');
-    // expo-video pauses every player in the background and leaves resuming to the app.
     for (const player of players) player.pause();
     app.onChange('active');
     expect(on()).toBe('(c) b');

@@ -52,7 +52,6 @@ export function SessionViewer({
   const { clips, players, front, shown, spot, go, progress } = useReel(available, start, onClose);
   const { paid } = useAccount();
   const streak = useStreak();
-  // Closing the viewer stops it, which cancels a video still being made.
   const [sharing, send] = useMachine(shareClip);
   const close = () => onClose(spot);
   const last = spot.clip === clips.length - 1;
@@ -98,7 +97,6 @@ export function SessionViewer({
   const goal = result.goal.type === 'max' ? '' : `/${result.goal.n}${hold ? 'S' : ''}`;
   const label = `SET ${set + 1} OF ${sets}${rounds ? ` · ROUND ${result.round}` : ''}`;
   const met = setShare(result.goal, got) >= 1;
-  // What the stats card that goes with a share says.
   const stats: CardStats = {
     set: label,
     exercise: name,
@@ -108,7 +106,6 @@ export function SessionViewer({
     met,
     streak: streak.current,
   };
-  // The same as saved, for a paid share's count running with the video.
   const saved: SetGot = {
     exercise: result.exercise,
     amount: hold ? result.heldMs : result.reps,
@@ -158,7 +155,6 @@ export function SessionViewer({
               >
                 <IconButton icon="close" label="Close" fill={OVER_VIDEO} onPress={close} />
                 <ShareButton
-                  // A new take starts from its own player's length, not the last take's.
                   key={take}
                   player={shown}
                   instagram={sharing.context.instagram}
@@ -179,7 +175,6 @@ export function SessionViewer({
               {((sharing.matches('making') && sharing.context.copying) ||
                 sharing.matches('reading') ||
                 sharing.context.problem) && (
-                // The machine announces making and failing; a screen reader can still read the percent here.
                 <Text
                   className="absolute right-5 font-label text-xs tracking-widest text-soft"
                   style={{ top: top + 64 }}

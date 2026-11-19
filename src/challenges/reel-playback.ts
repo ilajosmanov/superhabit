@@ -182,8 +182,6 @@ export const reelPlayback = setup<
       if (event.type === 'played' && duration > 0)
         onProgress(share(clips, spot, Math.min(1, event.currentTime / duration)), true);
     },
-    // expo-video pauses players in the background and leaves resuming to us; playing also redraws the
-    // picture, which Android drops with the hidden window's surface.
     resume: ({ context: { players, front } }) => players[front].play(),
   },
 }).createMachine({

@@ -14,10 +14,6 @@ import { IconButton } from '@/components/icon-button';
 import type { ShareRow, ShareTarget } from '@/challenges/share-targets';
 import { dark as colors } from '@/theme';
 
-/**
- * The replay's share button: Material's menu of where the take goes. With one row (no Instagram on the
- * phone) the button sends there at once, as a menu of one would only add a tap. Always dark, over video.
- */
 export function ShareMenu({
   label,
   rows,

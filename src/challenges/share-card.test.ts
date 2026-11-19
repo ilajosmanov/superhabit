@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { cardText, fillBar } from './share-card';
 
-// Words only: no drawing, so Skia and the cache folder stay out.
 vi.mock('@shopify/react-native-skia', () => ({
   Skia: {
     XYWHRect: (x: number, y: number, width: number, height: number) => ({ x, y, width, height }),
@@ -47,7 +46,6 @@ describe('the stats card in words', () => {
 });
 
 describe("the live card's progress", () => {
-  // Five segments 16 px wide, 5 px apart.
   const bar = { x: 0, y: 0, width: 100, height: 4, segments: 5, gap: 5, paint: 'amber' };
   const lit = (part: number, on = bar) => {
     const canvas = { drawRRect: vi.fn() };

@@ -15,15 +15,8 @@ import { dark as colors } from '@/theme';
 import { keepOn, reelCrop, startPlace, type CardPlace } from '@/challenges/card-place';
 import type { Placing } from '@/challenges/shared-clip';
 
-/** Room kept below the video for the hint and the buttons. */
 const BELOW = 170;
 
-/**
- * Before a paid share opens Instagram: the take playing, with its live card as it ends over it. As in
- * Instagram's editor, a drag or a pinch anywhere on the screen moves or sizes the card, however small it
- * is; it stays whole on the video. For a Reel the sides a 9:16
- * crop cuts off are dimmed. Share sends it where it was left; Cancel sends nothing.
- */
 export function CardPlacer({
   placing: { take, card, video, target },
   onPlace,
@@ -40,7 +33,6 @@ export function CardPlacer({
     p.muted = true;
     p.play();
   });
-  // The video as large as fits, its own shape.
   const shape = video.width / video.height;
   const boxWidth = Math.min(screen - 32, (tall - top - bottom - BELOW) * shape);
   const boxHeight = boxWidth / shape;
@@ -53,7 +45,6 @@ export function CardPlacer({
   const x = useSharedValue(start.x);
   const y = useSharedValue(start.y);
   const size = useSharedValue(start.width);
-  // Where the card was when a gesture began.
   const from = useSharedValue<CardPlace>(start);
   const remember = () => {
     'worklet';
@@ -82,7 +73,6 @@ export function CardPlacer({
     onBegin: remember,
     onUpdate: (e) => {
       const was = from.get();
-      // About its middle: the card grows or shrinks in place.
       const width = was.width * e.scale;
       const grow = ((width - was.width) * short) / 2;
       put({
@@ -101,7 +91,6 @@ export function CardPlacer({
   }));
 
   return (
-    // Like Instagram's editor: fingers anywhere on the screen move and size the card, not only on it.
     <GestureDetector gesture={gestures}>
       <View
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.ground, paddingTop: top + 12 }]}
