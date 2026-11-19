@@ -15,7 +15,8 @@ import {
   type Info,
 } from '@/account/__fixtures__/purchases';
 import { paywall } from './paywall';
-import { accountSnapshot, forgetAccount, isPaid, keepAccount, pro } from './store';
+import { askStoreAgain } from './purchases';
+import { accountSnapshot, forgetAccount, isPaid, keepAccount, pro, sessionNow } from './store';
 import { LOCAL } from '@/storage/account';
 
 describe('store purchases and paywall results', () => {
@@ -314,6 +315,42 @@ describe('the end of a paid period', () => {
     cachedSdk(renewed);
     store.customers.set(store.user, store.free);
     await vi.advanceTimersByTimeAsync(6 * 60_000);
+    expect(isPaid()).toBe(false);
+  });
+
+  it("the server's no asks the store once, afresh: an ended plan drops, a renewal Play hasn't reported stays", async () => {
+    const monthly = await monthlyEndingAtNoon();
+    await vi.advanceTimersByTimeAsync(5 * 60_000 + 1_000);
+    let fresh = false;
+    store.invalidateCustomerInfoCache.mockImplementation(async () => {
+      fresh = true;
+    });
+    store.getCustomerInfo.mockImplementation(async () => (fresh ? customer() : monthly));
+    const session = sessionNow();
+
+    store.customers.set(store.user, {
+      ...monthly,
+      entitlements: { active: {}, all: monthly.entitlements.all },
+    });
+    await askStoreAgain(session);
+    expect(isPaid()).toBe(true);
+
+    store.customers.set(store.user, store.free);
+    store.invalidateCustomerInfoCache.mockClear();
+    await Promise.all([askStoreAgain(session), askStoreAgain(session), askStoreAgain('another')]);
+    expect(store.invalidateCustomerInfoCache).toHaveBeenCalledTimes(1);
+    expect(isPaid()).toBe(false);
+  });
+
+  it("a refusal heard under another session asks nothing, and doesn't swallow this session's", async () => {
+    await monthlyEndingAtNoon();
+    store.customers.set(store.user, store.free);
+    await askStoreAgain('an earlier session');
+    expect(store.invalidateCustomerInfoCache).not.toHaveBeenCalled();
+    expect(isPaid()).toBe(true);
+
+    await Promise.all([askStoreAgain('an earlier session'), askStoreAgain(sessionNow())]);
+    expect(store.invalidateCustomerInfoCache).toHaveBeenCalledTimes(1);
     expect(isPaid()).toBe(false);
   });
 

@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 
 import { call, Refused } from './call';
 import { hearAnswer, tellWithdrawal } from './consent';
-import { isPaid } from './store';
+import { isPaid, sessionNow } from './store';
 import { oneAtATime } from '@/lib/one-at-a-time';
 import { account, LOCAL_ID } from '@/storage/account';
 import { transact } from '@/storage/changes';
@@ -167,15 +167,19 @@ export const send = () => syncTurn(sendAll);
 export const syncRound = (pull: boolean) =>
   syncTurn(async () => {
     const kept = account();
-    if (!kept || kept.id === LOCAL_ID) return;
-    if (kept.signedOut) return;
+    if (!kept || kept.id === LOCAL_ID || kept.signedOut) return { refusedIn: null };
     await sendAll();
-    if (!pull) return;
-    if (isPaid())
+    if (!pull) return { refusedIn: null };
+    let refusedIn: string | null = null;
+    if (isPaid()) {
+      const session = sessionNow();
       await pullAll().catch((error: unknown) => {
-        if (!(error instanceof Refused && error.status === 402)) throw error;
+        if (error instanceof Refused && error.status === 402) refusedIn = session;
+        else throw error;
       });
+    }
     await hearAnswer().catch((error: unknown) => console.warn('[sync] answer not heard', error));
+    return { refusedIn };
   });
 
 export const restored = () =>

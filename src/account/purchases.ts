@@ -62,6 +62,27 @@ function apply(info: CustomerInfo, started: ReturnType<typeof update>): void {
   applied = { ...started, info };
 }
 
+async function askAfresh(stopped: () => boolean) {
+  if (stopped() || sdkAccount !== account()?.id) return;
+  const started = update();
+  await Purchases.invalidateCustomerInfoCache();
+  const info = await Purchases.getCustomerInfo();
+  if (!stopped()) apply(info, started);
+}
+
+const askingAgain = new Map<string, Promise<void>>();
+
+export function askStoreAgain(session: string): Promise<void> {
+  if (!purchasesOn) return Promise.resolve();
+  const asking =
+    askingAgain.get(session) ??
+    identityTurn(() => askAfresh(() => sessionNow() !== session)).finally(() =>
+      askingAgain.delete(session),
+    );
+  askingAgain.set(session, asking);
+  return asking;
+}
+
 async function configure() {
   if (!purchasesOn) throw new Error('Purchases need the store app');
   if (!(await Purchases.isConfigured())) Purchases.configure({ apiKey });
@@ -225,11 +246,7 @@ export const keepPurchases = fromCallback(() => {
     void identityTurn(async () => {
       if (stopped || armed !== until) return;
       try {
-        if (sdkAccount !== account()?.id) return;
-        const started = update();
-        await Purchases.invalidateCustomerInfoCache();
-        const info = await Purchases.getCustomerInfo();
-        if (!stopped) apply(info, started);
+        await askAfresh(() => stopped);
       } finally {
         const graceEnds = Date.parse(until) + RENEWAL_GRACE_MS + SETTLE_MS;
         if (!stopped && armed === until && pro()?.until === until && Date.now() < graceEnds)

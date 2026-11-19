@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { setSharing } from './consent';
 import { SessionGone } from './server';
-import { keepPro, keepSignIn, markSignedOut } from './store';
+import { keepPro, keepSignIn, markSignedOut, sessionNow } from './store';
 import { restored, send, syncRound } from './sync';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
@@ -215,7 +215,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
         return { data: null, error: { status: 402, message: 'pulling needs Pro' } };
       return { data: { consents: [] } };
     });
-    await sync();
+    expect(await sync()).toEqual({ refusedIn: sessionNow() });
     expect(sent()).toEqual([['used:2026-11-09']]);
     expect(restored()).toBe(false);
   });
@@ -246,7 +246,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     expect(restored()).toBe(false);
 
     server({ '3': second });
-    await sync();
+    expect(await sync()).toEqual({ refusedIn: null });
     expect(db().select().from(schema.challenges).all()).toEqual([
       expect.objectContaining({ id: 'c1', owner: 'me', currentVersionId: 'v1' }),
     ]);

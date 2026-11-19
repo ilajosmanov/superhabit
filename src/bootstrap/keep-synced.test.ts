@@ -15,15 +15,17 @@ vi.mock('expo-sqlite', () => ({
 vi.mock('react-native', () => ({ AppState: { addEventListener: () => ({ remove: () => {} }) } }));
 const stages = vi.hoisted(() => ({
   startOver: vi.fn(async () => {}),
-  syncRound: vi.fn(async () => {}),
+  syncRound: vi.fn(async (): Promise<{ refusedIn: string | null }> => ({ refusedIn: null })),
+  askStoreAgain: vi.fn(async () => {}),
   shareTraces: vi.fn(async () => {}),
 }));
 vi.mock('@/account/sync', () => ({ syncRound: stages.syncRound }));
+vi.mock('@/account/purchases', () => ({ askStoreAgain: stages.askStoreAgain }));
 vi.mock('@/account/share-traces', () => ({ shareTraces: stages.shareTraces }));
 vi.mock('@/account/consent', () => ({ sharingNow: () => false }));
 vi.mock('@/account/store', () => ({ isPaid: () => fake.paid }));
 vi.mock('./start-over', () => ({ startOver: stages.startOver }));
-vi.mock('@/workout/store', () => ({}));
+vi.mock('@/workout/store', () => ({ setIsSynced: () => true }));
 const fake = vi.hoisted(() => {
   const kept: Account = { id: 'ann', name: 'Ann', image: null, signedOut: false };
   return { kept, paid: false };
@@ -140,6 +142,30 @@ describe('keeping the account synced', () => {
     expect(rounds).toEqual([true, true]);
     actor.stop();
     fake.paid = false;
+  });
+
+  it('a pull the server refuses as not Pro asks the store again, and the round still shares traces', async () => {
+    stages.syncRound.mockResolvedValueOnce({ refusedIn: 'ann:1' });
+    const actor = createActor(
+      keepSynced.provide({ actors: { listen: fromCallback(() => {}) } }),
+    ).start();
+    await vi.waitFor(() => expect(stages.shareTraces).toHaveBeenCalled());
+    expect(stages.askStoreAgain).toHaveBeenCalledWith('ann:1');
+    actor.stop();
+  });
+
+  it('a refusal heard after the rounds stopped (startup went to Retry) asks nothing', async () => {
+    stages.askStoreAgain.mockClear();
+    let answer = (_result: { refusedIn: string | null }) => {};
+    stages.syncRound.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const actor = createActor(
+      keepSynced.provide({ actors: { listen: fromCallback(() => {}) } }),
+    ).start();
+    await vi.waitFor(() => expect(stages.syncRound).toHaveBeenCalled());
+    actor.stop();
+    answer({ refusedIn: 'ann:1' });
+    await settle();
+    expect(stages.askStoreAgain).not.toHaveBeenCalled();
   });
 
   it('a round stopped while it waits its turn (startup went to Retry) starts nothing more', async () => {

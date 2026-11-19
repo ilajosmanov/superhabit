@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { assign, fromCallback, fromPromise, setup } from 'xstate';
 
 import { sharingNow } from '@/account/consent';
+import { askStoreAgain } from '@/account/purchases';
 import { isPaid } from '@/account/store';
 import { shareTraces } from '@/account/share-traces';
 import { syncRound } from '@/account/sync';
@@ -45,7 +46,11 @@ const listen = fromCallback(({ sendBack }) => {
 const round = fromPromise<void, boolean>(async ({ input: pull, signal }) => {
   await startOver();
   if (signal.aborted) return;
-  await syncRound(pull);
+  const { refusedIn } = await syncRound(pull);
+  if (refusedIn && !signal.aborted)
+    void askStoreAgain(refusedIn).catch((error: unknown) =>
+      console.warn('[sync] Pro not asked again', error),
+    );
   if (signal.aborted) return;
   await shareTraces(setIsSynced);
 });
