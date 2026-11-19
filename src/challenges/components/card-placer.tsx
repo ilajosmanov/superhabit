@@ -20,10 +20,12 @@ const BELOW = 170;
 export function CardPlacer({
   placing: { take, card, video, target },
   onPlace,
+  onPlain,
   onCancel,
 }: {
   placing: Placing;
   onPlace: (place: CardPlace) => void;
+  onPlain: () => void;
   onCancel: () => void;
 }) {
   const { width: screen, height: tall } = useWindowDimensions();
@@ -138,6 +140,7 @@ export function CardPlacer({
           style={{ bottom: bottom + 16 }}
         >
           <TextButton label="Cancel" color={colors.chalk} onPress={onCancel} />
+          <TextButton label="Without stats" color={colors.chalk} onPress={onPlain} />
           <PrimaryButton
             label="Share"
             className="h-14 flex-1"

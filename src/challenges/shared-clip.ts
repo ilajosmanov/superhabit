@@ -21,7 +21,7 @@ type Share = {
   got: SetGot;
 };
 type Request = Omit<Share, 'type'>;
-type Placed = { type: 'place'; place: CardPlace } | { type: 'cancel' };
+type Placed = { type: 'place'; place: CardPlace } | { type: 'plain' } | { type: 'cancel' };
 export type Placing = {
   take: string;
   live: LiveCount;
@@ -34,7 +34,7 @@ type Made =
   | { type: 'progress'; done: number }
   | { type: 'made'; uri: string; sticker?: string }
   | { type: 'failed' };
-export type ShareProblem = 'make' | 'gone';
+type Problem = { kind: 'make' | 'gone'; path: string };
 
 const META_APP_ID: string = Constants.expoConfig?.extra?.metaAppId ?? '';
 
@@ -54,7 +54,7 @@ async function liveCountOf(path: string, got: SetGot) {
 
 const ready = fromPromise<Placing | null, Request>(async ({ input, signal }) => {
   const { path, got, stats, target } = input;
-  if (target === 'more') return null;
+  if (target === 'more') throw new Error('no live card for the share sheet');
   const live = await liveCountOf(path, got);
   if (!live) return null;
   const end = live.value.at(-1) ?? 0;
@@ -66,9 +66,11 @@ const ready = fromPromise<Placing | null, Request>(async ({ input, signal }) => 
   return { take: path, live, card, video: { width: video.width, height: video.height }, target };
 });
 
+type LiveCard = { count: LiveCount; place: CardPlace };
+
 async function prepare(
-  { path, target, seconds, marked, stats }: Request,
-  live: { count: LiveCount; place: CardPlace } | null,
+  { path, target, marked, stats }: Request,
+  card: LiveCard | 'none' | null,
   signal: AbortSignal,
   report: (done: number) => void,
   copying: () => void,
@@ -77,22 +79,25 @@ async function prepare(
     copying();
     return makeShareCopy(path, options, signal, report);
   };
-  if (target === 'more')
-    return { uri: await copy({ mark: marked, card: { stats, named: marked } }) };
-  const fitted = fit(target, seconds);
-  const keep = fitted.ok ? fitted.keep : undefined;
-  if (live) {
-    const card = { stats, named: true, live: live.count, place: live.place };
-    return { uri: await copy({ mark: false, keep, card }) };
+  if (target === 'more') {
+    if (!marked) return { uri: path };
+    return { uri: await copy({ mark: true, card: { stats, named: true } }) };
   }
+  const fitted = fit(target, (await measure(path, signal)).duration);
+  if (!fitted.ok) throw new Error(`the take does not fit Instagram's ${target}: ${fitted.note}`);
+  const { keep } = fitted;
+  if (card === 'none')
+    return { uri: keep === undefined ? path : await copy({ mark: false, keep }) };
+  if (card)
+    return { uri: await copy({ mark: false, keep, card: { stats, named: true, live: card } }) };
   const sticker = await makeSticker(stats);
   signal.throwIfAborted();
   const uri = needsCopy(fitted, marked) ? await copy({ mark: marked, keep }) : path;
   return { uri, sticker };
 }
 
-type MakeInput = Request & { live: { count: LiveCount; place: CardPlace } | null };
-const make = fromCallback<Made, MakeInput>(({ input: { live, ...request }, sendBack }) => {
+type MakeInput = Request & { card: LiveCard | 'none' | null };
+const make = fromCallback<Made, MakeInput>(({ input: { card, ...request }, sendBack }) => {
   const abort = new AbortController();
   let shown = 0;
   const report = (done: number) => {
@@ -100,7 +105,7 @@ const make = fromCallback<Made, MakeInput>(({ input: { live, ...request }, sendB
     if (percent > shown) sendBack({ type: 'progress', done: (shown = percent) });
   };
   const copying = () => sendBack({ type: 'copying' });
-  prepare(request, live, abort.signal, report, copying).then(
+  prepare(request, card, abort.signal, report, copying).then(
     (made) => sendBack({ type: 'made', ...made }),
     (error: unknown) => {
       if (abort.signal.aborted) return;
@@ -112,8 +117,6 @@ const make = fromCallback<Made, MakeInput>(({ input: { live, ...request }, sendB
 });
 
 async function toInstagram(uri: string, target: 'story' | 'reel', sticker: string | undefined) {
-  if (!META_APP_ID)
-    console.warn('[share] no Meta App ID (extra.metaAppId): Instagram will refuse it');
   const options = { appId: META_APP_ID, stickerUri: sticker };
   try {
     return await (target === 'story' ? shareToStory(uri, options) : shareToReel(uri, options));
@@ -140,16 +143,29 @@ const send = fromPromise<void, { uri: string; sticker?: string; target: ShareTar
 
 const instagram = fromPromise<boolean>(() => isInstalled());
 
+function started(event: Share) {
+  const { type: _, ...request } = event;
+  return {
+    done: 0,
+    problem: null,
+    copying: false,
+    target: request.target,
+    request,
+    placing: null,
+    card: null,
+  };
+}
+
 export const shareClip = setup<
   {
     done: number;
     copying: boolean;
-    problem: ShareProblem | null;
+    problem: Problem | null;
     target: ShareTarget;
     instagram: boolean;
     request: Request | null;
     placing: Placing | null;
-    place: CardPlace | null;
+    card: LiveCard | 'none' | null;
   },
   Share | Placed | Made,
   { make: typeof make; send: typeof send; instagram: typeof instagram; ready: typeof ready }
@@ -162,7 +178,7 @@ export const shareClip = setup<
     instagram: false,
     request: null,
     placing: null,
-    place: null,
+    card: null,
   },
   invoke: {
     src: 'instagram',
@@ -176,36 +192,25 @@ export const shareClip = setup<
           {
             guard: ({ event }) => !new File(event.path).exists,
             actions: [
-              assign({ problem: 'gone' }),
+              assign({ problem: ({ event }) => ({ kind: 'gone', path: event.path }) }),
               () => announce('This video is no longer on your phone.'),
             ],
           },
           {
+            guard: ({ event }) =>
+              fit(event.target, event.seconds).ok && (event.marked || event.target === 'more'),
+            target: 'making',
+            actions: assign(({ event }) => started(event)),
+          },
+          {
             guard: ({ event }) => fit(event.target, event.seconds).ok,
             target: 'reading',
-            actions: [
-              assign({
-                done: 0,
-                problem: null,
-                copying: false,
-                target: ({ event }) => event.target,
-                request: ({ event }) => {
-                  const { type: _, ...request } = event;
-                  return request;
-                },
-                placing: null,
-                place: null,
-              }),
-            ],
+            actions: assign(({ event }) => started(event)),
           },
         ],
       },
     },
     reading: {
-      always: {
-        guard: ({ context }) => !!context.request?.marked || context.target === 'more',
-        target: 'making',
-      },
       invoke: {
         src: 'ready',
         input: ({ context }) => {
@@ -229,17 +234,23 @@ export const shareClip = setup<
     },
     placing: {
       on: {
-        place: { target: 'making', actions: assign({ place: ({ event }) => event.place }) },
+        place: {
+          target: 'making',
+          actions: assign({
+            card: ({ context, event }) =>
+              context.placing && { count: context.placing.live, place: event.place },
+          }),
+        },
+        plain: { target: 'making', actions: assign({ card: 'none' }) },
         cancel: { target: 'idle', actions: assign({ placing: null, request: null }) },
       },
     },
     making: {
       invoke: {
         src: 'make',
-        input: ({ context: { request, placing, place } }) => {
+        input: ({ context: { request, card } }) => {
           if (!request) throw new Error('making without a share');
-          const live = placing && place ? { count: placing.live, place } : null;
-          return { ...request, live };
+          return { ...request, card };
         },
       },
       on: {
@@ -251,7 +262,10 @@ export const shareClip = setup<
         failed: {
           target: 'idle',
           actions: [
-            assign({ problem: 'make' }),
+            assign({
+              problem: ({ context }) =>
+                context.request && { kind: 'make', path: context.request.path },
+            }),
             () => announce("Couldn't make the video. Try again."),
           ],
         },

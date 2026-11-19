@@ -97,6 +97,7 @@ export function SessionViewer({
   const goal = result.goal.type === 'max' ? '' : `/${result.goal.n}${hold ? 'S' : ''}`;
   const label = `SET ${set + 1} OF ${sets}${rounds ? ` · ROUND ${result.round}` : ''}`;
   const met = setShare(result.goal, got) >= 1;
+  const problem = sharing.context.problem?.path === take ? sharing.context.problem.kind : null;
   const stats: CardStats = {
     set: label,
     exercise: name,
@@ -174,14 +175,14 @@ export function SessionViewer({
               </View>
               {((sharing.matches('making') && sharing.context.copying) ||
                 sharing.matches('reading') ||
-                sharing.context.problem) && (
+                problem) && (
                 <Text
                   className="absolute right-5 font-label text-xs tracking-widest text-soft"
                   style={{ top: top + 64 }}
                 >
-                  {sharing.context.problem === 'gone'
+                  {problem === 'gone'
                     ? 'THIS VIDEO IS NO LONGER ON YOUR PHONE'
-                    : sharing.context.problem === 'make'
+                    : problem === 'make'
                       ? "COULDN'T MAKE THE VIDEO · TRY AGAIN"
                       : sharing.matches('reading')
                         ? 'READYING YOUR CARD'
@@ -226,6 +227,7 @@ export function SessionViewer({
             <CardPlacer
               placing={sharing.context.placing}
               onPlace={(place) => send({ type: 'place', place })}
+              onPlain={() => send({ type: 'plain' })}
               onCancel={() => send({ type: 'cancel' })}
             />
           )}

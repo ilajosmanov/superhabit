@@ -15,7 +15,7 @@ import {
 } from '@shopify/react-native-skia';
 import { createVideoPlayer } from 'expo-video';
 
-import { startPlace, type CardPlace } from './card-place';
+import type { CardPlace } from './card-place';
 import { countAt, countText, smoothAt, type LiveCount } from './live-count';
 import {
   drawCard,
@@ -23,6 +23,8 @@ import {
   fillBar,
   ICON_CROP,
   loadBrand,
+  NAME,
+  paint,
   type CardStats,
   type BarSlot,
   type CountSlot,
@@ -37,7 +39,7 @@ const CARD_MARGIN = 0.05;
 export type CopyOptions = {
   mark: boolean;
   keep?: number;
-  card?: { stats: CardStats; named: boolean; live?: LiveCount; place?: CardPlace };
+  card?: { stats: CardStats; named: boolean; live?: { count: LiveCount; place: CardPlace } };
 };
 
 type Placed = {
@@ -69,33 +71,39 @@ export async function makeShareCopy(
   if (process.env.EXPO_OS === 'android') ({ encoderName, ...size } = encoderFor(width, height));
   const short = Math.min(size.width, size.height);
   const placed = card && (await placeCard(card, size.width, size.height, whole - duration));
-  const drawFrame = drawCopy(mark ? await loadMark(short) : undefined, placed);
-  signal.throwIfAborted();
-  const out = freshSharedClip();
-  await exportVideoComposition({
-    videoComposition: {
-      duration,
-      items: [
-        {
-          id: 'take',
-          path: filePath(path),
-          compositionStartTime: 0,
-          startTime: whole - duration,
-          duration,
-        },
-      ],
-    },
-    drawFrame,
-    outPath: filePath(out.uri),
-    width: size.width,
-    height: size.height,
-    frameRate: size.frameRate,
-    bitRate: size.bitRate,
-    encoderName,
-    abortSignal: signal,
-    onProgress: ({ framesCompleted, nbFrames }) => onDone(Math.min(1, framesCompleted / nbFrames)),
-  });
-  return out.uri;
+  try {
+    const drawFrame = drawCopy(mark ? await loadMark(short) : undefined, placed);
+    signal.throwIfAborted();
+    const out = freshSharedClip();
+    await exportVideoComposition({
+      videoComposition: {
+        duration,
+        items: [
+          {
+            id: 'take',
+            path: filePath(path),
+            compositionStartTime: 0,
+            startTime: whole - duration,
+            duration,
+          },
+        ],
+      },
+      drawFrame,
+      outPath: filePath(out.uri),
+      width: size.width,
+      height: size.height,
+      frameRate: size.frameRate,
+      bitRate: size.bitRate,
+      encoderName,
+      abortSignal: signal,
+      onProgress: ({ framesCompleted, nbFrames }) =>
+        onDone(Math.min(1, framesCompleted / nbFrames)),
+    });
+    return out.uri;
+  } finally {
+    placed?.image.dispose();
+    placed?.glass?.blur.dispose();
+  }
 }
 
 export async function measure(path: string, signal: AbortSignal) {
@@ -144,20 +152,20 @@ function encoderFor(width: number, height: number) {
 }
 
 async function placeCard(
-  { stats, named, live, place }: NonNullable<CopyOptions['card']>,
+  { stats, named, live: chosen }: NonNullable<CopyOptions['card']>,
   wide: number,
   tall: number,
   from: number,
 ): Promise<Placed> {
   const short = Math.min(wide, tall);
-  if (!live) {
+  if (!chosen) {
     const image = await drawCard(stats, Math.round(short * CARD_WIDTH), named);
     const x = short * CARD_MARGIN;
     return { image, x, y: tall - image.height() - 2 * short * CARD_MARGIN };
   }
+  const { count: live, place: at } = chosen;
   const end = live.value.at(-1) ?? 0;
   const widest = countText(live.hold, end);
-  const at = place ?? startPlace(wide, tall, (await drawLiveCard(stats, 100, widest)).natural);
   const x = at.x * wide;
   const y = at.y * tall;
   const drawn = await drawLiveCard(stats, Math.round(short * at.width), widest);
@@ -236,7 +244,6 @@ function drawCopy(mark: Mark | undefined, card: Placed | undefined): FrameDrawer
 }
 
 function stamper({ icon, font, unit }: Mark) {
-  const NAME = 'reprepgo.app';
   const iconHeight = unit * 0.04;
   const iconWidth = (iconHeight * ICON_CROP.width) / ICON_CROP.height;
   const pad = unit * 0.016;
@@ -253,10 +260,8 @@ function stamper({ icon, font, unit }: Mark) {
   const nameX = iconAt.x + iconWidth + gap;
   const nameY = capsule.rect.y + height / 2 - (ascent + descent) / 2;
   const plain = Skia.Paint();
-  const shade = Skia.Paint();
-  shade.setColor(Skia.Color('rgba(13, 14, 11, 0.6)'));
-  const chalk = Skia.Paint();
-  chalk.setColor(Skia.Color('#F2F0E8'));
+  const shade = paint('rgba(13, 14, 11, 0.6)');
+  const chalk = paint('#F2F0E8');
   return (canvas: SkCanvas) => {
     'worklet';
     canvas.drawRRect(capsule, shade);

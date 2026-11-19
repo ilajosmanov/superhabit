@@ -12,12 +12,19 @@ import geist from '@assets/fonts/Geist.ttf';
 import geistMono from '@assets/fonts/GeistMono.ttf';
 import splashIcon from '@assets/images/splash-icon.png';
 
+import { mss } from '@/lib/duration';
 import { capitalise } from '@/lib/text';
 import { freshSharedSticker } from '@/storage/set-files';
 import { dark as colors } from '@/theme';
 
 export const ICON_CROP = Skia.XYWHRect(48, 99, 192, 110);
-const NAME = 'reprepgo.app';
+export const NAME = 'reprepgo.app';
+
+export function paint(color: string) {
+  const p = Skia.Paint();
+  p.setColor(Skia.Color(color));
+  return p;
+}
 
 export type CardStats = {
   set: string;
@@ -40,7 +47,7 @@ export function cardText({ set, exercise, count, goal, hold, met, streak }: Card
   };
 }
 
-export type Brand = { icon: SkImage; sans: SkTypeface; mono: SkTypeface };
+type Brand = { icon: SkImage; sans: SkTypeface; mono: SkTypeface };
 let brand: Promise<Brand> | null = null;
 export function loadBrand() {
   brand ??= Promise.all([
@@ -89,11 +96,6 @@ export async function drawCard(stats: CardStats, width: number, named: boolean):
   const surface = Skia.Surface.Make(Math.ceil(width), tall);
   if (!surface) throw new Error('no surface for the stats card');
   const canvas = surface.getCanvas();
-  const paint = (color: string) => {
-    const p = Skia.Paint();
-    p.setColor(Skia.Color(color));
-    return p;
-  };
   const corner = 5 * u;
   canvas.drawRRect(
     Skia.RRectXY(Skia.XYWHRect(0, 0, width, tall), corner, corner),
@@ -140,9 +142,6 @@ export type BarSlot<P = SkPaint> = {
 };
 
 const MOST_SEGMENTS = 12;
-
-const clock = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 export function fillBar<P>(
   canvas: { drawRRect(rect: SkRRect, paint: P): void },
@@ -205,7 +204,7 @@ export async function drawLiveCard(stats: CardStats, width: number, widest: stri
       (sum, ch) => sum + f.measureText(ch).width + LIVE.tracking * unit,
       -LIVE.tracking * unit,
     );
-  const goalText = goal === undefined ? '' : `/${hold ? clock(goal) : goal}`;
+  const goalText = goal === undefined ? '' : `/${hold ? mss(goal) : goal}`;
   const iconWide = (LIVE.icon * ICON_CROP.width) / ICON_CROP.height;
   const segments = goal !== undefined && !hold && goal <= MOST_SEGMENTS ? goal : 0;
   const measureAt = (unit: number) => {
@@ -242,11 +241,6 @@ export async function drawLiveCard(stats: CardStats, width: number, widest: stri
   const surface = Skia.Surface.Make(Math.ceil(width), tall);
   if (!surface) throw new Error('no surface for the live card');
   const canvas = surface.getCanvas();
-  const paint = (color: string) => {
-    const p = Skia.Paint();
-    p.setColor(Skia.Color(color));
-    return p;
-  };
   const corner = LIVE.corner * u;
   canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(0, 0, width, tall), corner, corner), paint(GLASS));
   const edge = paint('rgba(242, 240, 232, 0.14)');
@@ -317,14 +311,19 @@ export async function makeLivePreview(stats: CardStats, widest: string, done: nu
   canvas.drawText(widest, count.x, count.y, stats.met ? count.lit : count.plain, count.font);
   if (bar) fillBar(canvas, bar, done);
   surface.flush();
+  const snapshot = surface.makeImageSnapshot();
   const file = freshSharedSticker();
-  await file.write(surface.makeImageSnapshot().encodeToBytes());
-  return { uri: file.uri, aspect: image.height() / image.width(), natural };
+  await file.write(snapshot.encodeToBytes());
+  const aspect = image.height() / image.width();
+  snapshot.dispose();
+  image.dispose();
+  return { uri: file.uri, aspect, natural };
 }
 
 export async function makeSticker(stats: CardStats) {
   const image = await drawCard(stats, 1000, true);
   const file = freshSharedSticker();
   await file.write(image.encodeToBytes());
+  image.dispose();
   return file.uri;
 }

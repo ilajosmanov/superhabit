@@ -42,7 +42,7 @@ vi.mock('@shopify/react-native-skia', () => ({
     }),
     Paint: () => ({ setColor: () => {} }),
     Color: () => 0,
-    ImageFilter: { MakeBlur: () => 'blur' },
+    ImageFilter: { MakeBlur: () => ({ dispose: () => {} }) },
   },
   ClipOp: { Intersect: 1 },
   TileMode: { Clamp: 0 },
@@ -59,7 +59,9 @@ vi.mock('expo-file-system', () => {
   return { Paths: { cache: { uri: 'file:///cache' } }, Directory, File: Directory };
 });
 vi.mock('@/storage/account', () => ({ userId: () => 'local' }));
-const { CARD } = vi.hoisted(() => ({ CARD: { width: () => 200, height: () => 300 } }));
+const { CARD } = vi.hoisted(() => ({
+  CARD: { width: () => 200, height: () => 300, dispose: vi.fn() },
+}));
 vi.mock('./share-card', async (actual) => ({
   ...(await actual<typeof import('./share-card')>()),
   drawCard: vi.fn(async () => CARD),
@@ -214,6 +216,7 @@ describe('making a copy of a take to share', () => {
       Reflect.apply(drawFrame, undefined, [{ canvas, frames: {}, width: 720, height: 1280 }]);
     expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 36, 1280 - 300 - 72, expect.anything());
     expect(canvas.drawText).not.toHaveBeenCalled();
+    expect(CARD.dispose).toHaveBeenCalledOnce();
   });
 
   it("draws a live card's count as it was at each frame, above Instagram's buttons", async () => {
@@ -226,7 +229,8 @@ describe('making a copy of a take to share', () => {
       met: true,
       streak: 0,
     };
-    const live = { hold: false, at: [3, 6, 31], value: [10, 11, 12], litFrom: 10 };
+    const count = { hold: false, at: [3, 6, 31], value: [10, 11, 12], litFrom: 10 };
+    const live = { count, place: { x: 0.05, y: 0.1, width: 0.16 } };
     const made = makeShareCopy(
       TAKE,
       { mark: false, keep: 20, card: { stats, named: true, live } },
@@ -265,7 +269,7 @@ describe('making a copy of a take to share', () => {
     ]);
   });
 
-  it('keeps a live card inside the 9:16 that Instagram shows of a wider video', async () => {
+  it('draws the live card where the user placed it', async () => {
     player.generateThumbnailsAsync = async () => [{ width: 960, height: 1280 }];
     const stats = {
       set: 'SET 1 OF 1',
@@ -275,7 +279,10 @@ describe('making a copy of a take to share', () => {
       met: true,
       streak: 0,
     };
-    const live = { hold: false, at: [1], value: [1], litFrom: 1 };
+    const live = {
+      count: { hold: false, at: [1], value: [1], litFrom: 1 },
+      place: { x: 0.3, y: 0.4, width: 0.2 },
+    };
     const made = makeShareCopy(
       TAKE,
       { mark: false, card: { stats, named: true, live } },
@@ -298,7 +305,8 @@ describe('making a copy of a take to share', () => {
       Reflect.apply(drawFrame, undefined, [
         { canvas, frames: {}, width: 960, height: 1280, currentTime: 2 },
       ]);
-    expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 120 + 48, 128, expect.anything());
+    expect(drawLiveCard).toHaveBeenLastCalledWith(stats, Math.round(960 * 0.2), '1');
+    expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 960 * 0.3, 1280 * 0.4, expect.anything());
     player.generateThumbnailsAsync = async () => [{ width: 720, height: 1280 }];
   });
 });

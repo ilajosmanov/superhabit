@@ -50,6 +50,7 @@ export function liveCount(
   }
   const agrees = hold ? Math.abs(held - got.amount) <= HELD_SLACK : reps === got.amount;
   if (!agrees || (hold && at.length === 0)) return null;
+  if (hold) value[value.length - 1] = got.amount;
   const end = value.at(-1) ?? 0;
   const goal = got.goal === undefined ? end : Math.min(end, hold ? got.goal * 1000 : got.goal);
   return { hold, at, value, litFrom: got.met ? goal : Infinity };

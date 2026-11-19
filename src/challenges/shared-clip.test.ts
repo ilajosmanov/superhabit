@@ -8,7 +8,7 @@ import { shareClip } from './shared-clip';
 
 vi.mock('./share-copy', () => ({
   makeShareCopy: vi.fn(),
-  measure: vi.fn(async () => ({ duration: 43, width: 720, height: 960 })),
+  measure: vi.fn(async () => ({ duration: filmed.seconds, width: 720, height: 960 })),
 }));
 vi.mock('./share-card', () => ({
   makeSticker: vi.fn(async () => STICKER),
@@ -40,9 +40,10 @@ const { shareAsync } = await import('expo-sharing');
 const { isInstalled, shareToReel, shareToStory } = await import('reprepgo-instagram-share');
 
 const TAKE = 'file:///documents/local/videos/set-1-0.mov';
-const { STICKER, PREVIEW } = vi.hoisted(() => ({
+const { STICKER, PREVIEW, filmed } = vi.hoisted(() => ({
   STICKER: 'file:///cache/shared/reprepgo-1.png',
   PREVIEW: 'file:///cache/shared/reprepgo-2.png',
+  filmed: { seconds: 0 },
 }));
 const STATS = {
   set: 'SET 2 OF 4',
@@ -56,8 +57,15 @@ const STATS = {
 const GOT = { exercise: 'pushup', amount: 18, goal: 20, met: false } as const;
 const LIVE: LiveCount = { hold: false, at: [1.2, 2.4], value: [1, 2], litFrom: Infinity };
 const settle = () => new Promise((resolve) => setTimeout(resolve));
-const share = (target: 'story' | 'reel' | 'more', seconds: number, marked: boolean) =>
-  ({ type: 'share', path: TAKE, seconds, marked, target, stats: STATS, got: GOT }) as const;
+function share(
+  target: 'story' | 'reel' | 'more',
+  seconds: number,
+  marked: boolean,
+  real = seconds,
+) {
+  filmed.seconds = real;
+  return { type: 'share', path: TAKE, seconds, marked, target, stats: STATS, got: GOT } as const;
+}
 
 function pendingMake() {
   const make: {
@@ -76,23 +84,15 @@ function pendingMake() {
 }
 
 describe('sharing a take', () => {
-  it('draws the stats card into a copy for the share sheet, without our name when paid', async () => {
-    const make = pendingMake();
+  it('sends a paid take through the share sheet as filmed, with no card', async () => {
     const actor = createActor(shareClip).start();
     actor.send(share('more', 10, false));
-    expect(actor.getSnapshot().context.copying).toBe(true);
-    expect(makeShareCopy).toHaveBeenCalledWith(
-      TAKE,
-      { mark: false, card: { stats: STATS, named: false } },
-      expect.anything(),
-      expect.anything(),
-    );
-    make.finish?.('file:///cache/shared/1.mp4');
     await settle();
+    expect(makeShareCopy).not.toHaveBeenCalled();
     expect(makeSticker).not.toHaveBeenCalled();
     expect(shareAsync).toHaveBeenCalledWith(
-      'file:///cache/shared/1.mp4',
-      expect.objectContaining({ mimeType: 'video/mp4' }),
+      TAKE,
+      expect.objectContaining({ mimeType: 'video/quicktime' }),
     );
     expect(actor.getSnapshot().value).toBe('idle');
   });
@@ -140,7 +140,7 @@ describe('sharing a take', () => {
     actor.send(share('more', 10, true));
     make.fail?.(new Error('no encoder'));
     await settle();
-    expect(actor.getSnapshot().context.problem).toBe('make');
+    expect(actor.getSnapshot().context.problem).toEqual({ kind: 'make', path: TAKE });
     expect(shareAsync).not.toHaveBeenCalled();
 
     actor.send(share('more', 10, true));
@@ -150,9 +150,10 @@ describe('sharing a take', () => {
 
   it('says a take swept from the phone is gone, and makes nothing', async () => {
     const actor = createActor(shareClip).start();
-    actor.send({ ...share('story', 10, true), path: 'file:///documents/local/videos/swept-0.mp4' });
+    const swept = 'file:///documents/local/videos/swept-0.mp4';
+    actor.send({ ...share('story', 10, true), path: swept });
     await settle();
-    expect(actor.getSnapshot().context.problem).toBe('gone');
+    expect(actor.getSnapshot().context.problem).toEqual({ kind: 'gone', path: swept });
     expect(makeShareCopy).not.toHaveBeenCalled();
     expect(shareToStory).not.toHaveBeenCalled();
   });
@@ -223,7 +224,7 @@ describe('sharing a take to Instagram', () => {
     expect(actor.getSnapshot().context.copying).toBe(true);
     expect(makeShareCopy).toHaveBeenCalledWith(
       TAKE,
-      { mark: false, keep: 20, card: { stats: STATS, named: true, live: LIVE, place } },
+      { mark: false, keep: 20, card: { stats: STATS, named: true, live: { count: LIVE, place } } },
       expect.anything(),
       expect.anything(),
     );
@@ -273,6 +274,53 @@ describe('sharing a take to Instagram', () => {
     actor.send(share('story', 43, false));
     await settle();
     expect(actor.getSnapshot().value).toBe('making');
+    expect(makeShareCopy).toHaveBeenCalledWith(
+      TAKE,
+      { mark: false, keep: 20 },
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it('shares a paid take without its stats when the user picks Without stats', async () => {
+    vi.mocked(loadLiveCount).mockResolvedValue(LIVE);
+    pendingMake();
+    const actor = createActor(shareClip).start();
+    actor.send(share('story', 43, false));
+    await settle();
+    actor.send({ type: 'plain' });
+    await settle();
+    expect(makeShareCopy).toHaveBeenCalledWith(
+      TAKE,
+      { mark: false, keep: 20 },
+      expect.anything(),
+      expect.anything(),
+    );
+
+    vi.mocked(makeShareCopy).mockClear();
+    const reel = createActor(shareClip).start();
+    reel.send(share('reel', 10, false));
+    await settle();
+    reel.send({ type: 'plain' });
+    await settle();
+    expect(makeShareCopy).not.toHaveBeenCalled();
+    expect(makeSticker).not.toHaveBeenCalled();
+    expect(shareToReel).toHaveBeenCalledWith(TAKE, { appId: '1234', stickerUri: undefined });
+    vi.mocked(loadLiveCount).mockResolvedValue(null);
+  });
+
+  it('fits Instagram by the take as filmed, not the length the menu read before it loaded', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const actor = createActor(shareClip).start();
+    actor.send(share('reel', 0, true, 2));
+    await settle();
+    expect(actor.getSnapshot().context.problem).toEqual({ kind: 'make', path: TAKE });
+    expect(makeShareCopy).not.toHaveBeenCalled();
+    expect(shareToReel).not.toHaveBeenCalled();
+
+    pendingMake();
+    actor.send(share('story', 10, false, 43));
+    await settle();
     expect(makeShareCopy).toHaveBeenCalledWith(
       TAKE,
       { mark: false, keep: 20 },
