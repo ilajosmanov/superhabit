@@ -1,18 +1,18 @@
-import {
-  DropdownMenu,
-  DropdownMenuItem,
-  FilledIconButton,
-  Host,
-  RNHostView,
-  Text,
-} from '@expo/ui/jetpack-compose';
-import { semantics } from '@expo/ui/jetpack-compose/modifiers';
-import { useState } from 'react';
+import type { AndroidSymbol } from 'expo-symbols';
+import { useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
+import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
+import { Sheet, type SheetHandle } from '@/components/sheet';
 import type { ShareRow, ShareTarget } from '@/challenges/share-targets';
-import { dark as colors } from '@/theme';
+
+const ICONS: Record<ShareTarget, AndroidSymbol> = {
+  story: 'amp_stories',
+  reel: 'movie',
+  more: 'share',
+};
 
 export function ShareMenu({
   label,
@@ -27,57 +27,49 @@ export function ShareMenu({
   disabled: boolean;
   onPick: (target: ShareTarget) => void;
 }) {
+  const colors = useColors();
   const [open, setOpen] = useState(false);
-  if (rows.length === 1)
-    return (
+  const sheet = useRef<SheetHandle>(null);
+  const pick = (target: ShareTarget) =>
+    void (sheet.current?.hide() ?? Promise.resolve()).then(() => {
+      setOpen(false);
+      onPick(target);
+    });
+  return (
+    <>
       <IconButton
         icon="share"
         label={label}
         fill={fill}
         disabled={disabled}
-        onPress={() => onPick(rows[0].target)}
+        onPress={() => (rows.length === 1 ? onPick(rows[0].target) : setOpen(true))}
       />
-    );
-  return (
-    <Host matchContents>
-      <DropdownMenu expanded={open} onDismissRequest={() => setOpen(false)} color={colors.surface}>
-        <DropdownMenu.Trigger>
-          <FilledIconButton
-            enabled={!disabled}
-            onClick={() => setOpen(true)}
-            colors={{ containerColor: fill, contentColor: colors.chalk }}
-            modifiers={[semantics({ contentDescription: label })]}
-          >
-            <RNHostView matchContents>
-              <Icon name="share" size={24} color={colors.chalk} />
-            </RNHostView>
-          </FilledIconButton>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Items>
+      <Sheet ref={sheet} open={open} onDismiss={() => setOpen(false)}>
+        <Text className="font-label text-xs tracking-widest text-soft">{label.toUpperCase()}</Text>
+        <View className="-mx-6">
           {rows.map(({ target, title, note, enabled }) => (
-            <DropdownMenuItem
+            <Pressable
               key={target}
-              enabled={enabled}
-              onClick={() => {
-                setOpen(false);
-                onPick(target);
-              }}
-              elementColors={{ textColor: colors.chalk, disabledTextColor: colors.faint }}
+              accessibilityRole="button"
+              accessibilityLabel={note ? `${title}, ${note}` : title}
+              accessibilityState={{ disabled: !enabled }}
+              disabled={!enabled}
+              onPress={() => pick(target)}
+              android_ripple={{ color: colors.line }}
+              className="min-h-14 flex-row items-center gap-4 px-6 py-3"
+              style={{ opacity: enabled ? 1 : 0.4 }}
             >
-              <DropdownMenuItem.Text>
-                <Text style={{ fontFamily: 'Geist', fontSize: 16 }}>{title}</Text>
-              </DropdownMenuItem.Text>
+              <Icon name={ICONS[target]} size={24} color={colors.chalk} />
+              <Text className="flex-1 font-sans text-lg text-chalk">{title}</Text>
               {note && (
-                <DropdownMenuItem.TrailingIcon>
-                  <Text color={colors.muted} style={{ fontFamily: 'Geist Mono', fontSize: 12 }}>
-                    {note}
-                  </Text>
-                </DropdownMenuItem.TrailingIcon>
+                <Text className="font-label text-xs tracking-widest text-muted">
+                  {note.toUpperCase()}
+                </Text>
               )}
-            </DropdownMenuItem>
+            </Pressable>
           ))}
-        </DropdownMenu.Items>
-      </DropdownMenu>
-    </Host>
+        </View>
+      </Sheet>
+    </>
   );
 }
