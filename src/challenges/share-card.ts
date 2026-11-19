@@ -163,7 +163,7 @@ export type BarSlot<P = SkPaint> = {
 };
 
 /** Past this many reps a goal gets one bar: its segments would be too thin to tell apart. */
-const MOST_SEGMENTS = 20;
+const MOST_SEGMENTS = 12;
 
 /** A hold's goal as a clock, to the second ("0:30"). */
 const clock = (seconds: number) =>
@@ -198,48 +198,87 @@ export function fillBar<P>(
   }
 }
 
+/** The live card's glass: dark, the video behind it blurred by the copy (`share-copy.ts`). */
+const GLASS = 'rgba(13, 14, 11, 0.62)';
+/** Chalk at these strengths: the exercise and our name, the goal, the track. */
+const QUIET = 'rgba(242, 240, 232, 0.75)';
+const GOAL = 'rgba(242, 240, 232, 0.5)';
+const TRACK = 'rgba(242, 240, 232, 0.18)';
+/** The count before the goal is met: amber, a little held back; met, it is full amber. */
+const WARM = 'rgba(242, 181, 68, 0.8)';
+
+/** The live card's sizes, in its unit (u): a hundredth of the width it would have had at the start. */
+const LIVE = {
+  pad: 7,
+  label: 6,
+  tracking: 0.8,
+  count: 20,
+  /** Between the count and its goal. */
+  slash: 1,
+  bar: 2.4,
+  barGap: 1.4,
+  segment: 4,
+  icon: 4,
+  name: 5.2,
+  corner: 8,
+  /** The narrowest it holds, so that a short count still has room around it. */
+  least: 46,
+} as const;
+
 /**
- * The card a video draws its count into, `width` px wide, on a dark glass: the exercise in spaced
- * capitals, then the count and its goal at one size (the goal faded; the count left for the video to
- * draw, sized so that `widest`, the count at its end, fits), its progress (a segment per rep, or one bar
- * for a hold; its fill left for the video too), and our mark and name. Says where the count and bar go.
+ * The card a video draws its count into, `width` px wide, on dark glass, as wide as what it holds: the
+ * exercise in spaced capitals, then the count and its goal close together (the goal fainter; the count
+ * left for the video to draw, room kept for `widest`, the count at its end), its progress (a segment
+ * per rep, or one bar for a hold; its fill left for the video too), and our mark and name. Says where
+ * the count and bar go, the card's corner radius, and `natural`: its width at the start's scale, as a
+ * part of the start's width.
  */
 export async function drawLiveCard(stats: CardStats, width: number, widest: string) {
   const { icon, sans, mono } = await loadBrand();
   const { hold, goal } = stats;
-  const u = width / 100;
-  const pad = 8 * u;
-  const inner = width - 2 * pad;
-  const font = (face: SkTypeface, size: number) => Skia.Font(face, size);
-  const iconHeight = 3.6 * u;
-  const iconWidth = (iconHeight * ICON_CROP.width) / ICON_CROP.height;
 
-  // The exercise in spaced capitals, shrunk to fit beside the mark.
+  // Measured at ten px a unit, then laid out at the unit the width gives.
+  const M = 10;
   const name = stats.exercise.toUpperCase();
   // Exercise names are plain letters: one glyph per character.
   const chars = Array.from({ length: name.length }, (_, i) => name.charAt(i));
-  const tracking = 0.7 * u;
-  const spacedWidth = (f: SkFont) =>
-    chars.reduce((sum, ch) => sum + f.measureText(ch).width + tracking, -tracking);
-  const labelRoom = inner;
-  const labelSize = 4.8 * u;
-  const labelWide = spacedWidth(font(mono, labelSize));
-  const label = font(mono, labelWide > labelRoom ? (labelSize * labelRoom) / labelWide : labelSize);
+  const spaced = (f: SkFont, unit: number) =>
+    chars.reduce(
+      (sum, ch) => sum + f.measureText(ch).width + LIVE.tracking * unit,
+      -LIVE.tracking * unit,
+    );
+  const goalText = goal === undefined ? '' : `/${hold ? clock(goal) : goal}`;
+  const iconWide = (LIVE.icon * ICON_CROP.width) / ICON_CROP.height;
+  const segments = goal !== undefined && !hold && goal <= MOST_SEGMENTS ? goal : 0;
+  const measureAt = (unit: number) => {
+    const count = Skia.Font(sans, LIVE.count * unit);
+    const label = Skia.Font(mono, LIVE.label * unit);
+    const brandName = Skia.Font(sans, LIVE.name * unit);
+    const countWide = count.measureText(widest).width;
+    const goalWide = goalText ? LIVE.slash * unit + count.measureText(goalText).width : 0;
+    return { count, label, brandName, countWide, goalWide };
+  };
+  const m = measureAt(M);
+  const content = Math.max(
+    LIVE.least,
+    spaced(m.label, M) / M,
+    (m.countWide + m.goalWide) / M,
+    iconWide + 1.5 + m.brandName.measureText(NAME).width / M,
+    segments * LIVE.segment + Math.max(0, segments - 1) * LIVE.barGap,
+  );
+  const natural = content + 2 * LIVE.pad;
+  const u = width / natural;
+  const { count, label, brandName, countWide } = measureAt(u);
+  const pad = LIVE.pad * u;
+  const inner = width - 2 * pad;
 
-  // The count and its goal at one size, as large as fits.
-  const goalText = goal === undefined ? '' : ` / ${hold ? clock(goal) : goal}`;
-  const countSize = 19 * u;
-  const wide = font(sans, countSize).measureText(widest + goalText).width;
-  const count = font(sans, wide > inner ? (countSize * inner) / wide : countSize);
-
-  const labelY = pad + -label.getMetrics().ascent;
+  const labelY = pad - label.getMetrics().ascent;
   // The numerals by their own glyphs: a font's ascent leaves a gap above figures.
   const countBox = count.measureText(widest);
-  const countY = labelY + 3.5 * u - countBox.y;
-  const barHeight = 2.6 * u;
-  const barY = countY + 4.5 * u;
-  // Our name last, small and faded, with the push-up line before it.
-  const brandName = font(sans, 4.4 * u);
+  const countY = labelY + 4.5 * u - countBox.y;
+  const barHeight = LIVE.bar * u;
+  const barY = countY + 5.5 * u;
+  const iconHeight = LIVE.icon * u;
   const brandY = (goal === undefined ? countY : barY + barHeight) + 5 * u + iconHeight / 2;
   const tall = Math.ceil(brandY + iconHeight / 2 + pad);
 
@@ -251,11 +290,10 @@ export async function drawLiveCard(stats: CardStats, width: number, widest: stri
     p.setColor(Skia.Color(color));
     return p;
   };
-  const corner = 9.5 * u;
-  const card = Skia.RRectXY(Skia.XYWHRect(0, 0, width, tall), corner, corner);
-  canvas.drawRRect(card, paint('rgba(13, 14, 11, 0.5)'));
+  const corner = LIVE.corner * u;
+  canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(0, 0, width, tall), corner, corner), paint(GLASS));
   // A hairline edge, as on glass.
-  const edge = paint('rgba(242, 240, 232, 0.12)');
+  const edge = paint('rgba(242, 240, 232, 0.14)');
   edge.setStyle(PaintStyle.Stroke);
   edge.setStrokeWidth(Math.max(1, 0.4 * u));
   canvas.drawRRect(
@@ -263,14 +301,33 @@ export async function drawLiveCard(stats: CardStats, width: number, widest: stri
     edge,
   );
 
-  const soft = paint('rgba(242, 240, 232, 0.6)');
+  const quiet = paint(QUIET);
   let at = pad;
   for (const ch of chars) {
-    canvas.drawText(ch, at, labelY, soft, label);
-    at += label.measureText(ch).width + tracking;
+    canvas.drawText(ch, at, labelY, quiet, label);
+    at += label.measureText(ch).width + LIVE.tracking * u;
   }
+  if (goalText)
+    canvas.drawText(goalText, pad + countWide + LIVE.slash * u, countY, paint(GOAL), count);
+
+  let bar: BarSlot | null = null;
+  if (goal !== undefined) {
+    bar = {
+      x: pad,
+      y: barY,
+      width: inner,
+      height: barHeight,
+      segments,
+      gap: LIVE.barGap * u,
+      paint: paint(colors.accent),
+    };
+    // The track: what is left to do.
+    fillBar(canvas, { ...bar, paint: paint(TRACK) }, 1);
+  }
+
+  const iconWidth = iconWide * u;
   const mark = Skia.Paint();
-  mark.setAlphaf(0.6);
+  mark.setAlphaf(0.75);
   canvas.drawImageRect(
     icon,
     ICON_CROP,
@@ -282,51 +339,27 @@ export async function drawLiveCard(stats: CardStats, width: number, widest: stri
     NAME,
     pad + iconWidth + 1.5 * u,
     brandY - (ascent + descent) / 2,
-    soft,
+    quiet,
     brandName,
   );
-  canvas.drawText(
-    goalText,
-    pad + countBox.width,
-    countY,
-    paint('rgba(242, 240, 232, 0.32)'),
-    count,
-  );
-
-  let bar: BarSlot | null = null;
-  if (goal !== undefined) {
-    const segments = !hold && goal <= MOST_SEGMENTS ? goal : 0;
-    bar = {
-      x: pad,
-      y: barY,
-      width: inner,
-      height: barHeight,
-      segments,
-      gap: 2 * u,
-      paint: paint(colors.accent),
-    };
-    // The track: what is left to do.
-    const track = { ...bar, paint: paint('rgba(242, 240, 232, 0.18)') };
-    fillBar(canvas, track, 1);
-  }
   surface.flush();
   const slot: CountSlot = {
     x: pad,
     y: countY,
     font: count,
-    plain: paint(colors.chalk),
+    plain: paint(WARM),
     lit: paint(colors.accent),
   };
-  return { image: surface.makeImageSnapshot(), count: slot, bar };
+  return { image: surface.makeImageSnapshot(), count: slot, bar, corner, natural: natural / 100 };
 }
 
 /**
  * The live card as it ends, for placing it before the video is made: its count at `widest` (lit when the
  * goal was met) and its progress as far as the set got (`done`, 0 to 1), as a PNG in the shared cache.
- * Resolves to its uri and its height as a part of its width.
+ * Resolves to its uri, its height as a part of its width, and its width at the start's scale (`natural`).
  */
 export async function makeLivePreview(stats: CardStats, widest: string, done: number) {
-  const { image, count, bar } = await drawLiveCard(stats, 600, widest);
+  const { image, count, bar, natural } = await drawLiveCard(stats, 600, widest);
   const surface = Skia.Surface.Make(image.width(), image.height());
   if (!surface) throw new Error('no surface for the live card');
   const canvas = surface.getCanvas();
@@ -336,7 +369,7 @@ export async function makeLivePreview(stats: CardStats, widest: string, done: nu
   surface.flush();
   const file = freshSharedSticker();
   await file.write(surface.makeImageSnapshot().encodeToBytes());
-  return { uri: file.uri, aspect: image.height() / image.width() };
+  return { uri: file.uri, aspect: image.height() / image.width(), natural };
 }
 
 /** Instagram's sticker: the card with our name, as a PNG in the shared cache; resolves to its uri. */

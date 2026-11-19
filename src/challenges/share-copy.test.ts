@@ -44,7 +44,10 @@ vi.mock('@shopify/react-native-skia', () => ({
     }),
     Paint: () => ({ setColor: () => {} }),
     Color: () => 0,
+    ImageFilter: { MakeBlur: () => 'blur' },
   },
+  ClipOp: { Intersect: 1 },
+  TileMode: { Clamp: 0 },
 }));
 
 vi.mock('expo-file-system', () => {
@@ -59,7 +62,7 @@ vi.mock('expo-file-system', () => {
 });
 vi.mock('@/storage/account', () => ({ userId: () => 'local' }));
 // The card is drawn on its own surface (share-card.test.ts): here only its size and where it goes.
-const { CARD } = vi.hoisted(() => ({ CARD: { height: () => 300 } }));
+const { CARD } = vi.hoisted(() => ({ CARD: { width: () => 200, height: () => 300 } }));
 vi.mock('./share-card', async (actual) => ({
   ...(await actual<typeof import('./share-card')>()),
   drawCard: vi.fn(async () => CARD),
@@ -74,6 +77,8 @@ vi.mock('./share-card', async (actual) => ({
       lit: 'amber',
     },
     bar: { x: 20, y: 200, width: 100, height: 4, segments: 0, gap: 2, paint: 'amber' },
+    corner: 16,
+    natural: 0.5,
   })),
 }));
 const { drawCard, drawLiveCard } = await import('./share-card');
@@ -239,10 +244,18 @@ describe('making a copy of a take to share', () => {
     );
     loaded(32);
     await made;
-    // Sized for the count at its end.
-    expect(drawLiveCard).toHaveBeenCalledWith(stats, Math.round(720 * 0.32), '12');
+    // Sized for the count at its end, at its own width: half the usual one here.
+    expect(drawLiveCard).toHaveBeenLastCalledWith(stats, Math.round(720 * 0.16), '12');
     const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
-    const canvas = { drawImage: vi.fn(), drawText: vi.fn(), drawRRect: vi.fn() };
+    const canvas = {
+      drawImage: vi.fn(),
+      drawText: vi.fn(),
+      drawRRect: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      clipRRect: vi.fn(),
+      saveLayer: vi.fn(),
+    };
     // The copy keeps the last 20 s: its 0 is the take's 12 s.
     for (const currentTime of [0, 19.5, -15])
       if (drawFrame)
@@ -286,7 +299,15 @@ describe('making a copy of a take to share', () => {
     loaded(5);
     await made;
     const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
-    const canvas = { drawImage: vi.fn(), drawText: vi.fn(), drawRRect: vi.fn() };
+    const canvas = {
+      drawImage: vi.fn(),
+      drawText: vi.fn(),
+      drawRRect: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      clipRRect: vi.fn(),
+      saveLayer: vi.fn(),
+    };
     if (drawFrame)
       Reflect.apply(drawFrame, undefined, [
         { canvas, frames: {}, width: 960, height: 1280, currentTime: 2 },

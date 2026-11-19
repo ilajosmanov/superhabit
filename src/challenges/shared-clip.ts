@@ -29,12 +29,12 @@ type Request = Omit<Share, 'type'>;
 type Placed = { type: 'place'; place: CardPlace } | { type: 'cancel' };
 /**
  * A paid share to Instagram waiting for the user to place its live card: the count over the take, the
- * card as it ends (a PNG, its height as a part of its width), and the take's size.
+ * card as it ends (a PNG, its height as a part of its width, and its width at the start's scale), and the take's size.
  */
 export type Placing = {
   take: string;
   live: LiveCount;
-  card: { uri: string; aspect: number };
+  card: { uri: string; aspect: number; natural: number };
   video: { width: number; height: number };
   target: 'story' | 'reel';
 };

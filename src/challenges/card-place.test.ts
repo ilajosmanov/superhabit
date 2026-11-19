@@ -8,6 +8,8 @@ describe('where the live card goes', () => {
     expect(reelCrop(720, 960)).toEqual({ left: 0.125, right: 0.875 });
     expect(startPlace(720, 960)).toEqual({ x: 0.125 + 36 / 720, y: 0.1, width: 0.32 });
     expect(reelCrop(720, 1280).left).toBe(0);
+    // A card half the usual width starts half as wide, at the same scale.
+    expect(startPlace(720, 960, 0.5).width).toBe(0.16);
   });
 
   it('stays whole on the video, between its smallest and largest size', () => {
@@ -17,7 +19,7 @@ describe('where the live card goes', () => {
       y: 1 - (0.4 * 720 * 0.5) / 960,
       width: 0.4,
     });
-    expect(keepOn({ x: 0.1, y: 0.1, width: 2 }, 720, 960, 0.5).width).toBe(0.7);
-    expect(keepOn({ x: 0.1, y: 0.1, width: 0.05 }, 720, 960, 0.5).width).toBe(0.2);
+    expect(keepOn({ x: 0.1, y: 0.1, width: 2 }, 720, 960, 0.5).width).toBe(0.8);
+    expect(keepOn({ x: 0.1, y: 0.1, width: 0.02 }, 720, 960, 0.5).width).toBe(0.1);
   });
 });

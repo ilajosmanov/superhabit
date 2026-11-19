@@ -3,7 +3,16 @@ import {
   getValidEncoderConfigurations,
   type FrameDrawer,
 } from '@azzapp/react-native-skia-video';
-import { Skia, type SkCanvas, type SkFont, type SkImage } from '@shopify/react-native-skia';
+import {
+  ClipOp,
+  Skia,
+  TileMode,
+  type SkCanvas,
+  type SkFont,
+  type SkImage,
+  type SkImageFilter,
+  type SkRRect,
+} from '@shopify/react-native-skia';
 import { createVideoPlayer } from 'expo-video';
 
 import { startPlace, type CardPlace } from './card-place';
@@ -47,6 +56,8 @@ type Placed = {
    * `shift`: per rep count, how far right it is drawn, so that reps end where the widest does. `bar`: the
    * progress toward the goal, full at `full` (the goal in the count's units); none without a goal.
    */
+  /** A live card's glass: the video behind it, blurred inside its rounded edge. */
+  glass?: { shape: SkRRect; blur: SkImageFilter };
   live?: {
     count: LiveCount;
     slot: CountSlot;
@@ -181,13 +192,18 @@ async function placeCard(
     const x = short * CARD_MARGIN;
     return { image, x, y: tall - image.height() - 2 * short * CARD_MARGIN };
   }
-  const at = place ?? startPlace(wide, tall);
-  const x = at.x * wide;
-  const y = at.y * tall;
   const end = live.value.at(-1) ?? 0;
   const widest = countText(live.hold, end);
+  // Not placed: where it starts, at its own width.
+  const at = place ?? startPlace(wide, tall, (await drawLiveCard(stats, 100, widest)).natural);
+  const x = at.x * wide;
+  const y = at.y * tall;
   const drawn = await drawLiveCard(stats, Math.round(short * at.width), widest);
-  const { image, count } = drawn;
+  const { image, count, corner } = drawn;
+  const glass = {
+    shape: Skia.RRectXY(Skia.XYWHRect(x, y, image.width(), image.height()), corner, corner),
+    blur: Skia.ImageFilter.MakeBlur(corner / 2, corner / 2, TileMode.Clamp, null),
+  };
   // Reps sit against their target like a scoreboard's; a stopwatch keeps its left edge.
   const room = count.font.measureText(widest).width;
   const shift = live.hold
@@ -196,7 +212,7 @@ async function placeCard(
   const slot = { ...count, x: x + count.x, y: y + count.y };
   const full = stats.goal === undefined ? 0 : stats.goal * (live.hold ? 1000 : 1);
   const bar = drawn.bar && { ...drawn.bar, x: x + drawn.bar.x, y: y + drawn.bar.y, full };
-  return { image, x, y, live: { count: live, slot, from, shift, bar } };
+  return { image, x, y, glass, live: { count: live, slot, from, shift, bar } };
 }
 
 /** The library opens plain paths, not `file://` uris. */
@@ -218,6 +234,7 @@ function drawCopy(mark: Mark | undefined, card: Placed | undefined): FrameDrawer
   const stamp = mark && stamper(mark);
   const plain = Skia.Paint();
   const live = card?.live;
+  const glass = card?.glass;
   return ({ canvas, frames, width, height: tall, currentTime }) => {
     'worklet';
     const frame = frames.take;
@@ -245,6 +262,14 @@ function drawCopy(mark: Mark | undefined, card: Placed | undefined): FrameDrawer
       image.dispose();
     }
     stamp?.(canvas);
+    if (glass) {
+      // Frosted: what is behind the card, blurred, under its dark glass.
+      canvas.save();
+      canvas.clipRRect(glass.shape, ClipOp.Intersect, true);
+      canvas.saveLayer(undefined, glass.shape.rect, glass.blur);
+      canvas.restore();
+      canvas.restore();
+    }
     if (card) canvas.drawImage(card.image, card.x, card.y, plain);
     if (live) {
       const { count, slot, shift } = live;

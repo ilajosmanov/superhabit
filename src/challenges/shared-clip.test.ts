@@ -13,7 +13,7 @@ vi.mock('./share-copy', () => ({
 }));
 vi.mock('./share-card', () => ({
   makeSticker: vi.fn(async () => STICKER),
-  makeLivePreview: vi.fn(async () => ({ uri: PREVIEW, aspect: 0.6 })),
+  makeLivePreview: vi.fn(async () => ({ uri: PREVIEW, aspect: 0.6, natural: 0.8 })),
 }));
 // No trace by default: the set's count can't be told, so the card goes as a sticker.
 vi.mock('./live-count', () => ({
@@ -219,7 +219,7 @@ describe('sharing a take to Instagram', () => {
     expect(actor.getSnapshot().context.placing).toEqual({
       take: TAKE,
       live: LIVE,
-      card: { uri: PREVIEW, aspect: 0.6 },
+      card: { uri: PREVIEW, aspect: 0.6, natural: 0.8 },
       video: { width: 720, height: 960 },
       target: 'story',
     });
