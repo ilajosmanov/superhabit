@@ -86,6 +86,11 @@ describe('account', () => {
     expect(page.status).toBe(200);
     expect(page.headers.get('content-security-policy')).toContain("default-src 'none'");
     expect(await page.text()).toContain(`<meta name="version" content="${version}"`);
+
+    const terms = await call('/terms');
+    expect(terms.status).toBe(200);
+    expect(terms.headers.get('content-security-policy')).toContain("default-src 'none'");
+    expect(await terms.text()).toContain('RepRepGo Pro');
   });
 
   it('deletes from a browser: Google asks which account, then Delete signs out and deletes', async () => {

@@ -12,6 +12,7 @@ import { join, PLATFORMS } from '../waitlist/store';
 import { DELETE_PAGE_POLICY, DeletePage, type DeletePageState } from './delete-page';
 import { HOME_PAGE_POLICY, HomePage, type Waitlist } from './home-page';
 import { PRIVACY_PAGE_POLICY, PrivacyPage } from './privacy-page';
+import { TermsPage } from './terms-page';
 import { deleteAccount, deleteByCode, me } from './store';
 
 const sameOrigin = createMiddleware<Route>(async (c, next) => {
@@ -118,6 +119,10 @@ export const privacyRoutes = new Hono<Route>()
   .get('/privacy', (c) => {
     c.header('content-security-policy', PRIVACY_PAGE_POLICY);
     return c.html(PrivacyPage());
+  })
+  .get('/terms', (c) => {
+    c.header('content-security-policy', PRIVACY_PAGE_POLICY);
+    return c.html(TermsPage());
   })
   .get('/', (c) => {
     const platform = PLATFORMS.find((p) => p === c.req.query('joined'));
