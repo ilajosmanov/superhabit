@@ -135,6 +135,13 @@ EAS Build (`eas.json`) builds the store app's `.aab` from a clean prebuild, sign
 
 The script (`package.json`) builds with `--local`: on this machine (Expo's free cloud queue can take half an hour), with the same key. Its working directory is `~/.cache/eas-build` rather than `/tmp`, which is RAM here and too small for Skia's native libraries. `.env` supplies `SENTRY_AUTH_TOKEN`; cloud builds read it from the EAS environment instead.
 
+A build cancelled part way leaves its copy in `~/.cache/eas-build/build`, and the next one stops at once with `Workingdir is not empty`. Delete that folder and run the script again:
+
+```bash
+rm -rf ~/.cache/eas-build/build
+vp run android:store
+```
+
 ### 2. Release it in Play Console
 
 1. **Internal testing → Create new release**, upload `dist/reprepgo.aab`, write release notes, then **Next → Save and publish**. Internal testing skips review: testers get it within minutes from the join link on the track's Testers tab.
