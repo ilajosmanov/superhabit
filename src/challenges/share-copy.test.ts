@@ -44,7 +44,10 @@ vi.mock('@shopify/react-native-skia', () => ({
     }),
     Paint: () => ({ setColor: () => {} }),
     Color: () => 0,
+    ImageFilter: { MakeBlur: () => 'blur' },
   },
+  ClipOp: { Intersect: 1 },
+  TileMode: { Clamp: 0 },
 }));
 
 vi.mock('expo-file-system', () => {
@@ -59,12 +62,26 @@ vi.mock('expo-file-system', () => {
 });
 vi.mock('@/storage/account', () => ({ userId: () => 'local' }));
 // The card is drawn on its own surface (share-card.test.ts): here only its size and where it goes.
-const { CARD } = vi.hoisted(() => ({ CARD: { height: () => 300 } }));
+const { CARD } = vi.hoisted(() => ({ CARD: { width: () => 200, height: () => 300 } }));
 vi.mock('./share-card', async (actual) => ({
   ...(await actual<typeof import('./share-card')>()),
   drawCard: vi.fn(async () => CARD),
+  drawLiveCard: vi.fn(async () => ({
+    image: CARD,
+    count: {
+      x: 20,
+      y: 150,
+      // Each figure 10 px wide.
+      font: { measureText: (text: string) => ({ width: 10 * text.length }) },
+      plain: 'chalk',
+      lit: 'amber',
+    },
+    bar: { x: 20, y: 200, width: 100, height: 4, segments: 0, gap: 2, paint: 'amber' },
+    corner: 16,
+    natural: 0.5,
+  })),
 }));
-const { drawCard } = await import('./share-card');
+const { drawCard, drawLiveCard } = await import('./share-card');
 
 const TAKE = 'file:///documents/local/videos/set-1-0.mp4';
 const MARKED = { mark: true };
@@ -206,5 +223,97 @@ describe('making a copy of a take to share', () => {
     // 5% of the short side in from the left, twice that up from the bottom.
     expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 36, 1280 - 300 - 72, expect.anything());
     expect(canvas.drawText).not.toHaveBeenCalled();
+  });
+
+  it("draws a live card's count as it was at each frame, above Instagram's buttons", async () => {
+    const stats = {
+      set: 'SET 1 OF 3',
+      exercise: 'squats',
+      count: 12,
+      goal: 10,
+      hold: false,
+      met: true,
+      streak: 0,
+    };
+    const live = { hold: false, at: [3, 6, 31], value: [10, 11, 12], litFrom: 10 };
+    const made = makeShareCopy(
+      TAKE,
+      { mark: false, keep: 20, card: { stats, named: true, live } },
+      new AbortController().signal,
+      () => {},
+    );
+    loaded(32);
+    await made;
+    // Sized for the count at its end, at its own width: half the usual one here.
+    expect(drawLiveCard).toHaveBeenLastCalledWith(stats, Math.round(720 * 0.16), '12');
+    const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
+    const canvas = {
+      drawImage: vi.fn(),
+      drawText: vi.fn(),
+      drawRRect: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      clipRRect: vi.fn(),
+      saveLayer: vi.fn(),
+    };
+    // The copy keeps the last 20 s: its 0 is the take's 12 s.
+    for (const currentTime of [0, 19.5, -15])
+      if (drawFrame)
+        Reflect.apply(drawFrame, undefined, [
+          { canvas, frames: {}, width: 720, height: 1280, currentTime },
+        ]);
+    // Below Instagram's top row, a tenth of the height.
+    const top = 1280 * 0.1;
+    expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 36, top, expect.anything());
+    expect(canvas.drawText.mock.calls).toEqual([
+      ['11', 36 + 20, top + 150, 'amber', expect.anything()],
+      ['12', 36 + 20, top + 150, 'amber', expect.anything()],
+      // Before the first rep, 0 on its own figure, right-aligned with the widest and not lit.
+      ['0', 36 + 20 + 10, top + 150, 'chalk', expect.anything()],
+    ]);
+    // The bar is full from the goal on, and has no fill at 0.
+    const full = { rect: { x: 36 + 20, y: top + 200, width: 100, height: 4 } };
+    expect(canvas.drawRRect.mock.calls).toEqual([
+      [full, 'amber'],
+      [full, 'amber'],
+    ]);
+  });
+
+  it('keeps a live card inside the 9:16 that Instagram shows of a wider video', async () => {
+    player.generateThumbnailsAsync = async () => [{ width: 960, height: 1280 }];
+    const stats = {
+      set: 'SET 1 OF 1',
+      exercise: 'squats',
+      count: 1,
+      hold: false,
+      met: true,
+      streak: 0,
+    };
+    const live = { hold: false, at: [1], value: [1], litFrom: 1 };
+    const made = makeShareCopy(
+      TAKE,
+      { mark: false, card: { stats, named: true, live } },
+      new AbortController().signal,
+      () => {},
+    );
+    loaded(5);
+    await made;
+    const { drawFrame } = vi.mocked(exportVideoComposition).mock.lastCall?.[0] ?? {};
+    const canvas = {
+      drawImage: vi.fn(),
+      drawText: vi.fn(),
+      drawRRect: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      clipRRect: vi.fn(),
+      saveLayer: vi.fn(),
+    };
+    if (drawFrame)
+      Reflect.apply(drawFrame, undefined, [
+        { canvas, frames: {}, width: 960, height: 1280, currentTime: 2 },
+      ]);
+    // A 9:16 crop of 960 × 1280 keeps the middle 720 px: 120 off the left, then 5% of 960.
+    expect(canvas.drawImage).toHaveBeenCalledWith(CARD, 120 + 48, 128, expect.anything());
+    player.generateThumbnailsAsync = async () => [{ width: 720, height: 1280 }];
   });
 });

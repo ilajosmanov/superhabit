@@ -3,10 +3,30 @@ import {
   getValidEncoderConfigurations,
   type FrameDrawer,
 } from '@azzapp/react-native-skia-video';
-import { Skia, type SkCanvas, type SkFont, type SkImage } from '@shopify/react-native-skia';
+import {
+  ClipOp,
+  Skia,
+  TileMode,
+  type SkCanvas,
+  type SkFont,
+  type SkImage,
+  type SkImageFilter,
+  type SkRRect,
+} from '@shopify/react-native-skia';
 import { createVideoPlayer } from 'expo-video';
 
-import { drawCard, ICON_CROP, loadBrand, type CardStats } from './share-card';
+import { startPlace, type CardPlace } from './card-place';
+import { countAt, countText, smoothAt, type LiveCount } from './live-count';
+import {
+  drawCard,
+  drawLiveCard,
+  fillBar,
+  ICON_CROP,
+  loadBrand,
+  type CardStats,
+  type BarSlot,
+  type CountSlot,
+} from './share-card';
 import { freshSharedClip } from '@/storage/set-files';
 
 const FPS = 30;
@@ -18,12 +38,33 @@ const CARD_MARGIN = 0.05;
 
 /**
  * What the copy is: with the mark or without (paid), only the take's last `keep` seconds if set, and the
- * stats card drawn in its bottom-left corner if given (`named`: with our name on it).
+ * stats card drawn in its bottom-left corner if given (`named`: with our name on it). With `live` the
+ * smaller live card instead, its count running with the video, where `place` puts it (or where it starts).
  */
 export type CopyOptions = {
   mark: boolean;
   keep?: number;
-  card?: { stats: CardStats; named: boolean };
+  card?: { stats: CardStats; named: boolean; live?: LiveCount; place?: CardPlace };
+};
+
+/** The card drawn into the copy, where it goes, and for a live one its count, from `from` s of the take. */
+type Placed = {
+  image: SkImage;
+  x: number;
+  y: number;
+  /**
+   * `shift`: per rep count, how far right it is drawn, so that reps end where the widest does. `bar`: the
+   * progress toward the goal, full at `full` (the goal in the count's units); none without a goal.
+   */
+  /** A live card's glass: the video behind it, blurred inside its rounded edge. */
+  glass?: { shape: SkRRect; blur: SkImageFilter };
+  live?: {
+    count: LiveCount;
+    slot: CountSlot;
+    from: number;
+    shift: readonly number[];
+    bar: (BarSlot & { full: number }) | null;
+  };
 };
 
 // shortcut: relies on patches/@azzapp__react-native-skia-video@0.10.1.patch (glFinish, or every frame comes out one
@@ -46,16 +87,8 @@ export async function makeShareCopy(
   let encoderName: string | undefined;
   if (process.env.EXPO_OS === 'android') ({ encoderName, ...size } = encoderFor(width, height));
   const short = Math.min(size.width, size.height);
-  const stats = card && (await drawCard(card.stats, Math.round(short * CARD_WIDTH), card.named));
-  const drawFrame = drawCopy(
-    mark ? await loadMark(short) : undefined,
-    stats && {
-      image: stats,
-      x: short * CARD_MARGIN,
-      // Above the bottom edge by twice the margin: players and share previews put controls there.
-      y: size.height - stats.height() - 2 * short * CARD_MARGIN,
-    },
-  );
+  const placed = card && (await placeCard(card, size.width, size.height, whole - duration));
+  const drawFrame = drawCopy(mark ? await loadMark(short) : undefined, placed);
   // Cancelled while it prepared: start no export (and no file) nobody waits for.
   signal.throwIfAborted();
   const out = freshSharedClip();
@@ -90,7 +123,7 @@ export async function makeShareCopy(
  * The file's length (s) and the size it is watched at, read by a player of its own: the replay's players
  * move on to other takes. Thumbnails come out upright on both platforms.
  */
-async function measure(path: string, signal: AbortSignal) {
+export async function measure(path: string, signal: AbortSignal) {
   const player = createVideoPlayer(path);
   const subscriptions: { remove: () => void }[] = [];
   try {
@@ -142,6 +175,46 @@ function encoderFor(width: number, height: number) {
   return chosen;
 }
 
+/**
+ * The stats card for a video `wide` × `tall` px, in its bottom-left corner: above the bottom edge by
+ * twice the margin (players and share previews put controls there). Live, the smaller live card where
+ * the user placed it; it leaves its count and bar to each frame, `from` s into the take.
+ */
+async function placeCard(
+  { stats, named, live, place }: NonNullable<CopyOptions['card']>,
+  wide: number,
+  tall: number,
+  from: number,
+): Promise<Placed> {
+  const short = Math.min(wide, tall);
+  if (!live) {
+    const image = await drawCard(stats, Math.round(short * CARD_WIDTH), named);
+    const x = short * CARD_MARGIN;
+    return { image, x, y: tall - image.height() - 2 * short * CARD_MARGIN };
+  }
+  const end = live.value.at(-1) ?? 0;
+  const widest = countText(live.hold, end);
+  // Not placed: where it starts, at its own width.
+  const at = place ?? startPlace(wide, tall, (await drawLiveCard(stats, 100, widest)).natural);
+  const x = at.x * wide;
+  const y = at.y * tall;
+  const drawn = await drawLiveCard(stats, Math.round(short * at.width), widest);
+  const { image, count, corner } = drawn;
+  const glass = {
+    shape: Skia.RRectXY(Skia.XYWHRect(x, y, image.width(), image.height()), corner, corner),
+    blur: Skia.ImageFilter.MakeBlur(corner / 2, corner / 2, TileMode.Clamp, null),
+  };
+  // Reps sit against their target like a scoreboard's; a stopwatch keeps its left edge.
+  const room = count.font.measureText(widest).width;
+  const shift = live.hold
+    ? []
+    : Array.from({ length: end + 1 }, (_, n) => room - count.font.measureText(String(n)).width);
+  const slot = { ...count, x: x + count.x, y: y + count.y };
+  const full = stats.goal === undefined ? 0 : stats.goal * (live.hold ? 1000 : 1);
+  const bar = drawn.bar && { ...drawn.bar, x: x + drawn.bar.x, y: y + drawn.bar.y, full };
+  return { image, x, y, glass, live: { count: live, slot, from, shift, bar } };
+}
+
 /** The library opens plain paths, not `file://` uris. */
 const filePath = (uri: string) => decodeURIComponent(uri.replace(/^file:\/\//, ''));
 
@@ -155,15 +228,14 @@ async function loadMark(unit: number): Promise<Mark> {
 
 /**
  * Draws each frame upright, then the mark if given (a dark capsule holding the push-up line and our
- * address) and the stats card if given, where it is placed.
+ * address) and the stats card if given, where it is placed, with its count at that moment if live.
  */
-function drawCopy(
-  mark: Mark | undefined,
-  card: { image: SkImage; x: number; y: number } | undefined,
-): FrameDrawer {
+function drawCopy(mark: Mark | undefined, card: Placed | undefined): FrameDrawer {
   const stamp = mark && stamper(mark);
   const plain = Skia.Paint();
-  return ({ canvas, frames, width, height: tall }) => {
+  const live = card?.live;
+  const glass = card?.glass;
+  return ({ canvas, frames, width, height: tall, currentTime }) => {
     'worklet';
     const frame = frames.take;
     if (frame) {
@@ -190,7 +262,25 @@ function drawCopy(
       image.dispose();
     }
     stamp?.(canvas);
+    if (glass) {
+      // Frosted: what is behind the card, blurred, under its dark glass.
+      canvas.save();
+      canvas.clipRRect(glass.shape, ClipOp.Intersect, true);
+      canvas.saveLayer(undefined, glass.shape.rect, glass.blur);
+      canvas.restore();
+      canvas.restore();
+    }
     if (card) canvas.drawImage(card.image, card.x, card.y, plain);
+    if (live) {
+      const { count, slot, shift } = live;
+      const now = countAt(count, live.from + currentTime);
+      const paint = now >= count.litFrom ? slot.lit : slot.plain;
+      const x = slot.x + (shift[now] ?? 0);
+      canvas.drawText(countText(count.hold, now), x, slot.y, paint, slot.font);
+      const { bar } = live;
+      // Each rep's segment fills over a short glide; a hold's bar runs with its clock.
+      if (bar) fillBar(canvas, bar, smoothAt(count, live.from + currentTime) / bar.full);
+    }
   };
 }
 

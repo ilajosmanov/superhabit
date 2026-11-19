@@ -19,6 +19,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useRef } from 'react';
 
 import { OVER_VIDEO, Screens, useReel } from './reel-player';
+import { CardPlacer } from './card-placer';
 import { ShareMenu } from './share-menu';
 import { useAccount } from '@/account/account-live';
 import { useStreak } from '@/streak/streak-live';
@@ -29,6 +30,7 @@ import { Night } from '@/components/colors';
 import { dark as colors } from '@/theme';
 import { isHold } from '@/challenges/hold';
 import { pointAt, weight, type Clip, type Spot } from '@/challenges/reel';
+import type { SetGot } from '@/challenges/live-count';
 import type { CardStats } from '@/challenges/share-card';
 import { shareClip } from '@/challenges/shared-clip';
 import { shareRows, type ShareTarget } from '@/challenges/share-targets';
@@ -113,6 +115,13 @@ export function SessionViewer({
     met,
     streak: streak.current,
   };
+  // The same as saved, for a paid share's count running with the video.
+  const saved: SetGot = {
+    exercise: result.exercise,
+    amount: hold ? result.heldMs : result.reps,
+    goal: stats.goal,
+    met,
+  };
   return (
     <Modal
       visible
@@ -167,11 +176,20 @@ export function SessionViewer({
                   instagram={sharing.context.instagram}
                   disabled={!sharing.matches('idle')}
                   onShare={(target, seconds) =>
-                    send({ type: 'share', path: take, seconds, marked: !paid, target, stats })
+                    send({
+                      type: 'share',
+                      path: take,
+                      seconds,
+                      marked: !paid,
+                      target,
+                      stats,
+                      got: saved,
+                    })
                   }
                 />
               </View>
               {((sharing.matches('making') && sharing.context.copying) ||
+                sharing.matches('reading') ||
                 sharing.context.problem) && (
                 // The machine announces making and failing; a screen reader can still read the percent here.
                 <Text
@@ -182,7 +200,9 @@ export function SessionViewer({
                     ? 'THIS VIDEO IS NO LONGER ON YOUR PHONE'
                     : sharing.context.problem === 'make'
                       ? "COULDN'T MAKE THE VIDEO · TRY AGAIN"
-                      : `MAKING THE VIDEO · ${Math.round(sharing.context.done * 100)}%`}
+                      : sharing.matches('reading')
+                        ? 'READYING YOUR CARD'
+                        : `MAKING THE VIDEO · ${Math.round(sharing.context.done * 100)}%`}
                 </Text>
               )}
               <View
@@ -219,6 +239,13 @@ export function SessionViewer({
               </View>
             </Animated.View>
           </GestureDetector>
+          {sharing.matches('placing') && sharing.context.placing && (
+            <CardPlacer
+              placing={sharing.context.placing}
+              onPlace={(place) => send({ type: 'place', place })}
+              onCancel={() => send({ type: 'cancel' })}
+            />
+          )}
         </GestureHandlerRootView>
       </Night>
     </Modal>
