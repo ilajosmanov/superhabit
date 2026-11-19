@@ -7,10 +7,19 @@ import { makeShareCopy } from './share-copy';
 import { shareClip } from './shared-clip';
 
 // The native boundaries: the Skia export and card, the file system, Instagram and the share sheet.
-vi.mock('./share-copy', () => ({ makeShareCopy: vi.fn() }));
-vi.mock('./share-card', () => ({ makeSticker: vi.fn(async () => STICKER) }));
+vi.mock('./share-copy', () => ({
+  makeShareCopy: vi.fn(),
+  measure: vi.fn(async () => ({ duration: 43, width: 720, height: 960 })),
+}));
+vi.mock('./share-card', () => ({
+  makeSticker: vi.fn(async () => STICKER),
+  makeLivePreview: vi.fn(async () => ({ uri: PREVIEW, aspect: 0.6 })),
+}));
 // No trace by default: the set's count can't be told, so the card goes as a sticker.
-vi.mock('./live-count', () => ({ loadLiveCount: vi.fn(async () => null) }));
+vi.mock('./live-count', () => ({
+  loadLiveCount: vi.fn(async () => null),
+  countText: (_hold: boolean, value: number) => String(value),
+}));
 vi.mock('expo-sharing', () => ({ isAvailableAsync: async () => true, shareAsync: vi.fn() }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { extra: { metaAppId: '1234' } } } }));
 vi.mock('expo-file-system', () => ({
@@ -34,7 +43,10 @@ const { isInstalled, shareToReel, shareToStory } = await import('reprepgo-instag
 
 const TAKE = 'file:///documents/local/videos/set-1-0.mov';
 // Hoisted: the card's fake hands it back.
-const { STICKER } = vi.hoisted(() => ({ STICKER: 'file:///cache/shared/reprepgo-1.png' }));
+const { STICKER, PREVIEW } = vi.hoisted(() => ({
+  STICKER: 'file:///cache/shared/reprepgo-1.png',
+  PREVIEW: 'file:///cache/shared/reprepgo-2.png',
+}));
 const STATS = {
   set: 'SET 2 OF 4',
   exercise: 'push-ups',
@@ -202,10 +214,23 @@ describe('sharing a take to Instagram', () => {
     actor.send(share('story', 43, false));
     await settle();
     expect(loadLiveCount).toHaveBeenCalledWith(TAKE, GOT);
+    // Nothing is made until the user places the card: the card as it ends, over the take's size.
+    expect(actor.getSnapshot().value).toBe('placing');
+    expect(actor.getSnapshot().context.placing).toEqual({
+      take: TAKE,
+      live: LIVE,
+      card: { uri: PREVIEW, aspect: 0.6 },
+      video: { width: 720, height: 960 },
+      target: 'story',
+    });
+    expect(makeShareCopy).not.toHaveBeenCalled();
+    const place = { x: 0.3, y: 0.5, width: 0.4 };
+    actor.send({ type: 'place', place });
+    await settle();
     expect(actor.getSnapshot().context.copying).toBe(true);
     expect(makeShareCopy).toHaveBeenCalledWith(
       TAKE,
-      { mark: false, keep: 20, card: { stats: STATS, named: true, live: LIVE } },
+      { mark: false, keep: 20, card: { stats: STATS, named: true, live: LIVE, place } },
       expect.anything(),
       expect.anything(),
     );
@@ -216,6 +241,22 @@ describe('sharing a take to Instagram', () => {
       appId: '1234',
       stickerUri: undefined,
     });
+  });
+
+  it('sends nothing when the user cancels placing the card, and can share again', async () => {
+    vi.mocked(loadLiveCount).mockResolvedValue(LIVE);
+    const actor = createActor(shareClip).start();
+    actor.send(share('reel', 10, false));
+    await settle();
+    actor.send({ type: 'cancel' });
+    expect(actor.getSnapshot().value).toBe('idle');
+    expect(actor.getSnapshot().context.placing).toBeNull();
+    expect(makeShareCopy).not.toHaveBeenCalled();
+    expect(shareToReel).not.toHaveBeenCalled();
+    actor.send(share('reel', 10, false));
+    await settle();
+    expect(actor.getSnapshot().value).toBe('placing');
+    vi.mocked(loadLiveCount).mockResolvedValue(null);
   });
 
   it('sends the sticker when the count cannot be read, and never asks for it when free', async () => {

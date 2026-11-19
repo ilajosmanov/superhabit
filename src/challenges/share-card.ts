@@ -234,6 +234,31 @@ export async function drawLiveCard(stats: CardStats, width: number, widest: stri
   return { image: surface.makeImageSnapshot(), count: slot, bar };
 }
 
+/**
+ * The live card as it ends, for placing it before the video is made: its count at `widest` (lit when the
+ * goal was met) and its bar as far as the set got, as a PNG in the shared cache. Resolves to its uri and
+ * its height as a part of its width.
+ */
+export async function makeLivePreview(stats: CardStats, widest: string, done: number) {
+  const width = 600;
+  const { image, count, bar } = await drawLiveCard(stats, width, widest);
+  const surface = Skia.Surface.Make(image.width(), image.height());
+  if (!surface) throw new Error('no surface for the live card');
+  const canvas = surface.getCanvas();
+  canvas.drawImage(image, 0, 0, Skia.Paint());
+  canvas.drawText(widest, count.x, count.y, stats.met ? count.lit : count.plain, count.font);
+  const filled = bar && Math.min(1, done) * bar.width;
+  if (bar && filled)
+    canvas.drawRRect(
+      Skia.RRectXY(Skia.XYWHRect(bar.x, bar.y, filled, bar.height), bar.height / 2, bar.height / 2),
+      bar.paint,
+    );
+  surface.flush();
+  const file = freshSharedSticker();
+  await file.write(surface.makeImageSnapshot().encodeToBytes());
+  return { uri: file.uri, aspect: image.height() / image.width() };
+}
+
 /** Instagram's sticker: the card with our name, as a PNG in the shared cache; resolves to its uri. */
 export async function makeSticker(stats: CardStats) {
   const image = await drawCard(stats, 1000, true);
