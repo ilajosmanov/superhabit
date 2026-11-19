@@ -6,7 +6,6 @@ import { dropTraces, sharesTraces } from '../traces/store';
 
 export type ConsentKind = (typeof consents.$inferSelect)['kind'];
 
-/** The consents in force: one per kind at most. */
 export const consentsInForce = (db: Db, userId: string) =>
   db
     .select({
@@ -19,11 +18,6 @@ export const consentsInForce = (db: Db, userId: string) =>
 
 type ConsentChange = { kind: ConsentKind; policyVersion: string; granted: boolean };
 
-/**
- * Gives or withdraws a consent, and what goes with it: withdrawing traces deletes those shared (the daily
- * sweep catches a deletion that fails here), and sharing again after a withdrawal whose deletion failed
- * deletes those traces first.
- */
 export async function changeConsent(
   db: Db,
   bucket: R2Bucket,
@@ -37,11 +31,6 @@ export async function changeConsent(
   if (change.kind === 'traces' && !change.granted) await dropTraces(db, bucket, userId);
 }
 
-/**
- * Gives (`granted`) or withdraws the consent of `kind`. Giving the one in force again changes nothing; a newer
- * policy replaces it, an older one (an old app's grant arriving late) changes nothing. Versions are dates
- * (`2026-11-14`), so they compare as text. Every grant stays as proof, stamped when replaced or withdrawn.
- */
 async function setConsent(db: Db, userId: string, { kind, policyVersion, granted }: ConsentChange) {
   const now = Date.now();
   const inForce = and(
@@ -54,8 +43,6 @@ async function setConsent(db: Db, userId: string, { kind, policyVersion, granted
     .set({ withdrawnAt: now })
     .where(granted ? and(inForce, lt(consents.policyVersion, policyVersion)) : inForce);
   if (!granted) return withdraw;
-  // In the same transaction, and only while the account exists and none is in force: a double tap adds one
-  // grant, and a grant racing the account's deletion adds none.
   const grant = db.insert(consents).select(
     db
       .select({

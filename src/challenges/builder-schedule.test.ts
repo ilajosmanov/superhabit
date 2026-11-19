@@ -30,7 +30,7 @@ const valid = (d: Draft) => expect(validateChallenge(toChallenge(d))).toEqual([]
 
 describe('calendar and day-by-day previews', () => {
   it('maps Monday–Sunday chips from a Wednesday start and preserves columns across short and longer calendars', () => {
-    const start = '2026-11-11'; // Wednesday
+    const start = '2026-11-11';
     let d = setDays(fromShape('one'), 10);
     d = restOnWeekday(restOnWeekday(d, 0, start, true), 6, start, true);
     expect(d.schedule).toEqual([
@@ -63,7 +63,6 @@ describe('calendar and day-by-day previews', () => {
     const start = '2026-11-11';
     let d = restOnDay(setDays(fromShape('one'), 14), 3, true);
     expect(d.schedule?.flatMap((day, i) => (day === 'rest' ? [i] : []))).toEqual([3]);
-    // Saturday's column is mixed now (day 3 rests, day 10 trains), so its chip stays off.
     expect(restWeekdays(d, start)[5]).toBe(false);
     d = restOnWeekday(d, 0, start, true);
     expect(d.schedule?.flatMap((day, i) => (day === 'rest' ? [i] : []))).toEqual([3, 5, 12]);
@@ -147,7 +146,6 @@ describe('calendar and day-by-day previews', () => {
     const climbing = setClimbs(addPart(d, 'one', ['plank']), plank, true);
     const ladder = setOrder(climbing, 3, { shape: 'down', top: 3 });
     expect(ladderTable(ladder, 3)).toEqual([[80, 70, 60]]);
-    // A day's bar is the part's first set: the top rung of a ladder down.
     expect(growthBars(ladder, plank)).toEqual(Array(21).fill(80));
     expect(ladderTable(d, 0)).toEqual([]);
     expect(growthBars(fromShape('sets'), { part: 0, step: 1 })).toEqual([]);
@@ -168,7 +166,7 @@ describe('calendar and day-by-day previews', () => {
 });
 
 it('saves an everyday plan after clearing recovery or choosing a weekday outside a short calendar', () => {
-  const start = '2026-11-09'; // Monday
+  const start = '2026-11-09';
   const original = fromShape('one');
   const cleared = restOnWeekday(restOnWeekday(original, 6, start, true), 6, start, false);
   const short = restOnWeekday(setDays(original, 3), 6, start, true);

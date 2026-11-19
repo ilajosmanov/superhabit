@@ -16,7 +16,6 @@ import {
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
 
-/** The three leagues as steps, yours lit: where you stand on the ladder. */
 function Steps({ league }: { league: League }) {
   const colors = useColors();
   const at = LEAGUES.indexOf(league);
@@ -37,7 +36,6 @@ function Steps({ league }: { league: League }) {
   );
 }
 
-/** Monday to Sunday, today outlined; the time left beside it, chalk on the last day. */
 function Week({ endsAt, readAt }: { endsAt: number; readAt: number }) {
   const colors = useColors();
   const today = weekDay(endsAt, readAt);
@@ -84,11 +82,9 @@ function Week({ endsAt, readAt }: { endsAt: number; readAt: number }) {
   );
 }
 
-/** The week's rules, said once: the first time you see a board, before anyone has points. */
 function Rules({ league, endsAt }: { league: League; endsAt: number }) {
   const above = ABOVE[league];
   const below = BELOW[league];
-  // The server's COHORT and MOVE (server/src/leagues/store.ts): change them together.
   const rules = [
     ['ONE WEEK', `Seven days. This one closes ${closesAt(endsAt)}.`],
     ['YOUR BOARD', `Up to 30 people, all in ${capitalise(league)}.`],
@@ -120,10 +116,6 @@ function Rules({ league, endsAt }: { league: League; endsAt: number }) {
   );
 }
 
-/**
- * Your place (or your 0 before you score), the league's steps, the one gap worth acting on, the week, and
- * the streak bonus your next set earns.
- */
 export function YourPlace({
   board,
   readAt,
@@ -132,9 +124,7 @@ export function YourPlace({
 }: {
   board: Board;
   readAt: number;
-  /** In whole percent. */
   bonus: number;
-  /** Days in a row your next set makes. */
   streak: number;
 }) {
   const colors = useColors();

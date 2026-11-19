@@ -13,7 +13,6 @@ Pod::Spec.new do |s|
   s.source       = { :git => "https://github.com/ilajosmanov/superhabit.git" }
 
   s.source_files = ["ios/**/*.{swift}"]
-  # One model for both platforms: the Android asset, copied into its own bundle on iOS.
   s.resource_bundles = { "RepRepGoPose" => ["android/src/main/assets/pose_landmarker_full.task"] }
 
   load "nitrogen/generated/ios/RepRepGoPose+autolinking.rb"

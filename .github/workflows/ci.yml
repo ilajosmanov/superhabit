@@ -24,6 +24,5 @@ jobs:
           cache: true
           run-install: false
       - run: vp install --frozen-lockfile
-      # Expo's global and route types are generated and git-ignored.
       - run: vp exec expo customize tsconfig.json
       - run: vp run verify

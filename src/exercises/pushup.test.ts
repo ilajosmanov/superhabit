@@ -6,20 +6,17 @@ import type { Pose } from '@/exercises/body/geometry';
 import { plank } from './__fixtures__/plank';
 import { scoreReps, traceFiles } from './__fixtures__/replay';
 
-const FRAME = 66; // ms between detector results
-// [pose, fromMs, toMs]: hold a pose long enough for the smoothing filter to settle.
+const FRAME = 66;
 const play = (spans: [Pose | null, from: number, to?: number][], start = pushup.initial) =>
   spans.reduce<typeof pushup.initial>((state, [pose, from, to = from]) => {
     for (let t = from; t <= to; t += FRAME)
       state = pushup.step(state, pose && pushup.measure(pose), t);
     return state;
   }, start);
-// The camera loses the near ankle (low on the floor, or past the frame edge).
 const heelsOut = (pose: Pose): Pose => {
   pose.landmarks[Joint.LEFT_ANKLE] = { ...pose.landmarks[Joint.LEFT_ANKLE], visibility: 0.2 };
   return pose;
 };
-// Top, bottom, top, 1.5 s each.
 const cycle = (top: Pose, bottom: Pose) =>
   play([
     [top, 0, 1500],
@@ -29,8 +26,6 @@ const cycle = (top: Pose, bottom: Pose) =>
 
 describe('pushup.measure', () => {
   it('reads the other arm when the plank side has an elbow too faint to measure', () => {
-    // The plank reads its left side (0.3 vs 0.2), but that wrist is below the elbow's bar; the right
-    // leg is too faint to read the plank there, yet its arm is clear.
     const pose = plank({ visible: 'both' });
     pose.landmarks[Joint.LEFT_WRIST].visibility = 0.3;
     pose.landmarks[Joint.RIGHT_KNEE].visibility = 0.05;
@@ -121,21 +116,6 @@ describe('pushup.step', () => {
   });
 });
 
-// Device clips with gravity, the newest three checked against their video. The phone counted fewer in
-// most: it read the elbow from the world landmarks then.
-// pushup-1794163715160: 7, from its video. pushup-1794164288747: 8, two of them behind a table leg.
-// pushup-1794169596587: 5, as the phone counted.
-// pushup-1794607860000: all 13 in its video, under long shorts that hide the knees; its press with
-// the hips and knees down is not counted.
-// pushup-1794609240000: its 9 clean ones and one lowered from the knees, none of its other cheats
-// (lying at the bottom, a leg up, a knee push-up, from a sag).
-// pushup-1794611100000: all 8 deep ones, two with the elbows wide; its two half reps read 110° and
-// are refused.
-// Other setups, each with its deep reps counted and its half reps (95–105°) refused:
-// pushup-1794612060000 the phone upright, pushup-1794612120000 leaning as usual (its first two reps
-// 0.6 s apart, the arms reaching 148° between them), pushup-1794612180000 the body turned about 35°
-// to the lens.
-// pushup-1794614760000: two, then three 0.8 s apart, a pike held 4 s, a knee push-up (refused), one more.
 const REPS = {
   'pushup-1794163715160.sht': 7,
   'pushup-1794164288747.sht': 8,

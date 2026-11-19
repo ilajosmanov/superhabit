@@ -11,11 +11,6 @@ import { COMPOSE_LABEL } from '@/theme';
 import { useColors } from './colors';
 import { haptic } from './haptics';
 
-/**
- * Material's segmented row, one choice of a few, as wide as its parent: the inactive fill sits just off
- * the ground. `value` may be none of them (a number typed by hand). A tick on each change: Material's
- * control plays none. `disabled` choices show but can't be picked.
- */
 export function Segments<T extends string | number>({
   choices,
   value,

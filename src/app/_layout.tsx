@@ -1,6 +1,4 @@
-// First: Sentry starts before any other module runs.
 import '@/bootstrap/crash-reports';
-// Then the theme you chose, before the first frame.
 import '@/bootstrap/appearance';
 import '@/global.css';
 
@@ -33,15 +31,12 @@ import { useColors } from '@/components/colors';
 import { dark } from '@/theme';
 import { RecoverPrompt } from '@/workout/components/recover-prompt';
 
-// Called at load, before anything renders, so the splash stays up until `startup` hides it.
 void SplashScreen.preventAutoHideAsync();
 
-// A deep link straight to a pushed page still has the tabs under it, so back and dismissAll lead home.
 export const unstable_settings = { anchor: '(tabs)' };
 
 const FADE_OUT = FadeOut.duration(300);
 
-// Wrapped: Sentry's touch and render tracking need the root.
 export default Sentry.wrap(RootLayout);
 
 function RootLayout() {
@@ -50,14 +45,9 @@ function RootLayout() {
   const recovery = state.children.recovery;
   const pushed = pushedHeader(colors);
   return (
-    // Gesture handler's gestures (the day strip's drag) only run under this root.
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.ground }}>
       <SnackbarProvider>
-        {/* A workout left open is offered back before anything else shows. */}
         {recovery && <RecoverPrompt recovery={recovery} />}
-        {/* No screen renders before the database is ready and read. Native stack and system back. Screens draw
-          their own headers. A pushed page slides fully over the one below: Android's default
-          cross-fades the two, which ghosts one page through the other. */}
         {(state.matches('reading') || state.matches('recovering') || state.matches('ready')) && (
           <Leave
             value={{
@@ -81,7 +71,6 @@ function RootLayout() {
                         >
                           <Stack.Screen name="challenge/[id]" options={pushed} />
                           <Stack.Screen name="create" options={pushed} />
-                          {/* Pro's paywall: a see-through route, so its native sheet rises over where you reached for a Pro thing. */}
                           <Stack.Screen
                             name="pro"
                             options={{
@@ -90,7 +79,6 @@ function RootLayout() {
                               contentStyle: { backgroundColor: 'transparent' },
                             }}
                           />
-                          {/* The camera stays dark in either theme; only its Done page wears the theme. */}
                           <Stack.Screen
                             name="workout/[id]"
                             options={{ contentStyle: { backgroundColor: dark.ground } }}
@@ -104,7 +92,6 @@ function RootLayout() {
             </LeftOpen>
           </Leave>
         )}
-        {/* After a deletion or a replaced account, until Home is laid out again: it fades out onto Home. */}
         {state.context.splashHidden &&
           (
             ['forgetting', 'replacing', 'identifying', 'seeding', 'checking', 'reading'] as const
@@ -113,9 +100,7 @@ function RootLayout() {
               <Waiting exercise="squat" text="Warming up" />
             </Animated.View>
           )}
-        {/* After a failure the error stays up, its button off while Retry runs. */}
         {state.context.error !== '' && !state.matches('ready') && !recovery ? (
-          // Over the screens a Retry mounts again while they read.
           <View style={StyleSheet.absoluteFill}>
             <Screen
               title="Couldn't open your data"
@@ -137,14 +122,9 @@ function RootLayout() {
   );
 }
 
-/**
- * A screen threw while rendering: said kindly instead of closing the app, never with the error itself, which
- * goes to Sentry (the wrapper reports it with the route). Try again renders the app afresh.
- */
 export const ErrorBoundary = Sentry.wrapExpoRouterErrorBoundary(DroppedBar);
 
 function DroppedBar({ retry }: ErrorBoundaryProps) {
-  // The error may come before Home, under the splash; hiding it twice does nothing.
   SplashScreen.hide();
   const { width } = useWindowDimensions();
   return (
@@ -179,7 +159,6 @@ function DroppedBar({ retry }: ErrorBoundaryProps) {
   );
 }
 
-// Dev builds only (the plugin is a no-op in production): shift+m in the Expo CLI opens Drizzle Studio.
 function DrizzleStudio() {
   useDrizzleStudio(db().$client);
   return null;

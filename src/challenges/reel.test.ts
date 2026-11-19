@@ -23,7 +23,6 @@ const set = (seconds: number, takes: string[]): StepResult => ({
   stats: null,
 });
 
-// 30 s of squats, a set that wasn't filmed, then 10 s of squats in two files (a pause between).
 const clips = reelOf([set(30, ['a']), set(20, []), set(10, ['b', 'c'])]);
 
 describe('the reel', () => {
@@ -36,18 +35,17 @@ describe('the reel', () => {
 
   it.each([
     [0, { clip: 0, part: 0, into: 0 }],
-    [0.375, { clip: 0, part: 0, into: 0.5 }], // halfway through the 30 s set
-    [0.8125, { clip: 1, part: 0, into: 0.5 }], // a quarter into the 10 s set: halfway through its first file
+    [0.375, { clip: 0, part: 0, into: 0.5 }],
+    [0.8125, { clip: 1, part: 0, into: 0.5 }],
     [0.9375, { clip: 1, part: 1, into: 0.5 }],
     [1, { clip: 1, part: 1, into: 1 }],
-    [1.5, { clip: 1, part: 1, into: 1 }], // a drag past the end stays on the last frame
+    [1.5, { clip: 1, part: 1, into: 1 }],
   ])('finds the spot under %s of the bar, sized by how long each set ran', (x, spot) => {
     expect(pointAt(clips, x)).toEqual(spot);
   });
 });
 
 describe("a day's reel", () => {
-  // Two rounds of push-ups with a rest between: steps 0, 1 (rest), 2.
   const steps = expand([
     {
       steps: [

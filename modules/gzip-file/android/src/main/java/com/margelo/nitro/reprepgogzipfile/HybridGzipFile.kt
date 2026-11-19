@@ -15,7 +15,6 @@ class HybridGzipFile : HybridGzipFileSpec() {
     bytes: ArrayBuffer,
     uri: String
   ): Promise<Unit> {
-    // A buffer from JS may only be read on the JS thread, so copy it before leaving.
     val data = bytes.toByteArray()
     return Promise.async {
       GZIPOutputStream(File(URI(uri)).outputStream(), BUFFER).use { it.write(data) }

@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { keepSynced } from './keep-synced';
 import type { Account } from '@/storage/account';
 
-// The phone's listeners and the rounds themselves are faked; the timing is the machine's, on a simulated clock.
 const writes = vi.hoisted(() => ({ heard: (_change: { tableName: string }) => {} }));
 vi.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => {} }) }));
 vi.mock('expo-sqlite', () => ({
@@ -32,7 +31,6 @@ const fake = vi.hoisted(() => {
 vi.mock('@/storage/account', () => ({ account: () => fake.kept }));
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-/** Starts it; each round takes the next outcome (by default it works). `rounds`: whether each pulled. */
 function start(...outcomes: ('ok' | 'offline' | 'held' | 'heldOffline')[]) {
   const clock = new SimulatedClock();
   const rounds: boolean[] = [];
@@ -73,7 +71,6 @@ describe('keeping the account synced', () => {
     expect(rounds).toHaveLength(1);
     await wait(1);
     expect(rounds).toEqual([true, true]);
-    // The second wait is longer, but a workout's Done goes a second later; the pull it missed comes too.
     await wait(9_000);
     expect(rounds).toHaveLength(2);
     kick(false);
@@ -98,7 +95,6 @@ describe('keeping the account synced', () => {
     await wait(10 * 60_000);
     expect(rounds).toHaveLength(2);
 
-    // A burst of changes from rest makes one round a second after the last.
     kick(false);
     await wait(600);
     kick(true);
@@ -116,7 +112,6 @@ describe('keeping the account synced', () => {
     held[0]?.();
     await settle();
     await wait(1_000);
-    // The failed round's pull comes along.
     expect(rounds).toEqual([true, true]);
   });
 
@@ -138,7 +133,6 @@ describe('keeping the account synced', () => {
     };
     await settle();
     expect(rounds).toEqual([true]);
-    // Any other setting: nothing to fetch.
     await settingsWritten();
     expect(rounds).toEqual([true]);
     fake.paid = true;

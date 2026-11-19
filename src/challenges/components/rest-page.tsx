@@ -4,10 +4,8 @@ import { setRest, type At, type Draft } from '@/challenges/builder';
 import { Segments } from '@/components/segments';
 
 const mono = 'font-label text-xs tracking-widest text-muted';
-/** A rest's seconds to pick, here and on the + page. */
 export const RESTS = [10, 20, 30, 60, 90] as const;
 
-/** A rest on a part's spine (design 25e): its seconds. Its screen is `app/build/rest.tsx`. */
 export function RestPage({
   draft,
   at,

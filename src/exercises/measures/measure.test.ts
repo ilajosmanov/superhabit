@@ -6,7 +6,6 @@ import { jointAngle } from './joint-angle';
 import { bothSides } from './measure';
 
 const knees = bothSides(jointAngle('knee'), 35);
-/** Standing, with the left knee bent to `deg`: the thigh tilts forward, the shin stays upright. */
 const leftKnee = (deg: number) => {
   const pose = body({});
   const hip = pose.worldLandmarks[Joint.LEFT_HIP];
@@ -27,7 +26,6 @@ describe('bothSides', () => {
 
   it('reads the less raised of two arms going up, for a rising measure', () => {
     const pose = body({});
-    // The left arm out level, the right one halfway down.
     pose.worldLandmarks[Joint.LEFT_ELBOW] = { x: -0.48, y: -0.5, z: 0, visibility: 0.9 };
     pose.worldLandmarks[Joint.RIGHT_ELBOW] = { x: 0.38, y: -0.3, z: 0, visibility: 0.9 };
     const one = (side: 'left' | 'right') => jointAngle('shoulder').read(pose, side)?.value ?? NaN;

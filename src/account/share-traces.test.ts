@@ -16,18 +16,14 @@ import { settleUnasked } from '@/storage/set-files';
 import { POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
 import * as schema from '@/storage/schema';
 
-// Our server is faked; the files are real, in a folder of their own, and so is SQLite.
 const fake = vi.hoisted(() => ({
   upload: vi.fn<(url: string) => Promise<{ status: number; body: string }>>(),
   cookie: vi.fn(async () => 'session=1'),
-  /** Our server's JSON calls: `/me` holds no consent (only asked after a 403), and `/consent` takes it. */
   fetch: vi.fn(async (_url: string, _init?: { body?: { granted?: boolean } }) => ({
     data: { consents: [] },
     error: null,
   })),
-  /** Called for each file moved; throw to fail that move. */
   move: vi.fn(),
-  /** `local` becomes the anonymous user `anon`, its files with it (identity's adopt). */
   anonymous: vi.fn(async () => {}),
 }));
 vi.mock('expo-constants', () => ({ default: {} }));
@@ -83,7 +79,6 @@ function record(name: string, ...setIds: string[]) {
   folder(name).create();
   for (const setId of setIds) writeFileSync(new File(folder(name), `${setId}.sht`).uri, 'trace');
 }
-/** The sets whose workout the server has (the workout feature decides; faked here). */
 const onServer = new Set<string>();
 const synced = (setId: string) => onServer.has(setId);
 const share = (traces: boolean) =>
@@ -93,7 +88,6 @@ const uploaded = () =>
     .map(([url]) => url.split('/').at(-1) ?? '')
     .sort((a, b) => a.localeCompare(b));
 
-// The mock's temporary folder.
 afterAll(() => rmSync(Paths.document.uri, { recursive: true, force: true }));
 beforeEach(async () => {
   await migrateDatabase();
@@ -107,7 +101,6 @@ beforeEach(async () => {
     rmSync(new Directory(Paths.document, owner).uri, { recursive: true, force: true });
 });
 
-/** The sheet as it opens: online, asking. */
 async function asked() {
   const actor = createActor(consent).start();
   await waitFor(actor, (s) => s.matches('asking'));
@@ -132,7 +125,6 @@ describe('sharing traces', () => {
     expect(uploaded()).toEqual(['s1', 's2']);
     expect(files('sent')).toEqual(['s1.sht']);
     expect(files('unread')).toEqual(['s2.sht']);
-    // Its workout hasn't reached the server: it waits.
     expect(files('pending')).toEqual(['s3.sht']);
     expect(files('private')).toEqual(['s4.sht']);
 
@@ -143,7 +135,6 @@ describe('sharing traces', () => {
     expect(uploaded()).toEqual(['s1', 's2', 's3']);
     expect(files('sent')).toEqual(['s1.sht', 's3.sht']);
 
-    // Turned off: nothing more goes.
     record('pending', 's5');
     share(false);
     await shareTraces(synced);
@@ -164,7 +155,6 @@ describe('sharing traces', () => {
     await vi.waitFor(() => expect(fake.upload).toHaveBeenCalledTimes(1));
     let signedIn = false;
     const signingIn = syncTurn(async () => {
-      // The first file is up; the second waits for the sign-in.
       expect(uploaded()).toHaveLength(1);
       signedIn = true;
     });
@@ -289,7 +279,6 @@ describe('the traces recorded before the question', () => {
     expect(fake.fetch).not.toHaveBeenCalled();
     expect(fake.anonymous).not.toHaveBeenCalled();
 
-    // A later yes, from Profile: only what is recorded from then on is shared.
     await setSharing(true);
     expect(files('pending')).toEqual([]);
     expect(files('private')).toEqual(['p1.sht', 'u1.sht', 'u2.sht']);
@@ -307,12 +296,10 @@ describe('the traces recorded before the question', () => {
       const actor = await asked();
       actor.send({ type });
       await waitFor(actor, (s) => s.status === 'done');
-      // A swipe closes the sheet at once; the moves go on behind it.
       await vi.waitFor(() => expect(fake.move).toHaveBeenCalledTimes(2));
       expect(sharing()).toEqual({ traces: false, policyVersion: POLICY_VERSION });
       expect(files('unasked')).toEqual(['u2.sht']);
 
-      // A yes from Profile before the next launch finishes the no's moves first.
       await setSharing(true);
       expect(files('private')).toEqual(['p1.sht', 'u1.sht', 'u2.sht']);
       expect(files('pending')).toEqual([]);
@@ -342,7 +329,6 @@ describe('the traces recorded before the question', () => {
     first.send({ type: 'agree' });
     first.send({ type: 'dismiss' });
     await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
-    // Another workout, another sheet: Not now while the first Share hasn't been answered.
     const next = await asked();
     next.send({ type: 'notNow' });
     answer();
@@ -359,7 +345,6 @@ describe('the traces recorded before the question', () => {
       () =>
         new Promise((resolve) => (answer = () => resolve({ data: { consents: [] }, error: null }))),
     );
-    // The sheet's Share, still on its way, then Profile's switch turned on.
     const first = setSharing(true);
     await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
     const second = setSharing(true);
@@ -396,12 +381,10 @@ describe('the traces recorded before the question', () => {
   it('turning sharing off stops uploads at once, though a Share ahead of it waits for a trace being written', async () => {
     let land = () => {};
     const writing = inAccountFolder(() => new Promise<void>((resolve) => (land = resolve)));
-    // The yes is kept, then waits for the folder to move the backlog.
     const sharingOn = setSharing(true);
     await vi.waitFor(() => expect(sharingNow()).toBe(true));
     const sharingOff = setSharing(false);
     expect(sharingNow()).toBe(false);
-    // Killed now, the next launch still tells the server.
     expect(withdrawalQueued()).toBe(true);
     land();
     await Promise.all([writing, sharingOn, sharingOff]);

@@ -7,14 +7,9 @@ import { useColors } from '@/components/colors';
 import type { CatalogEntry } from '@/challenges/catalog';
 import { doneToday, restingToday, todayWord, type RunView } from '@/challenges/run-view';
 
-/**
- * One square per day: amber = done, filled from the bottom by the share of a partial try, amber outline =
- * today, hairline = no try or still ahead.
- */
 function DayGrid({ run: { day, days, progress, restDays } }: { run: RunView }) {
   const colors = useColors();
   return (
-    // 176 wide fits ten 12px squares with 6px gaps, so the grid wraps at ten a row.
     <View className="w-44 flex-row flex-wrap gap-1.5">
       {Array.from({ length: days }, (_, i) => {
         const share = progress[i] ?? 0;
@@ -22,7 +17,6 @@ function DayGrid({ run: { day, days, progress, restDays } }: { run: RunView }) {
         return (
           <View
             key={i}
-            // Colours by style: swapping classes remounts the view (NativeWind).
             style={{
               borderColor: restDays?.includes(i)
                 ? colors.muted
@@ -43,10 +37,6 @@ function DayGrid({ run: { day, days, progress, restDays } }: { run: RunView }) {
   );
 }
 
-/**
- * A challenge you joined. It wears the Surprise card's look (hairline, surface fading into the
- * ground from the top right corner); only joined challenges get the day grid and status line, so nothing you haven't picked looks picked. `style` sets the width inside the swipe row.
- */
 export function JoinedCard({
   run,
   entry,
@@ -99,7 +89,6 @@ export function JoinedCard({
         </View>
       </View>
 
-      {/* One line, so every card in the swipe row stays the same height; (i) lists them all. */}
       <View className="flex-row items-center justify-between border-t border-line pt-4">
         <ExerciseStack exercises={entry.steps.map((step) => step.exercise)} />
         <StepsButton entry={entry} />
@@ -108,7 +97,6 @@ export function JoinedCard({
   );
 
   return (
-    // The wrapper clips the ripple to the card's corners.
     <View
       className="overflow-hidden rounded-3xl border border-line"
       style={[
@@ -118,7 +106,6 @@ export function JoinedCard({
         style,
       ]}
     >
-      {/* The run too: several runs of one challenge each open their own. */}
       <Link href={{ pathname: '/challenge/[id]', params: { id: entry.id, run: run.id } }} asChild>
         {body}
       </Link>

@@ -1,8 +1,5 @@
 import { call } from './worker';
 
-// Outbox rows as the phone writes them (`src/storage/outbox.ts` and its callers), `v` included, and
-// `POST /sync`. The workouts are on 11 Nov 2026, from 08:00 UTC (London, so the same day).
-
 const AT = Date.parse('2026-11-11T08:00:00Z');
 
 export const version = (challengeId: string, id: string, number: number) => ({

@@ -15,7 +15,6 @@ vi.mock('reprepgo-gzip-file', () => modules['reprepgo-gzip-file']);
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.2.3' } } }));
 
-/** A workout at noon on `day` with one set; saved with Done unless `open`. */
 function train(day: string, { counted = 10, open = false } = {}) {
   vi.useFakeTimers({ now: new Date(`${day}T12:00:00`) });
   const workout = workoutStart(`w-${day}`, { runId: null, versionId: null }, new Date());
@@ -117,7 +116,6 @@ describe('keepFreezes', () => {
 
   it('counts only days with a counted rep', () => {
     for (let day = 1; day <= 6; day += 1) train(`2026-11-0${day}`);
-    // Done with nothing counted is not the 7th day.
     train('2026-11-07', { counted: 0 });
 
     keepFreezes('2026-11-10');

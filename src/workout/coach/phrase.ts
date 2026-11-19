@@ -8,10 +8,8 @@ import {
 
 import type { FlatSteps, Goal } from '@/workout/plan/plan';
 
-/** Every this many counted reps the count gets a "keep going". */
 const ENCOURAGE_EVERY = 5;
 
-/** What to say when counts change; null = stay silent (no change, or reset). */
 export function repPhrase(
   prev: { reps: number; noReps: number },
   next: { reps: number; noReps: number },
@@ -25,7 +23,6 @@ export function repPhrase(
 
 type Next = { rest: number | null } | { what: string; place: string | null };
 
-/** Said at the end of an exercise step: the amount completed, then what comes next. */
 export function setPhrase(done: string, next: Next | null): string {
   if (!next) return `${done}. Workout done.`;
   if ('rest' in next)
@@ -36,10 +33,8 @@ export function setPhrase(done: string, next: Next | null): string {
   return `${done}, set done. Next, ${next.what}. ${next.place}.`;
 }
 
-/** The step after a set, as said aloud: `name` is null for a rest, `place` null when the phone stays put. */
 type Upcoming = { name: string | null; goal: Goal; place: string | null };
 
-/** Said as a set ends; `cue` is the form cue that broke a MAX hold, said first so speech can't cut it. */
 export function endPhrase(amount: string, next: Upcoming | null, cue: string | null): string {
   const text = setPhrase(
     amount,
@@ -60,17 +55,14 @@ export function endPhrase(amount: string, next: Upcoming | null, cue: string | n
   return cue ? `${cue}. ${text}` : text;
 }
 
-/** 'Go' as the counter first sees the start position; null otherwise. */
 export const startPhrase = (prev: Phase, next: Phase) =>
   prev === 'waiting' && next !== 'waiting' ? 'Go' : null;
 
-/** Names the first part out of frame; null when all are in. */
 export function framePhrase(missing: readonly BodyPart[]): string | null {
   const [part] = missing;
   return part ? `Your ${part} ${part === 'head' ? 'is' : 'are'} out of frame` : null;
 }
 
-/** The finished tally, next exercise and phone placement as one spoken cue. */
 export function completedSetPhrase(
   step: { exercise: ExerciseId; goal: Goal },
   tally: Progress,

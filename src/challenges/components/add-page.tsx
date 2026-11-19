@@ -23,16 +23,11 @@ import { ExercisePicker, ShapeTiles } from './shape-picker';
 
 const mono = 'font-label text-xs tracking-widest text-muted';
 
-/**
- * Where the exercise goes: a seam on a part's spine, in place of a row (a swap), or a new part: its shape,
- * then its exercises (a circuit's picked so far).
- */
 export type Adding =
   | { kind: 'seam'; seam: Seam }
   | { kind: 'part'; shape?: Shape; picked?: readonly ExerciseId[] }
   | { kind: 'swap'; at: At };
 
-/** Exercises in groups: those that keep the phone where it is, then those that move it. */
 function Exercises({
   choices,
   onPick,
@@ -43,7 +38,6 @@ function Exercises({
   const colors = useColors();
   const first = choices[0] && EXERCISES[choices[0]].placement;
   const way = (e: ExerciseId) => orientation(EXERCISES[e].placement);
-  // The phone stays for the first group; the others move it, grouped by which way it then stands.
   const others = choices.filter((e) => EXERCISES[e].placement !== first);
   const groups = [
     choices.filter((e) => EXERCISES[e].placement === first),
@@ -91,11 +85,6 @@ function Exercises({
   );
 }
 
-/**
- * Design 25e: the + at a seam. A rest only where one is allowed, "New part from here", and the exercises,
- * those that keep the phone where it is first. The same page swaps a row's exercise (exercises only) and
- * adds a new part the way the welcome screen starts one: a shape card, then its exercises.
- */
 export function AddPage({
   draft,
   adding,
@@ -109,7 +98,6 @@ export function AddPage({
   adding: Adding;
   onChange: (next: (d: Draft) => Draft) => void;
   onExercise: (exercise: ExerciseId) => void;
-  /** A new part's shape or circuit picks changed. */
   onAdding: (adding: Adding) => void;
   onPart: (shape: Shape, exercises: readonly [ExerciseId, ...ExerciseId[]]) => void;
   onClose: () => void;

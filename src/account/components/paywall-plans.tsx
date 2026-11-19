@@ -8,19 +8,15 @@ import { capitalise } from '@/lib/text';
 
 import { Radio } from './radio';
 
-/** "a year" or "a month": what one price buys. */
 export const period = (plan: Plan) => (plan.id === 'yearly' ? 'a year' : 'a month');
 
-/** The plans every offering has, in the order they show, before the store has priced them. */
 const IDS: readonly Plan['id'][] = ['yearly', 'monthly'];
 
-/** The store's words fade in where their placeholders held the room. */
 const ARRIVE: CSSAnimationProperties = {
   animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
   animationDuration: '250ms',
   animationTimingFunction: 'ease-out',
 };
-/** A placeholder breathes while the store answers and holds still once it has failed. */
 const BREATHE: CSSAnimationProperties = {
   animationName: { from: { opacity: 1 }, to: { opacity: 0.45 } },
   animationDuration: '900ms',
@@ -29,7 +25,6 @@ const BREATHE: CSSAnimationProperties = {
   animationTimingFunction: 'ease-in-out',
 };
 
-/** Where a word from the store will go: its line's height, a bar of `width`. */
 function Pending({ width, height, loading }: { width: number; height: number; loading: boolean }) {
   return (
     <View style={{ height }} className="justify-center">
@@ -41,11 +36,6 @@ function Pending({ width, height, loading }: { width: number; height: number; lo
   );
 }
 
-/**
- * The store's plans as radios, each with its price; picked has the amber ring (board 34a). Until the store
- * has priced them (`plans` null) each card keeps its place and size with placeholders, so the sheet never
- * grows when the prices come; `loading` says whether they are still coming.
- */
 export function PlanRadios({
   plans,
   picked,
@@ -62,11 +52,9 @@ export function PlanRadios({
   const colors = useColors();
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel="Plan" className="gap-2">
-      {/* Yearly first, whatever order the offering lists its packages in (board 34a). */}
       {IDS.map((id) => plans?.find((plan) => plan.id === id) ?? id).map((plan) => {
         if (typeof plan === 'string')
           return (
-            // A priced card's frame (border outside its row), so nothing moves when the prices come.
             <View
               key={plan}
               accessibilityLabel={`${capitalise(plan)}, ${loading ? 'price loading' : 'price unavailable'}`}
@@ -92,14 +80,12 @@ export function PlanRadios({
           );
         const on = plan.id === picked;
         const sub = [
-          // A month's price says something only beside the year's; short, so the line fits at 360dp.
           plan.id === 'yearly' && plan.perMonth && `${plan.perMonth}/MO`,
           plan.trialDays ? `${plan.trialDays} DAYS FREE` : 'NO TRIAL',
         ]
           .filter(Boolean)
           .join(' · ');
         return (
-          // The wrapper clips the ripple to the card's corners; the ring says which is picked.
           <View
             key={plan.id}
             className="overflow-hidden rounded-2xl"
@@ -144,11 +130,6 @@ export function PlanRadios({
   );
 }
 
-/**
- * What the picked plan charges and when, so nobody is surprised: with a trial, today free and the day the
- * price is first taken; without one, a plain line. Before the store answers (`plan` null) it holds a
- * trial's two steps as placeholders, since most who open the paywall get one.
- */
 export function PlanCharge({ plan, loading }: { plan: Plan | null; loading: boolean }) {
   if (plan && !plan.trialDays)
     return (
@@ -161,7 +142,6 @@ export function PlanCharge({ plan, loading }: { plan: Plan | null; loading: bool
         { when: 'TODAY', what: 'Everything in Pro, nothing to pay' },
         {
           when: `DAY ${plan.trialDays}`,
-          // The store asks for how often it bills and that it renews, here where the plan is picked.
           what:
             plan.id === 'yearly'
               ? `${plan.price} for the year, then every year until you cancel`

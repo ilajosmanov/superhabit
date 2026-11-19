@@ -1,7 +1,6 @@
 import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
 
-/** iOS has no radio button: a picked row wears the filled check circle, the others an empty circle. */
 export function Radio({ selected }: { selected: boolean }) {
   const colors = useColors();
   return (

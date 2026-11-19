@@ -166,7 +166,6 @@ it('bounds fixed goals, growth endpoints and the largest resolved rung, so every
       ).toThrow();
     }
   }
-  // The top rung is the first rung's last day plus the climb on every rung after the first.
   const ladderOf = (goal: { type: 'reps'; n: number; last?: number; climb: number }) =>
     [{ ladder: { shape: 'up', top: 3 }, steps: [{ exercise: 'pushup', goal }] }] as const;
   for (const goal of [

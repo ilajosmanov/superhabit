@@ -21,13 +21,6 @@ const CARD = 152;
 
 type Step = TrackedSets['sets'][number];
 
-/**
- * Under a day you tried: a frame per set you did, in session order, to swipe through like a reel. `done`
- * is what each set got (`setAmounts`); sets left at nothing were never filmed, so they are left out. A
- * frame opens that set up close (a daily total's frame, every try of it); its play disc, when it has
- * video, plays the day's sets full screen from that set. `kept` are the day's sets (of the plan `steps`).
- * Availability comes from the shared video index; an opened viewer keeps its captured clips.
- */
 export function WatchDay({
   label,
   sets,
@@ -57,7 +50,6 @@ export function WatchDay({
   const clips = dayReel(steps, kept, videos);
   const frameOf = ({ planStep, exercise }: LoggedSet) =>
     steps[planStep]?.exercise === exercise ? setIndex(steps, planStep) : -1;
-  // Each frame's kept sets, placed once: not searched again per frame.
   const keptAt = new Map<number, string[]>();
   for (const set of kept) keptAt.set(frameOf(set), [...(keptAt.get(frameOf(set)) ?? []), set.id]);
   const filmed = sets.flatMap((set, i) => (done[i] > 0 ? [{ set, got: done[i], i }] : []));
@@ -124,7 +116,6 @@ export function WatchDay({
   );
 }
 
-/** One set as a video frame: its figure, what it got, and a play disc when it has video (`onPlay`). */
 function Frame({
   set,
   got,
@@ -135,13 +126,11 @@ function Frame({
   set: Step;
   got: number;
   n: number;
-  /** Opens the set up close. */
   onPress?: () => void;
   onPlay?: () => void;
 }) {
   const colors = useColors();
   const { name } = EXERCISES[set.exercise];
-  // Held seconds are kept exact; the frame shows whole ones.
   const amount = `${Math.floor(got)} ${isHold(set.exercise) ? 'S' : got === 1 ? 'REP' : 'REPS'}`;
   const round = set.rounds > 1 ? ` · ROUND ${set.round}` : '';
   return (
@@ -169,8 +158,6 @@ function Frame({
           <Text className="font-label text-xs tracking-widest text-muted">{`${amount}${round}`}</Text>
         </View>
       </Pressable>
-      {/* Over the card's picture, not inside its Pressable: a native button nested in it could fire both.
-          Material's filled icon button centres the symbol in its disc. 48dp target, 36dp disc. */}
       {onPlay && (
         <View pointerEvents="box-none" className="absolute inset-x-0 top-0 h-48">
           <View style={{ position: 'absolute', right: 6, bottom: 6 }}>

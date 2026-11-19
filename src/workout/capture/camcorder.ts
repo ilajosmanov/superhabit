@@ -4,7 +4,6 @@ import { removeVideo, reserveVideo } from '@/storage/set-files';
 
 const jobs = new Map<string, Set<{ discarded: boolean }>>();
 
-/** Tracks even a pending native start: Discard must also delete a file that appears later. */
 export function videoFile(setId: string, index: number) {
   const reservation = reserveVideo(setId, index);
   const { file } = reservation;
@@ -30,15 +29,10 @@ export function videoFile(setId: string, index: number) {
   };
 }
 
-/** Marks pending native work before the store deletes a discarded set's files. */
 export function discardVideoWrites(setIds: readonly string[]) {
   for (const setId of setIds) for (const job of jobs.get(setId) ?? []) job.discarded = true;
 }
 
-/**
- * The part of VisionCamera's CameraVideoOutput (`useVideoOutput()`) the session uses; a CameraVideoOutput
- * is assignable to it, and tests pass a fake.
- */
 export type VideoOutput = {
   createRecorder(settings: { filePath?: string }): Promise<{
     startRecording(
@@ -55,40 +49,25 @@ export type TakeEvent =
   | { type: 'takeEnd'; setId: string; anchorPoseMs: number | null };
 
 type CamcorderEvent =
-  /** Reserve the next take index and start filming once the previous file is final. */
   | { type: 'roll'; setId: string }
-  /** Give up the video output, closing its clock and releasing a stalled start. */
   | { type: 'lost' }
-  /** Close the take's clock now and stop its recording. */
   | { type: 'cut' }
-  /** Cut and send wrapped once every queued file is final. */
   | { type: 'wrap' }
-  /** Hand the finished set's files to the log, including retries of its write. */
   | { type: 'logged'; setId: string }
-  /** Sample the current take's video clock at a pose timestamp. */
   | { type: 'frame'; timestampMs: number };
 
 type CamcorderInput = {
   video: VideoOutput | undefined;
-  /** Direct to the trace actor, so a cut reaches it before the set's save or next stage. */
   onTake: (event: TakeEvent) => void;
 };
 
-/**
- * Films directly into documents/<user>/videos/<setId>-<index>.mp4 (.mov on iOS). Each roll reserves an index,
- * including failed starts. Takes serialize on CameraX finalization, but their clocks close at cut.
- * `rolling` lists a started or successfully finalized take; `taken` means final; `wrapped` means all are.
- */
 export const camcorder = fromCallback<CamcorderEvent, CamcorderInput>(
   ({ input: { video, onTake }, receive, sendBack }) => {
-    // CameraX records one file at a time, so each take starts once the previous file is final.
-    // A take whose start never settles (the output is not bound) stalls the rest until `lost` gives it up.
     let previous = Promise.resolve();
     type Take = { cut(): void; abandon(): void; setId: string };
     let current: Take | undefined;
     const active = new Set<Take>();
     let lost = false;
-    // Finished sets belong to the log; an unfinished/restarted set has no row to find on Discard.
     const unfinished = new Map<string, ReturnType<typeof videoFile>[]>();
     const discardUnfinished = () => {
       for (const pending of unfinished.values()) for (const job of pending) job.discard();
@@ -125,7 +104,6 @@ export const camcorder = fromCallback<CamcorderEvent, CamcorderInput>(
       };
       const close = (ok: boolean) => {
         if (!samples) return;
-        // Three positive samples let the median reject one bad sample.
         let anchorPoseMs: number | null = null;
         if (ok && count >= 3) {
           const sorted = samples.subarray(0, count).sort();
@@ -174,7 +152,6 @@ export const camcorder = fromCallback<CamcorderEvent, CamcorderInput>(
       };
       const stop = () => {
         if (!recording) return;
-        // A rejected stop means the take already ended; its callback still settles it.
         void recording
           .stopRecording()
           .catch((error) => console.warn('[camcorder] could not stop', error));
@@ -201,7 +178,6 @@ export const camcorder = fromCallback<CamcorderEvent, CamcorderInput>(
             return;
           }
           stage = 'starting';
-          // Native may finalize before its start promise resolves; publish rolling before taken.
           const started = () => {
             if (recording) return;
             recording = recorder;

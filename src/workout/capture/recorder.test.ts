@@ -82,15 +82,15 @@ describe('set traces', () => {
     const setId = actor.getSnapshot().context.setId;
     const frame = (timestampMs: number) => native.onResult?.(detection(body({}), timestampMs));
     frame(10000);
-    frame(10100); // Roll at file time 100, before native start resolves.
-    frame(10150); // Before rolling: never a clock sample.
+    frame(10100);
+    frame(10150);
     await flush();
     for (const [timestampMs, duration] of [
-      [10200, 0], // A new recorder has not written a sample yet.
+      [10200, 0],
       [10300, 0.25],
       [10400, 0.35],
       [10500, 0.44],
-      [10600, 0.01], // Outlier: a mean or last-sample anchor would be wrong.
+      [10600, 0.01],
       [10700, 0.65],
     ]) {
       takes[0].duration = duration;
@@ -151,7 +151,6 @@ describe('set traces', () => {
     const setId = actor.getSnapshot().context.setId;
     play(body({}));
     actor.send({ type: 'end' });
-    // Clearing the phone takes the folder's turn too (account/store.ts), after the trace already queued.
     const account = eq(schema.settings.key, 'account');
     const [kept] = db().select().from(schema.settings).where(account).all();
     const clearing = inAccountFolder(async () => {
@@ -192,7 +191,6 @@ describe('set traces', () => {
       const setId = actor.getSnapshot().context.setId;
       try {
         play(body({}));
-        // Changed before the set ends: the answer it started under still decides.
         if (asked)
           database().transaction((tx) =>
             writeSharing(tx, { traces: !answer?.traces, policyVersion: POLICY_VERSION }),
@@ -218,7 +216,6 @@ describe('set traces', () => {
       try {
         play(body({}));
         actor.send({ type: 'end' });
-        // The sheet's answer, before the write lands.
         database().transaction((tx) =>
           writeSharing(tx, { traces: yes, policyVersion: POLICY_VERSION }),
         );
@@ -243,7 +240,7 @@ describe('set traces', () => {
       frame(10000);
       frame(10100);
       await flush();
-      for (let i = 0; i < 10; i++) frame(10200 + i * 100); // Zero duration is never a sample.
+      for (let i = 0; i < 10; i++) frame(10200 + i * 100);
       for (let i = 0; i < (lost ? 3 : 2); i++) {
         takes[0].duration = 1 + i * 0.1;
         frame(12000 + i * 100);
@@ -312,16 +309,16 @@ describe('set traces', () => {
     const firstId = actor.getSnapshot().context.setId;
     squat();
     actor.send({ type: 'pause' });
-    actor.send({ type: 'resume' }); // No frames in the pause: only the explicit reset drops readiness.
+    actor.send({ type: 'resume' });
     play(body({ thigh: 70, shin: 25 }), body({}));
     actor.send({ type: 'next' });
     expect(sessionView(actor.getSnapshot()).stage).toBe('resting');
-    squat(); // Rest belongs to neither trace.
+    squat();
     actor.send({ type: 'next' });
     const secondId = actor.getSnapshot().context.setId;
     const start = frames;
     play(body({ thigh: 70, shin: 25 }));
-    vi.advanceTimersByTime(1000); // Re-entering countdown must not split its stretch.
+    vi.advanceTimersByTime(1000);
     play(body({ thigh: 70, shin: 25 }));
     vi.advanceTimersByTime(2000);
     hold(132, { landmarks: [], worldLandmarks: [] });
@@ -329,16 +326,15 @@ describe('set traces', () => {
     play(body({ thigh: 70, shin: 25 }));
     squat();
     actor.send({ type: 'pause' });
-    squat(); // Paused movement is kept but never counted.
+    squat();
     actor.send({ type: 'resume' });
-    play(body({ thigh: 70, shin: 25 }), body({})); // Must reacquire the start position.
+    play(body({ thigh: 70, shin: 25 }), body({}));
     squat();
     actor.send({ type: 'end' });
     expect(sessionView(actor.getSnapshot())).toMatchObject({
       stage: 'finished',
       results: [{ reps: 1 }, { reps: 2 }],
     });
-    // The set-end transition neither finishes the packing nor writes: both wait for the next paint.
     expect(written).toHaveLength(0);
     await flush();
     expect(written).toHaveLength(2);
@@ -386,7 +382,7 @@ describe('set traces', () => {
     actor.send({ type: 'save' });
     actor.stop();
     await flush();
-    expect(files.size).toBe(2); // Done keeps replay data.
+    expect(files.size).toBe(2);
   });
 
   it('writes the set UUID via a temp file, with native camera, device and per-frame fields', async () => {
@@ -396,7 +392,6 @@ describe('set traces', () => {
     const setId = actor.getSnapshot().context.setId;
     const pose = body({});
     pose.landmarks = pose.landmarks.map((point) => ({ ...point, presence: 0.875 }));
-    // Two seconds at 30 fps; distinct gravity axes, so a swapped or flipped one can't pass.
     const down = { x: 0.36, y: 0.8, z: -0.48 };
     for (let i = 0; i <= 60; i++)
       native.onResult?.({
@@ -409,7 +404,7 @@ describe('set traces', () => {
       });
     actor.send({ type: 'end' });
     actor.send({ type: 'save' });
-    actor.stop(); // A kept set's write outlives the session.
+    actor.stop();
     await flush();
     expect(files).toEqual(new Set([`document/local/traces/unasked/${setId}.sht`]));
     expect(written).toHaveLength(1);
@@ -557,7 +552,7 @@ describe('set traces', () => {
     }).start();
     play(body({}));
     actor.send({ type: 'flipCamera' });
-    squat(); // In-flight results from the old camera.
+    squat();
     actor.send({ type: 'cameraReady' });
     const ready = frames;
     squat();
@@ -621,7 +616,6 @@ describe('set traces', () => {
       const failedSet = from === 'Done after a failed set insert';
       if (!failedSet)
         writeFile.mockImplementationOnce(() => new Promise<void>((resolve) => (land = resolve)));
-      // The session must also delete a trace whose set never made it into SQLite.
       if (failedSet)
         db().run(
           sql`create trigger full before insert on sets begin select raise(abort, 'disk full'); end`,
@@ -646,7 +640,7 @@ describe('set traces', () => {
             actor.send({ type: 'discard' });
             expect(sessionView(actor.getSnapshot()).left).toBe(false);
             expect(onFailure).toHaveBeenCalledOnce();
-            expect(files).toEqual(before); // Rows first: the open workout can still be saved.
+            expect(files).toEqual(before);
           } finally {
             db().run(sql`drop trigger stuck`);
           }
@@ -654,7 +648,6 @@ describe('set traces', () => {
         actor.send({ type: 'discard' });
         expect(sessionView(actor.getSnapshot()).left).toBe(true);
       } else {
-        // A failed Done leaves the workout open for launch recovery.
         db().run(
           sql`create trigger full before insert on outbox begin select raise(abort, 'disk full'); end`,
         );

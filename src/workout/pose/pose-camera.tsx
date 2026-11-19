@@ -25,10 +25,6 @@ import type { PoseLandmarker } from 'reprepgo-pose';
 import { skeleton, type Dot, type Segment } from './skeleton';
 import { dark as colors } from '@/theme';
 
-// Bones and dots are drawn as one rounded rect or circle each: Skia's GPU backend draws those shapes
-// directly, while one path of many strokes or circles is painted on the CPU and uploaded as a texture
-// every frame, which kept the UI thread busy enough to freeze the overlay.
-
 function paint(color: string, opacity: number, stroke?: number): SkPaint {
   'worklet';
   const p = Skia.Paint();
@@ -43,10 +39,6 @@ function paint(color: string, opacity: number, stroke?: number): SkPaint {
   return p;
 }
 
-/**
- * Each bone as a round-capped bar: a rotated rounded rect. A dimmed set is drawn opaque into a layer
- * that is faded as a whole, so bones that overlap don't add up brighter.
- */
 function bones(
   canvas: SkCanvas,
   segs: readonly Segment[],
@@ -71,14 +63,12 @@ function bones(
   if (opacity < 1) canvas.restore();
 }
 
-/** All fills first, then all outlines, so a later dot never covers an earlier dot's ring. */
 function dots(canvas: SkCanvas, all: readonly Dot[], fill: SkPaint, outline: SkPaint) {
   'worklet';
   for (const { x, y, r } of all) canvas.drawCircle(x, y, r, fill);
   for (const { x, y, r } of all) canvas.drawCircle(x, y, r, outline);
 }
 
-/** A camera filling its parent, feeding every frame to the landmarker, with the skeleton drawn over it. */
 export function PoseCamera({
   cameraRef,
   landmarker,
@@ -96,28 +86,17 @@ export function PoseCamera({
   cameraRef: RefObject<CameraRef | null>;
   landmarker: PoseLandmarker | null;
   isActive: boolean;
-  /** Drawn by Skia on the UI thread straight from this shared value. */
   joints: SharedValue<(SkPoint | null)[]>;
-  /** [a, vertex, c] of the measured angle; drawn thicker, with an angle arc at the vertex. */
   highlight: SharedValue<readonly [number, number, number] | null>;
-  /** 'idle' = grey skeleton (waiting), 'live' = chalk bones + amber joints, 'noRep' = the highlighted limb red. */
   tone: 'idle' | 'live' | 'noRep';
-  /** Extra output for filming sets; the session drops it after `onVideoLost` so tracking keeps working without it. */
   video?: CameraVideoOutput;
-  /** Switching reconfigures the session; VisionCamera picks the default device at that position. */
   camera: 'front' | 'back';
-  /** Off skips the skeleton: detection and gauge values keep running. */
   showSkeleton: boolean;
-  /** The preview streams frames, on start and again once a camera switch has rebound the session. */
   onReady: () => void;
-  /** The video output was dropped after a camera error: nothing more can be filmed. */
   onVideoLost: () => void;
-  /** The camera failed with no video left to drop: counting can't go on until it is mounted again. */
   onCameraFailed: () => void;
 }) {
   const asyncRunner = useAsyncRunner();
-  // VisionCamera caches the preview's sensor-to-view matrix and refreshes it only on layout. A 180°
-  // flip changes no size, so the skeleton would draw upside down: a 1dp taller box forces the relayout.
   // shortcut: works around VisionCamera 5.2.4's HybridPreviewView; drop once it refreshes on display change.
   // shortcut: a 180° flip mid-take leaves the rest of that file upside down (CameraX sets the muxer
   // orientation once per file); roll a new take on the flip if people film that way.
@@ -125,17 +104,13 @@ export function PoseCamera({
   const relayout = interfaceOrientation === 'left' || interfaceOrientation === 'down';
   const frameOutput = useFrameOutput({
     targetResolution: CommonResolutions.VGA_4_3,
-    pixelFormat: 'rgb', // RGBA on Android (CameraX converts), BGRA on iOS: the detector turns it upright.
+    pixelFormat: 'rgb',
     onFrame(frame) {
       'worklet';
-      // runAsync returns false while the runner is busy; then this frame is dropped here.
       const accepted =
         landmarker !== null &&
         asyncRunner.runAsync(() => {
           'worklet';
-          // The runner only clears its busy flag when this task returns normally, so never throw.
-          // Results reach JS through the detector's native onResult callback, not across runtimes.
-          // No `finally`: React Compiler skips any component that uses one.
           try {
             landmarker.detect(frame, camera === 'front');
           } catch (error) {
@@ -147,7 +122,6 @@ export function PoseCamera({
     },
   });
 
-  // One UI-thread pass per pose records the whole skeleton as a picture.
   const picture = useDerivedValue(() => {
     const recorder = Skia.PictureRecorder();
     const canvas = recorder.beginRecording();
@@ -173,11 +147,8 @@ export function PoseCamera({
   return (
     <View style={StyleSheet.absoluteFill}>
       <Camera
-        // iOS keeps one preview layer across a flip, so it never reports a new start and the session would
-        // wait in 'flipping' for good; a fresh view per camera restarts the preview as Android's does.
         key={Platform.OS === 'ios' ? camera : undefined}
         ref={cameraRef}
-        // Bottom only: the top-left origin stays the Canvas's, so view points still line up.
         style={[StyleSheet.absoluteFill, relayout && { bottom: -1 }]}
         device={camera}
         isActive={isActive}
@@ -185,10 +156,8 @@ export function PoseCamera({
         resizeMode="cover"
         outputs={video ? [frameOutput, video] : [frameOutput]}
         onPreviewStarted={onReady}
-        // Not every device binds preview + frames + video at once; CameraX then fails the whole configure.
         // shortcut: any camera error drops video for the rest of the session, even after a flip to a camera
-        // that might bind it; reset it (and the camcorder) if that matters. One without video is the camera
-        // itself failing.
+        // that might bind it; reset it (and the camcorder) if that matters.
         onError={(error) => {
           console.error('[camera]', error);
           if (video) onVideoLost();

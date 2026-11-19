@@ -28,7 +28,6 @@ const version = (id: string, name: string, days: number) => ({
 
 it('keeps the Done page on the version the session started on when the challenge is edited meanwhile', () => {
   const library: Library = {
-    // Your challenge, edited mid-session from "Old" (1 day) to "New" (2 days); the run follows edits.
     challenges: [
       { id: 'c', owner: 'local', visibility: 'private', currentVersionId: 'v2', retiredAt: null },
     ],
@@ -104,7 +103,6 @@ it("lists a day's saved workouts oldest first, with their names, run days and th
     ],
     versions: [
       version('v1', 'Floor', 3),
-      // Starts over after a missed day; and one from a newer app (an exercise this one doesn't know).
       { ...version('v2', 'Strict', 3), challengeId: 'c2', restartOnMiss: true },
       {
         ...version('v3', 'Newer', 3),
@@ -125,7 +123,6 @@ it("lists a day's saved workouts oldest first, with their names, run days and th
       workout('gave-up', 'left', '2026-11-09', 4000),
       workout('open', null, '2026-11-09', 5000, false),
       workout('before', null, '2026-11-08', 500),
-      // 4 of 10 on its day 1: missed, so the run starts over today and that day is out of its stretch.
       { ...workout('short', 'strict', '2026-11-09', 6000), versionId: 'v2' },
       { ...workout('newer', 'newer', '2026-11-09', 7000), versionId: 'v3' },
     ],
@@ -162,11 +159,8 @@ it("lists a day's saved workouts oldest first, with their names, run days and th
     reps: 8,
     runDay: { number: 2, of: 3 },
   });
-  // 'nothing' counted no rep, so the day doesn't list it. A run you left still says its day.
   expect(rows[2]).toMatchObject({ runDay: { number: 2, of: 3 } });
-  // A try before a restart is numbered on its own stretch.
   expect(rows[3]).toMatchObject({ name: 'Strict', runDay: { number: 1, of: 3 } });
-  // A version this app can't read: named, but no run day and no plan to play it by.
   expect(rows[4]).toMatchObject({ name: 'Newer', runDay: null, steps: null });
 });
 
@@ -310,7 +304,6 @@ it('keeps a year of 200-set workouts light on Home and builds amounts only on it
     const [home] = yourRuns(library, '2026-12-31');
     expect(home.challenge && home.run.progress).toHaveLength(365);
     expect(home).not.toHaveProperty('amounts');
-    // Today only: one resolved day, not 365.
     expect(resolve).toHaveBeenCalledTimes(1);
     const page = challengePage(library, 'c', '2026-12-31')?.joined;
     expect(page?.amounts).toHaveLength(365);
@@ -338,7 +331,6 @@ it('counts toward the free limit your complex challenges still kept, but not our
   });
   const all = [
     made('circuit', [part(one('squat'), one('rest'), one('pushup'), one('squat'))]),
-    // Push-up squat rounds' exercises, with your numbers.
     made('ours tuned', [part(one('pushup'), one('rest'), one('squat'))]),
     made('two parts', [part(one('pushup')), part(one('pushup'))]),
     made('sets with rests', [part(one('pushup'), one('rest'), one('pushup'))]),

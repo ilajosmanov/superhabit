@@ -6,7 +6,6 @@ import { recovery } from '@/workout/recovery';
 
 const KEEP_ASKING = () => {};
 
-/** Save or Discard for a workout left open; it can't be dismissed, and nothing shows while it writes. */
 export function RecoverPrompt({ recovery: actor }: { recovery: ActorRefFrom<typeof recovery> }) {
   const state = useSelector(actor, (s) => s.value);
   const save = () => actor.send({ type: 'save' });
@@ -43,7 +42,6 @@ export function RecoverPrompt({ recovery: actor }: { recovery: ActorRefFrom<type
   );
 }
 
-/** The prompt for `workoutId`, on its own: before a new workout starts while another is still open. */
 export function RecoverOpenWorkout({ workoutId }: { workoutId: string }) {
   const actor = useActorRef(recovery, { input: { id: workoutId } });
   return <RecoverPrompt recovery={actor} />;

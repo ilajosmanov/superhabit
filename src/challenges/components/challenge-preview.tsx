@@ -6,10 +6,6 @@ import { SessionPlan } from './session-plan';
 import { SchedulePreview } from './schedule-preview';
 import type { Challenge } from '@/workout/plan/plan';
 
-/**
- * A challenge before you are in it, the page teaching: what a day asks for, where the phone goes, and
- * how each exercise counts.
- */
 export function ChallengePreview({ challenge }: { challenge: Challenge }) {
   const session = planView(challenge);
   const { tracking } = trackedSets(challenge);

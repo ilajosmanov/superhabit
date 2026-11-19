@@ -7,11 +7,6 @@ const SIZES = {
   sm: { numeral: 'text-7xl', target: 'pb-1.5 text-xl' },
 };
 
-/**
- * Big rep count, with "/target" for a finite set unless `bare` (TalkBack still hears it). `flash` lights
- * the numeral accent at once, then fades it back to chalk over 600 ms (a Reanimated CSS transition on an
- * accent copy's opacity). Android's font size leaves it alone: it is 72–128 px already.
- */
 export function RepCount({
   reps,
   target,

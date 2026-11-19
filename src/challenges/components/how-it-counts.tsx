@@ -12,10 +12,6 @@ import { useColors } from '@/components/colors';
 
 const CARD = 256;
 
-/**
- * One card per exercise: the figure, which plays one rep on a loop when asked, then the
- * rep in steps, start position first. One exercise fills the row; several swipe.
- */
 export function HowItCounts({ exercises }: { exercises: readonly ExerciseId[] }) {
   const { width } = useWindowDimensions();
   const one = exercises.length === 1;
@@ -35,7 +31,6 @@ function Card({ exercise, width }: { exercise: ExerciseId; width: number }) {
   const { name, ready, how } = EXERCISES[exercise];
   const steps = [ready, ...how];
   const [play, setPlay] = useState(false);
-  // Stops once another screen covers this one. Popping is too late: see `ExerciseMotion`.
   const focused = useIsFocused();
   const playing = play && focused;
   const figure = { exercise, size: 104, weight: 0.9 };

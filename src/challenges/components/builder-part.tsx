@@ -12,10 +12,6 @@ import { rungCount } from '@/workout/plan/resolve';
 
 const mono = 'font-label text-xs tracking-widest text-muted';
 
-/**
- * A row's number as its part shows it (a climbing row's first rung, its climb under it), and a note under
- * the name: growth, a test, and whether it differs from the part.
- */
 function goalOf({ exercise, goal, test }: PartExercise, draft: Draft, exception: boolean) {
   const unit = EXERCISES[exercise].kind === 'hold' ? 'SECONDS' : 'REPS';
   const tags = [test ? 'LAST DAY: MAX' : null, exception ? 'EXCEPTION' : null];
@@ -31,7 +27,6 @@ function goalOf({ exercise, goal, test }: PartExercise, draft: Draft, exception:
   };
 }
 
-/** The + on the spine between two items (design 25e): what can go here. */
 function SeamKnob({ label, onPress }: { label: string; onPress?: () => void }) {
   const colors = useColors();
   return (
@@ -42,7 +37,6 @@ function SeamKnob({ label, onPress }: { label: string; onPress?: () => void }) {
       disabled={!onPress}
       onPress={onPress}
       style={{ opacity: onPress ? 1 : 0.4 }}
-      // 48 to touch, the 22 knob centred: hitSlop would reach outside the row's wrapper, where Android drops it.
       className="h-12 w-[52px] items-center justify-center"
     >
       <View className="absolute bottom-0 left-[25px] top-0 w-px bg-line" />
@@ -56,10 +50,6 @@ function SeamKnob({ label, onPress }: { label: string; onPress?: () => void }) {
   );
 }
 
-/**
- * Design 25b's part card: its header (where the phone stands, its rounds or ladder), then its rows on a
- * spine, rests on the spine where they are, a + at every seam.
- */
 export function BuilderPart({
   draft,
   part: p,
@@ -72,7 +62,6 @@ export function BuilderPart({
   part: number;
   onRow: (at: At) => void;
   onRest: (at: At) => void;
-  /** Null: the + knobs are off (the free limit). */
   onSeam: ((seam: Seam) => void) | null;
   onRounds: (part: number) => void;
 }) {
@@ -80,8 +69,6 @@ export function BuilderPart({
   const part = draft.parts[p];
   const placement = partPlacement(draft, p);
   const sideways = placement !== 'moves' && orientation(placement) === 'landscape';
-  // A ladder shows the rungs it does (up and down: both ways), like the ribbon's sets. In the welcome cards'
-  // words, one exercise repeats as sets and several as a circuit's rounds.
   const repeats = part.ladder ? rungCount(part.ladder) : part.rounds;
   const several = part.steps.filter((s) => s.exercise !== 'rest').length > 1;
   const each = part.ladder ? 'RUNG' : several ? 'ROUND' : 'SET';
@@ -145,18 +132,14 @@ export function BuilderPart({
           const between = i === steps.length - 1 && (part.ladder || part.rounds > 1);
           const secs = row.goal.type === 'seconds' ? row.goal.n : 0;
           return (
-            // Keyed by kind: a rest added or removed shifts the rows, and a row must not become a rest in place.
             <View key={`rest-${i}`}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Rest ${secs} seconds${between ? ` between ${each.toLowerCase()}s` : ''}. Change`}
-                // The rest between rounds belongs to the rounds, set with them (one control owns it).
                 onPress={() => (between ? onRounds(p) : onRest(at))}
                 className="min-h-[52px] flex-row items-center gap-3.5"
               >
                 <View className="w-[52px] self-stretch">
-                  {/* style, not className: Tailwind's border style is a CSS variable, and react-native-css
-                      remounts a view whose class list gains or loses one. */}
                   <View
                     className="absolute bottom-0 left-[25px] top-0"
                     style={{ borderLeftWidth: 1, borderStyle: 'dashed', borderColor: colors.faint }}
@@ -166,7 +149,6 @@ export function BuilderPart({
                   <Text className="font-sans text-[15px] text-soft">Rest</Text>
                   {between && <Text className={mono}>BETWEEN {each}S</Text>}
                 </View>
-                {/* A chip, so it reads as something to tap; its right edge lines up with the rows' numbers. */}
                 <View
                   className="h-9 flex-row items-center gap-1.5 rounded-full border px-3"
                   style={{ borderColor: colors.edge, backgroundColor: colors.line }}
@@ -219,7 +201,6 @@ export function BuilderPart({
                 </Text>
                 <Text className={mono}>{unit}</Text>
               </View>
-              {/* The cue that the row opens its page. */}
               <Icon name="chevron_right" size={20} color={colors.muted} />
             </Pressable>
             {seam}

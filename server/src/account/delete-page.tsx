@@ -1,19 +1,10 @@
-/** @jsxImportSource hono/jsx */
-
 import { DOCTYPE } from './privacy-page';
 
-/**
- * The web page for deleting an account without the app (Google Play asks for one; canvas board 24),
- * rendered on the server: signed out, it offers Google, or a deletion code for someone who shared without
- * signing in; signed in, Delete; then it says it's done. Plain
- * forms, no script: the page's policy allows nothing but its own style.
- */
 export const DELETE_PAGE_POLICY = [
   "default-src 'none'",
   "style-src 'unsafe-inline'",
   "img-src 'self'",
   "form-action 'self' https://accounts.google.com",
-  // A delete button must never sit under someone else's page.
   "frame-ancestors 'none'",
   "base-uri 'none'",
 ].join('; ');
@@ -105,7 +96,6 @@ export function DeletePage({ state }: { state: DeletePageState }) {
   );
 }
 
-/** Google's "G", as its sign-in branding asks. */
 function GoogleMark() {
   return (
     <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">

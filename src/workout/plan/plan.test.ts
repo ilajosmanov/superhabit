@@ -188,7 +188,6 @@ describe('validate', () => {
     expect(validate([{ steps, rounds: 1 }])).toEqual([
       'session must end with an exercise, not rest',
     ]);
-    // With more rounds the rest separates them, so only its last occurrence is dropped.
     expect(validate([{ steps, rounds: 2 }])).toEqual([]);
   });
 
@@ -329,7 +328,6 @@ it('rejects a plan padded with rests before expanding it', () => {
   const padded: Session = [
     {
       steps: [{ exercise: 'squat', goal: reps(3) }, ...Array.from({ length: 100 }, () => rest)],
-      // 200 sets, within the limit, but 20,200 steps.
       rounds: 200,
     },
   ];

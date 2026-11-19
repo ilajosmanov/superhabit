@@ -8,7 +8,6 @@ import { input, set, workout, editedGrowth } from './__fixtures__/progress';
 
 const daily: ProgressInput = { ...input, version: { ...input.version, dailyTotal: true } };
 
-// Unsorted input deliberately: neither table reads nor caller order determine the shown try.
 const circuit: ProgressInput = {
   ...input,
   version: {
@@ -51,7 +50,6 @@ describe('recorded day results', () => {
       done: true,
       share: 1,
       shown: { id: 'b' },
-      // The page plays every try's sets: they all counted.
       sets: [{ workoutId: 'a' }, { workoutId: 'b' }],
     });
     expect(
@@ -118,7 +116,6 @@ describe('recorded day results', () => {
   it('shows the latest completed try despite a later partial redo', () => {
     const day = runCalendar(circuit, '2026-11-01').days[0].result;
     expect(day).toMatchObject({ done: true, share: 1, shown: { id: 'full' } });
-    // Its sets alone: the page plays the try it shows.
     expect(new Set(day.sets.map(({ workoutId }) => workoutId))).toEqual(new Set(['full']));
   });
 
@@ -388,9 +385,7 @@ it.each([false, true])(
 it.each([
   ['daily total turned off', true, false, 60, 40, 100, 1, undefined],
   ['daily total turned on', false, true, 60, 40, 100, 0.01, 1],
-  // The raised goal reads the whole day's sum: 151 of 200.
   ['daily goal raised between tries', true, true, 50, 100, 200, 0.755, 151],
-  // 60 of the old 100, then 1 under the lowered 50: the sum meets it.
   ['daily goal lowered between tries', true, true, 60, 0, 50, 1, 61],
   ['completed standalone then daily total', false, true, 100, 0, 100, 1, 1],
 ] as const)(

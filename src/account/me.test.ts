@@ -10,7 +10,6 @@ import { account, LOCAL, writeAccount } from '@/storage/account';
 import { enqueue } from '@/storage/outbox';
 import { outbox, settings } from '@/storage/schema';
 
-// Our server and the network are faked; the machines and what the phone keeps are real.
 const fake = vi.hoisted(() => ({
   fetch: vi.fn(),
   session: vi.fn(),
@@ -25,7 +24,6 @@ vi.mock('./auth-client', () => ({
 vi.mock('react-native-nitro-google-signin', () => ({
   GoogleOneTapSignIn: { signOut: async () => {} },
 }));
-// No folders: nothing recorded on this phone.
 vi.mock('expo-file-system', () => ({
   Paths: { document: 'documents' },
   Directory: class {
@@ -37,16 +35,13 @@ vi.mock('expo-network', () => ({
 }));
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 
-/** The server's answers: `/me` with these consents, and yes to everything else. */
 function server(consents: { kind: string; policyVersion: string }[] = []) {
   fake.fetch.mockImplementation(async (url: string) =>
     url.endsWith('/me') ? { data: { consents }, error: null } : { data: null, error: null },
   );
 }
-/** An answer this phone already has. */
 const answer = (traces: boolean, policyVersion = POLICY_VERSION) =>
   database().transaction((tx) => writeSharing(tx, { traces, policyVersion }));
-/** Where the switch stands, with the answer read as the shared snapshot reads it. */
 const shown = (actor: ReturnType<typeof createActor<typeof me>>) =>
   sharingShown(actor.getSnapshot(), sharing());
 const sent = () => fake.fetch.mock.calls.filter(([, init]) => init?.method);
@@ -56,11 +51,9 @@ describe('the profile page', () => {
     await migrateDatabase();
     db().delete(settings).run();
     db().delete(outbox).run();
-    // A server account, as after Share or sign-in.
     database().transaction((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
     fake.fetch.mockReset();
     fake.reachable.mockReturnValue(true);
-    // The cookie's session, as the server answers it: none unless a test says so.
     fake.session.mockResolvedValue({ data: null, error: null });
   });
 
@@ -75,7 +68,6 @@ describe('the profile page', () => {
     expect(consentsGiven()).toEqual([]);
     expect(db().select().from(outbox).all()).toEqual([]);
 
-    // Cancelling what's shared turns nothing on.
     actor.send({ type: 'share', on: true });
     actor.send({ type: 'cancel' });
     expect(actor.getSnapshot().value).toBe('idle');
@@ -104,7 +96,6 @@ describe('the profile page', () => {
     await waitFor(actor, (s) => s.matches('idle'));
     expect(shown(actor)).toBe(true);
 
-    // The server says it was turned off on another phone: the switch follows, though nothing ran here.
     server();
     await hearAnswer();
     expect(shown(actor)).toBe(false);
@@ -123,7 +114,6 @@ describe('the profile page', () => {
       { entity: 'consent', op: 'withdraw', payload: { policyVersion: POLICY_VERSION } },
     ]);
 
-    // Back online, sharing again: the queued withdrawal mustn't undo it later.
     server();
     actor.send({ type: 'share', on: true });
     actor.send({ type: 'agree' });
@@ -204,7 +194,6 @@ describe('the profile page', () => {
     const actor = createActor(me.provide({ actions: { deleted } })).start();
     actor.send({ type: 'askDelete' });
     actor.send({ type: 'delete' });
-    // Back in the dialog, saying why.
     await waitFor(actor, (s) => s.matches({ deleting: 'asking' }) && s.context.error !== null);
     expect(sent()).toEqual([]);
     expect(deleted).not.toHaveBeenCalled();
@@ -221,7 +210,6 @@ describe('the profile page', () => {
     const actor = createActor(me).start();
     actor.send({ type: 'askSignOut' });
     actor.send({ type: 'signOut' });
-    // While it runs, the dialog's buttons are off: it says so.
     expect(actor.getSnapshot().can({ type: 'signOut' })).toBe(false);
     await waitFor(actor, (s) => s.matches('idle'));
     expect(account()).toMatchObject({ id: 'ann', signedOut: true });
@@ -246,7 +234,6 @@ describe('the profile page', () => {
       actor,
       (s) => s.matches({ deleting: 'asking' }) && s.context.error === 'signedOut',
     );
-    // Profile offers signing in again; nothing here is cleared.
     expect(account()).toMatchObject({ id: 'ann', signedOut: true });
     expect(deleted).not.toHaveBeenCalled();
   });
@@ -262,7 +249,6 @@ describe('the profile page', () => {
     actor.send({ type: 'delete' });
     await waitFor(actor, (s) => s.status === 'done');
     expect(deleted).toHaveBeenCalledTimes(1);
-    // A cookie here may be another account's: nothing goes to the server.
     expect(fake.fetch).not.toHaveBeenCalled();
     expect(fake.session).not.toHaveBeenCalled();
   });
@@ -289,7 +275,6 @@ describe('the profile page', () => {
     actor.send({ type: 'askDelete' });
     expect(actor.getSnapshot().context.unsentNo).toBe(false);
     actor.send({ type: 'cancel' });
-    // Turned off while signed out: the withdrawal waits for a session.
     actor.send({ type: 'share', on: false });
     await waitFor(actor, (s) => s.matches('idle'));
     actor.send({ type: 'askDelete' });

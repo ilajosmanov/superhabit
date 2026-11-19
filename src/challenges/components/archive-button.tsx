@@ -6,11 +6,6 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { saveFailed } from '@/components/save-failed';
 import { IconButton } from '@/components/icon-button';
 
-/**
- * Archiving, asked first (it is permanent): `ask` opens the dialog, which the page renders. iOS's header
- * button is a native bar item (so it takes the system's colours, like the back arrow beside it) and calls
- * `ask` itself; Android's is `ArchiveButton`.
- */
 export function useArchive(challengeId: string): { ask: () => void; dialog: ReactNode } {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
@@ -32,7 +27,6 @@ export function useArchive(challengeId: string): { ask: () => void; dialog: Reac
   };
 }
 
-/** Android's header button for `useArchive`, at the row's end. */
 export function ArchiveButton({ onPress }: { onPress: () => void }) {
   return <IconButton label="Archive challenge" icon="archive" onPress={onPress} edge />;
 }

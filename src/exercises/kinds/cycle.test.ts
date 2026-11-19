@@ -16,7 +16,6 @@ const counter = (config: Partial<CycleConfig<number, Attempt, Rep>> = {}) =>
     ...config,
   });
 
-// Settle the real filter and satisfy two-sample confirmation at each position.
 function hold<S extends Progress>(ex: Counter<S, number>, s: S, value: number, from: number) {
   for (let i = 0; i < 200; i++) s = ex.step(s, value, from + i * 66);
   return s;
@@ -32,8 +31,6 @@ describe('engine', () => {
     [130, false],
   ])('reports detector timestamps for a completed dip to %i (counted: %s)', (bottom, counted) => {
     const ex = counter();
-    // One-second frames: two at the top, two at the bottom, two back at the top.
-    // The real filter crosses each threshold on the first frame; confirmation takes the second.
     const s = [170, 170, bottom, bottom, 170, 170].reduce(
       (s, value, i) => ex.step(s, value, 10_000 + i * 1000),
       ex.initial,

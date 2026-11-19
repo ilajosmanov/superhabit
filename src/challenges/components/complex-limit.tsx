@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { FREE_COMPLEX_CHALLENGES } from '@/challenges/builder';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 
-/** Says the free limit stops this change: archive one, or See Pro (the paywall, over the builder). */
 export function ComplexLimit({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   return (
@@ -15,7 +14,6 @@ export function ComplexLimit({ onClose }: { onClose: () => void }) {
       cancel="Not now"
       onConfirm={() => {
         onClose();
-        // Over the builder, so its draft is still there when Pro unlocks the change.
         router.push({ pathname: '/pro', params: { from: 'builder' } });
       }}
       onCancel={onClose}

@@ -45,7 +45,7 @@ modules/pose/       the native pose detector (a Nitro module)
   and returns numbers, so plain tests cover it. From the pose module it may import
   only _types_ and the joint names (`reprepgo-pose/joints`: plain constants, no native code).
 - **`lib/` is the floor:** every layer may use it, it imports nothing of ours and no framework. One focus
-  per file, named for it (`text.ts`, not `utils.ts`); its README lists what each holds.
+  per file, named for it (`text.ts`, not `utils.ts`).
 - **Storage knows how, a feature knows what.** `storage/` holds the tables and opens the database; it
   holds no feature rules and shows nothing. A feature's model (`challenges/library.ts`) says what is kept
   and the rules for changing it, and its screens decide how to tell you a write failed.

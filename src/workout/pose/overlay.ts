@@ -10,10 +10,6 @@ import type { PoseDetection } from 'reprepgo-pose';
 import { filterJoints, type JointFilter } from './joint-filter';
 import { toViewJoints } from './view-joints';
 
-/**
- * The per-frame overlay: shared values written from each detector result and read on the UI thread
- * by Skia and the gauge, never React state. `onPose` is the session's per-frame callback.
- */
 export function usePoseOverlay(camera: RefObject<CameraRef | null>) {
   const joints = useSharedValue<(SkPoint | null)[]>([]);
   const filter = useRef<JointFilter | null>(null);
@@ -23,7 +19,6 @@ export function usePoseOverlay(camera: RefObject<CameraRef | null>) {
   const onPose = (result: PoseDetection, live: Live, drawSkeleton: boolean) => {
     const view = toViewJoints(camera.current, result, drawSkeleton);
     if (drawSkeleton) {
-      // Read at call time: the window turns when the orientation lock lands.
       const { width, height } = Dimensions.get('window');
       const smoothed = filterJoints(
         filter.current,

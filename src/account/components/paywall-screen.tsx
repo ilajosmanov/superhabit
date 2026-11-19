@@ -16,20 +16,17 @@ import { TextButton } from '@/components/text-button';
 
 import { period, PlanCharge, PlanRadios } from './paywall-plans';
 
-/** Where the paywall was opened: the Pro thing you reached for leads; `switch` is monthly to yearly. */
 export type PaywallFrom = 'builder' | 'freezes' | 'profile' | 'switch';
 
 const STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
 const STORE_NAME = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
 
 type Perk = { icon: AndroidSymbol; title: string; text: string };
-// Only what Pro does today: no promises. Short, so three fit above the plans.
 const SYNC: Perk = {
   icon: 'cloud_sync',
   title: 'Sync across phones',
   text: 'Every set and challenge, on any phone.',
 };
-/** Nothing syncs without a Google account: then the line says how to get one. */
 const SYNC_SIGNED_OUT = "Sign in with Google, and it's on any phone.";
 const BUILD: Perk = {
   icon: 'all_inclusive',
@@ -57,7 +54,6 @@ const OPENED: Record<PaywallFrom, { title: string; perks: Perk[] }> = {
   },
 };
 
-/** Each problem in words. Only `declined` may say nothing was charged: the store said so. */
 const PROBLEM: Record<PurchaseProblem, string> = {
   offline: `You're offline. Prices come from ${STORE} once you're back.`,
   store: `${STORE} didn't answer. Try again in a moment.`,
@@ -68,11 +64,6 @@ const PROBLEM: Record<PurchaseProblem, string> = {
   'nothing to restore': `There's no Pro on this ${STORE_NAME} account to restore.`,
 };
 
-/**
- * Pro's paywall (board 34a), the native sheet over where you reached for a Pro thing. Plans and prices
- * come from the store (`paywall`'s `plans`), never from here. `onDone` once you are on Pro: bought or
- * restored. Swiping it down, the scrim or Back closes it.
- */
 export function PaywallScreen({
   from,
   onClose,
@@ -86,9 +77,7 @@ export function PaywallScreen({
   const { account } = useAccount();
   const google = !account.anonymous && !account.signedOut;
   const sheet = useRef<SheetHandle>(null);
-  // Yearly is picked from the start; the switch shows no radios, so it stays picked. Nothing to restore.
   const switching = from === 'switch';
-  // Bought or restored: the sheet slides away before the route goes, as a swipe would.
   const actor = useActorRef(paywall, undefined, {
     complete: () => void (sheet.current?.hide() ?? Promise.resolve()).then(onDone),
   });
@@ -110,7 +99,6 @@ export function PaywallScreen({
       onDismiss={onClose}
       footer={
         <View className="gap-1.5">
-          {/* Without plans the one thing that helps is asking the store again, so the key does that. */}
           {retry ? (
             <PrimaryButton label="Try again" onPress={() => actor.send({ type: 'RETRY' })} />
           ) : (
@@ -132,8 +120,6 @@ export function PaywallScreen({
               onPress={() => actor.send({ type: 'BUY' })}
             />
           )}
-          {/* The line under the key: a problem when there is one, else what the plan costs after its free
-              days or how to cancel. Two lines are kept either way, so the key never moves. */}
           <Text
             accessibilityLiveRegion="polite"
             className={`mt-1 min-h-10 text-center align-middle font-sans text-sm ${problem ? 'text-chalk' : 'text-muted'}`}

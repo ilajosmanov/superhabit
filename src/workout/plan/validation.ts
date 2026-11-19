@@ -5,13 +5,9 @@ import { resolve, rungCount } from './resolve';
 import { flatten, positiveInteger } from './expand';
 import { trainingDays } from './schedule';
 
-/** The most sets (exercise steps) one workout may hold; the server refuses a bigger workout. */
 export const MAX_SETS = 200;
-/** The longest challenge; the server refuses a longer one, so a run's calendar stays cheap to walk. */
 export const MAX_DAYS = 365;
-/** Bounds every authored number and every resolved rung target, in reps or seconds. */
 export const MAX_GOAL = 10_000;
-/** The fewest training days a row needs: a test 2; growth 2 before any test, so 3 with one. */
 export const trainingDaysNeeded = (grows: boolean, test: boolean) =>
   (grows ? 2 : 1) + (test ? 1 : 0);
 const daysNeeded = (row: PartExercise) =>
@@ -20,7 +16,6 @@ const daysNeeded = (row: PartExercise) =>
     row.test === true,
   );
 
-/** The fewest training days the challenge's rows allow: what a calendar may not rest below. */
 export const minTrainingDays = (c: Pick<Challenge, 'parts'>) =>
   Math.max(
     1,
@@ -31,17 +26,13 @@ export const minTrainingDays = (c: Pick<Challenge, 'parts'>) =>
 
 const goalNumber = z.number().int().positive().max(MAX_GOAL);
 
-/** Sets one workout of the session logs (rests log none), counted without expanding the rounds. */
 export const setsIn = (session: Session) =>
   session.reduce(
     (sum, block) => sum + block.rounds * block.steps.filter((s) => s.exercise !== 'rest').length,
     0,
   );
 
-/** Report every invalid goal, round count and rest join in a session. */
 export function validate(session: Session): string[] {
-  // Checked before flattening: a synced plan of 1000 rounds of many steps must not be expanded. Rests
-  // never sit side by side, so a valid workout has at most one per set.
   const steps = session.reduce((sum, block) => sum + block.rounds * block.steps.length, 0);
   if (setsIn(session) > MAX_SETS || steps > 2 * MAX_SETS) {
     return [`a workout holds at most ${MAX_SETS} sets`];
@@ -77,7 +68,6 @@ export function validate(session: Session): string[] {
     }
     previousRest = rest;
   });
-  // The run drops the final rest, so a list of the plan would show a rest that never happens.
   const last = session[session.length - 1];
   if (last.rounds === 1 && last.steps[last.steps.length - 1].exercise === 'rest') {
     problems.push('session must end with an exercise, not rest');
@@ -139,7 +129,6 @@ const partSchema = z.union([
 export const partsSchema = z.tuple([partSchema], partSchema);
 export type PlanSettings = Pick<Challenge, 'parts' | 'days' | 'schedule' | 'dailyTotal'>;
 
-/** The same complete prescription rules apply to authored and stored challenges. */
 export function validateChallenge(c: PlanSettings): string[] {
   const problems: string[] = [];
   const parsed = partsSchema.safeParse(c.parts);
@@ -168,7 +157,6 @@ export function validateChallenge(c: PlanSettings): string[] {
     sets +=
       (part.ladder ? rungCount(part.ladder) : part.rounds) *
       part.steps.filter((s) => s.exercise !== 'rest').length;
-    // A ladder is rounds where something climbs; its other exercises may stay the same.
     const climbs = (row: (typeof part.steps)[number]) =>
       row.exercise !== 'rest' && row.goal.type !== 'max' && row.goal.climb !== undefined;
     if (part.ladder && !part.steps.some(climbs))
@@ -188,7 +176,6 @@ export function validateChallenge(c: PlanSettings): string[] {
           problems.push('growth needs at least 2 training days before any test');
       }
       if (goal.climb === undefined) continue;
-      // Max would replace the climb on the last day.
       if (row.test) problems.push('a climbing exercise has no test day');
       if (!part.ladder) problems.push('only a ladder climbs');
       else if (Math.max(goal.n, goal.last ?? 0) + goal.climb * (part.ladder.top - 1) > MAX_GOAL)
@@ -212,7 +199,6 @@ export function validateChallenge(c: PlanSettings): string[] {
     if (row.goal.type === 'max') problems.push('daily total cannot have a MAX goal');
     if (row.exercise !== 'rest' && row.test) problems.push('daily total cannot have a test');
   }
-  // Check the bounded resolved shape once: growth and test goals never change set indexes or joins.
   if (!problems.length) problems.push(...validate(resolve(c, 1)));
   return problems;
 }

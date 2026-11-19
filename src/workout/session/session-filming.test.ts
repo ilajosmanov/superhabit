@@ -65,7 +65,7 @@ describe('workoutSession filming', () => {
     await flush();
     expect(view().results[0].takes).toHaveLength(1);
 
-    disk.free = 900 * 1024 ** 2; // the first set's video used the space up
+    disk.free = 900 * 1024 ** 2;
     actor.send({ type: 'next' });
     play(plank({ elbow: 170 }));
     await flush();
@@ -80,11 +80,11 @@ describe('workoutSession filming', () => {
   it('films each set from the start position into its own file and keeps every file on the phone', async () => {
     const actor = createActor(workoutSession, { input: { ...LOG, challenge, video } }).start();
     const view = () => sessionView(actor.getSnapshot());
-    play(body({ thigh: 70, shin: 25 })); // crouched: still waiting, nothing filmed
+    play(body({ thigh: 70, shin: 25 }));
     await flush();
     expect(takes).toHaveLength(0);
 
-    play(body({})); // standing: counting starts
+    play(body({}));
     await flush();
     expect(view().recording).toBe(true);
     play(body({ thigh: 70, shin: 25 }), body({}));
@@ -95,13 +95,13 @@ describe('workoutSession filming', () => {
     play(plank({ elbow: 170 }));
     await flush();
     play(plank({ elbow: 80 }), plank({ elbow: 170 }));
-    expect(view()).toMatchObject({ stage: 'finished', final: false }); // files not final yet
+    expect(view()).toMatchObject({ stage: 'finished', final: false });
     expect([...files].filter((file) => file.endsWith('.mp4')).length).toBe(2);
     await flush();
     expect(view().final).toBe(true);
     const [squatSet, pushupSet] = view().results;
     const filmed = [...files].filter((file) => file.endsWith('.mp4'));
-    expect([...squatSet.takes, ...pushupSet.takes]).toEqual(filmed); // one file each, in order
+    expect([...squatSet.takes, ...pushupSet.takes]).toEqual(filmed);
     expect(filmed).toEqual([
       `document/local/videos/${squatSet.id}-0.mp4`,
       `document/local/videos/${pushupSet.id}-0.mp4`,
@@ -121,7 +121,7 @@ describe('workoutSession filming', () => {
     play(body({ thigh: 70, shin: 25 }), body({}));
     expect(view().stage).toBe('switching');
     expect(view().results[0].takes).toHaveLength(1);
-    takes[0].error = new Error('encoder'); // the squat file fails while finalizing
+    takes[0].error = new Error('encoder');
     await flush();
     expect(view().results[0].takes).toEqual([]);
 
@@ -237,7 +237,7 @@ describe('workoutSession filming', () => {
     expect(stops()).toEqual([true]);
     actor.send({ type: 'resume' });
     await flush();
-    expect(view()).toMatchObject({ waiting: true, recording: false }); // the waiting screen
+    expect(view()).toMatchObject({ waiting: true, recording: false });
     expect(takes).toHaveLength(1);
     play(body({}));
     await flush();
@@ -261,7 +261,7 @@ describe('workoutSession filming', () => {
     await flush();
     actor.send({ type: 'pause' });
     actor.send({ type: 'resume' });
-    play(body({})); // rolls while the first file is still being written
+    play(body({}));
     await flush();
     expect(sessionView(actor.getSnapshot()).recording).toBe(true);
     expect(takes.map((t) => t.afterFinal)).toEqual([true, true]);
@@ -273,12 +273,12 @@ describe('workoutSession filming', () => {
       input: { ...LOG, challenge: squatTest, video },
     }).start();
     play(body({}));
-    for (let i = 0; i < 50 && !takes.length; i++) await Promise.resolve(); // starting, no file yet
+    for (let i = 0; i < 50 && !takes.length; i++) await Promise.resolve();
     actor.send({ type: 'end' });
     actor.send({ type: 'save' });
     actor.stop();
     expect([...files].filter((file) => file.endsWith('.mp4')).length).toBe(0);
-    await flush(); // the file appears, is finalized, then kept
+    await flush();
     expect(takes).toMatchObject([{ final: true }]);
     expect([...files].filter((file) => file.endsWith('.mp4')).length).toBe(1);
   });
@@ -290,7 +290,7 @@ describe('workoutSession filming', () => {
     play(body({}));
     await flush();
     const slow: (() => void)[] = [];
-    finalizer.held = slow; // CameraX is slow to finalize this session's file
+    finalizer.held = slow;
     actor.send({ type: 'end' });
     actor.stop();
     finalizer.held = null;
@@ -304,7 +304,7 @@ describe('workoutSession filming', () => {
     slow.forEach((final) => final());
     await flush();
     expect(takes.map((t) => t.final)).toEqual([true, false]);
-    expect([...files].filter((file) => file.endsWith('.mp4')).length).toBe(1); // the next session's take
+    expect([...files].filter((file) => file.endsWith('.mp4')).length).toBe(1);
     next.stop();
   });
 
@@ -317,7 +317,7 @@ describe('workoutSession filming', () => {
     play(body({}));
     await flush();
     squat();
-    takes[0].end(new Error('encoder')); // the encoder fails: the file is unusable
+    takes[0].end(new Error('encoder'));
     await flush();
     expect(view()).toMatchObject({ recording: false, attempts: [{ counted: true, cue: null }] });
     actor.send({ type: 'end' });
@@ -332,7 +332,7 @@ describe('workoutSession filming', () => {
     play(body({}));
     await flush();
     squat();
-    takes[1].end(); // the OS finalizes the file early, e.g. on backgrounding
+    takes[1].end();
     await flush();
     expect(sessionView(ended.getSnapshot()).recording).toBe(false);
     squat();
@@ -346,7 +346,6 @@ describe('workoutSession filming', () => {
 
   it('wraps up without waiting on takes that never start once the camera drops video', async () => {
     let starts = 0;
-    // An unbound output: the recorder is created, but its recording never starts.
     const unbound: VideoOutput = {
       createRecorder: async () => ({
         recordedDuration: 0,
@@ -368,7 +367,7 @@ describe('workoutSession filming', () => {
     expect(sessionView(actor.getSnapshot()).filming).toBe(false);
     actor.send({ type: 'pause' });
     actor.send({ type: 'resume' });
-    play(body({})); // rolls again: a no-op now
+    play(body({}));
     squat();
     actor.send({ type: 'end' });
     await flush();
@@ -385,7 +384,6 @@ describe('workoutSession filming', () => {
   it('deletes the file of a given-up take whose start lands after the session left', async () => {
     let begin = () => {};
     let finish = () => {};
-    // The start is in flight when the output drops; it resolves only after cleanup ran.
     const late: VideoOutput = {
       createRecorder: async ({ filePath = '' }) => ({
         recordedDuration: 0,
@@ -410,7 +408,7 @@ describe('workoutSession filming', () => {
     await flush();
     actor.stop();
     await flush();
-    begin(); // the recording starts after all, writes its file, and is stopped at once
+    begin();
     expect([...files].filter((file) => file.endsWith('.mp4')).length).toBe(1);
     await flush();
     expect([...files].filter((file) => file.endsWith('.mp4')).length).toBe(0);

@@ -4,7 +4,6 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { ExerciseFigure, ExerciseMotion } from './illustrations';
 
-/** A figure doing reps on repeat, with a line under it, while something loads; still under reduced motion. */
 export function Waiting({
   exercise,
   text,

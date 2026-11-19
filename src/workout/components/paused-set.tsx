@@ -16,17 +16,12 @@ import { setLabel, type PlatterProps } from './platter-header';
 import { RepCount } from './rep-count';
 import { RepStrip } from './rep-strip';
 
-/**
- * Board 12: nothing counts; resume, restart the set, or end the workout. When the camera stopped, Resume
- * tries it again; when tracking can't start on this phone, only End is left (the sets so far are kept).
- */
 export function PausedSet(props: PlatterProps) {
   const { view, landscape, onResume, onRestart, onEnd } = props;
   const session = useSession();
   const elapsedS = useSelector(session, elapsedSeconds);
   const heldS = useSelector(session, heldSeconds);
   const [asking, setAsking] = useState(false);
-  // Landscape compacts so all of it fits a 360dp-tall screen; portrait keeps the full sizes.
   return (
     <>
       <Text

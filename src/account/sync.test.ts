@@ -13,7 +13,6 @@ import { clearDatabase } from '@/storage/clear';
 import { enqueue } from '@/storage/outbox';
 import * as schema from '@/storage/schema';
 
-// Our server is faked; what the phone keeps is real SQLite.
 type Init = {
   method?: string;
   body?: { changes?: { entityId: string }[]; granted?: boolean };
@@ -21,7 +20,6 @@ type Init = {
 const fake = vi.hoisted(() => ({ fetch: vi.fn<(url: string, init?: Init) => Promise<unknown>>() }));
 vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('./auth-client', () => ({ authClient: { $fetch: fake.fetch } }));
-// No folders: nothing recorded on this phone.
 vi.mock('expo-file-system', () => ({
   Paths: { document: 'documents' },
   Directory: class {
@@ -31,10 +29,8 @@ vi.mock('expo-file-system', () => ({
 vi.mock('expo-network', () => ({}));
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 
-/** keepSynced's round with a pull, sharing nothing. */
 const sync = () => syncRound(true);
 const offline = () => Promise.reject(new TypeError('Network request failed'));
-/** The changes each POST carried. */
 const sent = () =>
   fake.fetch.mock.calls.flatMap(([, init]) =>
     init?.body?.changes ? [init.body.changes.map((c) => c.entityId)] : [],
@@ -103,7 +99,6 @@ const workout = {
   ],
 };
 
-/** The server: takes every change, and answers pulls with these pages by cursor. */
 function server(pages: Record<string, object>) {
   fake.fetch.mockImplementation(async (url: string, init?: Init) => {
     if (init?.method === 'PUT') return { data: null, error: null };
@@ -117,13 +112,11 @@ function server(pages: Record<string, object>) {
 
 describe('sync: the outbox goes up, the account comes down', () => {
   beforeEach(async () => {
-    // Empty, signed in.
     await migrateDatabase();
     database().transaction((tx) => {
       clearDatabase(tx);
       writeAccount(tx, me);
     });
-    // On Pro: only Pro pulls the account back.
     keepPro(yearly);
     fake.fetch.mockReset();
   });
@@ -135,7 +128,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
     await sync();
     expect(sent()).toEqual([['used:2026-11-09']]);
     expect(fake.fetch.mock.calls.some(([url]) => url.includes('/sync?'))).toBe(false);
-    // The answer to sharing still comes down: traces go up only with a yes.
     expect(fake.fetch.mock.calls.some(([url]) => url.endsWith('/me'))).toBe(true);
     expect(db().select().from(schema.challenges).all()).toEqual([]);
     expect(restored()).toBe(false);
@@ -176,7 +168,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
     await send();
     expect(outbox()).toEqual([]);
     expect(sent()).toEqual([['used:2026-11-09', 'used:2026-11-10']]);
-    // Nothing waiting: nothing goes out.
     await send();
     expect(sent()).toHaveLength(1);
   });
@@ -199,8 +190,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
     expect(sent().at(-1)).toEqual(['d']);
     expect(outbox().map((row) => row.entityId)).toEqual(['b']);
 
-    // Long workouts queued offline go over the server's 1 MB together: they go one at a time, and one too
-    // large alone is refused like any other.
     queue('workout', 'long');
     queue('workout', 'huge');
     queue('workout', 'short');
@@ -241,7 +230,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
         schedule: ['training', 'rest', 'training'],
       },
     };
-    // The challenge was edited later, so its row comes after its run and workout, a page later.
     const first = {
       rows: [
         { entity: 'challenge_version', row: scheduled },
@@ -268,7 +256,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
     expect(restored()).toBe(true);
     expect(db().select().from(schema.challengeVersions).get()?.plan).toEqual(scheduled.plan);
     expect(db().select().from(schema.runs).get()?.pinnedVersionId).toBe(version.id);
-    // Every reference holds once the pull is whole.
     expect(db().all(sql`PRAGMA foreign_key_check`)).toEqual([]);
   });
 
@@ -276,7 +263,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
     db().insert(schema.challenges).values(challenge).run();
     db().insert(schema.challengeVersions).values(version).run();
     db().insert(schema.runs).values(run).run();
-    // You leave the run while the pull is on its way with the server's copy, still going.
     fake.fetch.mockImplementation(async () => {
       database().transaction((tx) => {
         tx.update(schema.runs).set({ endedOn: '2026-11-11', endReason: 'left' }).run();
@@ -300,7 +286,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
     expect(outbox()).toEqual([
       expect.objectContaining({ entityId: 'r1', lastError: 'op: Invalid' }),
     ]);
-    // You leave the run on your other phone.
     const left = { ...run, endedOn: '2026-11-11', endReason: 'left' };
     fake.fetch.mockResolvedValue({
       data: { rows: [{ entity: 'run', row: left }], cursor: 1, more: false },
@@ -357,7 +342,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
 
   it('a pull answered after the phone was cleared keeps nothing, even for the same account signing in again', async () => {
     const page = { rows: [{ entity: 'run', row: run }], cursor: 9, more: false };
-    // Another account after a first pull; the same account part way through one.
     for (const [next, cursor] of [
       [{ id: 'bob', name: 'Bob Day', image: null }, null],
       [me, '5'],
@@ -372,7 +356,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
       fake.fetch.mockReturnValue(new Promise((resolve) => (answer = resolve)));
       const pulling = sync();
       await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
-      // Cleared (another account, a deletion), and someone signed in.
       database().transaction((tx) => {
         clearDatabase(tx);
         writeAccount(tx, next);
@@ -387,7 +370,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
   });
 
   it("signing in from an anonymous user that had pulled: nothing counts as restored until the account's own pull ends", async () => {
-    // Startup deletes videos without a set only once restored: the account's sets may still be on their way.
     database().transaction((tx) => writeAccount(tx, { ...me, id: 'anon', anonymous: true }));
     server({ '0': { rows: [], cursor: 3, more: false } });
     await sync();
@@ -411,7 +393,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
         await new Promise<void>((resolve) => (answerSend = resolve));
         return { data: { results } };
       }
-      // Another phone gave sharing under this policy.
       if (url.endsWith('/me'))
         return { data: { consents: [{ kind: 'traces', policyVersion: POLICY_VERSION }] } };
       return { data: { rows: [], cursor: 0, more: false } };
@@ -421,9 +402,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     await vi.waitFor(() => expect(calls).toEqual(['POST']));
     answerSend();
     await Promise.all([round, another]);
-    // The queued row went once: the second send found nothing.
     expect(sent()).toEqual([['a']]);
-    // The round heard that answer after its pull.
     expect(answerNow()).toBe(true);
   });
 
@@ -449,7 +428,6 @@ describe('sync: the outbox goes up, the account comes down', () => {
     fake.fetch.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     const sending = send();
     await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
-    // Another call found the session gone; you signed in again as yourself.
     const kept = account();
     if (!kept) throw new Error('no account');
     markSignedOut();

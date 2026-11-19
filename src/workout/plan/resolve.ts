@@ -22,7 +22,6 @@ function goalOn(row: PartExercise, trainingDay: number, trainingDays: number, ru
   return { type: goal.type, n: first + (goal.climb ?? 0) * (rung - 1) };
 }
 
-/** Resolve a validated prescription by training-day ordinal; used once by whole-challenge validation. */
 export function resolve(c: Prescription, trainingDay: number): Session {
   const training = trainingDays(c);
   const blocks = c.parts.flatMap((part) => {
@@ -41,7 +40,6 @@ export function resolve(c: Prescription, trainingDay: number): Session {
       ? rungs(part.ladder).map((rung) => ({ rounds: 1, steps: stepsOn(rung) }))
       : [{ rounds: part.rounds, steps: stepsOn() }];
   });
-  // Ladder closing rests separate rungs and parts; only the workout's final closing rest is omitted.
   const lastPart = c.parts.at(-1);
   const last = blocks.at(-1);
   if (lastPart?.ladder && last?.steps.at(-1)?.exercise === 'rest') {
@@ -53,7 +51,6 @@ export function resolve(c: Prescription, trainingDay: number): Session {
   return [first, ...rest];
 }
 
-/** Day is a 1-based run day, including recovery. Rest and out-of-range days cannot run. */
 export function sessionOn(c: Prescription, day: number): Session {
   if (!Number.isInteger(day) || day < 1 || day > c.days)
     throw new Error('day is outside the challenge');

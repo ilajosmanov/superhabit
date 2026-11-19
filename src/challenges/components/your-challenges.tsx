@@ -8,13 +8,8 @@ import { toEntry } from '@/challenges/catalog';
 import type { Yours } from '@/challenges/library-view';
 import { GUTTER } from '@/components/screen';
 
-/**
- * The challenges you joined, due today first, then the surprise card, in a swipe row where the next
- * card's edge shows. Nothing joined: the surprise card alone.
- */
 export function YourChallenges({ joined }: { joined: readonly Yours[] }) {
   const { width } = useWindowDimensions();
-  // 24px of the next card shows at the right edge.
   const card = width - 2 * GUTTER - 24;
 
   if (joined.length === 0) return <SurpriseCard />;

@@ -8,17 +8,11 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Icon } from '@/components/icon';
 import { useColors } from '@/components/colors';
 
-/**
- * Google sign-in in place, at the top of Profile and instead of League's board: why, and Google's button.
- * `signedOut`: you signed out, or the server ended a Google session, and this asks to sign in again. Once signed in, the shared
- * snapshot's account changes and the screen drops the card.
- */
 export function SignInCard({
   signedOut,
   onReplace,
 }: {
   signedOut: boolean;
-  /** Sign in over another Google account's data: startup clears it and keeps `next`. */
   onReplace: (next: Account) => void;
 }) {
   const colors = useColors();
@@ -61,10 +55,6 @@ export function SignInCard({
   );
 }
 
-/**
- * Google's dark button as its branding asks: the G mark, Roboto Medium, #131314 fill, #8E918F hairline;
- * full width, like our primary.
- */
 function GoogleButton({ busy, onPress }: { busy: boolean; onPress: () => void }) {
   return (
     <View
@@ -90,7 +80,6 @@ function GoogleButton({ busy, onPress }: { busy: boolean; onPress: () => void })
   );
 }
 
-/** Google's G, its four colours as published. */
 function GoogleMark() {
   return (
     <Svg width={22} height={22} viewBox="0 0 48 48">

@@ -10,7 +10,6 @@ import { expect, it, vi } from 'vite-plus/test';
 
 import { sendFeedback } from './feedback';
 
-// The SDK's own capture path (scope merge, event processing) with a transport that keeps what would leave the phone.
 vi.mock('@sentry/react-native', () => import('@sentry/core'));
 
 class TestClient extends Client {
@@ -64,7 +63,6 @@ it('sends workout details beside Sentry’s own feedback context, with its tags'
 it('links crash feedback, and only crash feedback, to the last error', async () => {
   const client = start(true);
   const error = captureException(new Error('boom'));
-  // Processed before the crash screen offers the form.
   await client.flush();
   sendFeedback({ source: 'crash', message: 'I tapped Start', afterError: true });
   sendFeedback({ source: 'profile', message: 'Please add lunges' });

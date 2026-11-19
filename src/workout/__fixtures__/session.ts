@@ -1,9 +1,3 @@
-/**
- * Fakes for the boundaries a session touches (native detector, speech, file system, orientation lock,
- * camera video output) and pose helpers that drive it. Each test file mocks the native modules with
- * `modules` and the database with Node's SQLite (`@/storage/__fixtures__/database`), then imports
- * `./session` dynamically, and calls `reset` after each test.
- */
 import { gzipSync } from 'fflate';
 import type { PoseDetection } from 'reprepgo-pose';
 import { Joint } from 'reprepgo-pose/joints';
@@ -22,7 +16,6 @@ export const speak = vi.fn();
 export const lockAsync = vi.fn(async () => {});
 export const PORTRAIT = 2;
 export const LANDSCAPE = 5;
-// The fake native detector: the session sets `onResult`, the test calls it like native would.
 export const native: {
   close: () => void;
   onResult?: (result: PoseDetection) => void;
@@ -31,18 +24,14 @@ export const native: {
   close: vi.fn(),
 };
 
-// Files that fail at the native delete boundary.
 export const stuck = new Set<string>();
 export const written: { name: string; bytes: Uint8Array }[] = [];
 export const createDirectory = vi.fn();
-/** The native rename boundary; throw to simulate a failed finalization. */
 export const renameFile = vi.fn();
 export const writeFile = vi.fn(async (name: string, bytes: Uint8Array) => {
   written.push({ name, bytes });
 });
-// All native files: video output and the gzip boundary create them.
 export const files = new Set<string>();
-/** When each fake file was last written (ms); none: just now. */
 export const modified = new Map<string, number>();
 const folders = new Set<string>();
 const under = (path: string, folder: string) => path.startsWith(`${folder}/`);
@@ -61,7 +50,6 @@ class FakeDirectory {
     createDirectory(options);
     folders.add(this.uri);
   }
-  /** Direct children, like Expo Directory.list(). */
   list() {
     return [...files]
       .filter((path) => under(path, this.uri) && !path.slice(this.uri.length + 1).includes('/'))
@@ -94,10 +82,8 @@ const traceFile = (folder: string, name: string) => ({
   },
 });
 
-/** Module fakes, for `vi.mock(name, () => modules[name])` in each test file. */
 export const modules = {
   'reprepgo-pose': { createPoseLandmarker: () => native },
-  // The native gzip writes into the fake trace folders; `written` keeps the gzipped bytes.
   'reprepgo-gzip-file': {
     writeGzip: async (bytes: ArrayBuffer, uri: string) => {
       await writeFile(uri.slice(uri.lastIndexOf('/') + 1), gzipSync(new Uint8Array(bytes)));
@@ -132,25 +118,21 @@ export const modules = {
 };
 
 export const NOW = Date.UTC(2026, 10, 6, 7);
-/** The session's workout: a free log started at NOW. */
 export const LOG = {
   day: 1,
   workoutId: 'w',
   target: { runId: null, versionId: null },
   start: new Date(NOW),
 };
-/** Detector time (ms) and frame count, continued across calls and tests. */
 export let clock = 0;
 export let frames = 0;
-// Holds a pose `ms` at detector speed, continuing the clock across calls.
 export const hold = (ms: number, pose: Pose) => {
   for (const end = clock + ms; clock <= end; clock += 66, frames++)
     native.onResult?.(detection(pose, clock));
 };
-// Holds each pose 1.5 s.
 export const play = (...poses: Pose[]) => poses.forEach((pose) => hold(1500, pose));
 export const squat = () => play(body({}), body({ thigh: 70, shin: 25 }), body({}));
-export const halfSquat = () => play(body({ thigh: 25, shin: 20 }), body({})); // a no-rep
+export const halfSquat = () => play(body({ thigh: 25, shin: 20 }), body({}));
 export const pushup = () =>
   play(plank({ elbow: 170 }), plank({ elbow: 80 }), plank({ elbow: 170 }));
 export const feetOut = (pose: Pose): Pose => {
@@ -183,21 +165,13 @@ type Take = {
   filePath: string;
   duration: number;
   stopped: boolean;
-  /** The file is final (finished or failed). */
   final: boolean;
-  /** Every earlier take was final when this one started. */
   afterFinal: boolean;
-  /** Set before the file is final to make it fail (the encoder errors while finalizing). */
   error?: Error;
-  /** Ends the recording like the OS would (or the encoder, with an error). */
   end: (error?: Error) => void;
 };
-// The fake camera video output, like VisionCamera on CameraX: a take's file appears once it has started,
-// is final a tick after the recording ends (or once released from `finalizer.held`), and stopping a recording that has ended rejects.
-/** The phone's free space, in bytes. */
 export const disk = { free: 64 * 1024 ** 3 };
 export const takes: Take[] = [];
-/** While `held` is a list, finished files wait in it until the test calls them (CameraX is slow). */
 export const finalizer: { held: (() => void)[] | null } = { held: null };
 export const video: VideoOutput = {
   createRecorder: async ({ filePath = '' }) => {
@@ -244,13 +218,11 @@ export const video: VideoOutput = {
     };
   },
 };
-// Lets the camcorder's promise chains and the fake's ticks settle.
 export const flush = async () => {
   for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
 };
 export const stops = () => takes.map((t) => t.stopped);
 
-/** After each test: real timers, and no takes, files or workouts left from it. */
 export function reset() {
   vi.useRealTimers();
   disk.free = 64 * 1024 ** 3;

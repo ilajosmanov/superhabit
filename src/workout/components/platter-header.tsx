@@ -24,7 +24,6 @@ export type PlatterProps = {
 export const setLabel = ({ name, set, sets }: SessionLayout) =>
   `${name.toUpperCase()}${sets > 1 ? ` · ${set} OF ${sets}` : ''}`;
 
-/** Label row with `children` chips; the mute chip lives here in landscape, in the top bar in portrait. */
 export function Header({
   view,
   landscape,

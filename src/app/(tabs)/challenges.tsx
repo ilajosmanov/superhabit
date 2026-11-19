@@ -11,7 +11,6 @@ import { Screen } from '@/components/screen';
 
 // shortcut: a run drops off both rows once it is over (it stays in the database); list finished runs
 // when there is a history screen.
-/** Your runs and the surprise card in one row, then the catalog under its pinned filter chips. */
 export default function ChallengesScreen() {
   const library = useLibrary();
   const running = useYourRuns();

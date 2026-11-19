@@ -30,9 +30,6 @@ describe('bestSide', () => {
   });
 });
 
-// Device clips, read against their numbers: the burpee one starts with the phone still being set down,
-// and from 26 to 32 s the detector reports thumb-sized skeletons with shoulders and hips it calls visible
-// (trunks of 3–29 cm). The plank is 17 s of one clean hold, lying down.
 describe('credible', () => {
   const clip = (name: string) => traceFiles('device').find((path) => path.endsWith(name));
   const burpee = clip('burpee-1794183187017.sht');

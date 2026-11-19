@@ -25,7 +25,6 @@ export type RecorderEvent =
 // shortcut: over 9000 frames including countdown and pauses drops the trace; stream if longer windows matter.
 const MAX_FRAMES = 9000;
 
-/** One detector result as the set's trace keeps it, `t` ms after the set's first frame. */
 function toFrame(
   result: PoseDetection,
   t: number,
@@ -46,10 +45,6 @@ function toFrame(
   };
 }
 
-/**
- * Packs each frame from countdown through set end, including waiting and pauses, as it arrives, so the
- * set's end has little left to do; every finished trace stays local.
- */
 export const recorder = fromCallback<RecorderEvent>(({ receive }) => {
   sweepTraceWrites();
   let window: Window | null = null;
@@ -61,9 +56,7 @@ export const recorder = fromCallback<RecorderEvent>(({ receive }) => {
   let delegate: PoseDetection['delegate'] | undefined;
   let lastT = -1;
   let t0: number | null = null;
-  /** The window keeps no trace: it ran too long, or a frame couldn't be kept. */
   let lost = false;
-  /** The consents in force when the set started, and whether you had answered: they decide its folder. */
   let consent: string[] = [];
   let asked = true;
   const drop = () => {
@@ -84,8 +77,6 @@ export const recorder = fromCallback<RecorderEvent>(({ receive }) => {
     lost = true;
     trace = traceBuilder();
   };
-  // State events use the latest accepted detector time; a frame's counter change uses that frame's t.
-  // Touching endpoints avoid invented time between detector samples, including a frame-free pause.
   const mark = (kind: Stretch['kind'], t = Math.max(0, lastT)) => {
     const previous = stretches.at(-1);
     if (previous) previous.endMs = t;
@@ -159,13 +150,11 @@ export const recorder = fromCallback<RecorderEvent>(({ receive }) => {
             setId: window.setId,
             counterVersion: COUNTER_VERSIONS[window.exercise],
             device: {
-              // RN 0.88's Model is Android-only; no hardware model is exposed by Platform on iOS.
               // shortcut: use unknown on iOS until device-model collection is needed there.
               model: Platform.OS === 'android' ? Platform.constants.Model : 'unknown',
               os: `${Platform.OS} ${Platform.OS === 'android' ? Platform.constants.Release : Platform.Version}`,
               delegate,
             },
-            // Frames per second over the set; NaN (one frame) and 0 (a sparse set) are unmeasured.
             camera: camera && {
               ...camera,
               fps: Math.round(((trace.frames - 1) * 1000) / lastT) || null,
@@ -183,6 +172,5 @@ export const recorder = fromCallback<RecorderEvent>(({ receive }) => {
       drop();
     }
   });
-  // Committed file jobs keep their captured buffers; only the unfinished window belongs to teardown.
   return drop;
 });

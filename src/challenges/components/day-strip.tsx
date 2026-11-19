@@ -7,10 +7,6 @@ import { addDays, dayLabel } from '@/lib/day';
 import { haptic } from '@/components/haptics';
 import { useColors } from '@/components/colors';
 
-/**
- * Every day of a run as a bar: its height is how much of that day's session you did, and a dot marks
- * today. Tap a bar or drag across them to pick the day the page shows, with a tick per day, like a picker.
- */
 export function DayStrip({
   run,
   selected,
@@ -22,7 +18,6 @@ export function DayStrip({
 }) {
   const colors = useColors();
   const width = useRef(1);
-  // The day last picked, so a drag ticks once per day even before the page re-renders.
   const last = useRef(selected);
   const select = (day: number) => {
     const clamped = Math.min(run.days - 1, Math.max(0, day));
@@ -34,12 +29,9 @@ export function DayStrip({
   const pick = (x: number) => select(Math.floor((x / width.current) * run.days));
   const pan = usePanGesture({
     runOnJS: true,
-    // Sideways only: a touch that moves up or down first is the page's scroll.
     activeOffsetX: [-8, 8],
     failOffsetY: [-12, 12],
-    // On touch down, so a tap picks its day without waiting for a drag.
     onBegin: (e) => {
-      // A new touch starts from the page's day: it may have moved on (midnight) since the last pick.
       last.current = selected;
       pick(e.x);
     },
@@ -80,13 +72,11 @@ export function DayStrip({
           {Array.from({ length: run.days }, (_, i) => {
             const on = i === selected;
             return (
-              // Days don't reorder.
               <View key={i} className="flex-1 items-center justify-end gap-1.5">
                 <View
                   className="overflow-hidden rounded-sm"
                   style={{
                     width: on ? 6 : 4,
-                    // Days still ahead are stubs: nothing can fill them yet.
                     height: run.restDays?.includes(i) ? 4 : i < run.day ? 28 : 10,
                     backgroundColor: on ? colors.faint : colors.line,
                   }}

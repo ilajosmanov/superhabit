@@ -48,7 +48,6 @@ export const set = (workoutId: string, n: number, changes: Partial<LoggedSet> = 
   ...changes,
 });
 
-/** Mon done, Tue missed, Wed restarted, Thu partial; Friday's edit changes calendar numbering. */
 const growingVersion: ProgressInput['version'] = {
   ...input.version,
   parts: [{ rounds: 1, steps: [{ exercise: 'pushup', goal: { type: 'reps', n: 10, last: 30 } }] }],

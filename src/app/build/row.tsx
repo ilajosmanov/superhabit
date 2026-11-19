@@ -8,7 +8,6 @@ import { RowPage } from '@/challenges/components/row-page';
 import { Screen } from '@/components/screen';
 import { EXERCISES } from '@/exercises/registry';
 
-/** `?part=&step=`: a row (design 25c), its number, growth, test, swap and remove. */
 export default function RowScreen() {
   const at = atOf(useLocalSearchParams<{ part: string; step: string }>());
   const router = useRouter();

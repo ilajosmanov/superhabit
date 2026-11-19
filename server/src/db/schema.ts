@@ -9,13 +9,8 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
-// Better Auth's own tables (user, session, account, verification) are generated into `auth-schema.ts`.
 export * from './auth-schema';
 
-// Instants are Unix ms integers, as on the phone. `vp exec drizzle-kit generate` after any change here.
-// No foreign key to `user`: these rows outlive the account until the daily purge.
-
-/** Proof of consent: a row per grant; withdrawing stamps `withdrawn_at`. One in force per kind. */
 export const consents = sqliteTable(
   'consents',
   {
@@ -35,7 +30,6 @@ export const consents = sqliteTable(
   ],
 );
 
-/** Deleted accounts: sign-in rows go at once, the rest when the daily purge stamps `purged_at`. */
 export const deletions = sqliteTable(
   'deletions',
   {
@@ -46,13 +40,9 @@ export const deletions = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId] })],
 );
 
-// What the phones sync up (piece 5): each row as its phone wrote it, keyed by its account and its id from the
-// phone. `received_at` is when the server first took it. Workouts arrive done, so they have no status.
-
 const synced = { userId: text('user_id').notNull(), id: text('id').notNull() };
 const received = { receivedAt: integer('received_at').notNull() };
 
-/** Challenges you made. Ours (owner reprepgo) live in the app; a run of one points at its fixed id. */
 export const challenges = sqliteTable(
   'challenges',
   {
@@ -134,14 +124,11 @@ export const sets = sqliteTable(
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.id] }),
-    // One set per planned step, as on the phone: a resent workout can't count a step twice.
     uniqueIndex('sets_workout_step').on(t.userId, t.workoutId, t.planStep),
-    // The hourly week close finds who trained in a week by when their sets ended, across all accounts.
     index('sets_ended').on(t.endedAt),
   ],
 );
 
-/** Freezes; the id is `kind:day`, so two phones writing the same freeze write one row. */
 export const streakEvents = sqliteTable(
   'streak_events',
   {
@@ -154,10 +141,6 @@ export const streakEvents = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.id] })],
 );
 
-/**
- * What a pull reads after its cursor: one row per synced row, moved to the end (a new `seq`) each time the
- * row is written. A workout's row stands for its sets.
- */
 export const changes = sqliteTable(
   'changes',
   {
@@ -174,11 +157,6 @@ export const changes = sqliteTable(
   ],
 );
 
-/**
- * Traces shared to train the counter (piece 6): one row per file in the R2 bucket `TRACES`, at
- * `traces/<set>.sht`, so every file has one to find it by. `write_id` changes with each upload:
- * a deletion removes only the rows it read, never one an upload stamped after its file landed.
- */
 export const traces = sqliteTable(
   'traces',
   {
@@ -191,11 +169,6 @@ export const traces = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.setId] })],
 );
 
-/**
- * Weekly leagues (piece 7): your place in a week, the Monday (UTC) it starts. `cohort` numbers the boards of
- * about 30 people within a league. `points`, `rank` and `move` are written when the week closes; until
- * then the board counts points live.
- */
 export const leagueWeeks = sqliteTable(
   'league_weeks',
   {
@@ -213,16 +186,11 @@ export const leagueWeeks = sqliteTable(
   ],
 );
 
-/** Weeks closed: their ranks and moves are final, and a workout synced later doesn't reopen them. */
 export const leagueCloses = sqliteTable('league_closes', {
   week: text('week').primaryKey(),
   closedAt: integer('closed_at').notNull(),
 });
 
-/**
- * Until when RevenueCat's last yes holds (its period's end, a day at most), so a restore's pages don't each
- * ask it again. No row: not on Pro when last asked, or never asked.
- */
 export const proUntil = sqliteTable(
   'pro_until',
   {
@@ -232,7 +200,6 @@ export const proUntil = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId] })],
 );
 
-/** Whether others see your name on the leaderboard. No row: hidden, and not asked yet. */
 export const leaderboardChoices = sqliteTable(
   'leaderboard_choices',
   {
@@ -243,10 +210,6 @@ export const leaderboardChoices = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId] })],
 );
 
-/**
- * The home page's waitlist: who asked to hear when the app is out on their platform. Kept only to email
- * them once at launch, then deleted by hand. Not an account's row: no `user_id`.
- */
 export const waitlist = sqliteTable(
   'waitlist',
   {

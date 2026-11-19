@@ -7,7 +7,6 @@ import { loadTrace, replay, traceFiles } from './__fixtures__/replay';
 import { legRaise } from './leg-raise';
 
 const FRAME = 66;
-/** Each pose held for 2 s, as the counter sees it. */
 const play = (poses: Pose[]) =>
   poses.reduce((state, pose, i) => {
     for (let t = i * 2000; t < (i + 1) * 2000; t += FRAME)
@@ -46,10 +45,7 @@ describe('leg raise', () => {
   });
 });
 
-// Labelled from its video: phone on the floor side-on, gravity on.
 const CLIPS: Record<string, { reps: number; noReps: number }> = {
-  // 9 raises, one held at the top; one leg alone 4 times (nothing), half raises (nothing), 2 V-ups,
-  // a raise into sitting up and a tuck (all fail), and getting up at the end bent-kneed (fails).
   'leg-raise-1794176280181': { reps: 9, noReps: 5 },
 };
 const clips = Object.entries(CLIPS).map(([clip, expected]) => ({

@@ -12,7 +12,6 @@ const LEGS = {
 } as const;
 const standing = body({ side: true });
 
-/** Side-on: one leg forward with its thigh `thigh`° from vertical, the other back, both knees bent. */
 function split(front: Side, thigh: number, back: Pose, lean = 0, shin = 10): Pose {
   const result = body({ side: true, lean });
   const forward = body({ side: true, thigh, shin });
@@ -21,10 +20,8 @@ function split(front: Side, thigh: number, back: Pose, lean = 0, shin = 10): Pos
       result.worldLandmarks[i] = (side === front ? forward : back).worldLandmarks[i];
   return result;
 }
-// Front knee 90°, back knee 105°: the back knee under the hip, its shin back along the floor.
 const back = body({ side: true, thigh: -10, shin: 85 });
 const deep = (front: Side) => split(front, 80, back);
-// Both knees at 125°.
 const half = (front: Side) => split(front, 45, body({ side: true, thigh: -10, shin: 65 }));
 
 const FRAME = 66;
@@ -85,12 +82,8 @@ describe('lunge', () => {
   });
 
   it.each([
-    // Side-on, feet together, both knees bent.
     ['a squat', body({ side: true, thigh: 80, shin: 10 })],
-    // One knee up, the standing leg straight.
     ['a knee lift', split('left', 90, standing)],
-    // The knee up at 100°, its foot a stride ahead in the air; the standing knee soft at 146°, within
-    // the gap.
     [
       'a knee lift with the foot forward',
       split('left', 90, body({ side: true, thigh: 17, shin: 17 }), 0, -10),
@@ -100,11 +93,7 @@ describe('lunge', () => {
   });
 });
 
-// Device takes with gravity, labelled from their video in trace seconds: each span holds one real
-// lunge, and no rep counts outside them.
 const LUNGES: Record<string, [number, number][]> = {
-  // Eleven lunges. The first two step toward the phone and leave the frame (not counted); the rest
-  // step back.
   'lunge-1794189125875.sht': [
     [17.2, 19.7],
     [20.7, 23.2],
@@ -116,7 +105,6 @@ const LUNGES: Record<string, [number, number][]> = {
     [46.2, 48.7],
     [50.5, 53],
   ],
-  // Twelve reverse lunges; the first comes before the counter has started (not counted).
   'lunge-1794189198232.sht': [
     [21.9, 24.4],
     [25.4, 27.9],
@@ -130,8 +118,6 @@ const LUNGES: Record<string, [number, number][]> = {
     [57.9, 60.4],
     [62.9, 65.4],
   ],
-  // Side-on: four lunges. Then facing the phone, seven stepping toward it: the front knee bends toward
-  // the camera and reads 116–129° at the bottom, so only the last counts and four fail as too shallow.
   'lunge-1794189888569.sht': [
     [10.4, 13.4],
     [14.4, 17.4],

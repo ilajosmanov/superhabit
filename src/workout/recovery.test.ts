@@ -52,7 +52,6 @@ describe('a workout left open', () => {
     logSet(open, set(0, 9_000));
     files.add('document/local/videos/saved-set-0.mp4');
     files.add('document/local/videos/s0-0.mp4');
-    // Native wrote the next set's file, but the process died before the set could be logged.
     files.add('document/local/videos/killed-set-0.mp4');
 
     deleteOrphanVideos();
@@ -87,7 +86,6 @@ describe('a workout left open', () => {
   });
 
   it('a video whose set is not on this phone goes once its file is 30 days old', () => {
-    // An account replaced on this phone keeps its folder; off Pro, no pull brings its sets back.
     const day = 24 * 60 * 60_000;
     for (const [name, age] of [
       ['gone-set-0.mp4', 31 * day],
@@ -149,7 +147,6 @@ describe('a workout left open', () => {
   });
 
   it('ends at the last set of the plan, even when the clock went back during the workout', () => {
-    // Started at 10 s; the clock was set back, so the sets ended "before" the start, the last first.
     const start = workoutStart('left', { runId: null, versionId: null }, new Date(10_000));
     logSet(start, set(0, 9_000));
     logSet(start, set(2, 4_000));

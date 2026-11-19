@@ -33,7 +33,6 @@ describe('jointAngle', () => {
   });
 
   it('is null when a joint of that side is hidden or out of frame', () => {
-    // The fixture's far (right) side has visibility 0.1.
     expect(elbow.read(plank({}), 'right')).toBeNull();
     const cropped = plank({});
     cropped.landmarks[Joint.LEFT_WRIST] = { ...cropped.landmarks[Joint.LEFT_WRIST], x: 1.1 };

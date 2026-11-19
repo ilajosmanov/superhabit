@@ -31,7 +31,6 @@ const FREE: LogTarget = { runId: null, versionId: null };
 
 const actors: { stop: () => void }[] = [];
 
-/** The library as a screen mounted now would read it. */
 const started = () => {
   const actor = createActor(librarySnapshot).start();
   actors.push(actor);
@@ -88,7 +87,6 @@ it('has a challenge and its run by the time create returns, so its page opens fi
   expect(library().challenges.map((c) => c.id)).toContain(id);
   expect(library().versions.some((v) => v.challengeId === id && v.name === 'Squats')).toBe(true);
   expect(library().runs.map((r) => r.challengeId)).toEqual([id]);
-  // Ours were parsed already: only the new version is new.
   expect(
     library()
       .versions.filter((v) => !before.includes(v))
@@ -103,7 +101,6 @@ it('reads only what a write changed: a join keeps the versions the views have pa
   expect(library().runs).toHaveLength(1);
   expect(library().versions).toBe(before.versions);
   expect(library().sets).toBe(before.sets);
-  // A table no screen reads from the library: the same snapshot, so nothing renders again.
   const joined = library();
   transact((tx) => tx.delete(schema.outbox).run());
   expect(library()).toBe(joined);
@@ -126,7 +123,6 @@ it("follows a workout set by set, its Done and a discard, without reading other 
     ['first', 'done'],
     ['second', 'open'],
   ]);
-  // Piece by piece it ends where one whole read does.
   expect(library()).toEqual(started()());
   discardWorkout('second');
   expect(library().sets.has('second')).toBe(false);
@@ -143,14 +139,12 @@ it('renders only the run a write changed: the other runs keep their card and the
   const [run] = library().runs.filter((r) => r.challengeId === mine);
   const other = before.find((entry) => entry.runId !== run.id);
 
-  // Another challenge joined: both earlier runs read as they did.
   join(SUGGESTED_CHALLENGES[1].id);
   const joined = yourRuns(library(), '2026-11-11');
   expect(joined).toHaveLength(3);
   expect(before.every((entry) => joined.includes(entry))).toBe(true);
   expect(rows.every((row) => todayPlan(joined).rows.includes(row))).toBe(true);
 
-  // Today's squats done: that run reads done, the others are still the same objects.
   const versionId = library().challenges.find((c) => c.id === mine)?.currentVersionId ?? null;
   log('w', 's', 0, { runId: run.id, versionId });
   saveWorkout('w');

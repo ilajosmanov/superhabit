@@ -2,7 +2,6 @@ import { defineRelations } from 'drizzle-orm';
 
 import * as schema from './schema';
 
-/** How the tables join, so a feature can read with `db.query.<table>.findMany({ with })`. */
 export const relations = defineRelations(schema, (r) => ({
   challenges: {
     current: r.one.challengeVersions({

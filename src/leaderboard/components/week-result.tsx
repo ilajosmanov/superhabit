@@ -11,19 +11,11 @@ import { useColors } from '@/components/colors';
 const GAP = 6;
 const HEIGHT = [72, 120, 168];
 const DOT = 20;
-/** The dot rests this far above its step. */
 const ABOVE_STEP = 14;
 
-/**
- * The leagues as steps. The amber dot starts on last week's step (a dashed ring stays there) and climbs or
- * drops to this week's: the tab's only motion, because it's the only news. Still when the phone asks for
- * less motion, or when you stayed.
- */
 function Stairs({ from, to }: { from: League; to: League }) {
   const colors = useColors();
   const still = useReducedMotion();
-  // League stays mounted behind Home and reads its board at launch: the climb waits until the tab is in
-  // front, the dot held on last week's step meanwhile.
   const focused = useIsFocused();
   const { width } = useWindowDimensions();
   const step = (width - 2 * GUTTER - 2 * GAP) / 3;
@@ -98,7 +90,6 @@ function Stairs({ from, to }: { from: League; to: League }) {
   );
 }
 
-/** How last week closed, shown once: the steps, your place, where you are now, and what this week asks. */
 export function WeekResult({
   last,
   league,

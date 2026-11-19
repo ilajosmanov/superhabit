@@ -13,7 +13,6 @@ import type { Colors } from '@/theme';
 
 import { useColors } from './colors';
 
-/** A pushed page's platform toolbar: the system back arrow, untitled (the page draws its own title). */
 export const pushedHeader = (colors: Colors) =>
   ({
     headerShown: true,
@@ -21,18 +20,11 @@ export const pushedHeader = (colors: Colors) =>
     headerTintColor: colors.chalk,
     headerStyle: { backgroundColor: colors.ground },
     headerShadowVisible: false,
-    // iOS: the chevron alone, not the previous route's name ("(tabs)").
     headerBackButtonDisplayMode: 'minimal',
   }) as const;
 
-/** The side padding of every screen (`px-6`): content is the window's width less two of these. */
 export const GUTTER = 24;
 
-/**
- * Every screen's skeleton: 48px title, 32px between sections.
- * Tab screens pass a `label` (44px hairline row pinned under the status bar; content scrolls beneath it). Pushed screens omit it: they sit
- * under the native stack header, which already clears the status bar, and may pin a `footer`.
- */
 export function Screen({
   label,
   action,
@@ -45,34 +37,19 @@ export function Screen({
   children,
 }: {
   label?: string;
-  /** A control at the end of the label row: the tab's own quick action. */
   action?: ReactNode;
-  /** Omitted when the screen draws its own heading. */
   title?: string;
-  /** One paragraph under the title. */
   intro?: string;
-  /** Pinned under the scroll, 16px above the system bar (a tab screen's tab bar already clears it). */
   footer?: ReactNode;
-  /** Pull down to read again: the platform's spinner shows while `refreshing`. */
   refresh?: { refreshing: boolean; onRefresh: () => void };
-  /**
-   * Which of `children` pins under the label row once scrolled to it. Counted as the ScrollView counts:
-   * pass children as separate elements, and keep any `cond && <X />` before it always rendering an
-   * element, or the index lands on the wrong child.
-   */
   pin?: number;
-  /** For a screen that scrolls itself (back to a list's start): the scroll view. */
   scroll?: RefObject<ScrollViewInstance | null>;
   children?: ReactNode;
 }) {
   const colors = useColors();
   const { top, bottom } = useSafeAreaInsets();
-  // iOS's tab bar floats over the screen (Android's sits below it). The tab already ends the screen most of
-  // the way up the bar; the safe area's height again leaves a footer 16 pt clear of the bar's top (measured on
-  // an iPhone 13, iOS 27).
   const overTabs = label && Platform.OS === 'ios' ? bottom : 0;
   return (
-    // Under a label it is a tab: the hairline is the tab bar's top edge (Material's bar draws none).
     <View className={`flex-1 bg-ground ${label ? 'border-b border-line' : ''}`}>
       {label && (
         <View className="px-6" style={{ paddingTop: top + 20 }}>
@@ -87,9 +64,7 @@ export function Screen({
         ref={scroll}
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        // iOS: let UIKit inset the content by the floating tab bar, or the home indicator on pushed screens.
         contentInsetAdjustmentBehavior="automatic"
-        // The title, when there is one, is the scroll's first child.
         stickyHeaderIndices={pin === undefined ? undefined : [(title ? 1 : 0) + pin]}
         contentContainerClassName="gap-8 px-6 pb-8"
         contentContainerStyle={{ paddingTop: label ? 32 : 8 }}

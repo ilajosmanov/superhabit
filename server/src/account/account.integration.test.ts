@@ -20,8 +20,6 @@ import {
   signIn,
 } from '../__fixtures__/worker';
 
-// Every table holding an account's rows, read from the schema so a new one can't be missed. `deletions`
-// is the record that the account was deleted, kept so the purge can finish.
 const accountTables = Object.values(schema)
   .filter((table) => is(table, SQLiteTable))
   .map(getTableConfig)
@@ -44,8 +42,6 @@ describe('account', () => {
     const phone = await signIn(carl);
     const tablet = await signIn(carl);
     const deleted = await idOf(phone);
-    // A row in every table: shared, synced, a trace, a leaderboard choice, Pro as a pull keeps it, and a
-    // board from the Cron.
     await consent(phone, { kind: 'traces', policyVersion: '2026-02-01', granted: true });
     await push(phone, [
       create('c1', 'c1-v1'),
@@ -89,7 +85,6 @@ describe('account', () => {
     const page = await call('/privacy');
     expect(page.status).toBe(200);
     expect(page.headers.get('content-security-policy')).toContain("default-src 'none'");
-    // The page names the version for this check only; people read its date.
     expect(await page.text()).toContain(`<meta name="version" content="${version}"`);
   });
 
@@ -108,14 +103,11 @@ describe('account', () => {
     expect(google.searchParams.get('redirect_uri')).toBe(
       `${env.BETTER_AUTH_URL}/api/auth/callback/google`,
     );
-    // Google's answer is checked against the state cookie set here.
     expect(toGoogle.headers.getSetCookie().length).toBeGreaterThan(0);
 
-    // Back from Google with a session (the phone's cookie stands in for the browser's).
     const browser = await signIn(dee);
     const signedInPage = await (await call('/delete', { headers: { cookie: browser } })).text();
     expect(signedInPage).toContain('Dee Roy');
-    // The browser posts back the account the page showed.
     const deeId = /name="account" value="([^"]+)"/.exec(signedInPage)?.[1] ?? '';
     expect(deeId).toBe(await idOf(browser));
     const form = (account: string) => new URLSearchParams({ account });
@@ -123,7 +115,6 @@ describe('account', () => {
     expect(
       (await call('/delete', { method: 'POST', headers: elsewhere, body: form(deeId) })).status,
     ).toBe(403);
-    // A form shown for another account (a tab from before switching) deletes nothing.
     const stale = await call('/delete', {
       method: 'POST',
       headers: { ...fromHere, cookie: browser },
@@ -172,8 +163,6 @@ describe('account', () => {
     const googleId = await idOf(google);
     await consent(away, { kind: 'traces', policyVersion: '2026-02-01', granted: true });
     await push(away, [done('away-w', null, ['away-s'])]);
-    // All made over a year before the run; every session but `back`'s ended. `fresh` was made just now and
-    // Better Auth hasn't written its session yet.
     await env.DB.prepare('update user set created_at = ? where id in (?, ?, ?)')
       .bind(Date.parse('2025-01-01T00:00:00Z'), awayId, back, googleId)
       .run();
@@ -182,7 +171,6 @@ describe('account', () => {
       .run();
     await env.DB.prepare('delete from session where user_id = ?').bind(fresh).run();
 
-    // One run deletes the account, a later one purges what it left.
     await midnightCron();
     expect(await me(away)).toBe(401);
     await midnightCron();

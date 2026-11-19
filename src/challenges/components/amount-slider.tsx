@@ -5,12 +5,6 @@ import { useRef } from 'react';
 import { useColors } from '@/components/colors';
 import { haptic } from '@/components/haptics';
 
-/**
- * The M3 slider on `step` stops from `min` to `max`, under the builder's numeral, with a detent haptic each
- * time it changes the amount: Material's slider plays none. The iOS file holds iOS's, which plays its own.
- * `onChange` runs on each move and again on release with the last value: tapping an already-clamped end
- * may finish without a move.
- */
 export function AmountSlider({
   name,
   value,
@@ -20,15 +14,12 @@ export function AmountSlider({
   disabled,
   onChange,
 }: {
-  /** What TalkBack calls the slider. */
   name: string;
   value: number;
   min: number;
   max: number;
   step: number;
-  /** Shown but greyed and still: kept in place so the sheet doesn't jump when it comes and goes. */
   disabled?: boolean;
-  /** True when the move changed the amount. */
   onChange: (next: number) => boolean;
 }) {
   const colors = useColors();
@@ -41,7 +32,6 @@ export function AmountSlider({
         enabled={!disabled}
         min={min}
         max={max}
-        // Compose counts the stops between the ends.
         steps={Math.max(0, (max - min) / step - 1)}
         colors={{
           thumbColor: colors.accent,

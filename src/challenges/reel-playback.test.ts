@@ -33,17 +33,13 @@ const set = (takes: string[]): StepResult => ({
   stats: null,
 });
 
-// A set in one file, then a set in two (a pause between).
 const clips = reelOf([set(['a']), set(['b', 'c'])]);
 
-/** A player holding a file, reporting as the real one would. Every file is 10 s long once loaded. */
 function fake(file: string) {
-  // Typed wide: the fake moves through every status.
   const status: { status: VideoPlayerStatus } = { status: 'loading' };
   const on: Partial<VideoPlayerEvents> = {};
   const player = {
     file,
-    /** Files loaded since it was made: each one blanks the picture while it loads. */
     loads: 0,
     playing: false,
     duration: 0,
@@ -53,7 +49,6 @@ function fake(file: string) {
     pause: () => void (player.playing = false),
     seekBy: (seconds: number) => void (player.currentTime += seconds),
     replaceAsync: (source: VideoSource) => {
-      // The reel only ever passes a file's uri.
       Object.assign(player, {
         loads: player.loads + 1,
         file: typeof source === 'string' ? source : '',
@@ -96,11 +91,9 @@ function fake(file: string) {
 }
 
 function reel(missing: readonly string[] = []) {
-  // As the screen makes them: the first holding the start, playing; the second the file after it.
   const source = openReel(clips, { clip: 0, part: 0 });
   const players = [fake(source.first), fake(source.next)] as const;
   players[0].play();
-  // Files deleted since the reel was listed fail as the players are made, before the reel listens.
   for (const player of players) if (missing.includes(player.file)) player.status = 'error';
   const onProgress = vi.fn<(along: number, glide: boolean) => void>();
   const onUnavailable = vi.fn();
@@ -127,7 +120,7 @@ describe('the reel playback', () => {
     players[1].end();
     expect(on()).toBe('c (a)');
     players[0].end();
-    expect(on()).toBe('(b) a'); // back to the first after the last
+    expect(on()).toBe('(b) a');
     expect(spot()).toEqual({ clip: 0, part: 0 });
   });
 
@@ -146,7 +139,7 @@ describe('the reel playback', () => {
   it('measures progress through the whole clip, not the file', () => {
     const { players, actor, onProgress } = reel();
     actor.send({ type: 'go', to: { clip: 1, part: 1 }, along: 0 });
-    expect(onProgress).toHaveBeenLastCalledWith(0.5, false); // the second of two files
+    expect(onProgress).toHaveBeenLastCalledWith(0.5, false);
     players[0].load();
     players[0].at(5);
     expect(onProgress).toHaveBeenLastCalledWith(0.75, true);
@@ -164,10 +157,10 @@ describe('the reel playback', () => {
     players[0].load();
     actor.send({ type: 'go', to: { clip: 1, part: 1 }, along: 0.3 });
     expect(on()).toBe('c (a)');
-    actor.send({ type: 'go', to: { clip: 1, part: 1 }, along: 0.6 }); // the finger moves on while it loads
+    actor.send({ type: 'go', to: { clip: 1, part: 1 }, along: 0.6 });
     expect(onProgress).toHaveBeenLastCalledWith(0.8, false);
-    expect(players[0]).toMatchObject({ currentTime: 0, loads: 1 }); // not loaded again
-    players[1].load(); // the file after it loads first
+    expect(players[0]).toMatchObject({ currentTime: 0, loads: 1 });
+    players[1].load();
     expect(players[0].currentTime).toBe(0);
     players[0].load();
     expect(players[0].currentTime).toBe(6);
@@ -176,7 +169,7 @@ describe('the reel playback', () => {
   it('drops a pending seek when the reel moves on', () => {
     const { players, actor, on } = reel();
     actor.send({ type: 'go', to: { clip: 1, part: 1 }, along: 0.5 });
-    actor.send({ type: 'go', to: { clip: 0, part: 0 }, along: 0 }); // the next file: c, then a
+    actor.send({ type: 'go', to: { clip: 0, part: 0 }, along: 0 });
     expect(on()).toBe('(b) a');
     players[1].load();
     expect(players[1].currentTime).toBe(0);
@@ -193,24 +186,22 @@ describe('the reel playback', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { players, actor, on, spot } = reel();
     actor.send({ type: 'go', to: { clip: 1, part: 0 }, along: 0.5 });
-    players[1].fail(); // the waiting player's file: c
+    players[1].fail();
     expect(on()).toBe('b (c)');
     players[0].load();
     players[0].end();
     expect(on()).toBe('a (b)');
     expect(spot()).toEqual({ clip: 0, part: 0 });
     players[0].load();
-    actor.send({ type: 'go', to: { clip: 0, part: 0 }, along: 0.5 }); // not waiting on the failed load
+    actor.send({ type: 'go', to: { clip: 0, part: 0 }, along: 0.5 });
     expect(players[0].currentTime).toBe(5);
   });
 
   it('stops once it has passed over every file, rather than round and round', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { players, actor } = reel(['a', 'b']);
-    // Every other file fails as it loads.
     for (let i = 0; i < 10; i++) players[actor.getSnapshot().context.front].fail();
     expect(players.some(({ playing }) => playing)).toBe(false);
-    // Each of the three files tried about once, not ten times.
     expect(players[0].loads + players[1].loads).toBeLessThanOrEqual(4);
   });
 
@@ -242,7 +233,6 @@ it('closes safely when retention deletes the last clip during viewing', () => {
   try {
     players[0].play();
     players[0].load();
-    // The live catalog loses every video; playback still owns the sources from when it opened.
     deleteVideos(['saved']);
     expect(dayReel(steps, kept, videoIndex())).toEqual([]);
     players[0].fail();

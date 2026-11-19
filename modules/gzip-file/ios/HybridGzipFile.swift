@@ -2,10 +2,8 @@ import Foundation
 import NitroModules
 import zlib
 
-/// Gzips bytes into a file off the JS thread; the Android file is the Kotlin twin.
 class HybridGzipFile: HybridGzipFileSpec {
   func write(bytes: ArrayBuffer, uri: String) throws -> Promise<Void> {
-    // A buffer from JS may only be read on the JS thread, so copy it before leaving.
     let data = bytes.toData(copyIfNeeded: true)
     return Promise.async {
       guard let url = URL(string: uri), url.isFileURL else {
@@ -15,10 +13,8 @@ class HybridGzipFile: HybridGzipFileSpec {
     }
   }
 
-  /// One gzip member (deflate with a gzip header and trailer), at zlib's default level.
   private static func gzip(_ input: Data) throws -> Data {
     var stream = z_stream()
-    // 15 + 16: the largest window, wrapped as gzip rather than zlib.
     guard deflateInit2_(
       &stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY,
       ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)

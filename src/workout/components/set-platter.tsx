@@ -6,7 +6,6 @@ import { PausedSet } from './paused-set';
 import type { PlatterProps } from './platter-header';
 import { PositionCheck } from './position-check';
 
-/** The floating card beside (landscape) or under (portrait) the camera: position check, live set or paused. */
 export function SetPlatter(props: PlatterProps) {
   const { view, landscape } = props;
   return (

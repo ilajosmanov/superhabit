@@ -6,7 +6,6 @@ import { loadTrace, replay, traceFiles } from './__fixtures__/replay';
 import { situp } from './situp';
 
 const FRAME = 66;
-/** Each pose held for 2 s, as the counter sees it. */
 const play = (poses: Pose[]) =>
   poses.reduce((state, pose, i) => {
     for (let t = i * 2000; t < (i + 1) * 2000; t += FRAME)
@@ -47,12 +46,8 @@ describe('situp', () => {
   });
 });
 
-// Labelled from their video: phone on the floor side-on, gravity on.
 const CLIPS: Record<string, { reps: number; noReps: number }> = {
-  // Sits on the hands to set up (nothing), then 4 sit-ups; a 5th is cut off at its top.
   'situp-1794175829092': { reps: 4, noReps: 0 },
-  // Crunches to 24°, 38° and 40° (the last two fail), 2 sit-ups (one swinging the arms forward),
-  // then 2 sat up pulling on the shins (both fail).
   'situp-1794175878545': { reps: 2, noReps: 4 },
 };
 const clips = Object.entries(CLIPS).map(([clip, expected]) => ({

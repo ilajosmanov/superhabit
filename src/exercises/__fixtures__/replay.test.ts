@@ -9,7 +9,6 @@ vi.mock('node:fs', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs')>();
   return {
     ...fs,
-    // Force unsorted enumeration regardless of the filesystem's native ordering.
     readdirSync: (directory: string, options: { withFileTypes: true }) =>
       fs.readdirSync(directory, options).sort((a, b) => b.name.localeCompare(a.name)),
   };
@@ -20,7 +19,6 @@ it('lists only .sht files in sorted absolute paths without parsing them', () => 
   try {
     const directory = join(root, 'squat');
     mkdirSync(directory);
-    // An invalid file still belongs in the eager listing; decoding happens during replay.
     writeFileSync(join(directory, 'z.sht'), 'not a trace');
     writeFileSync(join(directory, 'a.sht'), '');
     writeFileSync(join(directory, 'notes.txt'), '');

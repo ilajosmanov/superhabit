@@ -8,7 +8,6 @@ import { POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
 import { clearDatabase } from '@/storage/clear';
 import * as schema from '@/storage/schema';
 
-// No folders: nothing recorded on this phone.
 vi.mock('expo-file-system', () => ({
   Paths: { document: 'documents' },
   Directory: class {
@@ -56,7 +55,6 @@ describe('an anonymous user the server no longer has', () => {
     database().transaction((tx) => {
       clearDatabase(tx);
       writeAccount(tx, { id: 'anon', name: '', image: null, anonymous: true, signedOut: true });
-      // A challenge you made, edited and archived; ours beside it; a run you left; a workout; a freeze.
       tx.insert(schema.challenges)
         .values([
           { id: 'c1', owner: 'local', visibility: 'private', currentVersionId: 'v2', retiredAt: 9 },
@@ -102,7 +100,6 @@ describe('an anonymous user the server no longer has', () => {
   it('goes back to local with the whole history queued as it was made, for a later Share or sign-in', async () => {
     await startOver();
     expect(account()).toMatchObject({ id: 'local', anonymous: true });
-    // The answer was given as the old user.
     expect(sharing()).toBeNull();
     expect(outbox().map(({ entity, op, payload }) => [entity, op, payload])).toEqual([
       [
@@ -124,7 +121,6 @@ describe('an anonymous user the server no longer has', () => {
       ['streak_event', 'add', { event: expect.objectContaining({ id: 'earned:2026-11-11' }) }],
     ]);
 
-    // Done once: the next round finds nothing to start over.
     await startOver();
     expect(outbox()).toHaveLength(7);
   });

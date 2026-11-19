@@ -15,7 +15,6 @@ import { ScrollView, View } from 'react-native';
 import { useColors } from './colors';
 import { sfSymbol } from './icon';
 
-/** iOS's capsule button as a filter chip: bordered until picked, then filled. Put it in a `ChipRow`. */
 export function Chip({
   label,
   count,
@@ -24,7 +23,6 @@ export function Chip({
   onPress,
 }: {
   label: string;
-  /** A number after the label: how many the chip holds. */
   count?: number;
   selected: boolean;
   enabled?: boolean;
@@ -50,7 +48,6 @@ export function Chip({
   );
 }
 
-/** iOS's filled capsule with a leading symbol: an action among filter chips. */
 export function ActionChip({
   label,
   icon,
@@ -79,16 +76,11 @@ export function ActionChip({
   );
 }
 
-/** A thin upright rule between chip groups. */
 export function ChipDivider() {
   const colors = useColors();
   return <View style={{ width: 1, height: 20, backgroundColor: colors.line }} />;
 }
 
-/**
- * Chips in a row: `scroll` sideways in one line (inset by `inset` at both ends), or else wrapping, as wide
- * as the parent. Each chip is its own SwiftUI host, so plain views lay them out.
- */
 export function ChipRow({
   scroll = false,
   inset = 0,

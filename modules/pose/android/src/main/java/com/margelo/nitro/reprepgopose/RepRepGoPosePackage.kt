@@ -5,7 +5,6 @@ import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.model.ReactModuleInfoProvider
 
-// Only exists so RN autolinking loads the native library; the HybridObject is registered by Nitro.
 class RepRepGoPosePackage : BaseReactPackage() {
   override fun getModule(
     name: String,

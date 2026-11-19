@@ -4,7 +4,6 @@ import { sidePlankPosition } from './positions/side-plank';
 
 export const sidePlank = exercise(hold(sidePlankPosition), {
   name: 'side plank',
-  // The floor spot, but you face the phone: the body line runs across the frame.
   placement: 'side-floor',
   place: SETUP['side-floor'].place,
   steps: [

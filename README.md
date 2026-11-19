@@ -1,14 +1,14 @@
 # RepRepGo
 
-A sports challenge and habit-tracking app built with Expo and React Native: the phone's camera counts your reps. Android first; iOS runs too (see `modules/pose/README.md` for what is still unmeasured there).
+A sports challenge and habit-tracking app built with Expo and React Native: the phone's camera counts your reps. Android first; iOS runs too.
 
-| Folder     | Holds                                                                                                                                                                                    |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`     | The app. `CODING_STANDARDS.md` says how it is laid out (layers, where a file goes, what a useful test is); `AGENTS.md` holds the tooling and React rules. Each folder has a `README.md`. |
-| `server/`  | The Cloudflare Worker the app signs in to and syncs with. See [`server/README.md`](server/README.md).                                                                                    |
-| `modules/` | Native modules: `pose` (pose detector) and `gzip-file` (Nitro), `display-corners` (Expo module), on Android and iOS; `backup-exclusion` (Expo module, iOS only).                         |
-| `plugins/` | Our Expo config plugins.                                                                                                                                                                 |
-| `patches/` | pnpm patches for installed packages.                                                                                                                                                     |
+| Folder     | Holds                                                                                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`     | The app. `CODING_STANDARDS.md` says how it is laid out (layers, where a file goes, what a useful test is); `AGENTS.md` holds the tooling and React rules.        |
+| `server/`  | The Cloudflare Worker the app signs in to and syncs with. See [`server/README.md`](server/README.md).                                                            |
+| `modules/` | Native modules: `pose` (pose detector) and `gzip-file` (Nitro), `display-corners` (Expo module), on Android and iOS; `backup-exclusion` (Expo module, iOS only). |
+| `plugins/` | Our Expo config plugins.                                                                                                                                         |
+| `patches/` | pnpm patches for installed packages.                                                                                                                             |
 
 ## Android setup
 
@@ -52,7 +52,7 @@ vp exec expo prebuild --platform ios --clean   # first time, and after app.json,
 vp run ios --device                            # pick the iPhone from the list
 ```
 
-The first build asks Xcode to pick a team for signing: choose your Apple ID's personal team. The phone reaches Metro over Wi-Fi, so iPhone and Mac must share a network that lets clients reach each other. The pose detector logs to Console.app under category `PoseLandmarker` (see `modules/pose/README.md`).
+The first build asks Xcode to pick a team for signing: choose your Apple ID's personal team. The phone reaches Metro over Wi-Fi, so iPhone and Mac must share a network that lets clients reach each other. The pose detector logs to Console.app under category `PoseLandmarker`.
 
 ## Development
 
@@ -104,7 +104,7 @@ Both share the `reprepgo://` link scheme, so open a deep link with `adb shell am
 
 ## The server, accounts and keys
 
-The app picks its Worker by variant (`src/account/server.ts`): the store app production, the dev app staging, whose data can be wiped. A production build needs nothing extra: `eas build --platform android --profile production` sets `APP_VARIANT=production`, and that build talks to `https://reprepgo.app`. `EXPO_PUBLIC_SERVER_URL` overrides the choice, read when Metro starts or a release is built: `EXPO_PUBLIC_SERVER_URL=http://localhost:8787 vp run start` for your own Worker, `EXPO_PUBLIC_SERVER_URL=https://reprepgo.app vp run android:preprod` for a local release build against production. A dev app moved to another server keeps the old one's session and data: clear its app data first. `server/README.md` covers running, deploying and migrating both Workers.
+The app picks its Worker by variant (`src/account/server.ts`): the store app production, the dev app staging, whose data can be wiped. A production build needs nothing extra: `eas build --platform android --profile production` sets `APP_VARIANT=production`, and that build talks to `https://reprepgo.app`. `EXPO_PUBLIC_SERVER_URL` overrides the choice, read when Metro starts or a release is built: `EXPO_PUBLIC_SERVER_URL=http://localhost:8787 vp run start` for your own Worker, `EXPO_PUBLIC_SERVER_URL=https://reprepgo.app vp run android:preprod` for a local release build against production. A dev app moved to another server keeps the old one's session and data: clear its app data first.
 
 One git-ignored `.env` in the repo root holds local credentials. Ask the owner for the values; never commit them:
 

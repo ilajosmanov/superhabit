@@ -10,12 +10,10 @@ vi.mock('@/challenges/library', () => ({}));
 const freezes = vi.hoisted(() => ({ keep: vi.fn() }));
 vi.mock('@/streak/store', () => ({ keepFreezes: freezes.keep }));
 vi.mock('@/storage/database', () => ({}));
-// Signed in before, and the server can't be reached: the usual launch.
 const kept = vi.hoisted(() => ({
   account: vi.fn((): Account | null => ({ id: 'me', name: 'Me', image: null })),
 }));
 vi.mock('@/storage/account', () => ({ account: kept.account }));
-// You said yes to sharing; traces left in unasked/ by a move cut short go where it sends them.
 const traces = vi.hoisted(() => ({ settle: vi.fn(async (_answer: boolean | null) => {}) }));
 vi.mock('@/storage/consent', () => ({ answerNow: () => true }));
 vi.mock('@/storage/set-files', () => ({ settleUnasked: traces.settle }));
@@ -29,7 +27,6 @@ vi.mock('@/account/session', async () => {
   };
 });
 vi.mock('@/account/auth-client', () => ({}));
-// The server already gave this phone what it holds, unless a test says otherwise.
 const synced = vi.hoisted(() => ({ restored: vi.fn(() => true) }));
 vi.mock('@/account/sync', () => ({ restored: synced.restored }));
 vi.mock('@/account/purchases', async () => {
@@ -73,7 +70,6 @@ describe('startup', () => {
     const actor = createActor(
       startup.provide({ actors: { migrate: fine, seed: fine, check: nothingOpen } }),
     ).start();
-    // A notification before the database is prepared must not open the gate.
     actor.send({ type: 'dataReady' });
     await waitFor(actor, (s) => s.matches('reading'));
     expect(SplashScreen.hide).not.toHaveBeenCalled();
@@ -256,14 +252,12 @@ describe('startup', () => {
   it('opens Home without waiting on the network, and keeps videos without a set until a pull has run', async () => {
     const launch = () =>
       createActor(startup.provide({ actors: { migrate: fine, seed: fine } })).start();
-    // Never pulled (signed in again, or never signed in): no wait before Home, the videos stay.
     synced.restored.mockReturnValue(false);
     const first = launch();
     await waitFor(first, (s) => s.matches('reading'));
     first.stop();
     expect(videos.deleteOrphans).not.toHaveBeenCalled();
 
-    // A later launch after a pull: the cleanup runs.
     synced.restored.mockReturnValue(true);
     const later = launch();
     await waitFor(later, (s) => s.matches('reading'));

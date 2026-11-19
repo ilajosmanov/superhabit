@@ -23,15 +23,8 @@ import { THEME_CHOICES, themeChoice, type ThemeChoice } from '@/storage/theme-ch
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
 
-/** Where the web deletion page is, as people would type it. */
 const DELETE_PAGE = `${SERVER_URL.replace(/^https?:\/\//, '')}/delete`;
 
-/**
- * Profile (board 23): Google sign-in, the Pro card (34d), sharing, theme and account controls.
- * Sign out keeps everything on the phone and offers sign-in again. Signed out of Google, Remove from
- * this phone leaves the server account intact. Anonymous users see Delete my data and get a deletion
- * code once Share creates a server account. Startup (`leave`) handles clearing or replacing local data.
- */
 export function ProfileScreen({
   account,
   sharing: kept,
@@ -40,12 +33,9 @@ export function ProfileScreen({
   onTheme,
 }: {
   account: Account;
-  /** Your answer to sharing, as this phone keeps it (the shared snapshot's). */
   sharing: Sharing | null;
-  /** Your Pro plan, null when free. */
   pro: Pro | null;
   leave: { deleted: () => void; replace: (next: Account) => void };
-  /** Wears and keeps the theme picked here. */
   onTheme: (choice: ThemeChoice) => void;
 }) {
   const colors = useColors();
@@ -53,7 +43,6 @@ export function ProfileScreen({
   const { error, unsentNo } = state.context;
   const sharing = sharingShown(state, kept);
   const { anonymous } = account;
-  // Signed out of Google: only this phone's copy can go; the account is deleted once signed in.
   const removing = !anonymous && account.signedOut === true;
   const [theme, setTheme] = useState(themeChoice);
   return (
@@ -127,7 +116,6 @@ export function ProfileScreen({
       <View className="items-start border-t border-line pt-2">
         <ProfileFeedback />
         <TextButton label="Privacy policy" icon="policy" onPress={openPrivacyPolicy} />
-        {/* One call at a time: while the switch's call runs, these wait too. */}
         {!anonymous && !account.signedOut && (
           <TextButton
             label="Sign out"
@@ -156,7 +144,6 @@ export function ProfileScreen({
           onCancel={() => send({ type: 'cancel' })}
         />
       )}
-      {/* The dialog stays while a call runs: the server may already have it. Its buttons are off then. */}
       {state.matches('signingOut') && (
         <ConfirmDialog
           title="Sign out?"

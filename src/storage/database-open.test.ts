@@ -2,7 +2,6 @@ import { expect, it, vi } from 'vite-plus/test';
 
 import { db, migrateDatabase } from './database';
 
-// The native database: its first open fails, like a full or locked disk.
 const sqlite = vi.hoisted(() => ({ opens: 0 }));
 vi.mock('expo-sqlite', () => ({
   openDatabaseSync: () => {

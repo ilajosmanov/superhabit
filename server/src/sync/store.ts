@@ -15,19 +15,10 @@ import type { Change } from './changes';
 
 type Entity = (typeof changes.$inferInsert)['entity'];
 
-/**
- * Keeps a phone's changes, in order, in one transaction. Facts (challenge versions, runs, workouts with their
- * sets, freezes) are kept as first sent, so a repeat changes nothing. Only the account's own rows change: a
- * run's end, once (the first leave stands), and a challenge's current version, to the newest version the
- * server took, until archived. Archiving stamps `retiredAt` once; offline facts still arrive as history.
- * A log entry can name a row that doesn't exist (an edit of someone else's challenge): pulls
- * skip it.
- */
 // shortcut: trusts the phone to make a fresh uuid per row and never change a sent one; a client that reuses ids
 // can only muddle its own account's rows. Check stored ownership per row if a shared (group) table ever relies on it.
 export async function applyChanges(db: Db, userId: string, list: Change[]) {
   const receivedAt = Date.now();
-  // Each row written moves to the end of the changes log, where the account's other phones pull it from.
   const logged = (entity: Entity, entityId: string) => [
     db
       .delete(changes)
@@ -66,8 +57,6 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
       case 'edit':
         return [
           ...keepVersion(c.payload.version),
-          // Only to a version of this challenge that this request added: a resent old edit must not undo a
-          // newer one, nor take another challenge's version.
           db
             .update(challenges)
             .set({ currentVersionId: c.payload.version.id })
@@ -110,7 +99,6 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
         ];
       case 'leave':
         return [
-          // The first leave stands; another phone leaving the same run later changes nothing.
           db
             .update(runs)
             .set(c.payload)
@@ -124,7 +112,6 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
             .insert(workouts)
             .values({ ...workout, userId, receivedAt })
             .onConflictDoNothing(),
-          // One statement a set: a statement takes at most 100 values.
           ...rows.map((set) =>
             db
               .insert(sets)
@@ -149,17 +136,11 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
 }
 
 const SERVER_ONLY = new Set(['userId', 'receivedAt']);
-/** A row as the phone keeps it: without whose it is and when it arrived. */
 const kept = (row: object) =>
   Object.fromEntries(Object.entries(row).filter(([key]) => !SERVER_ONLY.has(key)));
 
-/** Log entries a pull page reads; a workout's sets come with it. */
 export const PULL_PAGE = 50;
 
-/**
- * The account's rows written after `after` (a `seq`), in log order, each as the phone keeps it; `cursor` is
- * where the next page starts. Entries naming a row that doesn't exist are skipped.
- */
 export async function changesAfter(db: Db, userId: string, after: number) {
   const log = await db
     .select()
@@ -169,7 +150,6 @@ export async function changesAfter(db: Db, userId: string, after: number) {
     .limit(PULL_PAGE);
   const ids = (entity: Entity) => log.filter((e) => e.entity === entity).map((e) => e.entityId);
   const workoutIds = ids('workout');
-  // One D1 call; each `in` list stays under D1's 100 values a statement.
   const [challengeRows, versionRows, runRows, workoutRows, setRows, eventRows] = await db.batch([
     db
       .select()

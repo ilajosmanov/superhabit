@@ -73,9 +73,6 @@ describe('plank', () => {
   });
 });
 
-// Device clips with gravity (front camera), labelled from their video in clip seconds. 'plank' must
-// earn the clock; the rest must not. A sag or pike pauses (the hold stays active), kneeling breaks it,
-// and a slump (a sag entered straight from standing) never starts it.
 type Moment = 'plank' | 'sag' | 'pike' | 'kneel' | 'lying' | 'slump';
 const LABELS: Record<string, [Moment, from: number, to: number][]> = {
   'plank-1794160423565.sht': [
@@ -86,16 +83,13 @@ const LABELS: Record<string, [Moment, from: number, to: number][]> = {
     ['slump', 14, 17.9],
     ['kneel', 18.4, 26.6],
   ],
-  // Facing the other way.
   'plank-1794161278862.sht': [
     ['plank', 11.7, 16.4],
     ['sag', 17.4, 20.5],
     ['kneel', 23.5, 26.6],
     ['plank', 27.6, 28.9],
   ],
-  // On a side, legs straight.
   'plank-1794161362681.sht': [['lying', 16.9, 20.2]],
-  // Forearm planks too; lying flat, on the forearms and on the hands.
   'plank-1794161854197.sht': [
     ['kneel', 11, 12.9],
     ['plank', 13, 17],
@@ -108,22 +102,17 @@ const LABELS: Record<string, [Moment, from: number, to: number][]> = {
     ['sag', 63, 69.5],
     ['pike', 70, 73.5],
   ],
-  // A clean hold, start to end.
   'plank-1794164326303.sht': [['plank', 7.2, 16.4]],
-  // The far knee down, then the near one.
   'plank-1794169464742.sht': [
     ['plank', 8.4, 10.5],
     ['kneel', 11.2, 17.8],
   ],
-  // One knee down, a plank, both knees, one knee.
   'plank-1794169490623.sht': [
     ['kneel', 4.8, 8.3],
     ['plank', 9, 11.3],
     ['kneel', 12.2, 15],
     ['kneel', 15.4, 17.4],
   ],
-  // Pikes of three sizes between planks: the middle one read −0.10 in the picture, and passed as a
-  // plank while the body line was the detector's world guess.
   'plank-1794609300000.sht': [
     ['plank', 11.6, 13.2],
     ['pike', 14.4, 16.4],
@@ -133,7 +122,6 @@ const LABELS: Record<string, [Moment, from: number, to: number][]> = {
     ['plank', 34.6, 36.4],
     ['pike', 37, 39.9],
   ],
-  // Hips on the floor on straight arms, then sitting and lying on a side.
   'plank-1794169524975.sht': [
     ['lying', 4.5, 9.8],
     ['plank', 10.5, 13.6],
@@ -145,7 +133,6 @@ const labelled = Object.keys(LABELS).map((clip) =>
   traceFiles('device').find((p) => p.endsWith(clip)),
 );
 describe.skipIf(labelled.some((path) => !path))('plank on device clips with gravity', () => {
-  /** The hold at each frame time, in ms. */
   const states = (path: string) => {
     let state = plank.initial;
     const { frames, header } = loadTrace(path);
@@ -164,9 +151,7 @@ describe.skipIf(labelled.some((path) => !path))('plank on device clips with grav
     const rows = moments.map(([moment, from, to]) => {
       const earned = at(run, to).heldMs - at(run, from).heldMs;
       const { phase } = at(run, to);
-      // A plank earns most of its span; anything else at most the grace before a slip counts.
       const clock = moment === 'plank' ? earned >= 0.7 * (to - from) * 1000 : earned <= 1000;
-      // A sag or a pike pauses the hold, it never breaks it.
       const paused = moment === 'sag' || moment === 'pike';
       const out = moment === 'kneel' || moment === 'slump';
       const ok = clock && (paused ? phase === 'active' : !out || phase === 'waiting');

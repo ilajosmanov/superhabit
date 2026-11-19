@@ -5,12 +5,6 @@ import { ExerciseStack } from './exercise-stack';
 import { Icon } from '@/components/icon';
 import { useColors } from '@/components/colors';
 
-/**
- * The softly filled row of the catalog and of a day on Home (no outline: the joined card has that): a name and one mono line, the exercises under
- * them (never beside: a long circuit can't squeeze the name), and one big number with its unit. The rest
- * of the props go to the pressable, so a `Link asChild` can wrap it. `children` sit under the exercises
- * (Home's today rows put their set bars there).
- */
 export function ExerciseRow({
   name,
   line,
@@ -23,7 +17,6 @@ export function ExerciseRow({
 }: {
   name: string;
   line: string;
-  /** Before the line, e.g. play when the row plays its videos. */
   icon?: ComponentProps<typeof Icon>['name'];
   exercises: ComponentProps<typeof ExerciseStack>['exercises'];
   amount: string | number;
@@ -32,7 +25,6 @@ export function ExerciseRow({
 } & Omit<PressableProps, 'children'>) {
   const colors = useColors();
   return (
-    // The wrapper clips the ripple to the card's corners.
     <View className="overflow-hidden rounded-2xl bg-surface">
       <Pressable
         android_ripple={{ color: colors.line }}

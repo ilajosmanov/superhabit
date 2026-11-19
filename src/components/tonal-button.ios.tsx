@@ -13,7 +13,6 @@ import type { AndroidSymbol } from 'expo-symbols';
 import { useColors } from './colors';
 import { sfSymbol } from './icon';
 
-/** iOS's bordered button: a footer's second action beside the amber key, as tall. */
 export function TonalButton({
   label,
   icon,
@@ -22,10 +21,8 @@ export function TonalButton({
   disabled = false,
 }: {
   label: string;
-  /** A leading symbol, by its Material name. */
   icon?: AndroidSymbol;
   onPress: () => void;
-  /** Fills the row, for a footer where it is the only action. */
   wide?: boolean;
   disabled?: boolean;
 }) {

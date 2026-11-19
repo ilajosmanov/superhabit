@@ -34,7 +34,6 @@ describe('on your back: setup', () => {
   it.each([
     ['lying with knees bent', hooked, null],
     ['sitting up', onBack({ thigh: 45, shin: 45, lean: 70 }), 'Lie back, knees bent'],
-    // Torso level, but the hips a leg's length over the ankles.
     ['bending over to the phone', { ...body({ lean: 90 }) }, 'Lie back, knees bent'],
   ])('%s', (_, pose, cue) => {
     const m = read(pose);
@@ -53,9 +52,7 @@ describe('on your back: form', () => {
     expect(bent(onBack({ thigh: 45, shin: 45, lean: 70 }))).toBeNull();
     expect(bent(onBack({ thigh: 45, shin: 45, lean: 70 }, 'floor'))).toBe('Hands behind your head');
     expect(bent(onBack({ thigh: 45, shin: 45, lean: -25 }))).toBeNull();
-    // The hips up with the feet off the floor, knees over the hips and shins level: not a bridge.
     expect(bent(onBack({ thigh: 90, lean: -25 }))).toBe('Keep your feet down');
-    // Hands on the floor while still lying back are only resting.
     expect(bent(onBack({ thigh: 45, shin: 45, lean: 30 }, 'floor'))).toBeNull();
   });
 
@@ -72,7 +69,6 @@ describe('on your back: form', () => {
     expect(straight(onBack({ thigh: 85, shin: -85, lean: 30 }))).toBe(
       'Keep your back on the floor',
     );
-    // The hips rolled up off the floor instead.
     expect(straight(onBack({ thigh: 85, shin: -85, lean: -30 }))).toBe(
       'Keep your back on the floor',
     );

@@ -8,11 +8,6 @@ import { GUTTER } from '@/components/screen';
 
 const label = 'font-label text-xs tracking-widest text-muted';
 
-/**
- * Design 25b's ribbon: the day set by set, a bar each with its figure, a dot for a rest, a hairline where
- * the phone moves. A long day scrolls sideways. A tap opens that set's row: a shortcut for sight, as a
- * bar is narrower than a finger; TalkBack hears the day as one summary and edits on the part cards.
- */
 export function BuilderRibbon({ draft, onOpen }: { draft: Draft; onOpen: (at: At) => void }) {
   const colors = useColors();
   const items = ribbon(draft);
@@ -22,8 +17,6 @@ export function BuilderRibbon({ draft, onOpen }: { draft: Draft; onOpen: (at: At
   return (
     <View className="gap-2.5">
       <Text className={label}>THE DAY, SET BY SET</Text>
-      {/* The wrapper reaches the screen edges and 8 past the bars: Android drops touches outside a
-          parent's bounds, and a ScrollView clips. */}
       <View
         style={{ marginHorizontal: -GUTTER, marginVertical: -8 }}
         accessible
@@ -58,7 +51,6 @@ export function BuilderRibbon({ draft, onOpen }: { draft: Draft; onOpen: (at: At
               <Pressable
                 key={i}
                 onPress={() => onOpen(item.at)}
-                // Taller to touch; sideways the neighbours sit 2 apart, so no wider.
                 hitSlop={{ top: 8, bottom: 8 }}
                 className="w-[22px] items-center gap-1.5"
               >

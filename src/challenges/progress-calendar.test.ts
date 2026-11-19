@@ -119,7 +119,6 @@ describe('run calendar', () => {
         '2026-12-01',
       ).state,
     ).toEqual({ state: 'finished', day: 3, from: '2026-11-01' });
-    // The last day itself must be complete when restarting is enabled.
     expect(
       runCalendar(
         { ...finished, sets: readSets([set('a', 500), set('b', 500), set('c', 499)]) },

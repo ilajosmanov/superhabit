@@ -29,10 +29,8 @@ const info: TraceInfo = {
   counted: { reps: 1, noReps: 0 },
   labels: {},
 };
-/** 33 distinct points, each `step` further along x and y from the first. */
 const points = (x: number, y: number, step: number): TracePoint[] =>
   Array.from({ length: 33 }, (_, j) => [x + j * step, y + j * step, 0.05, 0.9]);
-/** A person in view with gravity straight down; `extra` replaces any field. */
 const recorded = (t: number, extra: Partial<RecordedFrame> = {}): RecordedFrame => ({
   t,
   landmarks: points(0.3, 0.2, 0.01),
@@ -44,7 +42,6 @@ const recorded = (t: number, extra: Partial<RecordedFrame> = {}): RecordedFrame 
   brightness: null,
   ...extra,
 });
-/** The frame with its nose (joint 0) moved, in the image and in the world. */
 const nose = (frame: RecordedFrame, image: TracePoint, world: TracePoint): RecordedFrame => ({
   ...frame,
   landmarks: [image, ...frame.landmarks.slice(1)],
@@ -67,9 +64,7 @@ describe('Trace v2', () => {
     );
     const { header, frames } = roundTrip([frame]);
     const [decoded] = frames;
-    // x 987.65 → 988 / 8000; y −0.8 → −1 / 8000; z 15708 / 5000; visibility 9876.54 → 9877 / 10000.
     expect(decoded.landmarks[0]).toEqual([0.1235, -0.000125, 3.1416, 0.9877]);
-    // World points carry the image point's visibility.
     expect(decoded.world[0]).toEqual([0.3142, -1.2346, 0, 0.9877]);
     expect(decoded).toMatchObject({
       t: 0,
@@ -112,7 +107,6 @@ describe('Trace v2', () => {
   it('keeps frames without a person, between values a whole column apart', () => {
     const at = (t: number, x: number) => nose(recorded(t), [x, 0.5, 0, 0.9], [0, 0, 0, 0.9]);
     const empty = recorded(66, { landmarks: [], world: [], down: undefined, waiting: 'no body' });
-    // 4 → −4 is a delta of −64000 quanta, beyond int16: it must wrap and still add back.
     const { header, frames } = roundTrip([at(0, 4), at(33, -4), empty, at(99, 4)]);
     expect(header.columns.find((column) => column.name === 'image.nose.x')?.scale).toBe(8000);
     expect(frames.map((frame) => frame.landmarks[0]?.[0])).toEqual([4, -4, undefined, 4]);
@@ -126,7 +120,6 @@ describe('Trace v2', () => {
       nose(recorded(33), [-6.1, 0.5, 0, 0.9], [0, 0, 0, 0.9]),
     ]);
     const scale = (name: string) => header.columns.find((column) => column.name === name)?.scale;
-    // 6.1 × 8000 > 32767, so 4000; 900 × 100 and × 50 too, so 25.
     expect([scale('image.nose.x'), scale('inferenceMs'), scale('image.nose.y')]).toEqual([
       4000, 25, 8000,
     ]);
@@ -165,7 +158,6 @@ describe('Trace v2', () => {
     expect(decodeTrace(encodeTrace(legacy, [recorded(0)])).header).toMatchObject(legacy);
   });
 
-  /** Rebuilds a file around an edited header, optionally cutting bytes off its end. */
   const repack = (file: Uint8Array, edit: (header: Record<string, unknown>) => void, cut = 0) => {
     const raw = gunzipSync(file);
     const end = 8 + new DataView(raw.buffer, raw.byteOffset).getUint32(4, true);
@@ -196,7 +188,6 @@ describe('Trace v2', () => {
       () =>
         repack(file(), (h) => {
           if (!Array.isArray(h.columns)) return;
-          // inferenceMs and brightness, the last two: their names still join to the same text.
           const [last] = h.columns.splice(-1);
           h.columns[h.columns.length - 1].name += `,${last.name}`;
         }),
@@ -244,11 +235,9 @@ describe('Trace v2', () => {
       seed = (seed * 1103515245 + 12345) % 2 ** 31;
       return (seed / 2 ** 31 - 0.5) * 2 * size;
     };
-    // Squats every 2 s with detector jitter about the size of a phone's (tens of quanta a frame).
     const frames = Array.from({ length: 1800 }, (_, i): RecordedFrame => {
       const t = Math.round((i * 1000) / 30);
       const s = Math.sin((t / 1000) * Math.PI);
-      // The lower half of the body's 33 points stays put; the upper half sinks and rises 0.3 m.
       const world = points(-0.16, -0.5, 0.03).map(([x, y, z], j) => [
         x + noise(0.006),
         y + (j < 23 ? 0.3 * Math.abs(s) : 0) + noise(0.006),
@@ -273,7 +262,6 @@ describe('Trace v2', () => {
     });
     const file = encodeTrace(info, frames);
     expect(file.length).toBeLessThan(600_000);
-    // Every frame comes back, across the encoder's internal blocks, within half a quantum.
     const back = decodeTrace(file).frames;
     expect(back).toHaveLength(frames.length);
     back.forEach((frame, i) => {

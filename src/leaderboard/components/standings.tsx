@@ -10,7 +10,6 @@ type Row = Board['rows'][number];
 
 type Part = { label: string; icon: AndroidSymbol; lit: boolean; rows: Row[] };
 
-/** The board's parts: who moves up, who stays, who drops, each headed by what it means. */
 function zones({ rows, league, up, down }: Board): Part[] {
   const above = ABOVE[league];
   const below = BELOW[league];
@@ -20,7 +19,6 @@ function zones({ rows, league, up, down }: Board): Part[] {
     lit: false,
     rows: rows.slice(up, rows.length - down),
   };
-  // Nobody moves yet: one list, no heading.
   if (up === 0 && down === 0) return [{ ...stay, label: '' }];
   return [
     ...(above && up > 0
@@ -50,7 +48,6 @@ function zones({ rows, league, up, down }: Board): Part[] {
 function Place({ row, top, hidden }: { row: Row; top: number; hidden: boolean }) {
   const colors = useColors();
   const { rank, you, name, image, points } = row;
-  // Ties at 0 are ordered by id: a place there means nothing.
   const place = points > 0 ? String(rank) : '–';
   return (
     <View
@@ -76,11 +73,9 @@ function Place({ row, top, hidden }: { row: Row; top: number; hidden: boolean })
           >
             {name ?? 'Hidden athlete'}
           </Text>
-          {/* You see your own name; the crossed eye says the others don't. */}
           {you && hidden && <Icon name="visibility_off" size={14} color={colors.faint} />}
         </View>
         {points > 0 && (
-          // Sized by points against first place: the board's shape at a glance.
           <View
             className="h-0.5 rounded-full"
             style={{
@@ -95,10 +90,6 @@ function Place({ row, top, hidden }: { row: Row; top: number; hidden: boolean })
   );
 }
 
-/**
- * Your board by rank in its parts (move up, stay, drop), each headed by what it means; your place lit, a
- * hairline under each name sized by points. `hidden`: others see you as Hidden athlete.
- */
 export function Standings({ board, hidden }: { board: Board; hidden: boolean }) {
   const colors = useColors();
   const top = board.rows[0]?.points ?? 0;

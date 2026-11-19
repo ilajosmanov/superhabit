@@ -1,11 +1,6 @@
 import { Host, Picker, Text } from '@expo/ui/swift-ui';
 import { pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 
-/**
- * iOS's segmented control, one choice of a few, as wide as its parent. `value` may be none of them (a number
- * typed by hand): then no segment is selected. The picker plays its own haptic. A `disabled` choice is
- * ignored (the picker has no per-segment off), so the selection stays.
- */
 export function Segments<T extends string | number>({
   choices,
   value,

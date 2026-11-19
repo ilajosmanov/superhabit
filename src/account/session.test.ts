@@ -10,12 +10,8 @@ import { account, LOCAL } from '@/storage/account';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { challenges } from '@/storage/schema';
 
-// The network is faked, and so is Better Auth's Expo plugin (it imports React Native, which Node can't
-// load): a stand-in for its cookie handling, which sends the kept cookie and, like the real one, writes the
-// cookie an answer sets before the call returns. The client, the machines and SQLite are real.
 const fake = vi.hoisted(() => {
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
-  // Before the client is made: it keeps the fetch it finds then.
   vi.stubGlobal('fetch', fetch);
   return { fetch, cookies: new Map<string, string>() };
 });
@@ -38,7 +34,6 @@ vi.mock('@better-auth/expo/client', () => {
             onSuccess: async ({ response }: { response: Response }) => {
               const set = response.headers.get('set-cookie');
               if (!set) return;
-              // The secure store writes asynchronously.
               await Promise.resolve();
               const [name = '', value = ''] = set.split(';')[0].split('=');
               if (/max-age=0/i.test(set)) fake.cookies.delete(name);
@@ -68,7 +63,6 @@ vi.mock('react-native-nitro-google-signin', () => ({
 const ann = { id: 'ann', name: 'Ann Lee', image: null };
 const check = () => toPromise(createActor(checkSession).start());
 
-/** The server's answer: JSON, with the cookie it sets. */
 const json = (body: unknown, status = 200, cookie?: string) =>
   new Response(JSON.stringify(body), {
     status,
@@ -78,7 +72,6 @@ const session = (user: { id: string; name: string; image: string | null }) => ({
   user,
   session: { id: 's', userId: user.id, expiresAt: '2027-11-11T00:00:00Z' },
 });
-/** The next request waits for `answer`; aborting it rejects it, as React Native's fetch does. */
 function later() {
   let answer: ((response: Response) => void) | undefined;
   fake.fetch.mockImplementationOnce(
@@ -88,13 +81,11 @@ function later() {
         init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
       }),
   );
-  // Once the request is out.
   return async (response: Response) => {
     await vi.waitFor(() => expect(answer).toBeDefined());
     answer?.(response);
   };
 }
-/** What the server sets for a session that expired (Better Auth answers 200 and null). */
 const EXPIRED = 'better-auth.session_token=; Max-Age=0; Path=/';
 const signedInAgain = () =>
   json(
@@ -102,7 +93,6 @@ const signedInAgain = () =>
     200,
     'better-auth.session_token=new; Max-Age=31536000; Path=/',
   );
-/** You sign in again on the sign-in screen, the server taking Google's token. */
 async function signInAgain() {
   const actor = createActor(signIn).start();
   actor.send({ type: 'press' });
@@ -152,7 +142,6 @@ describe('the session check at launch', () => {
   it('an answer from before the same account signed in again leaves the new session alone', async () => {
     const answer = later();
     const checking = check();
-    // League found the session gone; you signed in again as yourself.
     markSignedOut();
     await keepSignIn(ann);
     await answer(json(null));
@@ -164,7 +153,6 @@ describe('the session check at launch', () => {
     const answer = later();
     const actor = createActor(checkSession).start();
     await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalledTimes(1));
-    // League found the session gone: startup leaves `ready`, which stops the check, and you sign in.
     actor.stop();
     fake.fetch.mockResolvedValueOnce(signedInAgain());
     await signInAgain();
@@ -176,7 +164,6 @@ describe('the session check at launch', () => {
   });
 
   it('a sign-in waits for a stopped check whose answer was already coming in to write it first', async () => {
-    // The answer has arrived but its body is still being read when the check stops: too late to abort.
     let body: ReadableStreamDefaultController<Uint8Array> | undefined;
     const stream = new ReadableStream<Uint8Array>({
       start: (controller) => void (body = controller),
@@ -195,7 +182,6 @@ describe('the session check at launch', () => {
     body?.enqueue(new TextEncoder().encode('null'));
     body?.close();
     await signingIn;
-    // The old answer has finished writing by now, whichever went first.
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(await authClient.getCookie()).toBe('better-auth.session_token=new');
   });
@@ -209,13 +195,11 @@ describe('the session check at launch', () => {
   });
 
   it('takes over the session the cookie holds when the app was killed before keeping a sign-in or Share', async () => {
-    // Killed during the first Share: the cookie is an anonymous user's, the phone still local.
     keepAccount(LOCAL);
     fake.fetch.mockResolvedValueOnce(json(session({ id: 'anon', name: 'Anonymous', image: null })));
     expect(await check()).toBe('ok');
     expect(account()).toMatchObject({ id: 'anon' });
 
-    // Killed during Google sign-in: the cookie is Ann's, the phone still the anonymous user's.
     keepAccount({ id: 'anon', name: 'Anonymous', image: null, anonymous: true });
     fake.fetch.mockResolvedValueOnce(json(session(ann)));
     expect(await check()).toBe('ok');
@@ -223,12 +207,10 @@ describe('the session check at launch', () => {
   });
 
   it('signing out ends the session, then keeps everything on this phone for your next sign-in', async () => {
-    // All synced: nothing waits to be sent, and still nothing goes.
     db()
       .insert(challenges)
       .values({ id: 'c', owner: 'ann', visibility: 'private', currentVersionId: 'v' })
       .run();
-    // Marked first and killed before the cookie went, the next launch would sign you back in.
     let answer = () => {};
     fake.fetch.mockImplementationOnce(
       () =>

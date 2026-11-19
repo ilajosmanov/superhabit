@@ -9,11 +9,6 @@ import { Clock, CloseButton, Frame, GLASS, SetLine } from './controls';
 import { GoalLine, spokenGoal } from './goal-line';
 import { EdgeClock } from './time-left';
 
-/**
- * Board 18b, the three seconds before a set on the same spot: what comes next is the hero (figure, name,
- * goal), the screen's edge is the clock and the number sits in the corner. Made to be read from 2–3 m.
- * Landscape dims the camera behind it; portrait keeps it visible, with the next set on a glass card.
- */
 export function Countdown({
   view,
   landscape,
@@ -25,7 +20,6 @@ export function Countdown({
 }) {
   const { exercise, goal, countdown } = view;
   const name = capitalise(view.name);
-  // No seconds in it: a label that changed each second made TalkBack re-read it over the coach's count.
   const label = `Next: ${name}, ${spokenGoal(goal, exercise)}`;
   const line = <SetLine at={view.set - 1} sets={view.sets} label="Next" />;
   return (
@@ -60,7 +54,6 @@ export function Countdown({
               <>
                 <ExerciseFigure exercise={exercise} size={180} weight={1.3} />
                 <View className="flex-1 gap-2.5">
-                  {/* Clear of the corner numeral, which sits over this column's top right. */}
                   <View className="pr-16">{line}</View>
                   <Text
                     maxFontSizeMultiplier={1}

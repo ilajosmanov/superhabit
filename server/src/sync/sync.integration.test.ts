@@ -108,7 +108,6 @@ describe('sync: the phone sends its outbox', () => {
       { ...archive, payload: { retiredAt: 5678 } },
       create('archived', 'a-v1'),
       edit('archived', 'a-v2', 2),
-      // Another phone's offline workout remains part of history, even when it arrives after archive.
       done('a-workout', 'a-run', ['a-set']),
     ]);
     expect(await rows('challenges', you)).toMatchObject([
@@ -141,7 +140,6 @@ describe('sync: the phone sends its outbox', () => {
     ];
     const allTaken = { results: outbox.map(() => ({ ok: true })) };
     expect(await push(phone, outbox)).toEqual(allTaken);
-    // The answer was lost: the phone sends it all again.
     expect(await push(phone, outbox)).toEqual(allTaken);
 
     expect(await rows('workouts', you)).toHaveLength(1);
@@ -149,12 +147,10 @@ describe('sync: the phone sends its outbox', () => {
       expect.objectContaining({ id: 's1', plan_step: 0, reps: 10, workout_id: 'w1' }),
       expect.objectContaining({ id: 's2', plan_step: 2 }),
     ]);
-    // A resent workout carrying another set for a step it already has gains nothing.
     expect(await push(phone, [done('w1', 'r1', ['s9'])])).toEqual({ results: [{ ok: true }] });
     expect(await rows('sets', you)).toHaveLength(2);
     expect(await rows('challenge_versions', you)).toHaveLength(1);
     expect(await rows('streak_events', you)).toHaveLength(1);
-    // One entry per row for the other phones to pull; a workout's stands for its sets.
     const log = await rows('changes', you);
     expect(log).toHaveLength(5);
     expect(new Set(log.map((c) => c.entity))).toEqual(
@@ -169,10 +165,8 @@ describe('sync: the phone sends its outbox', () => {
         (r) => r.id === 'r2' || r.id === 'c2' || r.challenge_id === 'c2',
       );
     await push(annPhone, [create('c2', 'c2-v1'), join('r2', 'c2'), edit('c2', 'c2-v2', 2)]);
-    // Another phone of Ann's edited offline too; its edit arrives later and wins. Both versions stay.
     await push(annPhone, [edit('c2', 'c2-v3', 2)]);
 
-    // An edit naming another challenge's version, taken in the same request, doesn't take it.
     await push(annPhone, [create('c9', 'c9-v1'), edit('c2', 'c9-v1', 4)]);
     expect(await ofC2('challenges')).toEqual([
       expect.objectContaining({ current_version_id: 'c2-v3' }),
@@ -191,14 +185,12 @@ describe('sync: the phone sends its outbox', () => {
     );
     expect(await ofC2('runs')).toEqual([expect.objectContaining({ ended_on: null })]);
 
-    // The first phone's answer was lost: it sends its old edit again. The newer one stands.
     await push(annPhone, [edit('c2', 'c2-v2', 2)]);
     expect(await ofC2('challenges')).toEqual([
       expect.objectContaining({ current_version_id: 'c2-v3' }),
     ]);
 
     await push(annPhone, [leave('r2')]);
-    // Another phone left the same run a day later: the first leave stands.
     await push(annPhone, [
       { ...leave('r2'), payload: { endedOn: '2026-11-12', endReason: 'left' } },
     ]);
@@ -243,7 +235,6 @@ describe('sync: the phone sends its outbox', () => {
     const { cookie: phone, id: you } = await someone();
     const broken = done('w-bad', null, ['s-bad']);
     const answer = await push(phone, [
-      // No such day: the leagues count streaks from it.
       { ...broken, payload: { workout: { ...broken.payload.workout, day: '2026-02-30' } } },
       {
         ...create('c-null', 'c-null-v1'),
@@ -253,7 +244,6 @@ describe('sync: the phone sends its outbox', () => {
         },
       },
       done('w-odd', null, []),
-      // The row it names isn't the one it holds.
       { ...done('w-odd', null, []), entityId: 'w-other' },
       freeze('2026-11-08'),
       { entity: 'workout', entityId: 'w', op: 'teleport', payload: {} },
@@ -286,7 +276,6 @@ describe('sync: the phone sends its outbox', () => {
     expect(passed).toBeGreaterThanOrEqual(60);
     expect(passed).toBeLessThanOrEqual(120);
     expect(await push((await someone()).cookie, [])).toEqual({ results: [] });
-    // Up to 120 real requests: well past the default 5 s on a slow run.
   }, 20_000);
 
   it('only Pro pulls: a free account still sends, and RevenueCat is asked once a period', async () => {
@@ -295,14 +284,12 @@ describe('sync: the phone sends its outbox', () => {
     expect(await push(phone, [freeze('2026-11-03')])).toEqual({ results: [{ ok: true }] });
     expect(await pull(phone)).toBe(402);
 
-    // Bought: it pulls, and the period RevenueCat reported is kept, so the pages don't each ask.
     revenuecat.customers.set(you, Date.now() + 60 * 60_000);
     revenuecat.asked.length = 0;
     expect((await page(phone)).rows.map((r) => r.entity)).toEqual(['streak_event']);
     await page(phone);
     expect(revenuecat.asked).toEqual([you]);
 
-    // The period is over and wasn't renewed: asked again, and refused.
     await env.DB.prepare('update pro_until set until = ? where user_id = ?')
       .bind(Date.now() - 1, you)
       .run();
@@ -311,11 +298,9 @@ describe('sync: the phone sends its outbox', () => {
     expect(revenuecat.asked).toEqual([you, you]);
     expect(await rows('pro_until', you)).toEqual([]);
 
-    // RevenueCat can't answer: your own rows aren't held back.
     revenuecat.customers.set(you, 'down');
     expect((await page(phone)).rows.map((r) => r.entity)).toEqual(['streak_event']);
 
-    // A year bought: its yes is kept a day at most, so a refund shows by tomorrow.
     const day = 24 * 60 * 60_000;
     revenuecat.customers.set(you, Date.now() + 365 * day);
     await page(phone);
@@ -362,7 +347,6 @@ describe('sync: the phone sends its outbox', () => {
     ]);
     expect(Object.keys(workout?.row ?? {})).not.toContain('userId');
 
-    // An edit and a leave elsewhere: the next pull brings only what changed, the challenge and run again.
     await push(phone, [edit('c4', 'c4-v2', 2), leave('r4')]);
     const next = await page(phone, first.cursor);
     expect(next.rows.map((r) => [r.entity, r.row.id])).toEqual([
@@ -374,7 +358,6 @@ describe('sync: the phone sends its outbox', () => {
     expect(next.rows[2]?.row.endedOn).toBe('2026-11-11');
     expect((await page(phone, next.cursor)).rows).toEqual([]);
 
-    // A long history comes in pages, each resuming where the last stopped.
     const days = Array.from({ length: 60 }, (_, i) =>
       freeze(`2026-0${1 + Math.floor(i / 28)}-${String(1 + (i % 28)).padStart(2, '0')}`),
     );
@@ -384,7 +367,6 @@ describe('sync: the phone sends its outbox', () => {
     const two = await page(phone, one.cursor);
     expect([one.rows.length, one.more, two.rows.length, two.more]).toEqual([50, true, 10, false]);
 
-    // Nobody else's rows, and a cursor that isn't one is refused.
     const others = await page((await someone()).cookie);
     expect(others.rows.map((r) => r.row.id)).not.toContain('c4');
     expect(await pull(phone, 'yesterday')).toBe(400);

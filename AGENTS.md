@@ -8,6 +8,13 @@
 - Worktrees live in `.claude/worktrees/<name>` (git-ignored): `git worktree add .claude/worktrees/<name> -b <branch>`, never beside the repo. Then `vp install` and copy in `expo-env.d.ts` (typecheck needs it) from the main checkout.
 - Recorded pose traces (`src/exercises/__fixtures__/traces/`) are git-ignored, and the clip tests skip silently without them. Right after creating a worktree (Claude or Codex), copy them in from the main checkout: `cp -r --reflink=auto /home/io/Work/superhabit/src/exercises/__fixtures__/traces <worktree>/src/exercises/__fixtures__/` (btrfs, so the copy is free).
 
+## Comments and READMEs
+
+- No comments. Names, types and tests say what code does; a reason for a choice goes in the commit message, not the code. A comment is never a reason to skip work: do it, or ask.
+- The one exception is a deliberate limit: `// shortcut: <the limit>, <when to upgrade>` (CODING_STANDARDS.md, "Shortcuts"). Tool directives (`@ts-expect-error`, `oxlint-disable`, `/// <reference>`) are not comments.
+- Lint enforces this for TS/JS (`reprepgo/no-comments`, `scripts/no-comments.mjs`); hold Kotlin, Swift, Gradle and config files to the same rule by hand.
+- No new README files. Keep `README.md` (setup, running, releasing) and `server/README.md` (overview, dev, deploy) current in the same change. `src/exercises/README.md` is the owner's own notes: never edit it unless asked.
+
 ## Fixing and building
 
 - Fix the cause, not the symptom: find whether our code, a library or a missing test is at fault, and fix it there.

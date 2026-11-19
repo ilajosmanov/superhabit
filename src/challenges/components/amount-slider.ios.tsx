@@ -5,10 +5,6 @@ import { useRef } from 'react';
 
 import { useColors } from '@/components/colors';
 
-/**
- * iOS's slider on `step` stops from `min` to `max`, under the builder's numeral. `onChange` runs on each
- * move and again on release with the last value.
- */
 export function AmountSlider({
   name,
   value,
@@ -18,15 +14,12 @@ export function AmountSlider({
   disabled: off,
   onChange,
 }: {
-  /** What VoiceOver calls the slider. */
   name: string;
   value: number;
   min: number;
   max: number;
   step: number;
-  /** Shown but greyed and still: kept in place so the sheet doesn't jump when it comes and goes. */
   disabled?: boolean;
-  /** True when the move changed the amount. */
   onChange: (next: number) => boolean;
 }) {
   const colors = useColors();

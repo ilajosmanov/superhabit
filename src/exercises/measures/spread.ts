@@ -8,13 +8,6 @@ const FAR_VISIBILITY = 0.1;
 // check it on device clips of knee lifts.
 const LIFTED = 0.25;
 
-/**
- * How far apart the feet are across the phone's gravity, in leg lengths (thigh plus shin on the side
- * read, so a bent knee doesn't shrink the unit): 0 together. `forward` along the way the hips face, a
- * lunge's stride; `sideways` along the hips, a jumping jack's legs. Either way a squat's stance is in
- * one and not the other. A foot held up isn't apart: feet at heights more than `LIFTED` apart read 0,
- * so a knee lift is no stride. Null without gravity.
- */
 export function spread(way: 'forward' | 'sideways'): Measure {
   return {
     parts: ['feet'],
@@ -23,7 +16,6 @@ export function spread(way: 'forward' | 'sideways'): Measure {
       const down = gravity(pose);
       const near = SIDE[side];
       const far = SIDE[side === 'left' ? 'right' : 'left'];
-      // The far foot often hides behind the near one, its spot a guess: a low bar, as for plank.
       if (!down || ![near.hip, near.knee, near.ankle].every((i) => seen(pose, i))) return null;
       if (![far.hip, far.ankle].every((i) => seen(pose, i, FAR_VISIBILITY))) return null;
       const w = pose.worldLandmarks;

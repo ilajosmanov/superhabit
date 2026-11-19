@@ -18,7 +18,6 @@ type Context = {
   problem: PurchaseProblem | null;
 };
 
-/** Cancellation and stale results are quiet returns; only an active entitlement finishes. */
 export const paywall = setup<
   Context,
   { type: 'PICK'; plan: Plan['id'] } | { type: 'BUY' } | { type: 'RESTORE' } | { type: 'RETRY' },

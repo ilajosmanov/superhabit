@@ -53,7 +53,6 @@ describe('suggested workout prescriptions', () => {
     ).toEqual(targets);
   });
 
-  // Independent totals from the requested routines, including the corrected four-move 800.
   it.each([
     ['Fifty all round', 5, 150, 100],
     ['Short bodyweight circuit', 7, 75, 60],

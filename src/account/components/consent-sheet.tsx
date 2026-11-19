@@ -10,11 +10,6 @@ import { TextButton } from '@/components/text-button';
 import { TonalButton } from '@/components/tonal-button';
 import { useColors } from '@/components/colors';
 
-/**
- * The one question, after the first saved workout that recorded a trace: share the points your `reps` were
- * counted from? Share and Not now weigh the same; swiping it away is Not now. `onClose` once, when the
- * machine is done: answered, swiped away (at once; the no goes on behind it), or offline before it opened.
- */
 export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => void }) {
   const colors = useColors();
   const actor = useActorRef(consent, undefined, { complete: onClose });
@@ -41,7 +36,6 @@ export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => v
               </Text>
             </View>
           )}
-          {/* Equal weight: neither answer is the default. Both wait while Share runs. */}
           <View className="flex-row gap-3">
             <View className="flex-1">
               <TonalButton

@@ -24,7 +24,6 @@ import { circuit, exerciseSet, ladderPart, sets } from '@/workout/plan/structure
 import { rungCount } from '@/workout/plan/resolve';
 import { trainingDays } from '@/workout/plan/schedule';
 
-/** Slider stops; a stop beyond the maximum selects Max. Typed goals may go past these ranges. */
 export const RANGE = {
   reps: { min: 5, max: 150, step: 5 },
   seconds: { min: 10, max: 300, step: 10 },
@@ -41,7 +40,6 @@ export type Draft = {
   dailyTotal: boolean;
   parts: Parts;
   schedule?: readonly ScheduledDay[];
-  /** Draft-only weekly pattern, indexed from run day 1. Survives calendars shorter than a week. */
   week?: readonly ScheduledDay[];
 };
 export type Shape = 'one' | 'sets' | 'circuit' | 'ladder' | 'buildup';
@@ -55,7 +53,6 @@ const defaultGoal = (exercise: ExerciseId): PartGoal => ({
   type: unitOf(exercise),
   n: unitOf(exercise) === 'seconds' ? 60 : 20,
 });
-/** What a new ladder starts from: a first rung of 5 reps or 30 seconds, climbing 1 rep or 10 seconds. */
 const climbing = (exercise: ExerciseId): PartGoal => ({
   type: unitOf(exercise),
   n: isHold(exercise) ? 30 : 5,
@@ -66,7 +63,6 @@ const climbs = (row: PartStep) =>
   row.exercise !== 'rest' && row.goal.type !== 'max' && row.goal.climb !== undefined;
 const grows = (row: PartStep) =>
   row.exercise !== 'rest' && row.goal.type !== 'max' && row.goal.last !== undefined;
-/** Whether the last-day test fits the row: a number that doesn't climb (Max would replace the climb). */
 const testable = (row: PartStep) =>
   row.exercise !== 'rest' && row.goal.type !== 'max' && row.goal.climb === undefined;
 const rowAt = (d: Draft, at: At) => d.parts[at.part]?.steps[at.step];
@@ -91,7 +87,6 @@ function canonical(value: unknown): string {
 const accept = (d: Draft, next: Draft): Draft =>
   canonical(d) === canonical(next) || validateChallenge(next).length !== 0 ? d : next;
 
-/** The exercises in order, named: "Plank", "Plank & squats", "Plank, squats & sit-ups", then "& 2 more". */
 export function autoName(d: Draft): string {
   const names = [
     ...new Set(
@@ -103,12 +98,7 @@ export function autoName(d: Draft): string {
   return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} & ${names.at(-1)}`;
 }
 
-/** The most exercises a new circuit starts with. */
 export const CIRCUIT_MAX = 6;
-/**
- * A link's `exercises` for a shape: comma-separated ids we offer, 2 to CIRCUIT_MAX for a circuit and exactly
- * one otherwise. Anything else (a repeated parameter arrives as an array) is null.
- */
 export function pickedFor(
   shape: Shape,
   param: unknown,
@@ -123,7 +113,6 @@ export function pickedFor(
     : null;
 }
 
-/** A shape filled with the exercises you picked: the first for one-exercise shapes, all of them in a circuit. */
 export function fromShape(
   shape: Shape,
   [first, ...more]: readonly [ExerciseId, ...ExerciseId[]] = shape === 'circuit'
@@ -190,19 +179,13 @@ export const toChallenge = (d: Draft): Challenge =>
     ...(d.schedule && { schedule: d.schedule }),
   });
 
-/**
- * What the free limit counts: more than one exercise (rests aside), more than one part, or a ladder. One
- * exercise with rests between its sets is never complex, growing (a build-up) or not.
- */
 export const isComplex = ([part, ...more]: Parts) =>
   more.length > 0 ||
   part.ladder !== undefined ||
   new Set(part.steps.flatMap(({ exercise }) => (exercise === 'rest' ? [] : [exercise]))).size > 1;
 
-/** Complex challenges a free account may have at a time; paid has no limit. */
 export const FREE_COMPLEX_CHALLENGES = 2;
 
-/** Each part's exercises in order (rests aside) and whether it's a ladder: what tuning one of ours keeps. */
 const layoutOf = (parts: Parts) =>
   parts
     .map(
@@ -214,20 +197,13 @@ const OURS_LAYOUTS = new Set(
   SUGGESTED_CHALLENGES.map(({ challenge }) => layoutOf(challenge.parts)),
 );
 
-/**
- * Laid out like one of ours (complex): a template, paid or not, so its exercises, their order, its parts
- * and ladders stay; only how hard it is changes.
- */
 export const isOurs = (parts: Parts) => isComplex(parts) && OURS_LAYOUTS.has(layoutOf(parts));
 
-/** What the free limit counts: complex, and not one of ours. */
 export const countsToLimit = (parts: Parts) => isComplex(parts) && !isOurs(parts);
 
-/** `parts` would be one complex challenge too many: `taken` counts your others, null when there's no limit. */
 export const overFreeLimit = (taken: number | null, parts: Parts) =>
   taken !== null && taken >= FREE_COMPLEX_CHALLENGES && countsToLimit(parts);
 
-/** Compare authored meaning, ignoring object key order and an explicit all-training calendar. */
 export function sameAs(d: Draft, c: Challenge): boolean {
   const a = toChallenge(d);
   return (
@@ -247,10 +223,6 @@ function withSteps(part: Part, steps: readonly PartStep[]): Part | null {
   return nonempty ? { ...part, steps: nonempty } : null;
 }
 
-/**
- * A part is a ladder while one of its exercises climbs, and rounds otherwise; the count of rounds stays
- * (rounds become rungs up). Rounds have no Climbs default.
- */
 function settle(part: Part): Part {
   const climbing = part.steps.some(climbs);
   const { steps } = part;
@@ -272,10 +244,8 @@ function settle(part: Part): Part {
   };
 }
 
-/** Structural edits leave split-across-the-day mode when the workout no longer fits it. */
 function withParts(d: Draft, edited: readonly Part[]): Draft {
   const settled = edited.map(settle);
-  // A part that changed kind may now repeat (or stop): its rests are checked again.
   const parts = settled.some((part, i) => part !== edited[i]) ? cleanRests(settled) : settled;
   const nonempty = tuple(parts);
   if (!nonempty) return d;
@@ -304,7 +274,6 @@ function editRow(d: Draft, at: At, edit: (row: PartExercise) => PartExercise): D
     (next.exercise === row.exercise && next.test === row.test && sameGoal(next.goal, row.goal))
   )
     return d;
-  // Goal edits preserve daily-total mode; incompatible edits are refused rather than switching it off.
   const result = editPart(d, at.part, (part) =>
     withSteps(
       part,
@@ -326,7 +295,6 @@ function insert(d: Draft, seam: Seam, row: PartStep): Draft {
   );
 }
 
-/** A new exercise takes its part's defaults, those it can: a test needs the training days. */
 export function addExercise(d: Draft, seam: Seam, exercise: ExerciseId): Draft {
   const part = d.parts[seam.part];
   const added = insert(d, seam, { exercise, goal: defaultGoal(exercise) });
@@ -342,7 +310,6 @@ export const restAllowed = (d: Draft, seam: Seam): boolean =>
 export const addRest = (d: Draft, seam: Seam, seconds: number): Draft =>
   insert(d, seam, { exercise: 'rest', goal: { type: 'seconds', n: seconds } });
 
-/** Spine rests stay in place; zero is only a removal command in setRoundRest. */
 export function setRest(d: Draft, at: At, seconds: number): Draft {
   if (rowAt(d, at)?.exercise !== 'rest') return d;
   return editPart(d, at.part, (part) =>
@@ -355,7 +322,6 @@ export function setRest(d: Draft, at: At, seconds: number): Draft {
   );
 }
 
-/** Zero also represents an imported open-ended rest, which has no timed duration. */
 export function roundRest(d: Draft, p: number): number {
   const last = d.parts[p]?.steps.at(-1);
   return last?.exercise === 'rest' && last.goal.type === 'seconds' ? last.goal.n : 0;
@@ -370,13 +336,11 @@ export function setRoundRest(d: Draft, p: number, seconds: number): Draft {
   return seconds === 0 ? d : addRest(d, { part: p, index: part.steps.length }, seconds);
 }
 
-/** Both halves retain rounds/ladder; repeated halves share the closing rest. Invalid joins are refused. */
 export function splitAt(d: Draft, seam: Seam): Draft {
   if (!validSeam(d, seam)) return d;
   const part = d.parts[seam.part];
   const closing = part.steps.at(-1);
   const head = part.steps.slice(0, seam.index);
-  // A rest just before the seam already closes the left half's rounds.
   const copied =
     (part.ladder || part.rounds > 1) &&
     closing?.exercise === 'rest' &&
@@ -393,7 +357,6 @@ export function splitAt(d: Draft, seam: Seam): Draft {
   ]);
 }
 
-/** A new last part shaped like a welcome card (design 25a), with its exercises. */
 export const addPart = (
   d: Draft,
   shape: Shape,
@@ -409,7 +372,6 @@ export function canRemove(d: Draft, at: At): boolean {
   );
 }
 
-/** Removing a row/part can strand recovery. Keep only rests with exercise on both runnable sides. */
 function cleanRests(parts: readonly Part[]): Part[] {
   let previousRest = true;
   return parts.flatMap((part, p) => {
@@ -450,7 +412,6 @@ export function removePart(d: Draft, p: number): Draft {
   return withParts(d, cleanRests(d.parts.filter((_, i) => i !== p)));
 }
 
-/** A row's new exercise keeps its numbers when the unit matches; otherwise the exercise's own, still climbing if it did. */
 export const swap = (d: Draft, at: At, exercise: ExerciseId): Draft =>
   editRow(d, at, (row) => ({
     ...row,
@@ -468,14 +429,12 @@ export const setGoal = (d: Draft, at: At, goal: PartGoal): Draft =>
     goal,
     ...(test && goal.type !== 'max' && { test }),
   }));
-/** Growing off: the row's number every day. */
 const stopGrowing = (d: Draft, at: At): Draft =>
   editRow(d, at, (row) => {
     if (row.goal.type === 'max') return row;
     const { last: _last, ...goal } = row.goal;
     return { ...row, goal };
   });
-/** Growing on: from the row's number (the exercise's default when it has none) to twice it by the end. */
 export function setGrowing(d: Draft, at: At, on: boolean): Draft {
   const row = rowAt(d, at);
   if (!row || row.exercise === 'rest') return d;
@@ -485,10 +444,8 @@ export function setGrowing(d: Draft, at: At, on: boolean): Draft {
   return setGoal(d, at, { ...goal, last: Math.min(goal.n * 2, MAX_GOAL) });
 }
 
-/** Whether the plan has the training days a build-up needs (the welcome card's, without a test). */
 export const buildUpFits = (d: Draft) => trainingDays(d) >= trainingDaysNeeded(true, false);
 
-/** The part's defaults; a part saved before parts kept them reads them off its exercises. */
 export function defaultsOf(part: Part): PartDefaults {
   return (
     part.defaults ?? {
@@ -504,7 +461,6 @@ function withDefault(part: Part, key: keyof PartDefaults, on: boolean): Part {
   else delete defaults[key];
   return { ...part, defaults };
 }
-/** The row differs from its part's defaults: climbs or not, grows or not, or (where it can) tests or not. */
 export function differs(d: Draft, at: At): boolean {
   const part = d.parts[at.part];
   const row = rowAt(d, at);
@@ -516,7 +472,6 @@ export function differs(d: Draft, at: At): boolean {
     (testable(row) && !!row.test !== !!own.test)
   );
 }
-/** Sets every exercise of the part to `edit` (those it can't take keep theirs), then the default. */
 function partWide(
   d: Draft,
   p: number,
@@ -533,7 +488,6 @@ function partWide(
   return editPart(edited, p, (part) => withDefault(part, key, on));
 }
 
-/** Build up offered for a part: the plan has the training days for every exercise to grow. */
 export function canBuildUp(d: Draft, p: number): boolean {
   const part = d.parts[p];
   return (
@@ -541,7 +495,6 @@ export function canBuildUp(d: Draft, p: number): boolean {
     part.steps.every((row, step) => row.exercise === 'rest' || canGrow(d, { part: p, step }))
   );
 }
-/** Over the days, Steady or Build up, for the part: its default and every exercise. */
 export function setBuildUp(d: Draft, p: number, on: boolean): Draft {
   if (on && !canBuildUp(d, p)) return d;
   return partWide(d, p, 'grows', on, (next, at) => {
@@ -549,7 +502,6 @@ export function setBuildUp(d: Draft, p: number, on: boolean): Draft {
     return row && grows(row) !== on ? setGrowing(next, at, on) : next;
   });
 }
-/** Each round, Same or Climbs, for the part. Same with `before` (the part before Climbs) gives it back while its exercises are unchanged. */
 export function setPartClimbs(d: Draft, p: number, on: boolean, before?: Part): Draft {
   const part = d.parts[p];
   if (!part) return d;
@@ -562,10 +514,8 @@ export function setPartClimbs(d: Draft, p: number, on: boolean, before?: Part): 
     );
   return partWide(d, p, 'climbs', on, (next, at) => setClimbs(next, at, on));
 }
-/** The part offers a last-day test when one of its exercises can take one. */
 export const canPartTest = (d: Draft, p: number) =>
   d.parts[p]?.steps.some((row, step) => testable(row) && canTest(d, { part: p, step })) ?? false;
-/** Last day as many as you can, for the part: every exercise that can take it. */
 export function setPartTest(d: Draft, p: number, on: boolean): Draft {
   if (on && !canPartTest(d, p)) return d;
   return partWide(d, p, 'test', on, (next, at) => {
@@ -574,7 +524,6 @@ export function setPartTest(d: Draft, p: number, on: boolean): Draft {
   });
 }
 
-/** Whether the row may grow, or take a last-day test: the plan has the training days validation asks for. */
 export function canGrow(d: Draft, at: At): boolean {
   const row = rowAt(d, at);
   return (
@@ -589,7 +538,6 @@ export function canTest(d: Draft, at: At): boolean {
   return trainingDays(d) >= trainingDaysNeeded(grows(row), true);
 }
 
-/** One end of a growing goal. No taper: day 1 raised past the end carries the end; an end below day 1 is refused. */
 export function setGrowthEnd(d: Draft, at: At, end: 'from' | 'to', amount: number): Draft {
   const row = rowAt(d, at);
   if (!row || row.exercise === 'rest') return d;
@@ -604,21 +552,18 @@ export function setGrowthEnd(d: Draft, at: At, end: 'from' | 'to', amount: numbe
   );
 }
 
-/** Each round the same, or climbing from its number (Max becomes the exercise's number) by one step. */
 export function setClimbs(d: Draft, at: At, on: boolean): Draft {
   const row = rowAt(d, at);
   if (!row || row.exercise === 'rest' || climbs(row) === on) return d;
   const goal = row.goal.type === 'max' ? defaultGoal(row.exercise) : row.goal;
   if (goal.type === 'max') return d;
   const { climb: _climb, ...same } = goal;
-  // A climbing exercise has no test day: Max would replace the climb.
   return editRow(d, at, ({ test, ...rest }) => ({
     ...rest,
     ...(!on && test && { test }),
     goal: on ? { ...same, climb: defaultClimb(row.exercise) } : same,
   }));
 }
-/** How much a climbing exercise adds each rung: at least 1. */
 export const setClimb = (d: Draft, at: At, climb: number): Draft =>
   editRow(d, at, (row) =>
     row.goal.type === 'max' || row.goal.climb === undefined
@@ -657,7 +602,6 @@ export function setRounds(d: Draft, p: number, n: number): Draft {
   );
 }
 
-/** A ladder's rungs: up, up and down, or down, and how many (2 to ROUNDS_MAX). */
 export function setOrder(d: Draft, p: number, ladder: Ladder): Draft {
   const part = d.parts[p];
   if (!part?.ladder || !Number.isInteger(ladder.top) || ladder.top < 2 || ladder.top > ROUNDS_MAX)
@@ -669,7 +613,6 @@ export function setOrder(d: Draft, p: number, ladder: Ladder): Draft {
   }));
 }
 
-/** Calendars without recovery have the same meaning as an absent schedule. Keep weekly choices. */
 function withSchedule(
   d: Draft,
   schedule: readonly ScheduledDay[],
@@ -687,7 +630,6 @@ export function setDays(d: Draft, days: number): Draft {
   const schedule = Array.from({ length: days }, (_, i) => d.schedule?.[i] ?? week[i % 7]);
   return accept(d, withSchedule({ ...d, days }, schedule, week));
 }
-/** Monday 0 … Sunday 6. */
 export const weekdayOffset = (start: Day) => ((daysBetween('1970-01-05', start) % 7) + 7) % 7;
 export function restOnWeekday(d: Draft, weekday: Weekday, start: Day, on: boolean): Draft {
   const offset = weekdayOffset(start);
@@ -704,7 +646,6 @@ export function restOnWeekday(d: Draft, weekday: Weekday, start: Day, on: boolea
     return d;
   return accept(d, withSchedule(d, schedule, week));
 }
-/** Rest (or train) on one day of the run, `day` counted from 0; the weekly choices stay as they are. */
 export function restOnDay(d: Draft, day: number, on: boolean): Draft {
   if (!Number.isInteger(day) || day < 0 || day >= d.days) return d;
   const schedule = Array.from({ length: d.days }, (_, i) =>
@@ -712,7 +653,6 @@ export function restOnDay(d: Draft, day: number, on: boolean): Draft {
   );
   return accept(d, withSchedule(d, schedule, weekOf(d)));
 }
-/** Mixed columns are unchecked. Missing weekdays still reflect choices retained during resizing. */
 export function restWeekdays(d: Draft, start: Day): readonly boolean[] {
   const offset = weekdayOffset(start);
   return Array.from({ length: 7 }, (_, weekday) => {
@@ -726,7 +666,6 @@ export const setName = (d: Draft, name: string | null): Draft =>
 export const setRestartOnMiss = (d: Draft, on: boolean): Draft =>
   d.restartOnMiss === on ? d : { ...d, restartOnMiss: on };
 
-/** Seam picker order: the offered exercises that keep the phone still come first. */
 export function exerciseChoices(d: Draft, seam: Seam): readonly ExerciseId[] {
   if (!validSeam(d, seam)) return ONE_GO;
   const part = d.parts[seam.part];

@@ -13,7 +13,6 @@ import { TextButton } from '@/components/text-button';
 import { EXERCISES } from '@/exercises/registry';
 import { minutesToMidnight } from '@/lib/day';
 
-// Under three hours to midnight the time left turns amber: the evening is when a day slips.
 const LATE = 180;
 
 // shortcut: dark from 20:00 to 05:00 by the clock, not by sunset; use the sun's times if it reads wrong.
@@ -22,15 +21,9 @@ const useNight = () => {
   return hour >= 20 || hour < 5;
 };
 
-/** "A", "A and B", "A, B and C". */
 const listed = (names: readonly string[]) =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
-/**
- * Board 33b: how many of today's challenges are left and the time to midnight, then a row per run you're
- * in, what's left first, and any run that needs an app update. Each row opens its challenge page; its bars
- * are today's sets.
- */
 export function TodayList({ plan }: { plan: TodayPlan }) {
   return (
     <View className="gap-4">
@@ -47,7 +40,6 @@ export function TodayList({ plan }: { plan: TodayPlan }) {
   );
 }
 
-/** "2 OF 3 LEFT TODAY", and the time to midnight; read as one sentence. */
 function Count({ plan }: { plan: TodayPlan }) {
   const colors = useColors();
   const minutes = minutesToMidnight(new Date(useNow()));
@@ -70,10 +62,6 @@ function Count({ plan }: { plan: TodayPlan }) {
           OF {plan.counted} LEFT TODAY
         </Text>
       </View>
-      {/* The time is a value, not a label: read at a glance in the sans voice, its unit tight to the number
-          ("7h 08m"), the words under it in the label voice. Colour by style: swapping classes remounts the
-          view (NativeWind). */}
-      {/* Lifted by the numeral's descent, so "TO MIDNIGHT" shares a line with "LEFT TODAY". */}
       <View className="items-end gap-1 pb-3">
         <Text
           maxFontSizeMultiplier={1.3}
@@ -91,7 +79,6 @@ function Count({ plan }: { plan: TodayPlan }) {
   );
 }
 
-/** The icon closing a row, by today's state: due or started goes on, done is ticked, rest is a dash. */
 const STATE_ICON = {
   due: 'arrow_forward',
   started: 'arrow_forward',
@@ -99,10 +86,6 @@ const STATE_ICON = {
   rest: 'remove',
 } as const;
 
-/**
- * Today's sets as bars (8 px, a step up from the design's 6 for reading): a finished set is amber, the
- * one you're on is outlined amber and fills as you go, the rest wait on the line colour.
- */
 function SetBars({ sets }: { sets: readonly number[] }) {
   const colors = useColors();
   const current = sets.findIndex((share) => share < 1);
@@ -129,17 +112,12 @@ function SetBars({ sets }: { sets: readonly number[] }) {
   );
 }
 
-/**
- * A run on Home (board HomeList): the whole card opens the challenge, so it carries no button. What today asks leads ("20 reps today"), a trailing icon says the
- * state, done and resting runs dim, then today's sets and the day of the run, small.
- */
 function Row({ row }: { row: TodayRow }) {
   const colors = useColors();
   const open = row.state === 'due' || row.state === 'started';
   const line =
     row.state === 'rest' ? 'Rest day' : row.state === 'done' ? 'Done today' : `${row.task} today`;
   return (
-    // The run too: several runs of one challenge each open their own.
     <Link
       href={{ pathname: '/challenge/[id]', params: { id: row.challengeId, run: row.runId } }}
       asChild
@@ -179,10 +157,6 @@ function Row({ row }: { row: TodayRow }) {
   );
 }
 
-/**
- * Board 33c: nothing is left today. Someone resting on a mat as the sun sets (the moon after dark), what
- * you finished (or that it's a rest day), and what tomorrow holds.
- */
 export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
   const { width } = useWindowDimensions();
   const night = useNight();
@@ -234,8 +208,6 @@ export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
   );
 }
 
-/** No run going: someone stretching as the day starts, what joining a challenge brings here, and the way
- * to the catalog. */
 export function NothingPlanned() {
   const router = useRouter();
   const colors = useColors();
@@ -256,7 +228,6 @@ export function NothingPlanned() {
           Join a challenge and each of its days shows up here: what&apos;s left, and the time to do
           it.
         </Text>
-        {/* Up into the 48dp target's own padding, so the link sits under the line it finishes. */}
         <TextButton
           start
           label="Find a challenge"

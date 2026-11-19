@@ -11,11 +11,6 @@ import { RollingLines } from './rolling-lines';
 import { useColors } from '@/components/colors';
 import { clockAt } from '@/lib/day';
 
-/**
- * The workouts saved on a day, a row each, oldest first; `empty` when there are none. A row whose sets
- * have videos plays them full screen, a challenge's try too: its page shows only the try that counts. Its
- * video index belongs to the root provider. An opened viewer keeps the clips captured by its row.
- */
 export function DayLog({
   label,
   rows,
@@ -25,7 +20,6 @@ export function DayLog({
   label: string;
   rows: readonly LogRow[];
   videos: ReadonlyMap<string, readonly string[]>;
-  /** Said when there are no rows; several take turns. */
   empty: string | readonly string[];
 }) {
   const colors = useColors();
@@ -48,7 +42,6 @@ export function DayLog({
       <View className="gap-2.5">
         {rows.map((row) => {
           const { steps } = row;
-          // Videos are kept 30 days and only on the phone that filmed them: no files, no play.
           const clips = steps ? dayReel(steps, row.sets, videos) : [];
           const sets = steps?.filter((step) => step.exercise !== 'rest').length ?? 0;
           const play = () => setWatching({ clips, sets });
@@ -69,7 +62,6 @@ export function DayLog({
   );
 }
 
-/** Outlined like a catalog card: the exercises, the name, when and which day, and what it got. */
 function Row({ row, onPress }: { row: LogRow; onPress?: () => void }) {
   const note = `${clockAt(row.startedAt, row.tzOffsetMin)}${row.free ? ' · ONE GO' : row.runDay ? ` · DAY ${row.runDay.number} OF ${row.runDay.of}` : ''}`;
   const amount = row.held ? mss(Math.floor(row.heldMs / 1000)) : String(row.reps);

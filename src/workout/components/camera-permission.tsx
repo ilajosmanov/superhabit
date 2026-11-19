@@ -8,20 +8,14 @@ import { CameraScene } from '@/components/illustrations';
 import { PrimaryButton } from '@/components/primary-button';
 import { dark as colors } from '@/theme';
 
-// Each line is a fact of this build: the pose model runs on the phone, and video is filmed without audio.
 const FACTS: readonly [AndroidSymbol, string][] = [
   ['accessibility_new', 'It follows your joints and counts only clean reps.'],
   ['lock', 'Reps are counted here, on this phone.'],
   ['mic_off', 'Camera only. Never the microphone.'],
 ];
 
-// Android's own order, so the steps match what Settings shows.
 const STEPS = ['Permissions', 'Camera', 'Allow only while using the app'];
 
-/**
- * Boards 20a and 20b, before a session can start: ask for the camera (Android's dialog follows) or, once
- * it was denied for good, send you to Settings. Coming back re-checks it, so the session then starts.
- */
 export function CameraPermission({
   canAsk,
   onAsk,
@@ -41,8 +35,6 @@ export function CameraPermission({
       <View className="h-11 flex-row items-center">
         <IconButton icon="close" label="Back" onPress={onLeave} />
       </View>
-      {/* Scrolls, the button stays: on a 360×780 phone the page is ~40 dp taller than the screen, more
-          with a larger font size. */}
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}

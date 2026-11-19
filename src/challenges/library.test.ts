@@ -43,7 +43,6 @@ const outbox = () =>
     .all()
     .map(({ entity, entityId, op, payload }) => ({ entity, entityId, op, payload }));
 
-/** Another suggestion with one version, `<id>-1`, whose plan may be from a newer app. */
 function theirs(id: string, plan: unknown) {
   db()
     .insert(schema.challenges)
@@ -67,7 +66,6 @@ function addVersion(challengeId: string, id: string, plan: unknown) {
     })
     .run();
 }
-/** A plan from a newer app: an exercise this one doesn't know. */
 const NEWER = [{ steps: [{ exercise: 'handstand', goal: { type: 'reps', n: 5 } }], rounds: 1 }];
 
 const squats = (days: number) =>
@@ -82,7 +80,6 @@ const [floor] = SUGGESTED_CHALLENGES;
 
 beforeAll(migrateDatabase);
 beforeEach(() => {
-  // Noon, so a run never straddles midnight.
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
   for (const table of [
     schema.sets,
@@ -177,7 +174,6 @@ describe('scheduled recovery', () => {
     expect(personal('2026-11-12')).toMatchObject({ current: 1, status: 'rest' });
     const dailyId = create(squats(7)) ?? '';
     expect(personal('2026-11-13')).toMatchObject({ current: 0, status: 'slipped' });
-    // A saved standalone set protects the personal streak, even without finishing the daily challenge.
     pushups(null, null, 1, new Date('2026-11-12T12:00:00'));
     expect(personal('2026-11-13')).toMatchObject({ current: 2, status: 'atRisk' });
     expect(challengePage(library(), dailyId, '2026-11-13')?.joined?.run.progress).toEqual([
@@ -190,12 +186,10 @@ describe('scheduled recovery', () => {
     const dailyId = create(squats(7)) ?? '';
     pushups(null, null, 1, new Date('2026-11-11T12:00:00Z'));
     db().update(schema.workouts).set({ tz: 'Pacific/Honolulu' }).run();
-    // Still Nov 11 where the last workout happened, already Nov 12 on the phone.
     vi.setSystemTime(new Date('2026-11-12T00:30:00Z'));
     archive(dailyId);
     const data = library();
     expect(restDays(data, '2026-11-12')).toContain('2026-11-12');
-    // A newer workout still open (the server never sees it) doesn't move the archive day.
     const [saved] = data.workouts;
     const opened = { ...saved, id: 'open', status: 'open' as const, tz: 'Europe/Tallinn' };
     expect(
@@ -204,7 +198,6 @@ describe('scheduled recovery', () => {
         '2026-11-12',
       ),
     ).toContain('2026-11-12');
-    // Two saved workouts started at once: the same one sets the zone whatever order the rows come in.
     const twin = { ...saved, id: `${saved.id}~`, tz: 'Europe/Tallinn' };
     for (const workouts of [
       [saved, twin],
@@ -229,7 +222,6 @@ describe('scheduled recovery', () => {
     db().update(schema.workouts).set({ tz: 'Pacific/Honolulu' }).run();
     vi.setSystemTime(new Date('2026-11-12T00:30:00Z'));
     edit(dailyId, squats(7));
-    // The new daily obligation was published Nov 11 in Honolulu, so it blocks that rest day.
     expect(restDays(library(), '2026-11-12')).not.toContain('2026-11-11');
   });
 
@@ -238,7 +230,6 @@ describe('scheduled recovery', () => {
     const dailyId = create(squats(7)) ?? '';
     pushups(null, null, 1);
     db().update(schema.workouts).set({ tz: 'Invalid/Zone' }).run();
-    // Nov 11 in UTC, Nov 12 on the phone: only the UTC archive date excuses Nov 12.
     vi.setSystemTime(new Date('2026-11-11T22:30:00Z'));
     archive(dailyId);
     const data = library();
@@ -258,7 +249,6 @@ describe('scheduled recovery', () => {
     expect(restDays(library(), '2026-11-12', readVersion)).toEqual(['2026-11-12']);
     expect(sessionChallenge(library(), run.id, '2026-11-13').challenge).not.toBeNull();
     expect(sessionChallenge(library(), run.id, '2026-11-18').challenge).toBeNull();
-    // Rest days are part of the persisted JSON, including the queued sync payload.
     expect(outbox().find((row) => row.op === 'create')?.payload).toMatchObject({
       version: {
         plan: {
@@ -272,7 +262,6 @@ describe('scheduled recovery', () => {
   it('requires every active challenge to rest, including two overlapping schedules', () => {
     create(scheduled());
     create({ ...squats(7), schedule: weeklySchedule(7, [1, 4]) });
-    // Both rest on day 2; A trains on day 3, B on day 4; both rest on days 6–7.
     expect(restDays(library(), '2026-11-18')).toEqual(['2026-11-12', '2026-11-16', '2026-11-17']);
   });
 
@@ -402,7 +391,6 @@ describe('writes', () => {
     leave(first);
 
     expect(yourRuns(library(), today()).map(({ runId }) => runId)).toEqual([second]);
-    // A link to the run you left shows it as over, never the other run.
     expect(challengePage(library(), floor.id, today(), first)?.runId).toBeNull();
     expect(challengePage(library(), floor.id, today())?.runId).toBe(second);
     expect(library().runs.find(({ id }) => id === first)).toMatchObject({
@@ -471,7 +459,7 @@ describe('writes', () => {
   it('lets you edit only a one-exercise challenge you made', () => {
     const id = create(squats(21)) ?? '';
     expect(challengePage(library(), id, today())?.editable).toBe(true);
-    theirs('theirs', squats(21).parts); // the same plan, one of our suggestions
+    theirs('theirs', squats(21).parts);
     expect(challengePage(library(), 'theirs', today())?.editable).toBe(false);
     expect(challengePage(library(), floor.id, today())?.editable).toBe(false);
   });
@@ -580,7 +568,6 @@ describe('a daily total', () => {
 
     const mine = challengePage(library(), id, today(), runId)?.joined;
     expect(mine?.run.progress.at(-1)).toBe(1);
-    // The day shows 500 against the 500 it was done for, not against the new 1000.
     expect(mine?.amounts.at(-1)).toMatchObject({
       version: { parts: daily(500).parts },
       done: [500],
@@ -597,7 +584,6 @@ describe('restart on miss', () => {
         parts: [{ steps: [{ exercise: 'pushup', goal: reps(20) }], rounds: 1 }],
       }) ?? '';
     const [{ runId }] = yourRuns(library(), today());
-    // Joined two days ago, missed that day, did the next one.
     db()
       .update(schema.runs)
       .set({ startedOn: addDays(today(), -2) })
@@ -619,7 +605,6 @@ const noonDaysAgo = (n: number) => {
   return at;
 };
 
-/** A done workout of `n` push-ups toward `runId`, through the workout log, started `at`. */
 function pushups(
   runId: string | null,
   versionId: string | null,

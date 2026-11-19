@@ -2,7 +2,6 @@ import { Image, Text, View } from 'react-native';
 
 import { useColors } from './colors';
 
-/** "AL" for Ann Lee: the first letters of the first two words. */
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -11,10 +10,6 @@ const initials = (name: string) =>
     .map((word) => word[0]?.toUpperCase())
     .join('');
 
-/**
- * A Google photo in a circle (64dp, or 32dp `small` in a list), over the name's initials: offline, or
- * without a photo, the initials show. Decorative: the name sits beside it.
- */
 export function Avatar({
   name,
   image,
@@ -24,7 +19,6 @@ export function Avatar({
   name: string;
   image: string | null;
   small?: boolean;
-  /** Ringed in amber: you, in a list of people. */
   lit?: boolean;
 }) {
   const colors = useColors();

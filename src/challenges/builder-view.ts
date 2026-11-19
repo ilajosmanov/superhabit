@@ -18,7 +18,6 @@ const repeats = (part: Part) => (part.ladder ? rungCount(part.ladder) : part.rou
 const blockOffset = (d: ViewDraft, p: number) =>
   d.parts.slice(0, p).reduce((n, part) => n + (part.ladder ? rungCount(part.ladder) : 1), 0);
 
-/** Authored coordinates survive expansion. Rounds/rungs are 1-based, like the workout runner. */
 export function ribbon(d: ViewDraft): readonly RibbonItem[] {
   const result: RibbonItem[] = [];
   let placement: Placement | undefined;
@@ -40,7 +39,6 @@ export function ribbon(d: ViewDraft): readonly RibbonItem[] {
   return result;
 }
 
-/** Recovery-only parts in imported prescriptions keep the preceding exercise's placement. */
 export function partPlacement(d: ViewDraft, p: number): Placement | 'moves' {
   if (!Number.isInteger(p) || !d.parts[p]) throw new RangeError('part is outside the challenge');
   const placements = new Set(
@@ -59,7 +57,6 @@ export function partPlacement(d: ViewDraft, p: number): Placement | 'moves' {
   throw new Error('a workout must start with an exercise');
 }
 
-/** How a part's phone stands, after "PHONE": SIDEWAYS, UPRIGHT, or MOVES EVERY ROUND (RUNG in a ladder). */
 export function phoneWay(d: ViewDraft, p: number): string {
   const placement = partPlacement(d, p);
   if (placement === 'moves') return `MOVES EVERY ${d.parts[p].ladder ? 'RUNG' : 'ROUND'}`;
@@ -76,7 +73,6 @@ export function summary(d: ViewDraft): { sets: number; moves: number } {
   );
 }
 
-/** Exercise rows × rungs on the first training day. Imported fixed Max rows remain Max. */
 export function ladderTable(d: ViewDraft, p: number): readonly (readonly (number | 'max')[])[] {
   const part = d.parts[p];
   if (!part?.ladder) return [];
@@ -96,7 +92,6 @@ export function ladderTable(d: ViewDraft, p: number): readonly (readonly (number
   );
 }
 
-/** One bar per calendar day; climbing rows show their first displayed rung on each training day. */
 export function growthBars(
   d: ViewDraft,
   at: { part: number; step: number },
@@ -111,7 +106,6 @@ export function growthBars(
   });
 }
 
-/** The run day a growing goal reaches its last number: the last training day, or the one before a test. */
 export function climbEnd(d: Pick<Challenge, 'days' | 'schedule'>, test: boolean): number {
   const training = Array.from({ length: d.days }, (_, i) => i + 1).filter(
     (day) => d.schedule?.[day - 1] !== 'rest',

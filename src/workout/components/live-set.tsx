@@ -16,10 +16,6 @@ import { Header, type PlatterProps } from './platter-header';
 import { PART_LABEL } from './position-check';
 import { RepCount } from './rep-count';
 
-/**
- * A segment per rep up to `most`, one filled bar past that (a 120-rep strip would be all gaps). `showTarget`
- * writes the goal at its end, for a count drawn without its "/target".
- */
 function Segments({
   reps,
   target,
@@ -31,7 +27,6 @@ function Segments({
   most: number;
   showTarget: boolean;
 }) {
-  // Open-ended sets have nothing to fill.
   if (!Number.isFinite(target)) return null;
   return (
     <View className="flex-row items-center gap-2">
@@ -75,7 +70,6 @@ function NoRepCard({ cue, depth, gauge }: { cue: string | null; depth: number; g
   );
 }
 
-/** In place of the depth gauge once the pose is lost mid-set: how to carry on, and what is out of frame. */
 function LostCard({ ready, missing }: { ready: string; missing: readonly BodyPart[] }) {
   return (
     <View accessibilityLiveRegion="polite" className="gap-1 rounded-2xl bg-chalk/8 px-3 py-2.5">
@@ -93,10 +87,6 @@ function LostCard({ ready, missing }: { ready: string; missing: readonly BodyPar
   );
 }
 
-/**
- * Boards 10, 11 and 13: the count, its segments, the live depth gauge; a warn card after a no-rep.
- * Board 15: pose lost mid-set, the count stays, a hint replaces the gauge and End set turns primary.
- */
 export function LiveSet(props: PlatterProps) {
   const { view, landscape, angle, lowest, onPause, onEndSet } = props;
   const { reps, target, unit, call, flash, gauge } = view;
@@ -104,7 +94,6 @@ export function LiveSet(props: PlatterProps) {
   const noRep = call && !call.counted ? call : null;
   const bare = landscape && gauge !== null && !lost;
   const count = <LiveCount view={view} landscape={landscape} bare={bare} />;
-  // Segments stay readable (≥ 6 px) up to 15 in the narrow landscape column, 10 when "OF n" shares it, 30 in portrait.
   const segments = unit === 'reps' && (
     <Segments
       reps={reps}

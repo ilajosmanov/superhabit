@@ -4,7 +4,6 @@ import { useColors } from '@/components/colors';
 import { IconButton } from '@/components/icon-button';
 import { PrimaryButton } from '@/components/primary-button';
 
-/** A builder page's foot, pinned under its scroll: Done, after a remove when there's one. */
 export function PageFooter({
   remove,
   onDone,

@@ -12,10 +12,6 @@ import { Clock, CloseButton, Frame, GLASS } from './controls';
 import { PrimaryButton } from '@/components/primary-button';
 import { RepCount } from './rep-count';
 
-/**
- * Board 08, over the live camera when the phone has to move: the finished set, then the next exercise and
- * its phone setup. A rest is `RestView`.
- */
 export function BetweenSets({
   view,
   landscape,
@@ -62,7 +58,6 @@ export function BetweenSets({
                 {view.name.toUpperCase()} · SET {view.set} OF {view.sets} DONE
               </Text>
             </View>
-            {/* The group's label already says the count; no second TalkBack stop. */}
             <View importantForAccessibility="no-hide-descendants">
               <RepCount reps={amount} target={target} unit={unit} />
             </View>

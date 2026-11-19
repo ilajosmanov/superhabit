@@ -6,10 +6,6 @@ import type { Board } from '@/leaderboard/leaderboard';
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
 
-/**
- * How points count, from the server's own table: what a rep (or ten seconds of a hold) scores, a bar per
- * exercise so "harder scores more" reads at a glance, and the streak bonus. The squat is the unit.
- */
 export function PointsSheet({
   open,
   board,
@@ -18,12 +14,10 @@ export function PointsSheet({
 }: {
   open: boolean;
   board: Board;
-  /** Your bonus now, in whole percent. */
   bonus: number;
   onDismiss: () => void;
 }) {
   const colors = useColors();
-  // Exercises and units this app knows, reps by points, then holds.
   const rows = board.rates
     .flatMap((rate) =>
       isExerciseId(rate.exercise) && (rate.per === 'rep' || rate.per === '10 s')
@@ -67,7 +61,6 @@ export function PointsSheet({
                   className="h-0.5 rounded-full"
                   style={{
                     width: `${Math.round((points / most) * 100)}%`,
-                    // The squat is the unit.
                     backgroundColor: id === 'squat' ? colors.soft : colors.edge,
                   }}
                 />

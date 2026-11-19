@@ -16,10 +16,6 @@ const detector = sequence(
   [position('stand'), position('crouch'), position('plank'), position('crouch2')],
   { maxStepMs: 2000 },
 );
-/**
- * The detector fed by name: a named position reached, anything else tracked between them, null unseen.
- * 'slip', or a name ending in '!', reads every position with poor form.
- */
 const counter = () => ({
   ...detector,
   step: (s: SequenceState, name: string | null, nowMs: number) =>
@@ -133,7 +129,6 @@ describe('sequence', () => {
     const p = player();
     p.frames('stand');
     p.frames('crouch');
-    // Tracked transition frames distinguish a pose deadline from tracking loss.
     expect(p.frames('between', 40)).toMatchObject({ phase: 'active', next: 2, noReps: 0 });
     const failed = p.frames('plank');
     expect(failed).toMatchObject({
@@ -199,8 +194,8 @@ describe('sequence', () => {
   it('checks the overdue start deadline before an unconfirmed stand frame can refresh it', () => {
     const ex = counter();
     const p = player(ex);
-    p.frames('stand'); // Confirmed at 50 ms; crouch is due at 2050 ms.
-    const tracked = p.frames('between', 39); // Tracked null poses through 2000 ms.
+    p.frames('stand');
+    const tracked = p.frames('between', 39);
     let state = ex.step(tracked, 'stand', 2100);
     expect(state).toMatchObject({
       phase: 'waiting',
@@ -235,8 +230,8 @@ describe('sequence', () => {
     const ex = counter();
     const p = player(ex);
     p.frames('stand');
-    p.frames('crouch'); // Confirmed at 150 ms; the next pose is due at 2150 ms.
-    const tracked = p.frames('between', 36); // Last seen at 1950 ms.
+    p.frames('crouch');
+    const tracked = p.frames('between', 36);
     const unseen = ex.step(tracked, null, 2200);
     expect(unseen).toMatchObject({ phase: 'active', next: 2, noReps: 0, lastRep: null });
     for (const sample of [null, 'plank']) {
@@ -291,7 +286,6 @@ describe('sequence', () => {
     const p = player();
     p.frames('stand');
     p.frames('crouch');
-    // A short slip on the way to the next pose is forgiven.
     p.frames('slip', 8);
     expect(p.frames('plank')).toMatchObject({ phase: 'active', next: 3, noReps: 0 });
     expect(p.frames('slip', 11)).toMatchObject({ phase: 'active', noReps: 0 });
@@ -313,7 +307,6 @@ describe('sequence', () => {
     p.frames('stand');
     p.frames('crouch');
     p.frames('slip', 7);
-    // Reached while the crouch still slips: the plank's own slip starts later.
     expect(p.frames('plank!')).toMatchObject({ phase: 'active', next: 3, noReps: 0 });
     expect(p.frames('slip', 9)).toMatchObject({ phase: 'active', noReps: 0 });
   });

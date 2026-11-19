@@ -6,7 +6,6 @@ import { useColors } from './colors';
 
 import { haptic } from './haptics';
 
-/** A setting: its label and what the current value means, then Material's switch with a toggle tick. */
 export function SwitchRow({
   label,
   note,
@@ -18,7 +17,6 @@ export function SwitchRow({
   note: string;
   value: boolean;
   onChange: (on: boolean) => void;
-  /** While a change is being saved: drawn as it is, but taps wait. */
   disabled?: boolean;
 }) {
   const colors = useColors();
@@ -30,7 +28,6 @@ export function SwitchRow({
       </View>
       <Host matchContents>
         <Switch
-          // TalkBack names the switch by the row's label, not just "Off, switch".
           modifiers={[semantics({ contentDescription: label })]}
           value={value}
           enabled={!disabled}

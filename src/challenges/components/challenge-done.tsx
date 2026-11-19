@@ -21,15 +21,8 @@ import { expand, sessionOn, type Challenge } from '@/workout/plan/plan';
 import { setAmounts, shareDone } from '@/workout/plan/results';
 import type { SessionView } from '@/workout/session/session-view';
 
-/** How much of the screen the video takes. */
 const HERO = 0.59;
 
-/**
- * Right after a session, so you can see it all went in: the session's sets play one after another at the
- * top of the screen with what the session counted on them, a few numbers say how the reps went, and a session of several sets lists them
- * as the challenge page does, each filled by what it got. `run` is the run this session counts toward,
- * on its day, with this session counted in before it is saved (null for a one-go set).
- */
 export function ChallengeDone({
   view,
   challenge,
@@ -48,7 +41,6 @@ export function ChallengeDone({
   const steps = expand(sessionOn(challenge, day));
   const done = setAmounts(steps, view.results);
   const onlyHolds = view.results.length > 0 && view.results.every((set) => isHold(set.exercise));
-  // One exercise done once reads as that set against its goal; anything more as the session's total.
   const numeral = session.single
     ? {
         n: Math.floor(done[0]),
@@ -68,7 +60,6 @@ export function ChallengeDone({
       className="absolute inset-0 bg-ground"
       style={{ paddingBottom: bottom + 16, paddingLeft: left, paddingRight: right }}
     >
-      {/* No close: Done is the way out. */}
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
         <Hero
           view={view}
@@ -107,11 +98,6 @@ export function ChallengeDone({
   );
 }
 
-/**
- * The top of the screen: the session's sets playing one after another edge to edge, fading into the page,
- * with what the session counted as the numeral on them. Until every file is final, and when nothing was
- * filmed, the first exercise's figure stands in their place.
- */
 function Hero({
   view,
   name,
@@ -128,7 +114,6 @@ function Hero({
   const colors = useColors();
   const { height } = useWindowDimensions();
   const clips = view.final ? reelOf(view.results) : [];
-  // The names at the top; `playing`: the set on screen.
   const names = (playing: Clip | null) => (
     <View
       pointerEvents="none"
@@ -145,10 +130,8 @@ function Hero({
       )}
     </View>
   );
-  // Over the video, under its full-screen button; nothing here takes a tap.
   const over = (playing: Clip) => (
     <>
-      {/* Dark under the names, clear through the middle, the page's ground under the numeral. */}
       <View
         pointerEvents="none"
         className="absolute inset-0"
@@ -156,7 +139,6 @@ function Hero({
           backgroundImage: `linear-gradient(180deg, ${OVER_VIDEO} 0%, transparent 22%, transparent 45%, ${colors.ground} 100%)`,
         }}
       />
-      {/* On that dark the names are chalk in either theme. */}
       <Night>{names(playing)}</Night>
     </>
   );
@@ -177,7 +159,6 @@ function Hero({
           {names(null)}
         </View>
       )}
-      {/* Outside `over`: the trees above swap as the files turn final, and it would rise again each time. */}
       <View pointerEvents="none" className="absolute inset-x-6 bottom-0">
         <Numeral {...numeral} />
       </View>
@@ -185,10 +166,6 @@ function Hero({
   );
 }
 
-/**
- * Two numbers about how the session went: the time, and what didn't count (no-reps;
- * breaks when it was only holds).
- */
 function Numbers({ view, onlyHolds }: { view: SessionView; onlyHolds: boolean }) {
   const colors = useColors();
   const misses = view.results

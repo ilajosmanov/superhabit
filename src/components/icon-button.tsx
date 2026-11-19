@@ -15,11 +15,6 @@ import { useColors } from './colors';
 
 import { Icon } from './icon';
 
-/**
- * Material's icon button around a Material Symbol (or a `figure` of our own): a 48dp target and the
- * platform ripple. `fill` gives it a disc (glass over the camera), `diameter` sizes that disc; `checked`
- * makes it a switch. `style` places the Compose host.
- */
 export function IconButton({
   icon,
   figure,
@@ -42,14 +37,12 @@ export function IconButton({
   color?: string;
   fill?: string;
   diameter?: number;
-  /** At the end of a row: its 12dp of padding overhang, so what it shows lines up with the row's end. */
   edge?: boolean;
   style?: ViewStyle;
 } & (
   | { icon: AndroidSymbol; figure?: undefined }
   | {
       icon?: undefined;
-      /** Drawn instead of a symbol. */
       figure: ReactElement;
     }
 )) {

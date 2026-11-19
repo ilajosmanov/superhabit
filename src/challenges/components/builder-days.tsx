@@ -24,11 +24,6 @@ const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 const NAMES = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
 
-/**
- * Design 25b's end: how many days (typed, the slider, or 7/14/21/30), then the run on the real calendar
- * (25b·2): weekday chips head Mon–Sun columns, a tap rests that weekday every week; a square per run day
- * with its date, a tap rests just that day; day 1 (`from`) outlined amber, the days around the run faint.
- */
 export function BuilderDays({
   draft,
   from,
@@ -37,7 +32,6 @@ export function BuilderDays({
 }: {
   draft: Draft;
   from: Day;
-  /** An edit can't add rest days to a daily plan: runs following it would have their past rewritten. */
   restLocked?: boolean;
   onChange: (next: (d: Draft) => Draft) => void;
 }) {
@@ -47,7 +41,6 @@ export function BuilderDays({
   const training = trainingDays(draft);
   // shortcut: a cell per day, so a 365-day run draws 53 rows; collapse past a few weeks if it stutters.
   const cells = Math.ceil((start + draft.days) / 7) * 7;
-  /** A tap that would leave too few training days for the plan (growth and tests need more): felt, and said. */
   const refuse = () => {
     haptic('reject');
     const least = minTrainingDays(draft);
@@ -87,8 +80,6 @@ export function BuilderDays({
           </Text>
         </View>
         {!restLocked && (
-          // Drawn rather than the house Chip so each sits over its calendar column. Padded so the chips'
-          // 48 touch height stays inside the row (Android drops touches outside it).
           <View className="-my-1.5 flex-row py-1.5" style={{ gap: 6 }}>
             {WEEKDAYS.map((weekday) => {
               const on = resting[weekday];
@@ -98,7 +89,6 @@ export function BuilderDays({
                   accessibilityRole="switch"
                   accessibilityLabel={`Rest on ${NAMES[weekday]}`}
                   accessibilityState={{ checked: on }}
-                  // 36 tall drawn, 48 to touch.
                   hitSlop={{ top: 6, bottom: 6 }}
                   onPress={() => {
                     const next = restOnWeekday(draft, weekday, from, !on);
@@ -161,7 +151,6 @@ export function BuilderDays({
                     >
                       {date}
                     </Text>
-                    {/* One second line: a rest says so; else the month on day 1 and each 1st. */}
                     {(rest || named) && (
                       <Text
                         className="font-label text-[9px] tracking-widest"

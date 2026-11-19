@@ -7,7 +7,6 @@ const run = (samples: [value: number, tSec: number][]) => {
   return samples.map(([value, t]) => (s = smooth(s, value, t)).x);
 };
 
-// Reference outputs from the 1eurofilter package (new OneEuroFilter(15, 1, 0.01)).
 it('matches the reference 1€ filter', () => {
   expect(
     run([
@@ -21,7 +20,6 @@ it('matches the reference 1€ filter', () => {
 });
 
 it('keeps filtering through a timestamp that does not advance', () => {
-  // 170 then 100 reads 125.9 (the reference above); a repeat at the same time stays between them.
   const x = run([
     [170, 0],
     [100, 0.066],

@@ -30,12 +30,6 @@ const PROBLEM: Record<Problem, string> = {
   closing: 'The new week is starting. Try again in a minute.',
 };
 
-/**
- * This week's league: how last week closed (once), then your place, the board, and whether others see
- * your name. `tab` tells when the tab opens and closes (a session the server ended swaps this for the
- * route's sign-in card); `streak` is the days in a row your next set makes; `onScore` opens a random set, and
- * `children` is where its sheet goes.
- */
 export function LeagueScreen({
   tab,
   streak,
@@ -54,7 +48,6 @@ export function LeagueScreen({
   const reading = state.matches('loading') || state.matches('failing');
 
   if (!board) {
-    // The first read, and a Try again: later ones keep the last board on screen.
     if (reading || !problem) return <Waiting exercise="jumping-jack" text="Finding your league" />;
     return (
       <Screen label="LEAGUE" title="League">

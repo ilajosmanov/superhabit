@@ -3,16 +3,14 @@ import { describe, expect, it } from 'vite-plus/test';
 import { streak } from './streak';
 import { addDays } from '@/lib/day';
 
-// Tuesday.
 const TODAY = '2026-11-10';
 const ago = (n: number) => addDays(TODAY, -n);
-/** Alive days `from` to `to` days ago, both included. */
 const span = (from: number, to: number) =>
   Array.from({ length: from - to + 1 }, (_, i) => ago(from - i));
 
 describe('streak', () => {
   it('bridges recovery without increasing the count, earning or spending a freeze', () => {
-    const alive = span(9, 3); // seven training days, then two recovery days
+    const alive = span(9, 3);
     const resting = streak(alive, TODAY, true, span(2, 0));
     expect(resting).toMatchObject({ current: 7, best: 7, held: 1, toNext: 7, status: 'rest' });
     expect([resting.kind(ago(2)), resting.kind(TODAY)]).toEqual(['rest', 'rest']);
@@ -34,14 +32,13 @@ describe('streak', () => {
       best: 1,
       status: 'rest',
     });
-    // A workout still due in another challenge means today is not an eligible rest day.
     expect(streak([ago(2)], TODAY, false, [])).toMatchObject({ current: 0, status: 'slipped' });
   });
 
   it('pauses progress toward a freeze during recovery and earns it on the seventh training day', () => {
     const result = streak([...span(8, 3), TODAY], TODAY, true, span(2, 1));
     expect(result).toMatchObject({ current: 7, held: 1, toNext: 7, status: 'done' });
-    expect(result.events).toEqual([]); // Today's earned freeze is recorded only after midnight.
+    expect(result.events).toEqual([]);
   });
   it('starts empty: nothing to lose, every past day before you started', () => {
     const s = streak([], TODAY);
@@ -72,11 +69,9 @@ describe('streak', () => {
   });
 
   it('earns a freeze on the 7th day and spends it on the next miss, so the streak goes on', () => {
-    // 12 to 6 days ago earns one; 5 days ago is missed; 4 to 1 days ago since.
     const s = streak([...span(12, 6), ...span(4, 1)], TODAY, true);
 
     expect(s.kind(ago(5))).toBe('frozen');
-    // The frozen day counts in the streak, not toward the next freeze.
     expect(s).toMatchObject({ current: 12, best: 12, held: 0, toNext: 3, status: 'atRisk' });
     expect(s.events).toEqual([
       { id: `earned:${ago(6)}`, day: ago(6), kind: 'earned' },
@@ -92,10 +87,8 @@ describe('streak', () => {
   });
 
   it('says how many days a missed yesterday took, for the day after only, trained today or not', () => {
-    // Twelve days, then yesterday missed: free, nothing saved it.
     expect(streak(span(13, 2), TODAY)).toMatchObject({ current: 0, lost: 12, status: 'slipped' });
     expect(streak([...span(13, 2), TODAY], TODAY)).toMatchObject({ current: 1, lost: 12 });
-    // Missed two days ago: that is past, and yesterday had nothing left to lose.
     expect(streak(span(13, 3), TODAY)).toMatchObject({ lost: 0, status: 'start' });
   });
 
@@ -147,6 +140,5 @@ it('says slipped after missing the training day following scheduled recovery', (
 });
 
 it('does not say slipped when the streak broke before the recovery day', () => {
-  // Trained, missed (broken), rest, missed yesterday: nothing was left to slip.
   expect(streak([ago(4)], TODAY, false, [ago(2)])).toMatchObject({ current: 0, status: 'start' });
 });

@@ -6,7 +6,6 @@ import { spread } from './spread';
 
 const forward = spread('forward');
 const sideways = spread('sideways');
-// The fixture's hips and ankles sit 0.2 m apart along x, its legs 0.9 m long; it faces along z.
 const stride = body({});
 stride.worldLandmarks[Joint.RIGHT_ANKLE] = { ...stride.worldLandmarks[Joint.RIGHT_ANKLE], z: -0.7 };
 
@@ -22,7 +21,6 @@ describe('spread', () => {
     const lifted = structuredClone(stride);
     lifted.worldLandmarks[Joint.RIGHT_ANKLE].y = 0.5;
     expect(forward.read(lifted, 'left')?.value).toBe(0);
-    // A heel lifting a little, as a lunge's back foot does, still counts.
     lifted.worldLandmarks[Joint.RIGHT_ANKLE].y = 0.8;
     expect(forward.read(lifted, 'left')?.value).toBeCloseTo(0.7 / 0.9);
   });

@@ -35,11 +35,8 @@ const PULSE = {
   to: { transform: [{ scale: 2.6 }], opacity: 0 },
 };
 
-/** The amber dot of a streak still to keep today; it pulses unless the phone asks for less motion. */
 function RiskDot() {
   const still = useReducedMotion();
-  // Home stays mounted under every other screen: the loop pauses while it is hidden, or it redraws every
-  // frame behind them (as the leaderboard's did).
   const focused = useIsFocused();
   return (
     <View className="size-1.5">
@@ -60,10 +57,6 @@ function RiskDot() {
   );
 }
 
-/**
- * 13 weeks, a column per week with Monday on top, labelled where a month starts. Tap a square to pick its
- * day (a ring marks it); TalkBack swipes up or down move the pick a day.
- */
 function Grid({
   today,
   kind,
@@ -86,7 +79,6 @@ function Grid({
     haptic('select');
     onPick(day);
   };
-  // A tap, not a touch down: a scroll that starts on the grid picks nothing.
   const tap = useTapGesture({
     runOnJS: true,
     onActivate: (e) => pick(dayAt(today, e.x, e.y, size.current.width, size.current.height)),
@@ -97,7 +89,6 @@ function Grid({
         {columns.map((week, i) => (
           <View key={week[0]} className="flex-1">
             {i > 0 && month(week) !== month(columns[i - 1]) && (
-              // Wider than its week column, so the label spans the next one instead of wrapping.
               <Text className="absolute w-10 font-label text-xs tracking-widest text-muted">
                 {month(week)}
               </Text>
@@ -110,11 +101,9 @@ function Grid({
           accessible
           accessibilityRole="adjustable"
           accessibilityLabel="Last 13 weeks of your streak, a square per day"
-          // The legend is hidden from TalkBack, so the value says a trained day too.
           accessibilityValue={{
             text: `${dayWords(picked, kind(picked), today)}${kind(picked) === 'alive' ? ' · DONE' : ''}`,
           }}
-          // A double tap with no click action becomes a tap in the grid's middle, picking a day by chance.
           accessibilityActions={[
             { name: 'increment' },
             { name: 'decrement' },
@@ -137,9 +126,7 @@ function Grid({
                   key={day}
                   className={`aspect-square items-center justify-center rounded ${CELL[kind(day)]}`}
                   style={{
-                    // The design's 1.5px ring for today, between the 1px and 2px classes.
                     borderWidth: kind(day) === 'open' ? 1.5 : undefined,
-                    // The picked day: a chalk ring outside the square, in the gap, so today's still shows.
                     outlineWidth: day === picked ? 1.5 : 0,
                     outlineColor: colors.chalk,
                     outlineStyle: 'solid',
@@ -162,7 +149,6 @@ function Grid({
             ['MISSED', 'bg-line'],
           ] as const
         )
-          // No day can be frozen while freezes are off.
           .filter(([label]) => freezes || label !== 'FROZEN')
           .map(([label, cell]) => (
             <View key={label} className="flex-row items-center gap-1.5">
@@ -175,10 +161,6 @@ function Grid({
   );
 }
 
-/**
- * Today's streak: days in a row, how today stands, the grid to pick a day on, and the freezes held (free:
- * the row that offers them).
- */
 export function StreakPanel({
   streak,
   today,
@@ -260,7 +242,6 @@ export function StreakPanel({
   );
 }
 
-/** Free: the freezes row with nothing held and a PRO tag; the whole row opens the paywall (board 34c). */
 function FreeFreezes({ lost }: { lost: number }) {
   const colors = useColors();
   const router = useRouter();

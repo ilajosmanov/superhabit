@@ -1,18 +1,14 @@
 import type { Challenge, ScheduledDay } from './prescription';
 
-/** Day numbers are 1-based, relative to joining (not weekdays). */
 export const isRestDay = (plan: Pick<Challenge, 'schedule'>, day: number) =>
   plan.schedule?.[day - 1] === 'rest';
 
-/** The first runnable day of a validated calendar; absent means daily training. */
 export const firstTrainingDay = (plan: Pick<Challenge, 'schedule'>) =>
   (plan.schedule?.indexOf('training') ?? 0) + 1;
 
-/** How many of the plan's days train; absent calendar means all of them. */
 export const trainingDays = (plan: Pick<Challenge, 'days' | 'schedule'>) =>
   plan.schedule?.filter((day) => day === 'training').length ?? plan.days;
 
-/** Expand a weekly pattern into an explicit calendar for authoring; day 1 is the join day. */
 export function weeklySchedule(
   days: number,
   training: readonly number[] = [1, 3, 5],

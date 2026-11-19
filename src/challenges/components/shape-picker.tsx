@@ -34,7 +34,6 @@ function Bar({
   );
 }
 
-/** Each shape drawn to scale: a bar is a set, a gap a rest (design 25a). */
 const PLOTS: Record<string, ReactNode> = {
   one: <Bar width={18} height={44} />,
   sets: (
@@ -62,7 +61,6 @@ const PLOTS: Record<string, ReactNode> = {
       ))}
     </View>
   ),
-  // A bar a day for 30 days, 10 → 50; the last day is the goal.
   buildup: (
     <View className="flex-row items-end" style={{ gap: 1 }}>
       {Array.from({ length: 30 }, (_, i) => (
@@ -96,7 +94,6 @@ function Tile({
   name: string;
   line: string;
   plot: ReactNode;
-  /** Dimmed with a PRO tag: the free limit is reached, and a tap offers Pro. */
   pro?: boolean;
 } & ({ href: Href; onPress?: never } | { href?: never; onPress: () => void })) {
   const colors = useColors();
@@ -111,7 +108,6 @@ function Tile({
       <View className="h-14 justify-end" importantForAccessibility="no-hide-descendants">
         {plot}
       </View>
-      {/* Over the plot's empty top corner: in a row beside it, a circuit's or ladder's bars won't fit. */}
       {pro && (
         <View className="absolute top-4 right-4">
           <Tag label="PRO" />
@@ -124,13 +120,11 @@ function Tile({
     </Pressable>
   );
   return (
-    // Half the row less half the gap: two a row, like the catalog.
     <View
       className="overflow-hidden rounded-[20px] border border-line"
       style={{ width: '48.4%', opacity: pro ? 0.45 : 1 }}
     >
       {href ? (
-        // push: From ours is this same screen with a parameter, which navigating would swap in place.
         <Link href={href} push asChild>
           {tile}
         </Link>
@@ -141,7 +135,6 @@ function Tile({
   );
 }
 
-/** A circuit's picks after a tap: added at the end, or dropped when tapped again. */
 const toggled = (picked: readonly ExerciseId[], exercise: ExerciseId) =>
   picked.includes(exercise)
     ? picked.filter((e) => e !== exercise)
@@ -149,10 +142,6 @@ const toggled = (picked: readonly ExerciseId[], exercise: ExerciseId) =>
       ? [...picked, exercise]
       : picked;
 
-/**
- * The exercises a shape starts from: one (a tap picks it), or for a circuit two or more in the order tapped,
- * built by CircuitButton under it. `choices` sets their order.
- */
 export function ExercisePicker({
   shape,
   picked,
@@ -163,13 +152,10 @@ export function ExercisePicker({
   shape: Shape;
   picked: readonly ExerciseId[];
   choices?: readonly ExerciseId[];
-  /** A circuit's picks changed. */
   onPicked: (picked: readonly ExerciseId[]) => void;
-  /** One exercise picked, for every shape but a circuit. */
   onPick: (exercises: readonly [ExerciseId]) => void;
 }) {
   const circuit = shape === 'circuit';
-  // What the order costs: each change of where the phone stands is a walk to move it.
   const [first, ...more] = picked;
   const moves =
     circuit && first && more.length > 0 ? summary(fromShape('circuit', [first, ...more])).moves : 0;
@@ -199,7 +185,6 @@ export function ExercisePicker({
   );
 }
 
-/** Under a circuit's ExercisePicker: builds it once two are picked. */
 export function CircuitButton({
   picked,
   onBuild,
@@ -217,7 +202,6 @@ export function CircuitButton({
   );
 }
 
-/** The welcome cards (design 25a), one a shape; `except` leaves one out, `children` follow them. */
 export function ShapeTiles({
   onPick,
   except,
@@ -226,7 +210,6 @@ export function ShapeTiles({
 }: {
   onPick: (shape: Shape) => void;
   except?: Shape;
-  /** Shapes shown dimmed with a PRO tag; `onPick` still takes them. */
   locked?: readonly Shape[];
   children?: ReactNode;
 }) {
@@ -247,7 +230,6 @@ export function ShapeTiles({
   );
 }
 
-/** A shape's exercises, then the builder with the starting challenge they make. */
 function ExercisesSheet({ shape, onClose }: { shape: Shape; onClose: () => void }) {
   const router = useRouter();
   const [picked, setPicked] = useState<readonly ExerciseId[]>([]);
@@ -266,13 +248,8 @@ function ExercisesSheet({ shape, onClose }: { shape: Shape; onClose: () => void 
   );
 }
 
-/** The shapes that start a complex challenge (`isComplex`), refused once the free ones are taken. */
 const COMPLEX_SHAPES: readonly Shape[] = ['circuit', 'ladder'];
 
-/**
- * Design 25a: a shape asks for its exercises, then fills the builder with a starting challenge; "From ours"
- * copies a suggested one. `taken` counts your complex challenges, null when you pay.
- */
 export function ShapePicker({ ours, taken }: { ours: readonly string[]; taken: number | null }) {
   const [shape, setShape] = useState<Shape | null>(null);
   const router = useRouter();

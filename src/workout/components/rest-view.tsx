@@ -17,15 +17,8 @@ import { Clock, CloseButton, Frame, GLASS, SecondaryButton, SetLine } from './co
 import { spokenGoal } from './goal-line';
 import { BarClock, RingClock } from './time-left';
 
-// "0:45" in Geist ExtraLight is ~1.95 em wide; a little over 2 em keeps every rest under 10 minutes on one line.
 const CLOCK_EM = 2.1;
 
-/**
- * Boards 19a (landscape) and 19b (portrait): a rest between sets. The time left is the far layer, a
- * numeral with an amber bar or ring draining, sized to the room it gets (the 360 dp phones have less);
- * the next set waits on a glass card for when you lean in. An open-ended rest has no clock: the card's
- * Continue ends it.
- */
 export function RestView({
   view,
   landscape,
@@ -37,15 +30,12 @@ export function RestView({
   onContinue: () => void;
   onEnd: () => void;
 }) {
-  // The free area beside or above the card, measured: insets, cutouts and the card all take from it.
   const [area, setArea] = useState({ width: 0, height: 0 });
   const heldS = useSelector(useSession(), heldSeconds);
   const { restS, restLeftS, nextExercise, nextGoal } = view;
   if (!nextExercise || !nextGoal) return null;
   const timed = restS !== null && restLeftS !== null;
   const amount = view.unit === 'seconds' ? `${heldS}S` : view.reps;
-  // Landscape: the numeral and bar span the area's width less its padding. Portrait: the ring takes what
-  // is left under the "done" row, and the numeral fits inside the ring.
   const barWidth = area.width - 56;
   const ring = Math.min(area.width, 340, area.height - 48);
   const size = landscape
@@ -55,8 +45,6 @@ export function RestView({
     <Text
       maxFontSizeMultiplier={1}
       className="font-sans font-extralight tracking-tighter text-chalk"
-      // Past the type scale on purpose: the far clock is read from across the room. Tabular, so it holds
-      // still as the seconds tick.
       style={{ fontSize: size, lineHeight: size, fontVariant: ['tabular-nums'] }}
     >
       {mss(restLeftS)}
@@ -114,7 +102,6 @@ export function RestView({
               <SetLine at={view.set} sets={view.sets} label="Next" />
             </View>
           </View>
-          {/* 36 in the 256 px landscape card: "Jumping jacks" at 48 would wrap and push the button out. */}
           <Text
             maxFontSizeMultiplier={1}
             className={`font-sans font-light tracking-tight text-chalk ${landscape ? 'text-4xl' : 'text-5xl'}`}

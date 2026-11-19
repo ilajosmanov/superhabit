@@ -29,21 +29,17 @@ export type Version = {
 };
 export type ProgressInput = {
   run: Run;
-  /** Resolved with versionOf; historical versions are also needed for recorded workouts. */
   version: Version;
   versions: readonly Version[];
   workouts: readonly Workout[];
   sets: ReadonlyMap<string, readonly LoggedSet[]>;
 };
 export type DayResult = {
-  /** Recovery is neutral: never exercise credit or a missed obligation. */
   rest?: true;
   done: boolean;
   share: number;
   shown: Workout | null;
-  /** A daily total's sum over the day's tries (reps, or seconds held); absent for other challenges. */
   total?: number;
-  /** The sets the day shows: the shown try's, or every set a daily total summed. */
   sets: readonly LoggedSet[];
 };
 type RunDay = { day: Day; number: number; from: Day; result: DayResult };
@@ -69,10 +65,6 @@ function workoutShare(input: ProgressInput, workout: Workout, sets: readonly Log
   return shareDone(steps, workoutResults(steps, sets));
 }
 
-/**
- * The input with one open workout counted as if it were Done: what the day will be once it is saved, by
- * the same rules (a daily total adds it, a later partial try still shows, a completed day stays done).
- */
 // shortcut: only sets already written count; one whose write failed is missing from the preview until
 // the log writes it again. Overlay the session's own results if writes fail in practice.
 export const counting = (input: ProgressInput, workoutId: string): ProgressInput => ({
@@ -80,7 +72,6 @@ export const counting = (input: ProgressInput, workoutId: string): ProgressInput
   workouts: input.workouts.map((w) => (w.id === workoutId ? { ...w, status: 'done' } : w)),
 });
 
-/** Score while walking the calendar, which owns run numbering and restarts. */
 function resultOn(input: ProgressInput, day: Day): DayResult {
   const grouped = input.sets;
   const tries = input.workouts
@@ -89,11 +80,7 @@ function resultOn(input: ProgressInput, day: Day): DayResult {
   const latest = tries.at(-1);
   if (!latest) return { done: false, share: 0, shown: null, sets: [] };
 
-  // Each try keeps its own scoring mode. A daily total adds every daily try's amount and reads the sum
-  // against each set's own logged goal: an edit takes effect from the next set, and a day once complete
-  // stays done (`complete` below). Holds add in milliseconds, so the sum is exact.
   let dailyShare = 0;
-  // One running sum per exercise: an edit that swaps the exercise starts a new sum, not reps + ms.
   const amounts = new Map<string, number>();
   let amount = 0;
   const counted: LoggedSet[] = [];
@@ -129,10 +116,6 @@ function resultOn(input: ProgressInput, day: Day): DayResult {
   };
 }
 
-/**
- * History through today (or finish/leave), including missed stretches; numbers reset after a miss.
- * The last day remains active until midnight; before joining the current day number is zero.
- */
 export function runCalendar(input: ProgressInput, today: Day): { days: RunDay[]; state: RunState } {
   const { run, version } = input;
   const workoutsByDay = new Map<Day, Workout[]>();
@@ -157,7 +140,6 @@ export function runCalendar(input: ProgressInput, today: Day): { days: RunDay[];
     const result = resultOn({ ...input, workouts: workoutsByDay.get(day) ?? [] }, day);
     if (isRestDay(version, number)) result.rest = true;
     days.push({ day, number, from, result });
-    // Only a closed calendar day can be missed. A leave freezes the run on its final day.
     if (day < until && version.restartOnMiss && !result.done && !result.rest) {
       from = addDays(day, 1);
       number = 0;

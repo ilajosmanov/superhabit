@@ -15,7 +15,6 @@ const jobs = new Map<string, { discarded: boolean }>();
 
 export const sweepTraceWrites = () => sweepTraceTemps(jobs);
 
-/** Discard also cancels a finished set's write if it has not landed yet. */
 export function discardTraceWrites(setIds: readonly string[]) {
   for (const setId of setIds) {
     const job = jobs.get(setId);
@@ -23,15 +22,10 @@ export function discardTraceWrites(setIds: readonly string[]) {
   }
 }
 
-/**
- * Lets the between-sets view paint, finishes the packed trace, then gzips and writes it natively off the
- * JS thread. A kept set's job outlives its session.
- */
 export async function writeTrace(info: TraceInfo, trace: TraceBuilder) {
   const job = { discarded: false };
   jobs.set(info.setId, job);
   try {
-    // Queued now, not after paint: a deletion, another account or a no asked for meanwhile waits for this trace.
     await inAccountFolder(() => write(info, trace, job));
   } catch (error) {
     console.warn('[recorder] could not write', error);
@@ -40,10 +34,6 @@ export async function writeTrace(info: TraceInfo, trace: TraceBuilder) {
   }
 }
 
-/**
- * The write itself, in the account's folder as the jobs before it left it. It holds the folder through
- * paint, so a backgrounded app (no frames) holds up Share or sign-in moving the folder until it returns.
- */
 async function write(info: TraceInfo, trace: TraceBuilder, job: { discarded: boolean }) {
   await new Promise<void>((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
@@ -64,6 +54,5 @@ async function write(info: TraceInfo, trace: TraceBuilder, job: { discarded: boo
   }
   // shortcut: no fsync, a power cut right after the rename can leave an empty file; fsync if pulled traces ever show one.
   temp.rename(`${info.setId}.sht`);
-  // Answered while it was being written: it goes where the answer sent the others.
   if (!info.asked) await settleUnasked(answerNow());
 }

@@ -7,10 +7,6 @@ import { haptic } from '@/components/haptics';
 
 const GAP = 12;
 
-/**
- * Cards of one width in a row that runs to the screen edges and snaps card by card, with a tick
- * each time the next card takes the slot, mid-swipe, like a picker. Children set their own `itemWidth`.
- */
 export function SwipeRow({ itemWidth, children }: { itemWidth: number; children: ReactNode }) {
   const onScroll = useAnimatedScrollHandler<{ page?: number }>((event, context) => {
     const page = Math.round(event.contentOffset.x / (itemWidth + GAP));
@@ -21,8 +17,6 @@ export function SwipeRow({ itemWidth, children }: { itemWidth: number; children:
   return (
     <Animated.ScrollView
       horizontal
-      // Android builds every card's views with its tab: 29 joined cards made each switch to Challenges
-      // take ~230 ms on an S25, ~60 ms with the cards off screen left out. iOS wasn't measured.
       removeClippedSubviews={Platform.OS === 'android'}
       snapToInterval={itemWidth + GAP}
       decelerationRate="fast"

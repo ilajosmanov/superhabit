@@ -3,10 +3,6 @@ import light from 'expo-symbols/androidWeights/light';
 
 import { useColors } from './colors';
 
-/**
- * The SF Symbol drawn on iOS for each Material Symbol the app uses. A name missing here shows a plain circle
- * on iOS, so add its pair when a new icon comes in.
- */
 const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   ac_unit: 'snowflake',
   accessibility_new: 'figure.arms.open',
@@ -65,13 +61,8 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   wifi_off: 'wifi.slash',
 };
 
-/** The SF Symbol iOS draws for a Material Symbol (a plain circle for one not paired yet). */
 export const sfSymbol = (name: AndroidSymbol): SFSymbol => SF[name] ?? 'circle';
 
-/**
- * A Material Symbol (its SF Symbol pair on iOS), light like the design's 1.5px line, chalk unless told.
- * Decorative: whatever holds it (a button, a labelled row) says what it means, so TalkBack and VoiceOver skip it.
- */
 export function Icon({
   name,
   size = 24,

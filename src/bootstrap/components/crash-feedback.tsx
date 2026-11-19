@@ -10,7 +10,6 @@ const WORDS = {
   placeholder: 'I tapped…',
 };
 
-/** The crash screen's Send feedback. Once sent the button thanks you: no toast shows over a failed app. */
 export function CrashFeedback() {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);

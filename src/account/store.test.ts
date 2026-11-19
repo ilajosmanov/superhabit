@@ -21,7 +21,6 @@ import { db as database } from '@/storage/database';
 import * as schema from '@/storage/schema';
 
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
-// The account folders on the phone: their paths, and which were deleted.
 const folders = vi.hoisted((): { deleted: string[] } => ({ deleted: [] }));
 vi.mock('expo-file-system', () => ({
   Paths: { document: 'documents' },
@@ -39,7 +38,6 @@ vi.mock('expo-file-system', () => ({
 
 const ann = { id: 'ann', name: 'Ann Lee', image: 'https://photo/ann' };
 
-/** A row in every table, parents before children: a challenge, its version, a run, a workout and its set. */
 function train() {
   const d = db();
   d.insert(schema.challenges)
@@ -103,7 +101,6 @@ const rowsLeft = () =>
     .filter((table) => table !== schema.settings)
     .map((table) => db().select().from(table).all().length);
 
-// Each test starts from an empty database, whatever order they run in.
 beforeEach(async () => {
   await migrateDatabase();
   database().transaction((tx) => clearDatabase(tx));
@@ -150,7 +147,6 @@ describe('deleting the account', () => {
     const landed: string[] = [];
     let land = () => {};
     const landing = new Promise<void>((resolve) => (land = resolve));
-    // One trace being written, another waiting behind it; each lands in the account of its turn.
     const writes = [
       inAccountFolder(async () => {
         await landing;
@@ -182,7 +178,6 @@ it('shows the screens each change to the account, the sharing answer and paid by
   keepGrant('p2');
   expect(kept()?.sharing).toEqual({ traces: true, policyVersion: 'p2' });
 
-  // A purchase: what it unlocks shows as it returns.
   expect(kept()?.paid).toBe(false);
   keepPro({
     plan: 'yearly',
@@ -197,10 +192,8 @@ it('shows the screens each change to the account, the sharing answer and paid by
   expect(kept()?.account).toMatchObject(ann);
   markSignedOut();
   expect(kept()?.account?.signedOut).toBe(true);
-  // Signed in again as the same account (`adopt`).
   await keepSignIn(ann);
   expect(kept()?.account?.signedOut).toBe(false);
-  // Clearing the account also clears its sharing answer and entitlement.
   await forgetAccount();
   expect(kept()).toMatchObject({ account: { id: 'local' }, sharing: null, paid: false, pro: null });
   actor.stop();

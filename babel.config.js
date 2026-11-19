@@ -5,13 +5,10 @@ module.exports = function (api) {
       [
         'babel-preset-expo',
         {
-          // Dev builds fail when React Compiler skips a component; production keeps the default.
-          // https://react.dev/reference/react-compiler/panicThreshold
           'react-compiler': { panicThreshold: production ? 'none' : 'all_errors' },
         },
       ],
     ],
-    // Drizzle's generated migrations import their .sql files as strings.
     plugins: [['inline-import', { extensions: ['.sql'] }]],
   };
 };

@@ -1,8 +1,5 @@
 import { defineConfig } from 'drizzle-kit';
 
-// `vp exec drizzle-kit generate` writes a migration for each schema change; commit them.
-// `vp exec drizzle-kit migrate` applies them to the D1 in Cloudflare (load ../.env first; see README.md):
-// production's, or staging's with CLOUDFLARE_ENV=staging, the variable wrangler reads too.
 const DATABASES: Record<string, string> = {
   production: 'f860f868-cf0c-4ebf-8eba-7c1569c09d2c',
   staging: '0a7ded1c-0739-45b1-bacc-e73f7b073617',

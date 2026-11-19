@@ -8,7 +8,6 @@ import { wallSit } from './wall-sit';
 
 const seated = body({ thigh: 90 });
 const FRAME = 66;
-/** Each pose held for its ms, in order, as the clock sees it. */
 const play = (...steps: [Pose, number][]): HoldState => {
   let state = wallSit.initial;
   let t = 0;
@@ -35,11 +34,7 @@ describe('wall sit', () => {
 });
 
 type Moment = 'sit' | 'half' | 'stand' | 'sink' | 'lean' | 'crouch' | 'walk';
-// Device clips with gravity, labelled from their video, in seconds of the trace. The back-camera clips
-// were recorded before the back camera's gravity z was fixed; their z is negated to match.
 const LABELS: Record<string, [Moment, number, number][]> = {
-  // Front camera on a diagonal: sits between half standing, standing, sinking to the floor, leaning
-  // forward, a high sit with the arms out, and crouching low against the wall.
   'wall-sit-1794179673917.sht': [
     ['sit', 6, 9],
     ['half', 10, 13.5],
@@ -52,12 +47,10 @@ const LABELS: Record<string, [Moment, number, number][]> = {
     ['stand', 39.5, 42.5],
     ['crouch', 43.5, 48],
   ],
-  // Back camera side-on; the video covers the end only.
   'wall-sit-1794179812467.sht': [
     ['sit', 27, 29.5],
     ['walk', 30.5, 33],
   ],
-  // Back camera side-on: one long sit, then standing.
   'wall-sit-1794179873948.sht': [
     ['sit', 12, 36],
     ['stand', 38.3, 39.3],
@@ -67,7 +60,6 @@ const labelled = Object.keys(LABELS).map((clip) =>
   traceFiles('device').find((p) => p.endsWith(clip)),
 );
 describe.skipIf(labelled.some((path) => !path))('wall sit on device clips with gravity', () => {
-  /** The hold at each frame time, in ms. */
   const states = (path: string) => {
     let state = wallSit.initial;
     return loadTrace(path).frames.map((frame) => {
@@ -85,7 +77,6 @@ describe.skipIf(labelled.some((path) => !path))('wall sit on device clips with g
     const run = states(path);
     const rows = moments.map(([moment, from, to]) => {
       const earned = at(run, to).heldMs - at(run, from).heldMs;
-      // A sit earns most of its span; anything else at most the grace before a slip counts.
       const ok = moment === 'sit' ? earned >= 0.7 * (to - from) * 1000 : earned <= 1000;
       return { moment, from, earned, ok };
     });

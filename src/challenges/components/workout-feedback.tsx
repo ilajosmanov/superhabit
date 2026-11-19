@@ -15,7 +15,6 @@ import { IconButton } from '@/components/icon-button';
 import { TrackedFigure, type Fit } from '@/components/illustrations';
 import { haptic } from '@/components/haptics';
 
-/** Each answer as the camera's dots landing on a body. What's sent stays Bad / Okay / Good. */
 const LOOKS: Record<Reaction, { label: string; fit: Fit }> = {
   Bad: { label: 'Lost me', fit: 'lost' },
   Okay: { label: 'Mostly', fit: 'close' },
@@ -28,11 +27,6 @@ const WORDS = {
   placeholder: 'What happened? What could be better?',
 };
 
-/**
- * Beside Done: a disc as tall as the key, and the check-in it opens (on its own when `initiallyOpen`).
- * How well it tracked you, then whether it counted right; the answers survive dismissal until sent. The
- * disc stays: a second thought can follow the first.
- */
 export function WorkoutFeedback({
   initiallyOpen,
   reps,
@@ -40,7 +34,6 @@ export function WorkoutFeedback({
   details,
 }: {
   initiallyOpen: boolean;
-  /** What the workout had, so only answers that apply show. */
   reps: boolean;
   holds: boolean;
   details: Record<string, string>;
@@ -75,7 +68,6 @@ export function WorkoutFeedback({
           {REACTIONS.map((choice) => {
             const on = reaction === choice;
             return (
-              // The wrapper clips the ripple to the well's corners; the ring says which is picked.
               <View
                 key={choice}
                 className="flex-1 overflow-hidden rounded-2xl bg-ground"

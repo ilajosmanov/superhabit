@@ -6,7 +6,6 @@ import { account } from '@/storage/account';
 import { db } from '@/storage/__fixtures__/database';
 import { settings } from '@/storage/schema';
 
-// A new phone in flight mode: the database, the account and the launch are real; the server can't be reached.
 const server = vi.hoisted(() => ({
   call: vi.fn(async () => {
     throw new TypeError('Network request failed');
@@ -20,7 +19,6 @@ vi.mock('@/account/auth-client', () => ({
 }));
 vi.mock('@/storage/database', async () => {
   const fixture = await import('@/storage/__fixtures__/database');
-  // Migrated with nothing kept: the very first launch.
   const migrateDatabase = async () => {
     await fixture.migrateDatabase();
     fixture.db().delete(settings).run();

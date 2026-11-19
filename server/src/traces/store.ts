@@ -4,18 +4,12 @@ import type { Db } from '../db/db';
 import { consents, sets, traces, user } from '../db/schema';
 import { readHeader } from './header';
 
-/**
- * Where a trace lives in the bucket: by set alone, so a row moving to another account (`mergeAccount`) moves
- * nothing in R2.
- */
 // shortcut: accounts holding the same set id share one file; only one phone's next account resends its sets
 // (`startOver`), and a file both uploaded goes with the deleted one's sweep. Key by a server-made id if that bites.
 const keyOf = (setId: string) => `traces/${setId}.sht`;
 
-/** D1 takes 100 values a statement (each row deleted takes two); R2 deletes 1000 keys a call. */
 const CHUNK = 45;
 
-/** The traces consent in force; none once the account is deleted (its consents wait for the purge). */
 const sharing = (db: Db, userId: string) =>
   db
     .select({ id: consents.id })
@@ -28,7 +22,6 @@ const sharing = (db: Db, userId: string) =>
 export const sharesTraces = async (db: Db, userId: string) =>
   (await sharing(db, userId)).length > 0;
 
-/** The account's sharing consent in force (its id, or null), and whether its set has synced. */
 async function mayKeep(db: Db, userId: string, setId: string) {
   const [shared, synced] = await db.batch([
     sharing(db, userId),
@@ -40,15 +33,8 @@ async function mayKeep(db: Db, userId: string, setId: string) {
   return { consentId: shared[0]?.id ?? null, synced: synced.length > 0 };
 }
 
-/** What became of a trace offered: kept, or why not. */
 type TraceOutcome = 'kept' | 'sharingOff' | 'notSynced' | 'notATrace';
 
-/**
- * Takes a set's trace file only while the account shares, for a set it has synced, from a whole file whose
- * header names that set and either a `traces@` consent at capture or that sharing hadn't been asked yet
- * (`asked: false`: the yes given since covers it). A file recorded after a no (asked, no consent) is
- * refused. The file (`read`) is read only once the account and the set allow it.
- */
 export async function offerTrace(
   db: Db,
   bucket: R2Bucket,
@@ -66,12 +52,6 @@ export async function offerTrace(
   return (await keepTrace(db, bucket, { userId, setId, consentId }, file)) ? 'kept' : 'sharingOff';
 }
 
-/**
- * Keeps a set's trace under the consent `consentId`; false when that consent ended meanwhile (withdrawn,
- * even if given again), and then nothing is kept. The row goes first, so a deletion during the put finds
- * the file's key, and is stamped again once the file has landed, so a deletion that read it earlier
- * leaves it. A repeat writes the same file.
- */
 // shortcut: a deletion racing the put and then a failed second row write leaves a file without a row; add
 // a bucket listing to the sweep if R2 ever holds files that D1 doesn't.
 async function keepTrace(
@@ -92,20 +72,17 @@ async function keepTrace(
     sharing(db, userId),
   ]);
   if (inForce?.id === consentId) return true;
-  // A withdrawal came in while the file went up, and may have missed it.
   await bucket.delete(keyOf(setId));
   await db.delete(traces).where(of(userId, [{ setId, writeId: landed.stamp.writeId }]));
   return false;
 }
 
-/** These rows of the account, each as read: a row stamped again since is another write. */
 const of = (userId: string, rows: { setId: string; writeId: string }[]) =>
   and(
     eq(traces.userId, userId),
     or(...rows.map((row) => and(eq(traces.setId, row.setId), eq(traces.writeId, row.writeId)))),
   );
 
-/** Deletes every trace of the account: the files, then the rows as read. */
 // shortcut: a deletion that read its rows before sharing was given again can still delete the key of a
 // file uploaded since, leaving its row with no file (a trace lost, nothing kept). Nothing reads the files
 // yet: have the training export skip a row without a file.
@@ -121,10 +98,6 @@ export async function dropTraces(db: Db, bucket: R2Bucket, userId: string) {
   }
 }
 
-/**
- * The daily sweep: traces of accounts that no longer share (a withdrawal whose deletion failed) or no
- * longer exist (deleted accounts).
- */
 export async function sweepTraces(db: Db, bucket: R2Bucket) {
   const left = await db
     .selectDistinct({ userId: traces.userId })

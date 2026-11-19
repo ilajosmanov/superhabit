@@ -7,7 +7,6 @@ import { body } from './__fixtures__/body';
 import { loadTrace, replay, scoreReps, traceFiles } from './__fixtures__/replay';
 
 const FRAME = 66;
-/** Each pose held for 2 s, as the counter sees it. */
 const play = (poses: Pose[], ex = squat) =>
   poses.reduce((state, pose, i) => {
     for (let t = i * 2000; t < (i + 1) * 2000; t += FRAME)
@@ -16,10 +15,8 @@ const play = (poses: Pose[], ex = squat) =>
   }, ex.initial);
 
 const standing = body({});
-// `thigh` and `shin` tilt from upright: the knee bends 180 − thigh − shin.
 const bottom = body({ thigh: 70, shin: 25 });
 const half = body({ thigh: 25, shin: 20 });
-/** The same pose lying on its back: gravity along the legs' depth. */
 const lying = (pose: Pose): Pose => ({ ...pose, down: { x: 0, y: 0, z: -1 } });
 
 describe('squat', () => {
@@ -57,9 +54,7 @@ describe('squat', () => {
   });
 
   it.each<[string, Pose]>([
-    // Knees at 90° with the thighs upright: the hips never drop.
     ['kneeling', body({ thigh: 0, shin: 90 })],
-    // The left thigh (the leg read) forward and level, its knee at 90°; the right leg straight.
     [
       'a kick',
       (() => {
@@ -101,9 +96,6 @@ describe('squat', () => {
   });
 });
 
-// Device clips with gravity, front-on, and the reps in their video. Among them: leg kicks, a bend to
-// the floor, side lunges, half squats, sitting on the sofa and on the floor (none count), and a deep
-// squat held 3.5 s before standing (counts).
 const REPS = {
   'squat-1794169405312.sht': 5,
   'squat-1794169429105.sht': 5,
@@ -112,18 +104,13 @@ const REPS = {
   'squat-1794174641132.sht': 2,
 };
 const device = traceFiles('device').filter((path) => path.includes('/squat-'));
-// Plank and push-up clips with gravity: knees bend there (kneeling), but no squat is done. A dip while
-// standing at a clip's edge may still read as a failed rep.
 const floor = traceFiles('device').filter((path) => /\/(plank|pushup)-/.test(path));
-// Only while the set counts: getting down to the floor before it can read as a squat (off the video:
-// plank-1794614940000 at 4 s, pushup-1794614760000 at 12 s).
 const whileCounting = (path: string) => {
   const trace = loadTrace(path);
   const stretches = trace.header.stretches?.filter((stretch) => stretch.kind === 'counting');
   return { ...trace, header: { ...trace.header, stretches } };
 };
 describe.skipIf(device.length === 0)('squat on device clips with gravity', () => {
-  // Squat and side squat share one counter: testing one tests both.
   it('counts every rep on the video', () => {
     const rows = scoreReps(squat, REPS);
     expect(

@@ -8,12 +8,6 @@ import { sidePlank } from '@/exercises/side-plank';
 import { measureSidePlank, sidePlankPosition } from './side-plank';
 
 type P = readonly [number, number, number?];
-/**
- * Facing the camera on the left forearm (elbow under the shoulder, forearm toward the camera), the body
- * along x, floor at y = 0, y down. The right side sits 0.3 m above the left one, or, face down, 0.3 m
- * deeper. `lying`: hips, knees and ankles all on the floor, propped on the elbow.
- */
-/** A drawn figure with the phone's gravity along its y. */
 const gravityOn = (...args: Parameters<typeof figure>): Pose => ({
   ...figure(...args),
   down: { x: 0, y: 1, z: 0 },
@@ -29,7 +23,6 @@ function pose({
     shoulder: [0, -0.3],
     elbow: [0, 0],
     wrist: [0, 0, -0.25],
-    // Straight: on the shoulder–ankle line, a third and two thirds of the way.
     hip: [0.5, lying ? 0 : sag ? -0.05 : -0.2],
     knee: [1, lying ? 0 : -0.1],
     ankle: [1.5, 0],
@@ -59,7 +52,6 @@ describe('side plank', () => {
       hips: expect.closeTo(2 / 3),
       joints: [SIDE.left.shoulder, SIDE.left.hip, SIDE.left.ankle],
     });
-    // Not quite 0: up is square to the support line, and the feet sit lower than the elbow.
     expect(measureSidePlank(pose())?.stack).toBeLessThan(10);
   });
 
@@ -71,7 +63,6 @@ describe('side plank', () => {
   it.each([
     ['lying on the side', pose({ lying: true }), 'Lift your hips'],
     ['a face-down plank', pose({ faceDown: true }), 'Turn onto your side, facing the phone'],
-    // Standing square to the camera also shows both shoulders and a straight body.
     [
       'standing',
       gravityOn(
@@ -117,7 +108,6 @@ describe('side plank', () => {
 
   it('rests on the lower arm, and needs its elbow seen', () => {
     expect(measureSidePlank(pose({ hidden: [SIDE.left.elbow] }))).toBeNull();
-    // The upper arm is free, raised or out of frame.
     expect(measureSidePlank(pose({ hidden: [SIDE.right.elbow, SIDE.right.wrist] }))).not.toBeNull();
   });
 });

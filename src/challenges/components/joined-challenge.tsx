@@ -13,17 +13,11 @@ import { expand, sessionOn } from '@/workout/plan/plan';
 import { useVideos } from '@/challenges/videos-live';
 import { setShare } from '@/workout/plan/results';
 
-/**
- * A challenge you are in: how today stands, every day of the run to pick from, what the picked day asks
- * for and what each of its sets got, and how each exercise counts.
- */
 export function JoinedChallenge({ joined: { challenge, run, amounts } }: { joined: Joined }) {
   const videos = useVideos();
   const today = run.day - 1;
-  // Today until you pick another day.
   const [picked, setPicked] = useState<number | null>(null);
   const selected = picked ?? Math.max(0, today);
-  // A day ahead shows the plan alone; a day with a try, the version that try was done on.
   const day = amounts.at(selected);
   const shown = day?.version ?? challenge;
   const done = day?.done;
@@ -69,9 +63,7 @@ export function JoinedChallenge({ joined: { challenge, run, amounts } }: { joine
 
       {day && steps && (
         <WatchDay
-          // A different day closes its player; the folder snapshot stays with this screen.
           key={day.sets.map(({ id }) => id).join()}
-          // The day shows one try (the latest that met the goal, else the latest); a daily total, all.
           label={`${selected === today ? 'TODAY' : `DAY ${selected + 1}`} · ${shown.dailyTotal ? 'EVERY TRY' : 'THE TRY THAT COUNTS'}`}
           sets={sets}
           done={day.done}

@@ -7,7 +7,6 @@ import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
 import { challenges } from '@/storage/schema';
 
-// Our server is faked; what the phone keeps is real SQLite. No folders yet: nothing recorded.
 const fake = vi.hoisted(() => ({ anonymous: vi.fn(), session: vi.fn() }));
 vi.mock('./auth-client', async () => {
   const { oneAtATime } = await import('@/lib/one-at-a-time');
@@ -42,7 +41,6 @@ describe('an anonymous user on the server', () => {
       .run();
     fake.anonymous.mockReset();
     fake.session.mockReset();
-    // No cookie yet: no session.
     fake.session.mockResolvedValue({ data: null, error: null });
   });
 

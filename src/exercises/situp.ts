@@ -4,7 +4,6 @@ import { elevation } from './measures/elevation';
 import { kneesBentPosition } from './positions/back';
 
 export const situp = exercise(
-  // The torso's elevation: lying reads under 13°, a sit-up's top 60–83°, a crunch 24–40°.
   cycle(kneesBentPosition, elevation('torso'), {
     up: 20,
     down: 50,

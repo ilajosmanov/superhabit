@@ -10,12 +10,6 @@ import { challengeRows, versionRows, runRows } from '@/challenges/library';
 import { readSets } from '@/workout/plan/logged-set';
 import { restDays } from '@/challenges/rest-days';
 
-/**
- * Writes the freezes the rules gave days already over, each new one with its outbox row. Run at launch and
- * at each new day; a second run adds nothing, and an event another phone wrote for the same day is the same row.
- * Waits while a workout is open: one started at 23:58 may still make yesterday alive. Writes nothing while
- * freezes are off (not paid).
- */
 export function keepFreezes(today: Day) {
   if (!isPaid() || findOpenWorkout()) return;
   const library = {
@@ -47,7 +41,6 @@ export function keepFreezes(today: Day) {
 const queueEvent = (tx: Transaction, event: typeof streakEvents.$inferSelect) =>
   enqueue(tx, { entity: 'streak_event', entityId: event.id, op: 'add', data: { event } });
 
-/** Every freeze kept, queued again for an account whose server has none of them (`bootstrap/start-over`). */
 export function queueAllStreakEvents(tx: Transaction) {
   for (const event of tx.select().from(streakEvents).all()) queueEvent(tx, event);
 }

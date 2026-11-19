@@ -14,15 +14,8 @@ import { mss } from '@/lib/duration';
 import { capitalise } from '@/lib/text';
 import { reached, type Goal } from '@/workout/plan/plan';
 
-/** "0.4S": seconds as the app writes them, the unit beside the number. */
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}S`;
 
-/**
- * Board 32b: one set up close, over the page that listed it. What it got as the giant number; for reps,
- * every attempt as a bar as deep as it went (the dashed line is where a rep counts), the deepest clean rep
- * and its typical tempo, then each no-rep with the call the session made. A hold keeps only its time and
- * breaks. `onPlay` (when it has video) plays it.
- */
 export function SetSheet({
   exercise,
   goal,
@@ -33,14 +26,12 @@ export function SetSheet({
 }: {
   exercise: ExerciseId;
   goal: Goal;
-  /** "SET 2 · ROUND 1 · 07:42" */
   kicker: string;
   kept: Parameters<typeof setDetail>[0];
   onPlay?: () => void;
   onDismiss: () => void;
 }) {
   const colors = useColors();
-  // The rep picked on the chart; none until a bar is tapped.
   const [picked, setPicked] = useState<number | null>(null);
   const { gauge } = EXERCISES[exercise];
   const hold = isHold(exercise);
@@ -99,7 +90,6 @@ export function SetSheet({
             selected={picked}
             onSelect={setPicked}
           />
-          {/* Two lines tall either way, so picking a rep doesn't move the sheet. */}
           <View accessibilityLiveRegion="polite" className="min-h-12 gap-1">
             {rep && picked !== null ? (
               <>

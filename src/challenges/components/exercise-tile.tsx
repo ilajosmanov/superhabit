@@ -5,7 +5,6 @@ import { ExerciseFigure } from '@/components/illustrations';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 
-/** An exercise to pick: its figure over its name, a third of the row (the builder's sheets, a new challenge). */
 export function ExerciseTile({
   exercise,
   dim = false,
@@ -13,9 +12,7 @@ export function ExerciseTile({
   onPress,
 }: {
   exercise: ExerciseId;
-  /** Drawn softer: it moves the phone. */
   dim?: boolean;
-  /** Picked, as the nth of several: outlined amber with its number. */
   order?: number;
   onPress: () => void;
 }) {

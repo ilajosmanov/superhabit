@@ -1,5 +1,3 @@
-/** @jsxImportSource hono/jsx */
-
 import { raw } from 'hono/html';
 
 import type { Platform } from '../waitlist/store';
@@ -14,12 +12,6 @@ import {
   type Pose,
 } from '@/components/figures';
 
-/**
- * The home page (`GET /`): one line, a sentence with the app's figures doing reps in it, an email waitlist and
- * the camera set-up drawn wide. Google's sign-in branding asks the home page to say what the app does, why it
- * offers sign-in, and to link the privacy policy: the footer does. No script: the figures move with SVG's
- * own animation. Fonts, icons and the share card are static files in `server/public/`.
- */
 export const HOME_PAGE_POLICY = [
   "default-src 'none'",
   "style-src 'unsafe-inline'",
@@ -35,10 +27,6 @@ const TITLE = 'RepRepGo';
 const DESCRIPTION =
   'Lean your phone against a wall and train. RepRepGo watches every rep and tells you what to fix.';
 
-/**
- * `repAt` (src/components/rep-loop.ts) as SVG timing: out through the poses, a beat there, back, a beat
- * home. Two poses ease in and out; with a `mid`, the way out eases in to it and out of it.
- */
 const EASE = '.45 0 .55 1';
 const HOLD = '0 0 1 1';
 const IN = '.45 0 1 1';
@@ -67,7 +55,6 @@ function Loop({
   );
 }
 
-/** An exercise's figure, doing reps when it has a second pose; `begin` (negative) staggers the figures. */
 function Move({ exercise, label, begin }: { exercise: ExerciseKey; label: string; begin: number }) {
   const figure: { pose: Pose; mid?: Pose; rep?: Pose } = EXERCISE[exercise];
   const poses = [figure.pose, figure.mid, figure.rep].filter((p) => p !== undefined).map(still);
@@ -88,7 +75,6 @@ function Move({ exercise, label, begin }: { exercise: ExerciseKey; label: string
   );
 }
 
-/** Every exercise the app watches (side squat is the squat seen from the side), for the row of figures. */
 const ALL: [ExerciseKey, string][] = [
   ['squat', 'squat'],
   ['pushup', 'push-up'],
@@ -103,11 +89,9 @@ const ALL: [ExerciseKey, string][] = [
   ['burpee', 'burpee'],
 ];
 
-/** Where the camera puts its dots: each corner of the pose's lines. */
 const joints = (pose: Pose) =>
   [...pose.body.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
 
-/** The app's `CameraScene`, the figure squatting with the camera's dots on its joints. */
 function Scene() {
   const squat = still(SCENE_SQUAT);
   const standing = still(SCENE_STANDING);
@@ -230,7 +214,6 @@ export function HomePage({ waitlist = { step: 'form' } }: { waitlist?: Waitlist 
                   circuits and ladders to 21-15-9. Or make your own.
                 </p>
               </div>
-              {/* Store links come back once the listings are approved; git history has them. */}
               <section class="waitlist" id="waitlist">
                 {waitlist.step === 'joined' ? (
                   <p>
@@ -249,7 +232,6 @@ export function HomePage({ waitlist = { step: 'form' } }: { waitlist?: Waitlist 
                       </p>
                     )}
                     <form method="post" action="/waitlist">
-                      {/* One segmented control, like the app's: the radios stay real for keyboards and screen readers. */}
                       <fieldset
                         class="phones"
                         aria-describedby={waitlist.problem && 'waitlist-problem'}
@@ -287,7 +269,6 @@ export function HomePage({ waitlist = { step: 'form' } }: { waitlist?: Waitlist 
                           maxlength={254}
                           placeholder="you@example.com"
                           value={waitlist.email}
-                          // The answer to a refused form opens at the top: focus scrolls it into view.
                           autofocus={!!waitlist.problem}
                           aria-invalid={!!waitlist.problem}
                           aria-describedby={waitlist.problem && 'waitlist-problem'}
@@ -319,8 +300,6 @@ export function HomePage({ waitlist = { step: 'form' } }: { waitlist?: Waitlist 
   );
 }
 
-// The app's palette (src/global.css), dark first; amber stays amber on paper, amber as text darkens (mark).
-// --field: a form control's edge, 3:1 against the ground as WCAG asks of controls.
 const STYLE = `
 @font-face{font-family:Geist;src:url(/fonts/Geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url(/fonts/GeistMono.woff2) format("woff2");font-weight:100 900;font-display:swap}

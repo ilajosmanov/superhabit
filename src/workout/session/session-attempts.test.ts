@@ -61,11 +61,11 @@ it('keeps sequence attempts with no depth or bottom, including a timed-out attem
   }).start();
   const start = clock;
   const standing = plank({ standing: true });
-  hold(132, standing); // Last idle frame at 132; the attempt begins there.
+  hold(132, standing);
   hold(132, plank({}));
-  hold(132, standing); // Confirmed return at 462; next attempt starts on idle frame 528.
-  hold(132, plank({})); // Plank confirmed at 660; returning to stand is due at 3660.
-  hold(3300, plank({})); // First frame past the deadline is 3696.
+  hold(132, standing);
+  hold(132, plank({}));
+  hold(3300, plank({}));
   actor.send({ type: 'end' });
   expect(actor.getSnapshot().context.results[0]).toMatchObject({
     reps: 1,

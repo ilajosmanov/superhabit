@@ -27,12 +27,6 @@ import { BuilderPart } from './builder-part';
 import { BuilderRibbon } from './builder-ribbon';
 import { NameField } from './name-field';
 
-/**
- * Design 25b: the challenge page you can edit. The name, the day set by set, the parts as cards (a row
- * opens its screen, 25c; a part's rounds open 25d, where it can become a ladder; a + opens 25e), + Part,
- * the days and their calendar, the restart rule. Its draft is the builder stack's (`BuildFlow`); `from`
- * is day 1: today for a new challenge, the run's start when editing.
- */
 export function ChallengeBuilder() {
   const {
     draft,
@@ -49,10 +43,7 @@ export function ChallengeBuilder() {
   } = useBuild();
   const router = useRouter();
   const colors = useColors();
-  // Back with unsaved changes asks first. Leaving (saved or discarded) turns the guard off in the same
-  // handler, as the hook asks.
   const [leaving, setLeaving] = useState(false);
-  // Saved once: the screen still takes taps while it slides away, and a second would write again.
   const saved = useRef(false);
   const [asking, setAsking] = useState<(() => void) | null>(null);
   const allowLeave = usePreventRemove(

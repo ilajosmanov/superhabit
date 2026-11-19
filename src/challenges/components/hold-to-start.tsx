@@ -12,18 +12,7 @@ import { haptic } from '@/components/haptics';
 
 const HOLD_MS = 700;
 
-/**
- * Starting opens the camera run, so it takes a deliberate press and hold; the pill fills as you hold.
- * Lit from above (lighter top, darker lip) so it reads as a physical key, not a flat shape.
- */
-export function HoldToStart({
-  onStart,
-  again = false,
-}: {
-  onStart: () => void;
-  /** Today's session is done already: the key says you go again. */
-  again?: boolean;
-}) {
+export function HoldToStart({ onStart, again = false }: { onStart: () => void; again?: boolean }) {
   const colors = useColors();
   const progress = useSharedValue(0);
   const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
@@ -37,13 +26,10 @@ export function HoldToStart({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={again ? 'Go again' : 'Start'}
-        // Screen readers can't hold: their double tap starts right away.
         accessibilityActions={[{ name: 'activate' }]}
         onAccessibilityAction={start}
-        // The press itself times the hold: with animations off, Reanimated ends the fill on its first frame.
         delayLongPress={HOLD_MS}
         onLongPress={start}
-        // The fill only shows the hold; letting go early drains it.
         onPressIn={() => {
           progress.set(withTiming(1, { duration: HOLD_MS, easing: Easing.linear }));
         }}

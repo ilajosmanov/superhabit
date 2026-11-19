@@ -1,6 +1,5 @@
 import { expect, it } from 'vite-plus/test';
 
-// Each logged set carries the goal it was done against, as the session saves it.
 import { set } from './__fixtures__/progress';
 import { yourRuns, type Library } from './library-view';
 import { todayPlan } from './today-plan';
@@ -223,7 +222,6 @@ it("shows today's try as it was done on its old version, but lists tomorrow in r
   expect(plan.rows[0]).toMatchObject({
     runId: 'edited',
     name: 'Legs now',
-    // The push-ups you started today, not the squats the edit asks from tomorrow.
     exercises: ['pushup'],
     state: 'started',
     status: 'TODAY 50%',
@@ -316,9 +314,7 @@ it('words what today asks the way Home reads it', () => {
     [[{ steps: [{ exercise: 'plank', goal: seconds(120) }], rounds: 1 }], '2 min hold'],
     [[{ steps: [{ exercise: 'plank', goal: seconds(90) }], rounds: 1 }], '1:30 hold'],
     [[{ steps: [{ exercise: 'pushup', goal: MAX }], rounds: 1 }], 'Max'],
-    // Rests between repeats aren't sets.
     [[{ steps: [{ exercise: 'pushup', goal: reps(10) }, rest], rounds: 3 }], '3 × 10 reps'],
-    // The same number on different exercises is a circuit, not one set repeated.
     [
       [
         {
@@ -359,7 +355,6 @@ it("words a growing goal at today's number, and leaves a run that hasn't started
         ],
       }),
     ],
-    // The clock moved back across midnight: one run starts tomorrow, on its day 0.
     [run('growing', { startedOn: '2026-11-07' }), run('early', { startedOn: '2026-11-10' })],
   );
 
@@ -369,7 +364,6 @@ it("words a growing goal at today's number, and leaves a run that hasn't started
     { runId: 'growing', task: '20 reps' },
   ]);
   expect(plan).toMatchObject({ left: 1, counted: 1, tomorrow: { exercises: ['pushup'], sets: 2 } });
-  // Alone it still has a tomorrow, so Home doesn't take you for someone who joined nothing.
   expect(todayPlan(yourRuns({ ...data, runs: data.runs.slice(1) }, today))).toMatchObject({
     rows: [],
     tomorrow: { exercises: ['pushup'], sets: 1 },

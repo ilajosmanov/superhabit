@@ -42,52 +42,45 @@ import { done, expand, sessionOn, type Challenge } from '@/workout/plan/plan';
 type Events =
   | { type: 'ready'; landmarker: PoseLandmarker }
   | { type: 'pose'; result: PoseDetection }
-  | { type: 'next' } // counting: end the set; resting: skip rest; switching: the phone is in place
-  | { type: 'pause' } // counting or countdown
-  | AwayEvent // the app left the screen or came back: a set or countdown pauses, you resume
-  | { type: 'resume' } // paused
-  | { type: 'restart' } // paused: zero the current set and count again
-  | { type: 'end' } // any stage but finished: finish now, keeping results so far
+  | { type: 'next' }
+  | { type: 'pause' }
+  | AwayEvent
+  | { type: 'resume' }
+  | { type: 'restart' }
+  | { type: 'end' }
   | { type: 'toggleVoice' }
   | { type: 'toggleSkeleton' }
-  // Only before the set's first attempt: switch camera and reset its start position.
   | { type: 'flipCamera' }
-  | { type: 'cameraReady' } // the camera's preview streams again (after a flip)
-  | { type: 'videoLost' } // the camera dropped the video output: nothing more can be filmed
-  | { type: 'cameraFailed' } // the camera failed again without video: the set pauses until you retry it
-  | { type: 'trackingFailed' } // the detector can't start on this phone: only End is left
-  | { type: 'save'; onLeave?: () => void } // finished: Done; the workout is kept once the log says so
-  | { type: 'discard'; onLeave?: () => void } // finished: leave without keeping the workout
-  | { type: 'logSaved' } // the log saved the workout
-  | { type: 'logDiscarded' } // the log threw the workout away
-  | { type: 'logFailed' } // the log couldn't write a set or Done
-  // Internal.
+  | { type: 'cameraReady' }
+  | { type: 'videoLost' }
+  | { type: 'cameraFailed' }
+  | { type: 'trackingFailed' }
+  | { type: 'save'; onLeave?: () => void }
+  | { type: 'discard'; onLeave?: () => void }
+  | { type: 'logSaved' }
+  | { type: 'logDiscarded' }
+  | { type: 'logFailed' }
   | { type: 'tick' }
   | { type: 'idleEnded' }
   | { type: 'say'; text: string }
-  | { type: 'rolling'; setId: string; uri: string } // the camcorder's take really started
-  | { type: 'taken'; uri: string; ok: boolean } // a take's file is final; not ok: unusable
-  | { type: 'wrapped' } // the camcorder finished every file of the session
+  | { type: 'rolling'; setId: string; uri: string }
+  | { type: 'taken'; uri: string; ok: boolean }
+  | { type: 'wrapped' }
   | { type: 'flashOff' }
   | { type: 'captionOff' };
 
 type OnPose = (result: PoseDetection, live: Live, drawSkeleton: boolean) => void;
-/** `video`: the camera's video output (also passed to PoseCamera); without it nothing is filmed. */
 type Input = {
   challenge: Challenge;
   day: number;
-  /** Known before the session starts, to tell this workout from one an earlier session left open. */
   workoutId: string;
-  /** What the workout counts toward; the log keeps it with the workout. */
   target: LogTarget;
-  /** When the session started: the workout's day and start time. */
   start: Date;
   onPose?: OnPose;
   video?: VideoOutput;
   onFailure?: () => void;
 };
 
-/** One counter per exercise. `step` indexes expanded steps; switching still points to the finished step. */
 type Context = Counting & {
   landmarker: PoseLandmarker | null;
   onPose?: OnPose;
@@ -96,9 +89,7 @@ type Context = Counting & {
   counted: boolean;
   onLeave?: () => void;
   onFailure?: () => void;
-  /** The camera dropped the video output: nothing more is filmed this session. */
   videoLost: boolean;
-  /** Too little free space, at the start or before a take: the session counts without filming from then on. */
   lowSpace: boolean;
   stepS: number;
   stepStartedAt: number | null;
@@ -107,45 +98,32 @@ type Context = Counting & {
   start: Date;
   setId: string;
   countdown: number;
-  /** Ran through the last step, even with zero reps via next; `end` leaves it false. */
   reachedEnd: boolean;
   elapsedS: number;
-  /** Active tracking only: excludes setup, camera flips, pauses, countdowns and rest. */
   trackingS: number;
-  /** A recorded attempt or tracking failure; survives restarting a set or retrying the camera. */
   feedbackEligible: boolean;
   muted: boolean;
-  /** Draw the skeleton over the camera; detection runs either way. */
   skeleton: boolean;
   // shortcut: not persisted, every run starts on the front camera; store it if people keep flipping.
   camera: 'front' | 'back';
-  /** A flip is waiting for the new camera to stream; survives a pause, so resuming can't count old frames. */
   flipPending: boolean;
   caption: string | null;
   flash: 'rep' | 'noRep' | null;
-  /** This set's files so far, in order: a pause or resume starts a new one. */
   takes: readonly string[];
   results: readonly StepResult[];
-  /** The file being filmed. */
   take: string | null;
-  /** The app is off the screen: nothing starts counting until you resume. */
   away: boolean;
-  /** Counting can't go on: the camera stopped (retry it) or the detector can't start (end). */
   broken: 'camera' | 'tracking' | null;
-  /** Bumped on each camera retry: the screen mounts the camera afresh. */
   cameraTry: number;
 };
 
-// Ten minutes gives time to adjust the phone, but ends an abandoned workout before it drains the battery.
 const IDLE_MS = 10 * 60 * 1000;
 const CAPTION_MS = 3000;
 const REP_FLASH_MS = 600;
 const NO_REP_FLASH_MS = 1000;
-/** Seconds of "get ready" before a set that keeps the phone where it is. */
 export const COUNTDOWN_S = 3;
 const NOT_LIVE: Live = { angle: null, lowest: null, joints: null };
 
-/** What a new or restarted set starts from. */
 const freshSet = () =>
   ({
     setId: uuid.v4(),
@@ -158,10 +136,8 @@ const freshSet = () =>
     stepStartedAt: null,
   }) satisfies Partial<Context>;
 
-/** Owns the native detector for as long as the session runs; native pushes each result to JS. */
 const landmarker = fromCallback<Events>(({ sendBack }) => {
   const instance = createPoseLandmarker();
-  // Dots that can't be a body are no body, for the counters, the skeleton and the trace alike.
   instance.onResult = (result) =>
     sendBack({
       type: 'pose',
@@ -177,7 +153,6 @@ const landmarker = fromCallback<Events>(({ sendBack }) => {
   return () => instance.close();
 });
 
-/** Ticks once a second for as long as it is invoked, so elapsed time only runs in those states. */
 const ticker = fromCallback(({ sendBack }) => {
   const id = setInterval(() => sendBack({ type: 'tick' }), 1000);
   return () => clearInterval(id);
@@ -198,7 +173,6 @@ type Actors = {
 const isLast = (c: Context) => c.step === c.steps.length - 1;
 const nextIsRest = (c: Context) => c.steps[c.step + 1]?.exercise === 'rest';
 
-/** The UI orientation of the exercise shown. */
 const lockFor = (c: Context) => orientation(EXERCISES[lastExercise(c).exercise].placement);
 
 const flip = (c: Context) => (c.camera === 'front' ? 'back' : 'front');
@@ -224,24 +198,6 @@ function traceStage(c: Context, kind: 'countdown' | 'waiting' | 'paused'): Recor
 
 const without = (takes: readonly string[], uri: string) => takes.filter((take) => take !== uri);
 
-/**
- * One workout. Detector, speech and orientation lock live for the whole run (root invokes),
- * so the model loads once and the dots keep drawing while the phone is moved.
- *
- *   counting --(target reached | next)--> ending --> finished | resting | countdown | switching
- *      ^ |                                          resting --(timeout | next)--> countdown | switching
- *      | |                                          countdown --(COUNTDOWN_S | next)--> counting
- *      | |                                          switching --next--> counting (step + 1)
- *      | pause (also from countdown)
- *   paused --resume | restart--> counting;  end: any stage but finished --> finished
- *
- * Leaving the app (`away`) pauses counting and countdown, and keeps a countdown or a Continue from starting a
- * set; a failed camera or detector (`broken`) does the same. You resume; a failed detector leaves only end.
- * Only `counting` steps a counter; countdown and paused frames also go to the recorder.
- * Everything said goes through `say`, so the caption is set even when muted.
- * finished is not `type: 'final'`: a final root state would stop speech and cut "Workout done".
- */
-// Positional generics up to TInput (no type assertions allowed): children, actions, guards, delays, tags.
 const session = setup<
   Context,
   Events,
@@ -285,7 +241,6 @@ const session = setup<
       elapsedS: ({ context }) => context.elapsedS + 1,
       stepS: ({ context }) => context.stepS + 1,
     }),
-    // A failed write: you're told, and Save and Discard can be tried again.
     failed: ({ context }) => context.onFailure?.(),
     waitIdle: enqueueActions(({ context, enqueue }) => {
       enqueue.cancel('idle');
@@ -298,18 +253,15 @@ const session = setup<
         type: 'frame',
         result: event.result,
         phase,
-        // Replay (exercises/__fixtures__/replay.ts) skips frames with this reason; rename both together.
         waiting: phase === 'waiting' ? 'counter suspended' : null,
       });
       context.onPose?.(event.result, NOT_LIVE, context.skeleton);
     }),
     nextStep: assign(({ context }) => ({
-      // During a rest the view still shows the exercise just finished.
       ...(nextIsRest(context) ? {} : freshSet()),
       step: context.step + 1,
       stepS: 0,
     })),
-    // Each result steps the current counter once (counting.ts); context is the only record of the count.
     countFrame: enqueueActions(({ context: c, event, enqueue }) => {
       if (event.type !== 'pose') return;
       const { result } = event;
@@ -329,7 +281,6 @@ const session = setup<
       }
       for (const text of say) enqueue.raise({ type: 'say', text });
     }),
-    // The current set joins the results and log before advancing, so an interrupted run keeps it.
     saveSet: enqueueActions(({ context, enqueue }) => {
       enqueue.sendTo('camcorder', { type: 'logged', setId: context.setId });
       enqueue.sendTo('recorder', saveTrace(context));
@@ -348,11 +299,9 @@ const session = setup<
         counted: context.counted || set.reps + set.noReps > 0 || set.heldMs > 0,
       });
     }),
-    // Back to the start position on the other camera; waits in counting.flipping for it to stream.
     flipSet: enqueueActions(({ context, enqueue }) => {
       enqueue.assign({
         ...freshSet(),
-        // A flip inside counting targets its child, so counting's entry does not stamp the start again.
         stepStartedAt: Date.now(),
         camera: flip(context),
         flipPending: true,
@@ -372,7 +321,6 @@ const session = setup<
     idle: IDLE_MS,
     rest: ({ context }) => {
       const goal = current(context).goal;
-      // A max rest's zero-delay transition is guarded out; never schedule Infinity.
       return goal.type === 'seconds' ? goal.n * 1000 : 0;
     },
   },
@@ -461,12 +409,9 @@ export const workoutSession = session.createMachine({
       actions: ({ context, event }) => context.onPose?.(event.result, NOT_LIVE, context.skeleton),
     },
     tick: { actions: 'elapse' },
-    // Never counting while you can't see it: a set or countdown pauses (a raised `pause` only those take),
-    // and one reached meanwhile from a timed rest pauses too. Coming back leaves it paused.
     away: { actions: [assign({ away: true }), cancel('idle'), raise({ type: 'pause' })] },
     back: { actions: assign({ away: false }) },
     cameraFailed: {
-      // A failed detector stays the reason: retrying the camera can't bring it back.
       actions: [
         assign({
           broken: ({ context }) => (context.broken === 'tracking' ? 'tracking' : 'camera'),
@@ -475,7 +420,6 @@ export const workoutSession = session.createMachine({
         raise({ type: 'pause' }),
       ],
     },
-    // Once the detector failed it stays failed: a camera retry can't bring it back.
     trackingFailed: {
       actions: [assign({ broken: 'tracking', feedbackEligible: true }), raise({ type: 'pause' })],
     },
@@ -484,7 +428,6 @@ export const workoutSession = session.createMachine({
     say: {
       actions: enqueueActions(({ context, event, enqueue }) => {
         enqueue.assign({ caption: event.text });
-        // A delayed raise with a reused id does not replace the old timer; cancel it first.
         enqueue.cancel('caption');
         enqueue.raise({ type: 'captionOff' }, { id: 'caption', delay: CAPTION_MS });
         if (!context.muted) enqueue.sendTo('speech', { type: 'say', text: event.text });
@@ -505,7 +448,6 @@ export const workoutSession = session.createMachine({
         };
       }),
     },
-    // A take ends on cut, or early when the OS stops it. A failed file is never played.
     // shortcut: a take the OS ended leaves the rest of the set unfilmed; roll again if that happens often.
     taken: {
       actions: enqueueActions(({ context: c, event: { uri, ok }, enqueue }) => {
@@ -517,9 +459,7 @@ export const workoutSession = session.createMachine({
           });
       }),
     },
-    // The camcorder still owns its files: it keeps wrapping up the takes it has.
     videoLost: { actions: [sendTo('camcorder', { type: 'lost' }), assign({ videoLost: true })] },
-    // Outside counting.flipping (paused mid-flip, or the first start): just note the camera streams.
     cameraReady: { actions: assign({ flipPending: false }) },
     flashOff: { actions: assign({ flash: null }) },
     captionOff: { actions: assign({ caption: null }) },
@@ -532,11 +472,8 @@ export const workoutSession = session.createMachine({
         sendTo('recorder', ({ context }) => traceStage(context, 'waiting')),
       ],
       invoke: { src: 'ticker' },
-      // Films from the first frame out of 'waiting'. Pause, set end and `end` cut the take;
-      // resume or restart rolls a new file.
       initial: 'ready',
       states: {
-        // After a flip, until the new camera streams: frames still in flight from the old one must not count or film.
         flipping: {
           entry: 'waitIdle',
           exit: cancel('idle'),
@@ -558,9 +495,7 @@ export const workoutSession = session.createMachine({
             back: { actions: [assign({ away: false }), 'waitIdle'] },
           },
           always: [
-            // Resumed from a pause taken mid-flip: keep waiting for the new camera.
             { guard: ({ context }) => context.flipPending, target: 'flipping' },
-            // On a frame only: a phase left over from before a pause must not start filming.
             {
               guard: ({ context, event }) =>
                 event.type === 'pose' &&
@@ -586,8 +521,6 @@ export const workoutSession = session.createMachine({
               },
             },
           },
-          // Space is checked per take: a long filmed session can use up what it started with. The video
-          // output stays bound, so a take still finishing isn't cut.
           entry: enqueueActions(({ context, enqueue }) => {
             if (context.lowSpace) return;
             if (context.video !== undefined && !roomToFilm()) enqueue.assign({ lowSpace: true });
@@ -614,7 +547,6 @@ export const workoutSession = session.createMachine({
         pose: { actions: 'countFrame' },
         next: 'ending',
         pause: 'paused',
-        // Cuts a take that began before any attempt.
         flipCamera: {
           guard: ({ context }) => !started(context),
           target: '.flipping',
@@ -623,7 +555,6 @@ export const workoutSession = session.createMachine({
         end: { target: 'finished', actions: 'saveSet' },
       },
       always: [
-        // Reached while the camera or detector is down, or by a tap queued as the app left: nothing counts.
         { guard: 'unavailable', target: 'paused' },
         {
           guard: ({ context }) =>
@@ -632,7 +563,6 @@ export const workoutSession = session.createMachine({
         },
       ],
     },
-    // Paused frames are recorded without counting, so resuming needs the start position again.
     paused: {
       entry: [
         'waitIdle',
@@ -644,7 +574,6 @@ export const workoutSession = session.createMachine({
         idleEnded: { actions: raise({ type: 'end' }) },
         back: { actions: [assign({ away: false }), 'waitIdle'] },
         pose: { actions: 'suspendedFrame' },
-        // Counting itself sends a session with a failed detector straight back here.
         resume: [
           {
             guard: ({ context }) => context.broken === 'camera',
@@ -685,7 +614,6 @@ export const workoutSession = session.createMachine({
       always: { guard: 'unavailable', target: 'paused' },
       entry: enqueueActions(({ context, enqueue }) => {
         enqueue.sendTo('recorder', traceStage(context, 'countdown'));
-        // Keep the preceding completion phrase audible; the first numeral is visual only.
         if (context.countdown < COUNTDOWN_S)
           enqueue.raise({ type: 'say', text: String(context.countdown) });
       }),
@@ -700,7 +628,6 @@ export const workoutSession = session.createMachine({
           { target: 'counting' },
         ],
       },
-      // The next step is already current, so skipping needs no step advance.
       on: {
         pose: { actions: 'suspendedFrame' },
         pause: 'paused',
@@ -719,7 +646,6 @@ export const workoutSession = session.createMachine({
             assign(({ context }) => {
               const goal = current(context).goal;
               if (goal.type !== 'seconds') return {};
-              // The deadline can fire before the ticker's final second; credit the full rest.
               return { elapsedS: context.elapsedS + goal.n - context.stepS, stepS: goal.n };
             }),
             raise({ type: 'next' }),
@@ -744,12 +670,9 @@ export const workoutSession = session.createMachine({
       on: {
         idleEnded: { actions: raise({ type: 'end' }) },
         back: { actions: [assign({ away: false }), 'waitIdle'] },
-        // The finished set's result was saved by `ending`.
         end: 'finished',
         next: [
           {
-            // The camera or detector failed, or the app left, between sets: the next set waits, unstarted,
-            // so End keeps only what was counted.
             guard: 'unavailable',
             target: 'paused',
             actions: [
@@ -762,7 +685,6 @@ export const workoutSession = session.createMachine({
           },
           {
             target: 'counting',
-            // Rotate only now: the between-sets prompt stays in the finished set's orientation.
             actions: [
               'nextStep',
               sendTo('orientation', ({ context }) => ({
@@ -779,7 +701,6 @@ export const workoutSession = session.createMachine({
       entry: [
         stopChild('awake'),
         sendTo('camcorder', { type: 'wrap' }),
-        // The Done summary is a portrait page, whatever the last set was.
         sendTo('orientation', { type: 'lock', orientation: 'portrait' }),
       ],
       states: {

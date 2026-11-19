@@ -7,7 +7,6 @@ import { PageFooter } from '@/challenges/components/page-footer';
 import { RestPage } from '@/challenges/components/rest-page';
 import { Screen } from '@/components/screen';
 
-/** `?part=&step=`: a rest on a part's spine (design 25e), its seconds. */
 export default function RestScreen() {
   const at = atOf(useLocalSearchParams<{ part: string; step: string }>());
   const router = useRouter();

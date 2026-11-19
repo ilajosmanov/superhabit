@@ -3,7 +3,6 @@ import { readChallengePlan } from '@/workout/plan/plan';
 import type { LoggedSet } from '@/workout/plan/logged-set';
 import { runCalendar, type Run, type Version, type Workout } from './progress';
 
-/** Only the persisted facts needed for recovery; usable by both phone and server. */
 export type RestLibrary = {
   challenges: readonly { id: string; currentVersionId: string; retiredAt: number | null }[];
   versions: readonly {
@@ -21,13 +20,8 @@ export type RestLibrary = {
   sets: ReadonlyMap<string, readonly LoggedSet[]>;
 };
 
-/** Archive and publication dates follow the latest saved workout's zone, even after travel: the server
- * never sees an open one. No workout uses the runtime's zone (phone locally, UTC on the server); bad
- * stored zones use UTC on both.
- */
 function dateInWorkoutZone(workouts: RestLibrary['workouts']) {
   const latest = workouts.reduce<RestLibrary['workouts'][number] | undefined>(
-    // Ties go to the larger id: the phone and the server read rows in no shared order.
     (last, row) =>
       row.status === 'done' &&
       (!last ||
@@ -47,12 +41,6 @@ function dateInWorkoutZone(workouts: RestLibrary['workouts']) {
   return (timestamp: number) => format.format(timestamp);
 }
 
-/**
- * Dates where every active run prescribed recovery. A missing/unreadable plan never grants a rest.
- * Include ended/archived runs on their historical dates; leaving today doesn't excuse today's work.
- * Scheduled runs are pinned. Legacy own runs follow edits, so their historical duration uses only
- * versions already published on that date, never a later shortened plan.
- */
 export function restDays<Row extends RestLibrary['versions'][number]>(
   library: Omit<RestLibrary, 'versions'> & { versions: readonly Row[] },
   today: Day,
@@ -72,8 +60,6 @@ export function restDays<Row extends RestLibrary['versions'][number]>(
   if (library.runs.length === 0) return [];
   const dayOf = dateInWorkoutZone(library.workouts);
   const challengeIds = new Set(library.runs.map((run) => run.challengeId));
-  // Older sync validation accepted safe integers beyond Date's range. Unknown chronology cannot
-  // establish recovery: keep workout points, but grant no recovery credit for this library.
   if (
     library.challenges.some(
       (row) => challengeIds.has(row.id) && row.retiredAt !== null && !isTimestamp(row.retiredAt),
@@ -127,15 +113,12 @@ export function restDays<Row extends RestLibrary['versions'][number]>(
       }
       const entry = calendar.get(day);
       if (entry === undefined) {
-        // A pinned calendar cannot become active again. An unpinned run can follow a later edit,
-        // but none of the dates between its finish and that edit carry an obligation.
         if (run.pinnedVersionId !== null) break;
         const next = rows.find(({ publishedOn }) => publishedOn > day);
         if (!next || next.publishedOn > until) break;
         day = addDays(next.publishedOn, -1);
         continue;
       }
-      // Old clients may have joined a scheduled plan unpinned: never grant retroactive recovery.
       const rest = run.pinnedVersionId !== null && entry;
       obligations.set(day, (obligations.get(day) ?? true) && rest);
     }

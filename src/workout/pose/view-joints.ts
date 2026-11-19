@@ -5,11 +5,6 @@ import type { PoseDetection } from 'reprepgo-pose';
 import { JOINTS } from './skeleton';
 import { inFrame } from '@/exercises/body/geometry';
 
-/**
- * 33 entries in MediaPipe order, view coordinates; null where the counters wouldn't trust the joint
- * either (not visible enough, or guessed outside the picture: those leap about) or it is not finite.
- * The native transform includes the preview's cover scaling and, on the front camera, its mirroring.
- */
 export function toViewJoints(
   preview: Pick<CameraRef, 'convertCameraPointToViewPoint'> | null,
   result: PoseDetection,
@@ -26,7 +21,6 @@ export function toViewJoints(
       return Number.isFinite(view.x) && Number.isFinite(view.y) ? view : null;
     });
   } catch {
-    // CameraX has no sensor-to-view transform until the preview is ready.
     return none();
   }
 }

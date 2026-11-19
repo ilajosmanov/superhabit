@@ -20,7 +20,6 @@ import { outbox, settings } from '@/storage/schema';
 
 const PAID = 'paid';
 
-/** Shared with the SDK boundary, so the entitlement and offering contracts have no import cycle. */
 export type Plan = {
   id: 'yearly' | 'monthly';
   price: string;
@@ -31,25 +30,11 @@ export type Plan = {
 export type Pro = {
   plan: Plan['id'] | null;
   trial: boolean;
-  /** ISO date-time: the trial or subscription period ends here; null for lifetime access. */
   until: string | null;
   renews: boolean;
   manage: string | null;
 };
 
-/**
- * Whether you pay (Monetization Plan). The one switch every paid feature reads: screens through
- * `useAccount().paid`, the freeze writer through `isPaid()`. What it unlocks:
- * - streak freezes: earned only when paid (`streak/streak.ts`, `streak/store.ts`);
- * - pulling the account back down (`sync.ts`; every phone still sends), which the server checks too;
- * - complex challenges (more than one exercise or part, or a ladder; ours retuned don't count):
- *   `FREE_COMPLEX_CHALLENGES` at a time free, unlimited paid (`countsToLimit` in `challenges/builder.ts`;
- *   see `complex-limit.tsx`);
- * - shared clips without a watermark: not built (`shareTake` in `challenges/components/session-viewer.tsx`);
- * - the skeleton drawn over a replayed video: not built.
- * RevenueCat keeps this phone's copy of the `reprepgo_pro` entitlement; startup and offline reads use that copy.
- * The server asks RevenueCat itself (`server/src/pro/pro.ts`) for the one thing it gates, pulls.
- */
 export const isPaid = () => pro() !== null;
 
 const savedPro = z.object({
@@ -60,13 +45,11 @@ const savedPro = z.object({
   manage: z.string().nullable(),
 });
 
-/** The SDK's kept entitlement, independent of whether its product is in the current offering. */
 export function pro(): Pro | null {
   const row = db().select().from(settings).where(eq(settings.key, PAID)).get();
   return row ? savedPro.parse(row.value) : null;
 }
 
-/** Keeps the phone's copy before returning, so every existing paid reader sees it immediately. */
 export function keepPro(next: Pro | null): void {
   if (JSON.stringify(pro()) === JSON.stringify(next)) return;
   transact((tx) => {
@@ -79,10 +62,6 @@ export function keepPro(next: Pro | null): void {
   });
 }
 
-/**
- * The kept account, sharing answer and Pro entitlement for the screens (`AccountProvider`).
- * Each write to `settings` refreshes the snapshot before it returns.
- */
 export const accountSnapshot = live<{
   account: Account | null;
   sharing: Sharing | null;
@@ -94,12 +73,10 @@ export const accountSnapshot = live<{
   return { account: account(), sharing: sharing(), paid: details !== null, pro: details };
 });
 
-/** The kept account's name and photo as the server has them now (the session check), same id. */
 export function keepAccount(next: Account) {
   transact((tx) => writeAccount(tx, next));
 }
 
-/** The account a server user is kept as. */
 export const accountOf = (user: {
   id: string;
   name: string;
@@ -112,37 +89,20 @@ export const accountOf = (user: {
   anonymous: user.isAnonymous === true,
 });
 
-/**
- * Whose data signing in as `next` would remove (their name): null unless another Google account is kept here
- * (signed out). Asked about first, even with no workouts: nothing of theirs (unsent changes, their answer to
- * sharing, their files) may pass to `next`.
- */
 export function replacing(next: Account): string | null {
   const kept = account();
   return kept && !kept.anonymous && kept.id !== next.id ? kept.name : null;
 }
 
-/** Sign-ins kept since launch. Calls don't outlive the app, so memory is enough. */
 let signIns = 0;
 
-/**
- * Signed in (Google, or Share's anonymous user): the phone's data (the placeholder's, an anonymous user's,
- * or the same account's signed out) becomes the account's (`adopt`), and calls made before no longer speak
- * for its session. Another Google account's data is never handed over: sign-in asks first (`replacing`)
- * and clears it (`clearToLocal`).
- */
 export async function keepSignIn(next: Account) {
   await adopt(account()?.id ?? LOCAL_ID, next);
   signIns += 1;
 }
 
-/**
- * Which session a call is made in: the account, and the sign-in it came from. Read before the call; a
- * 401 marks signed out only while it is still this one (`sessionEnded`).
- */
 export const sessionNow = () => `${account()?.id}:${signIns}`;
 
-/** You signed out, or the server ended the session. The account stays, so its data does too, and what's unsent waits. */
 export function markSignedOut() {
   const kept = account();
   if (!kept) return;
@@ -156,32 +116,16 @@ function clear() {
   });
 }
 
-/**
- * Another Google account replaces this one: the database is cleared back to the `local` placeholder, so the
- * app goes on as on a first launch. Files stay in the account's folder. In the folder's turn: a trace still
- * being written lands there first.
- */
 const clearToLocal = () => inAccountFolder(async () => clear());
 
-/**
- * Another Google account signed in over this one's data, and you chose Sign in: their data goes from the
- * phone (their folder stays, for their next sign-in), then the new account is kept. Startup runs it, then
- * starts again from `identifying`, so our challenges are added back.
- */
 export async function replaceAccount(next: Account) {
   await clearToLocal();
   await keepSignIn(next);
 }
 
-/**
- * The account was deleted on the server, or you deleted a phone-only one: everything of it goes from this
- * phone, its folder of videos and traces and the database, back to the `local` placeholder. In the folder's
- * turn, so a trace still being written lands before the folder goes, not after.
- */
 export const forgetAccount = () =>
   inAccountFolder(async () => {
     const kept = account();
-    // The folder first: once the account row is gone, nothing would know whose folder it was.
     try {
       if (kept) deleteAccountFiles(kept.id);
     } catch (error) {
@@ -192,15 +136,12 @@ export const forgetAccount = () =>
     clear();
   });
 
-/** A withdrawal of sharing the server hasn't heard yet. */
 const queuedWithdrawal = and(eq(outbox.entity, 'consent'), eq(outbox.entityId, 'traces'));
 
-/** Keeps your answer to sharing on this phone. */
 export function keepSharing(answer: Sharing) {
   transact((tx) => writeSharing(tx, answer));
 }
 
-/** A yes the server took, kept here; a withdrawal still queued goes with it, or it would undo the yes. */
 export function keepGrant(policyVersion: string) {
   transact((tx) => {
     writeSharing(tx, { traces: true, policyVersion });
@@ -211,7 +152,6 @@ export function keepGrant(policyVersion: string) {
 const withdrawal = (tx: Transaction, policyVersion: string) =>
   enqueue(tx, { entity: 'consent', entityId: 'traces', op: 'withdraw', data: { policyVersion } });
 
-/** A no, and its withdrawal queued for the server: kept or lost together. */
 export function keepWithdrawal(policyVersion: string) {
   transact((tx) => {
     writeSharing(tx, { traces: false, policyVersion });
@@ -219,14 +159,11 @@ export function keepWithdrawal(policyVersion: string) {
   });
 }
 
-/** Only the withdrawal: a yes the server took after a newer decision; that one keeps the answer. */
 export const queueWithdrawal = (policyVersion: string) =>
   transact((tx) => withdrawal(tx, policyVersion));
 
-/** Whether a withdrawal waits for the server. */
 export const withdrawalQueued = () =>
   db().select({ id: outbox.id }).from(outbox).where(queuedWithdrawal).get() !== undefined;
 
-/** The server heard the withdrawal. */
 export const dropWithdrawal = () =>
   transact((tx) => tx.delete(outbox).where(queuedWithdrawal).run());

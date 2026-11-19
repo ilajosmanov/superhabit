@@ -9,14 +9,9 @@ import { daysBetween, today as dayOf } from '@/lib/day';
 
 const STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
 
-/** "16 Nov 2027", in the phone's language. */
 const dateWords = (iso: string) =>
   new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
 
-/**
- * What the card says for a plan: a tag, a line on when it renews or ends, and a note under it. Without a
- * plan or an end it says only that you are on Pro.
- */
 function words({ plan, trial, until, renews }: Pro, today: string) {
   if (!until) return { tag: 'PRO', line: "You're on Pro." };
   const date = dateWords(until);
@@ -36,10 +31,6 @@ function words({ plan, trial, until, renews }: Pro, today: string) {
   };
 }
 
-/**
- * Profile's Pro card, under who you are (board 34d). Free: what Pro adds and the way to the paywall; on Pro:
- * when it renews or ends, the switch from monthly to yearly, and the store's page to manage it.
- */
 export function ProCard({ pro }: { pro: Pro | null }) {
   const router = useRouter();
   const today = useToday();

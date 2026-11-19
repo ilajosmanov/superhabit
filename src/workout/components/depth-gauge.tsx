@@ -15,13 +15,8 @@ const pct = (x: number): `${number}%` => {
   return `${x * 100}%`;
 };
 
-// A read-only TextInput is the one text view whose content Reanimated can set from the UI thread.
 const AnimatedText = Animated.createAnimatedComponent(TextInput);
 
-/**
- * The live depth gauge: fill down to this rep's deepest value, a tick at `gauge.down`, a bar at the
- * current value, and the value under it. Per-frame values come only from the shared values, on the UI thread.
- */
 export function DepthGauge({
   angle,
   lowest,
@@ -33,15 +28,11 @@ export function DepthGauge({
   angle: SharedValue<number | null>;
   lowest: SharedValue<number | null>;
   gauge: Gauge;
-  /** The latest rep was a no-rep: fill in warn. */
   warn: boolean;
-  /** The latest rep's depth, for the spoken summary. */
   lastDepth: number | null;
-  /** Sizes the track: 'flex-1' to fill a column, or a fixed height. */
   track: string;
 }) {
   const height = useSharedValue(0);
-  // Sliding behind the clip preserves rounded caps without resizing the track each frame.
   const fill = useAnimatedStyle(() => {
     const l = lowest.get();
     return {
@@ -56,7 +47,6 @@ export function DepthGauge({
       transform: [{ translateY: depthAt(a ?? gauge.up, gauge) * height.get() }],
     };
   });
-  // `text` is the native prop behind `value`; it is not in TextInputProps.
   const readout = useAnimatedProps<TextInputProps & { text: string }>(() => {
     const a = angle.get();
     return { text: a === null ? '—' : depthText(a) };

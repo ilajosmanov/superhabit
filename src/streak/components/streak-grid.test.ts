@@ -29,7 +29,6 @@ describe('weeks', () => {
 });
 
 describe('dayAt', () => {
-  // 20px squares, 3px gaps: 13 columns and 7 rows.
   const at = (x: number, y: number) => dayAt(TODAY, x, y, 13 * 23 - 3, 7 * 23 - 3);
 
   it('picks the square under a tap, a gap counting for the square before it', () => {

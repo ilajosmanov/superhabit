@@ -2,10 +2,8 @@ import type { SkPoint } from '@shopify/react-native-skia';
 
 import { Joint } from 'reprepgo-pose/joints';
 
-/** Landmarks per detection, in MediaPipe order. */
 export const JOINTS = Object.keys(Joint).length;
 
-/** Shoulders, arms, torso, hips and legs; face, hands and feet are left out. */
 const BONES: readonly (readonly [number, number])[] = [
   [Joint.LEFT_SHOULDER, Joint.RIGHT_SHOULDER],
   [Joint.LEFT_HIP, Joint.RIGHT_HIP],
@@ -33,15 +31,11 @@ export type Dot = { x: number; y: number; r: number };
 type Arc = { x: number; y: number; r: number; start: number; sweep: number };
 
 type Skeleton = {
-  /** Bones on the measured side, the centre lines and the neck. */
   near: Segment[];
-  /** Bones entirely on the side away from the measured limb, drawn dimmer. */
   far: Segment[];
-  /** The measured limb: a→vertex and vertex→c. */
   limb: Segment[];
   dots: Dot[];
   limbDots: Dot[];
-  /** Angle arc at the vertex, in Skia degrees (clockwise from +x, y down). */
   arc: Arc | null;
 };
 
@@ -49,7 +43,6 @@ const DOT = 6;
 const BIG_DOT = 7;
 const ARC_RADIUS = 22;
 
-/** Which segments, dots and arc to draw for the joints, given the measured angle's [a, vertex, c]. */
 export function skeleton(
   joints: readonly (SkPoint | null)[],
   highlight: readonly [number, number, number] | null,
@@ -101,7 +94,6 @@ export function skeleton(
     if (a && v && c) {
       const start = (Math.atan2(a.y - v.y, a.x - v.x) * 180) / Math.PI;
       const end = (Math.atan2(c.y - v.y, c.x - v.x) * 180) / Math.PI;
-      // The inside of the angle: the shorter way round, either direction.
       const sweep = ((((end - start) % 360) + 540) % 360) - 180;
       arc = { x: v.x, y: v.y, r: ARC_RADIUS, start, sweep };
     }

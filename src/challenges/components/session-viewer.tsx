@@ -26,12 +26,6 @@ import { isHold } from '@/challenges/hold';
 import { pointAt, weight, type Clip, type Spot } from '@/challenges/reel';
 import { setShare } from '@/workout/plan/results';
 
-/**
- * Full screen, like stories: the sets back to back from `start`, which set is on and what it got, and the
- * session as one bar, a segment per set. Tap the right of the picture for the next set (on the last, it
- * closes), the left for the one before; hold to pause; tap or drag the bar to move through the whole
- * session. Swipe down (or back, or ✕) closes it, handing back where it was.
- */
 export function SessionViewer({
   clips: available,
   sets,
@@ -48,7 +42,6 @@ export function SessionViewer({
   const { clips, players, front, shown, spot, go, progress } = useReel(available, start, onClose);
   const close = () => onClose(spot);
   const last = spot.clip === clips.length - 1;
-  // Stories: the next set, or the one before; on the first set, back to its start.
   const step = (by: 1 | -1) => {
     const clip = Math.max(0, spot.clip + by);
     if (clip !== spot.clip) haptic('select');
@@ -62,8 +55,8 @@ export function SessionViewer({
 
   const drag = useSharedValue(0);
   const pan = usePanGesture({
-    activeOffsetY: 12, // downward drags only
-    failOffsetX: [-24, 24], // sideways moves stay with the bar
+    activeOffsetY: 12,
+    failOffsetX: [-24, 24],
     onUpdate: (e) => {
       drag.set(Math.max(0, e.translationY));
     },
@@ -97,8 +90,6 @@ export function SessionViewer({
       navigationBarTranslucent
       onRequestClose={close}
     >
-      {/* Video is watched in the dark in either theme. */}
-      {/* A Modal is its own native root on Android: gestures need their own root view. */}
       <Night>
         <GestureHandlerRootView style={StyleSheet.absoluteFill}>
           <Animated.View
@@ -114,16 +105,13 @@ export function SessionViewer({
                 accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
                 onAccessibilityAction={({ nativeEvent }) => {
                   const by = nativeEvent.actionName === 'increment' ? 1 : -1;
-                  // A screen reader stays on the last set: ✕ closes.
                   if (by === -1 || !last) step(by);
                 }}
-                // Past the last set, like stories, it closes.
                 onPress={({ nativeEvent }) => {
                   const by = nativeEvent.locationX < width / 3 ? -1 : 1;
                   if (by === 1 && last) close();
                   else step(by);
                 }}
-                // Paused for as long as the finger stays down.
                 onLongPress={() => shown.pause()}
                 onPressOut={() => shown.play()}
                 className="flex-1"
@@ -184,11 +172,6 @@ export function SessionViewer({
   );
 }
 
-/**
- * The session as one bar: a segment per filmed set, as wide as the set ran. Sets before `now` are full,
- * `now` fills with `progress`. Tap or drag along it to scrub through the whole session, with a tick per
- * set crossed, like the day strip.
- */
 function SetBar({
   clips,
   now,
@@ -203,16 +186,13 @@ function SetBar({
   const width = useRef(1);
   const pan = usePanGesture({
     runOnJS: true,
-    // Sideways only: a drag that goes down first is the swipe that closes.
     activeOffsetX: [-8, 8],
     failOffsetY: [-12, 12],
-    // On touch down, so a tap jumps without waiting for a drag.
     onBegin: (e) => onScrub(e.x / width.current),
     onUpdate: (e) => onScrub(e.x / width.current),
   });
   return (
     <GestureDetector gesture={pan}>
-      {/* Touch only: the video above is the same control for TalkBack, with its actions. 48dp to grab. */}
       <View
         importantForAccessibility="no-hide-descendants"
         onLayout={({ nativeEvent }) => {
@@ -221,7 +201,6 @@ function SetBar({
         className="h-12 flex-row items-center gap-0.75"
       >
         {clips.map((clip, i) => (
-          // Clips don't reorder.
           <Segment
             key={i}
             weight={weight(clip)}
@@ -249,7 +228,6 @@ function Segment({
   return (
     <View
       className="overflow-hidden rounded-full bg-chalk/25"
-      // The playing set's segment stands out a little, like the selected day on the day strip.
       style={{ flex: weight, height: state === 'now' ? 6 : 4 }}
     >
       <Animated.View className="h-full bg-chalk" style={fill} />
@@ -257,7 +235,6 @@ function Segment({
   );
 }
 
-/** Opens the system share sheet with one of the session's files. */
 // shortcut: shares the file as filmed, with no watermark; the Monetization Plan marks free clips, so add
 // it before pilots share any (it needs a re-encode step, and its own plan).
 async function shareTake(uri: string) {

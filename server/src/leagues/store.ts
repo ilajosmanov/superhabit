@@ -36,26 +36,18 @@ import { addDays, RATES, STREAK_BONUS, STREAK_CAP, weekPoints } from './points';
 export type League = (typeof leagueWeeks.$inferSelect)['league'];
 type Move = NonNullable<(typeof leagueWeeks.$inferSelect)['move']>;
 const LEAGUES: League[] = ['bronze', 'silver', 'gold'];
-/** People on one board. The app's rules say it (src/leaderboard/components/your-place.tsx). */
 const COHORT = 30;
-/** The most who move up, and down, from one board. The app's rules say it too (your-place.tsx). */
 const MOVE = 5;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** The week holding `now`, named by its Monday (UTC). Weeks close at Monday 00:00 UTC. */
 export function weekOf(now: number) {
   const date = new Date(now);
   return addDays(date.toISOString().slice(0, 10), -((date.getUTCDay() + 6) % 7));
 }
 const startOf = (week: string) => Date.parse(`${week}T00:00:00Z`);
 
-/** How many places at each end of a board of `n` can move: `min(5, n/3)`. */
 const zoneOf = (n: number) => Math.min(MOVE, Math.floor(n / 3));
 
-/**
- * Where the one at index `i` of a board of `n`, ranked best first, goes when the week closes: the top
- * `min(5, n/3)` up if they scored, as many at the bottom down; never above Gold or below Bronze.
- */
 function moveOf(i: number, n: number, points: number, league: League): Move {
   const k = zoneOf(n);
   if (i < k && points > 0 && league !== 'gold') return 'up';
@@ -73,11 +65,6 @@ const shifted = (league: League, move: Move | null) =>
 
 type Board = { week: string; league: League; cohort: number };
 
-/**
- * The points of each of a board's `members` in its week, from the sets synced so far that ended in it (by
- * the phone's clock). The streak bonus reads the days they trained or froze, back far enough for its cap.
- * The board is read in the query, not bound id by id, so its size doesn't meet D1's 100 values.
- */
 async function pointsOf(db: Db, { week, league, cohort }: Board, members: string[]) {
   const onBoard = db
     .select({ userId: leagueWeeks.userId })
@@ -109,7 +96,6 @@ async function pointsOf(db: Db, { week, league, cohort }: Board, members: string
           lt(sets.endedAt, from + WEEK_MS),
         ),
       ),
-    // Recovery can separate training days by more than the bonus cap's calendar lookback.
     // shortcut: every member's whole history on each board read (~30 people); bound it by the runs that
     // overlap the week once histories reach years, which needs the rest-day lookback spelled out first.
     db
@@ -147,7 +133,6 @@ async function pointsOf(db: Db, { week, league, cohort }: Board, members: string
     db.select().from(challengeVersions).where(inArray(challengeVersions.userId, onBoard)),
     db.select().from(runs).where(inArray(runs.userId, onBoard)),
   ]);
-  // Each table split by member once, not filtered again per member.
   const of = <T extends { userId: string }>(rows: T[]) => {
     const grouped = Map.groupBy(rows, (row) => row.userId);
     return (id: string) => grouped.get(id) ?? [];
@@ -199,7 +184,6 @@ async function pointsOf(db: Db, { week, league, cohort }: Board, members: string
           ),
         );
       } catch (error) {
-        // One member's unreadable history must not fail the board: score them without recovery credit.
         console.error('rest days failed for a board member', error);
       }
       const kept = new Set([
@@ -211,7 +195,6 @@ async function pointsOf(db: Db, { week, league, cohort }: Board, members: string
   );
 }
 
-/** The league each person starts `week` in: where their latest earlier week left them, or Bronze. */
 function startingLeagues(
   people: string[],
   history: (typeof leagueWeeks.$inferSelect)[],
@@ -228,7 +211,6 @@ function startingLeagues(
 const closed = (db: Db, week: string) =>
   db.select().from(leagueCloses).where(eq(leagueCloses.week, week));
 
-/** Puts people on a week's boards: each joins the emptiest board of their league with room, or a new one. */
 // shortcut: counts and inserts aren't one transaction, so people placed at the same moment can push a board
 // past 30. Harmless at our size; place with one INSERT … SELECT if boards fill up.
 async function place(db: Db, week: string, people: { userId: string; league: League }[]) {
@@ -251,7 +233,6 @@ async function place(db: Db, week: string, people: { userId: string; league: Lea
       board.n++;
       return { userId, week, league, cohort: board.cohort };
     });
-  // D1 binds at most 100 values a statement: 4 a row.
   for (let i = 0; i < rows.length; i += 25)
     await db
       .insert(leagueWeeks)
@@ -259,7 +240,6 @@ async function place(db: Db, week: string, people: { userId: string; league: Lea
       .onConflictDoNothing();
 }
 
-/** Everyone who trained in `week` and has no board yet (deleted and anonymous accounts aside) gets one. */
 export async function placeTrainers(db: Db, week: string) {
   const from = startOf(week);
   const trainers = db
@@ -300,12 +280,6 @@ export async function placeTrainers(db: Db, week: string) {
   );
 }
 
-/**
- * Closes a week that is over, once: places whoever trained without a board, ranks each board by its points,
- * moves the top up and the bottom down, puts everyone who scored on next week's boards, and records the
- * week closed, so a workout synced later doesn't reopen it. Each board closes in one transaction; a board
- * that fails doesn't stop the others, and the next run finishes what is left.
- */
 export async function closeWeek(db: Db, week: string) {
   const [[done], [started]] = await db.batch([
     closed(db, week),
@@ -316,7 +290,6 @@ export async function closeWeek(db: Db, week: string) {
       .limit(1),
   ]);
   if (done) return;
-  // Once a board has closed, nobody joins one: a late arrival would close alone.
   if (!started) await placeTrainers(db, week);
   const open = await db
     .select({ userId: leagueWeeks.userId, league: leagueWeeks.league, cohort: leagueWeeks.cohort })
@@ -361,18 +334,11 @@ export async function closeWeek(db: Db, week: string) {
   await db.insert(leagueCloses).values({ week, closedAt: Date.now() }).onConflictDoNothing();
 }
 
-/** "Illia Osmanov" → "Illia O.": first name and the last name's initial. */
 function shortName(name: string) {
   const words = name.trim().split(/\s+/);
   return words.length > 1 ? `${words[0]} ${words.at(-1)?.[0]}.` : words[0];
 }
 
-/**
- * Your board this week, placing you on one first. Others who chose to be seen show their name and photo;
- * the rest come back nameless. With it, how last week closed for you (`last`, null if you weren't on a
- * board), what each exercise scores (`rates`) and the streak bonus's rule (`bonus`). Null while last week is still closing: who goes where
- * isn't settled.
- */
 export async function board(db: Db, userId: string, now: number) {
   const week = weekOf(now);
   const yours = () =>
@@ -382,7 +348,6 @@ export async function board(db: Db, userId: string, now: number) {
       .where(and(eq(leagueWeeks.userId, userId), eq(leagueWeeks.week, week)));
   let [mine] = await yours();
   if (!mine) {
-    // Who goes where from last week isn't settled until it closes (the hourly Cron, just after midnight).
     const [lastClosed] = await closed(db, addDays(week, -7));
     if (!lastClosed) return null;
     const history = await db
@@ -448,7 +413,6 @@ export async function board(db: Db, userId: string, now: number) {
     zone: zoneOf(ranked.length),
     visible: choice?.visible ?? null,
     rows,
-    // How last week closed for you. Its board's size isn't kept: a deleted account leaves it.
     last:
       last && last.rank !== null
         ? { week: last.week, league: last.league, rank: last.rank, points: last.points ?? 0 }
@@ -458,7 +422,6 @@ export async function board(db: Db, userId: string, now: number) {
   };
 }
 
-/** Whether you chose to be seen on the leaderboard; no row means hidden, not asked yet. */
 const visibility = (db: Db, userId: string) =>
   db
     .select({ visible: leaderboardChoices.visible })

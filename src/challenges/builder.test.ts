@@ -410,7 +410,6 @@ describe('editing the spine', () => {
       { shape: 'updown', top: 4 },
       { shape: 'updown', top: 4 },
     ]);
-    // The squat arrived climbing (the part's default) from its own 20.
     expect(ladderTable(ladder, 1)).toEqual([[20, 21, 22, 23, 22, 21, 20]]);
     expect(summary(ladder)).toEqual({ sets: 14, moves: 1 });
     valid(ladder);
@@ -538,7 +537,6 @@ describe('goals, rounds, ladders, and daily totals', () => {
   it('builds push-ups 10-12-14-16-18 from your level, with a wall sit Same at 30 s on every rung', () => {
     let d = setOrder(fromShape('ladder'), 0, { shape: 'up', top: 5 });
     d = setClimb(setGoal(d, at, { type: 'reps', n: 10, climb: 1 }), at, 2);
-    // The part climbs by default, so the wall sit arrives climbing; Same makes it the exception.
     d = addExercise(d, { part: 0, index: 1 }, 'wall-sit');
     expect(d.parts[0].steps[1].goal).toEqual({ type: 'seconds', n: 60, climb: 10 });
     d = setGoal(setClimbs(d, plank, false), plank, { type: 'seconds', n: 30 });
@@ -555,7 +553,6 @@ describe('goals, rounds, ladders, and daily totals', () => {
     const d = setTest(fromShape('sets'), at, true);
     const ladder = setClimbs(d, at, true);
     expect(ladder.parts[0].ladder).toEqual({ shape: 'up', top: 5 });
-    // A climbing exercise has no test day.
     expect(ladder.parts[0].steps[0]).toEqual({
       exercise: 'pushup',
       goal: { type: 'reps', n: 20, climb: 1 },
@@ -583,14 +580,12 @@ describe('goals, rounds, ladders, and daily totals', () => {
     expect(day(1, 'pushup')).toEqual([20, 21, 22, 23, 24]);
     expect(day(21, 'pushup')).toEqual([40, 41, 42, 43, 44]);
     expect(day(21, 'plank')).toEqual([60, 60, 60, 60, 60]);
-    // A new exercise takes the defaults.
     expect(addExercise(d, { part: 0, index: 3 }, 'situp').parts[0].steps[3].goal).toEqual({
       type: 'reps',
       n: 20,
       last: 40,
       climb: 1,
     });
-    // Same for the part: every exercise, and the part is rounds again.
     const same = setPartClimbs(d, 0, false);
     expect(same.parts[0]).toMatchObject({ rounds: 5, defaults: { grows: true } });
     expect(defaultsOf(same.parts[0]).climbs).toBeUndefined();
@@ -644,14 +639,12 @@ describe('goals, rounds, ladders, and daily totals', () => {
       last: 10,
       climb: 1,
     });
-    // The switches show only where validation would take the change.
     expect([1, 2].map((days) => canGrow(setDays(fromShape('one'), days), at))).toEqual([
       false,
       true,
     ]);
     expect([2, 3].map((days) => canTest(setDays(grown, days), at))).toEqual([false, true]);
     expect(canTest(setDays(fromShape('one'), 2), at)).toBe(true);
-    // Raising day 1 past the end carries the end; an end below day 1 is refused.
     expect(setGrowthEnd(grown, at, 'from', 50).parts[0].steps[0].goal).toEqual({
       type: 'reps',
       n: 50,
@@ -834,7 +827,6 @@ describe('a part from a shape card', () => {
     expect(d.parts[1]).toEqual(fromShape('ladder', ['squat']).parts[0]);
     const circuit = addPart(d, 'circuit', ['plank', 'lunge']);
     expect(circuit.parts[2].steps.filter((s) => s.exercise !== 'rest')).toHaveLength(2);
-    // Only the parts: a build-up part leaves the run's days alone.
     expect(addPart(d, 'buildup', ['plank']).days).toBe(d.days);
   });
 

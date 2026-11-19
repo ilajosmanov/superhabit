@@ -23,10 +23,6 @@ import { COMPOSE_LABEL } from '@/theme';
 import { useColors } from './colors';
 import { Icon } from './icon';
 
-/**
- * Material's filter chip in house colours: outlined until picked, then the line fill. No check mark: it
- * widens the chip and reflows the row, and the fill already says it. Put it in a `ChipRow`.
- */
 export function Chip({
   label,
   count,
@@ -35,7 +31,6 @@ export function Chip({
   onPress,
 }: {
   label: string;
-  /** A mono number after the label: how many the chip holds. */
   count?: number;
   selected: boolean;
   enabled?: boolean;
@@ -69,7 +64,6 @@ export function Chip({
   );
 }
 
-/** Material's assist chip on the line fill, with a leading symbol: an action among filter chips. */
 export function ActionChip({
   label,
   icon,
@@ -102,16 +96,11 @@ export function ActionChip({
   );
 }
 
-/** A thin upright rule between chip groups. */
 export function ChipDivider() {
   const colors = useColors();
   return <Box modifiers={[size(1, 20), background(colors.line)]} />;
 }
 
-/**
- * Chips in a row: `scroll` sideways in one line (inset by `inset` at both ends), or else wrapping, as wide
- * as the parent. Holds `Chip`, `ActionChip` and `ChipDivider`.
- */
 export function ChipRow({
   scroll = false,
   inset = 0,

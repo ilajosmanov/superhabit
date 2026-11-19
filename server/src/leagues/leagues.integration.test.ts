@@ -10,11 +10,9 @@ import { anonymously, call, env, idOf, passedBeforeLimit, someone } from '../__f
 import { board, closeWeek, weekOf } from './store';
 
 const db = open(env);
-// The week of Monday 2 Nov 2026; Wednesday at 10:00 UTC.
 const WEEK = '2026-11-02';
 const WEDNESDAY = Date.parse('2026-11-04T10:00:00Z');
 let workouts = 0;
-/** A done workout of squats on `day`, ten to a set's goal, synced as the phone sends it. */
 async function squats(cookie: string, reps: number[], endedAt = WEDNESDAY, day = '2026-11-04') {
   const id = `league-workout-${++workouts}`;
   const result = await push(cookie, [
@@ -55,7 +53,6 @@ async function squats(cookie: string, reps: number[], endedAt = WEDNESDAY, day =
   expect(result).toEqual({ results: [{ ok: true }] });
 }
 
-/** Where each of `people` stands in `week`, by rank: [who, league, points, move]. */
 async function places(week: string, people: { id: string }[]) {
   const { results } = await env.DB.prepare(
     'select user_id, league, points, rank, move from league_weeks where week = ? and user_id in (select value from json_each(?))',
@@ -68,7 +65,6 @@ async function places(week: string, people: { id: string }[]) {
       rank: number | null;
       move: string | null;
     }>();
-  // Before the close there are no ranks: by who they are.
   return results
     .map((r) => ({ ...r, who: people.findIndex((p) => p.id === r.user_id) }))
     .sort((x, y) => Number(x.rank) - Number(y.rank) || x.who - y.who)
@@ -100,7 +96,6 @@ describe('leagues', () => {
       await squats(member.cookie, [10], now, week);
       await squats(peer.cookie, [10], now, week);
       await board(db, member.id, now);
-      // Simulate data accepted before timestamp validation was tightened.
       const table = column === 'created_at' ? 'challenge_versions' : 'challenges';
       await env.DB.prepare(`update ${table} set ${column} = ? where user_id = ?`)
         .bind(Number.MAX_SAFE_INTEGER, member.id)
@@ -157,7 +152,6 @@ describe('leagues', () => {
       ]);
       await squats(person.cookie, [10, 10], Date.parse('2030-02-04T10:00:00Z'), '2030-02-04');
       await squats(person.cookie, [10, 10], Date.parse('2030-02-06T10:00:00Z'), '2030-02-06');
-      // Monday = 20, Wednesday = 20 + 5%; Tuesday protects, but doesn't increase, the bonus.
       expect(
         (await board(db, person.id, Date.parse('2030-02-06T10:00:00Z')))?.rows.find(
           (row) => row.you,
@@ -175,7 +169,6 @@ describe('leagues', () => {
         },
         { ...dailyRun, payload: { ...dailyRun.payload, startedOn: '2030-02-04' } },
       ]);
-      // Late sync brings a second obligation: a rest in one plan can't excuse the missed Tuesday.
       expect(
         (await board(db, person.id, Date.parse('2030-02-06T10:00:00Z')))?.rows.find(
           (row) => row.you,
@@ -189,11 +182,9 @@ describe('leagues', () => {
     const bob = await someone('Bob');
     await squats(ann.cookie, [10, 5]);
     await squats(bob.cookie, [10]);
-    // Out of the week: the Monday after, at midnight.
     await squats(ann.cookie, [10], Date.parse('2026-11-09T00:00:00Z'), '2026-11-09');
 
     const before = await board(db, ann.id, WEDNESDAY);
-    // Both are new: on the same Bronze board, with no week behind them.
     expect(before).toMatchObject({ week: WEEK, league: 'bronze', visible: null, last: null });
     expect((await board(db, bob.id, WEDNESDAY))?.rows).toEqual([
       { rank: 1, you: false, name: null, image: null, points: 15 },
@@ -210,7 +201,6 @@ describe('leagues', () => {
     });
     expect((await show(ann.cookie, 'yes')).status).toBe(400);
 
-    // Deleted: gone from the board at once.
     await call('/account', { method: 'DELETE', headers: { cookie: ann.cookie } });
     expect((await board(db, bob.id, WEDNESDAY))?.rows).toHaveLength(1);
   });
@@ -220,13 +210,11 @@ describe('leagues', () => {
     const week = '2026-09-07';
     const tuesday = Date.parse('2026-09-08T08:00:00Z');
     const crew = await Promise.all(Array.from({ length: 4 }, () => someone()));
-    // 4 on a board: 1 moves up. One looked but never trained.
     for (const [i, { cookie }] of crew.slice(0, 3).entries()) {
       await squats(cookie, [10 - i], tuesday, '2026-09-08');
     }
     await board(db, crew[3].id, tuesday);
 
-    // Just past Monday midnight, before the Cron closes last week: nobody new is placed yet.
     const nextMonday = Date.parse('2026-09-14T00:00:01Z');
     expect(await board(db, crew[0].id, nextMonday)).toBeNull();
 
@@ -248,14 +236,11 @@ describe('leagues', () => {
   it('moves the top up only if they scored, and the bottom of Silver down', async () => {
     const [a, b] = ['2026-08-03', '2026-08-10'];
     const crew = await Promise.all(Array.from({ length: 12 }, () => someone()));
-    // 12 on a Bronze board: up to 4 move up, but only 3 scored.
     for (const [i, { cookie }] of crew.slice(0, 3).entries()) {
       await squats(cookie, [10 - i], Date.parse('2026-08-04T08:00:00Z'), '2026-08-04');
     }
     await closeWeek(db, '2026-07-27');
     for (const { id } of crew.slice(3)) await board(db, id, Date.parse('2026-08-04T09:00:00Z'));
-    // The nine who looked share a board (the three who trained join it at the close): three places could
-    // move up, but nobody on it has points.
     expect(await board(db, crew[3].id, Date.parse('2026-08-04T09:00:00Z'))).toMatchObject({
       zone: 3,
       up: 0,
@@ -265,11 +250,9 @@ describe('leagues', () => {
       [0, 'bronze', 10, 'up'],
       [1, 'bronze', 9, 'up'],
       [2, 'bronze', 8, 'up'],
-      // Fourth, with no points: stays.
       [expect.any(Number), 'bronze', 0, 'stay'],
     ]);
 
-    // The three in Silver: 1 moves each way.
     await squats(crew[0].cookie, [10, 10], Date.parse('2026-08-11T08:00:00Z'), '2026-08-11');
     await squats(crew[1].cookie, [10], Date.parse('2026-08-11T08:00:00Z'), '2026-08-11');
     await closeWeek(db, b);
@@ -282,11 +265,9 @@ describe('leagues', () => {
       [0, 'gold', null, null],
       [1, 'silver', null, null],
     ]);
-    // The week after, each sees how theirs closed: where they were, their place, their points.
     const monday = Date.parse('2026-08-17T09:00:00Z');
     expect(await board(db, crew[0].id, monday)).toMatchObject({
       league: 'gold',
-      // Alone on a board: nobody moves.
       zone: 0,
       last: { week: b, league: 'silver', rank: 1, points: 20 },
     });
@@ -302,13 +283,11 @@ describe('leagues', () => {
     const week = '2026-07-06';
     await squats(quiet.cookie, [10], Date.parse('2026-07-12T23:59:59Z'), '2026-07-12');
     await closeWeek(db, week);
-    // Synced on Tuesday, for Sunday: the week has closed without it.
     await squats(late.cookie, [10], Date.parse('2026-07-12T22:00:00Z'), '2026-07-12');
     await closeWeek(db, week);
     expect(await places(week, [quiet, late])).toEqual([[0, 'bronze', 10, 'stay']]);
     expect(await places('2026-07-13', [quiet, late])).toEqual([[0, 'bronze', null, null]]);
 
-    // A week nobody trained in closes all the same; a late workout doesn't open it.
     const empty = '2026-05-04';
     await closeWeek(db, empty);
     await squats(late.cookie, [10], Date.parse('2026-05-06T08:00:00Z'), '2026-05-06');
@@ -339,7 +318,6 @@ describe('leagues', () => {
     for (const { cookie } of crew) {
       await squats(cookie, [10], Date.parse('2026-04-07T08:00:00Z'), '2026-04-07');
     }
-    // Kept by an older server: a day that isn't one.
     await env.DB.prepare("update workouts set day = '2026-99-99' where user_id = ?")
       .bind(crew[0].id)
       .run();
@@ -360,7 +338,6 @@ describe('leagues', () => {
     for (const { cookie } of crew.slice(0, 3)) {
       await squats(cookie, [10], Date.parse('2026-06-02T08:00:00Z'), '2026-06-02');
     }
-    // Two boards: the first two people on one, the third on another.
     for (const [i, { id }] of crew.slice(0, 3).entries()) {
       await env.DB.prepare(
         "insert into league_weeks (user_id, week, league, cohort) values (?, ?, 'bronze', ?)",
@@ -368,7 +345,6 @@ describe('leagues', () => {
         .bind(id, week, i < 2 ? 0 : 1)
         .run();
     }
-    // The first board's results fail to save.
     const batch = db.batch.bind(db);
     let failed = false;
     const spy = vi.spyOn(db, 'batch').mockImplementation((statements) => {
@@ -380,12 +356,10 @@ describe('leagues', () => {
     });
     await expect(closeWeek(db, week)).rejects.toThrow(AggregateError);
     spy.mockRestore();
-    // The other board closed and its scorer went on; the week isn't closed, so nobody new joins next week.
     expect((await places(week, crew)).filter(([, , , move]) => move === null)).toHaveLength(2);
     expect(await places('2026-06-08', crew)).toHaveLength(1);
     expect(await board(db, crew[3].id, Date.parse('2026-06-09T08:00:00Z'))).toBeNull();
 
-    // Before the retry, a late sync for that week: it stays out.
     await squats(crew[3].cookie, [10], Date.parse('2026-06-03T08:00:00Z'), '2026-06-03');
     await closeWeek(db, week);
     expect((await places(week, crew)).map(([who, , points]) => [who, points])).toEqual(
@@ -414,6 +388,5 @@ describe('leagues', () => {
     const passed = await passedBeforeLimit(read, 60);
     expect(passed).toBeGreaterThanOrEqual(60);
     expect(passed).toBeLessThanOrEqual(120);
-    // Up to 120 real requests: well past the default 5 s on a slow run.
   }, 20_000);
 });

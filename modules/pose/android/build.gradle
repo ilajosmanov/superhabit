@@ -55,7 +55,6 @@ android {
     prefab = true
   }
 
-  // The .task model is a zip; compressing it again would force a copy at load time.
   androidResources {
     noCompress += ["task"]
   }
@@ -66,6 +65,5 @@ dependencies {
   implementation project(":react-native-nitro-modules")
   implementation project(":react-native-vision-camera")
   implementation "com.google.mediapipe:tasks-vision:1.2.3"
-  // ImageProxy type only; VisionCamera ships CameraX at runtime.
   compileOnly "androidx.camera:camera-core:1.7.0-alpha03"
 }

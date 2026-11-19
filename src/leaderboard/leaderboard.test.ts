@@ -14,7 +14,6 @@ import {
 } from './leaderboard';
 import { migrateDatabase } from '@/storage/__fixtures__/database';
 
-// Our server and the network are faked; the machine is real.
 const fake = vi.hoisted(() => ({ fetch: vi.fn(), reachable: vi.fn(() => true) }));
 vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('@/account/auth-client', () => ({ authClient: { $fetch: fake.fetch } }));
@@ -23,7 +22,6 @@ vi.mock('expo-network', () => ({
   getNetworkStateAsync: async () => ({ isInternetReachable: fake.reachable() }),
 }));
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
-// The app coming back to the front, as React Native tells it.
 const app = vi.hoisted(() => ({ change: (_state: string) => {} }));
 vi.mock('react-native', () => ({
   AppState: {
@@ -51,7 +49,6 @@ const board = (visible: boolean | null, last: Board['last'] = null): Board => ({
   rates: [{ exercise: 'squat', per: 'rep', points: 1 }],
   bonus: { perDay: 0.05, days: 11 },
 });
-/** The server's answers: this board, and the visibility saved or refused. */
 function server(visible: boolean | null, saves = true, last: Board['last'] = null) {
   fake.fetch.mockImplementation(async (_url: string, init?: { method?: string }) =>
     init?.method === 'PUT'
@@ -62,7 +59,6 @@ function server(visible: boolean | null, saves = true, last: Board['last'] = nul
   );
 }
 
-/** The tab, which tells when it opens and closes; `open()` and `close()` do. */
 const listeners = { focus: () => {}, blur: () => {} };
 const tab = () => ({
   tab: (event: 'focus' | 'blur', listener: () => void) => {
@@ -102,7 +98,6 @@ describe('the league tab', () => {
       saveFailed: 'failed',
     });
 
-    // The answer was lost, but the server took it: your name shows, so the switch says so.
     server(true, false);
     actor.send({ type: 'show', visible: true });
     await waitFor(actor, (s) => s.matches('loading'));
@@ -117,7 +112,6 @@ describe('the league tab', () => {
     fake.fetch.mockRejectedValue(new TypeError('Network request failed'));
     actor.send({ type: 'show', visible: false });
     await waitFor(actor, (s) => s.matches('shown') && s.context.saveFailed !== null);
-    // Your name still shows on the server: the switch mustn't say hidden.
     expect(actor.getSnapshot().context).toMatchObject({
       board: { visible: true },
       pending: null,
@@ -235,7 +229,6 @@ describe('the league tab', () => {
     const { board, readAt } = actor.getSnapshot().context;
     expect(board && endsIn(board.endsAt, readAt)).toBe('ENDS IN 2 HOURS');
 
-    // Monday: the phone comes back to the front, offline, the tab open.
     open();
     await waitFor(actor, (s) => s.matches('shown'));
     vi.setSystemTime(Date.parse('2026-11-16T07:00:00Z'));
@@ -261,7 +254,6 @@ describe('the league tab', () => {
     const closed = { week: '2026-11-02', league: 'silver' as const, rank: 2, points: 140 };
     server(true, true, closed);
     const first = createActor(leaderboard, { input: tab() }).start();
-    /** What the tab shows first: last week's close, or null for the board. */
     const shows = ({ context: { board, seen } }: ReturnType<typeof first.getSnapshot>) =>
       board && unseenClose(board, seen);
     await waitFor(first, (s) => s.matches('shown'));
@@ -273,7 +265,6 @@ describe('the league tab', () => {
     const again = createActor(leaderboard, { input: tab() }).start();
     await waitFor(again, (s) => s.matches('shown'));
     expect(shows(again.getSnapshot())).toBeNull();
-    // A week later, a new close to see.
     server(true, true, { ...closed, week: '2026-11-09' });
     open();
     await waitFor(again, (s) => s.matches('shown') && s.context.board?.last?.week === '2026-11-09');
@@ -282,13 +273,11 @@ describe('the league tab', () => {
 });
 
 describe('what the league tab says', () => {
-  /** A board of `points` by rank, you at `you` (1-based). */
   const ranked = (league: Board['league'], points: number[], you: number, zone = 3): Board => {
     return {
       ...board(true),
       league,
       zone,
-      // The places that can move up, held by someone with points.
       up: league === 'gold' ? 0 : points.slice(0, zone).filter((p) => p > 0).length,
       down: league === 'bronze' ? 0 : zone,
       rows: points.map((p, i) => ({
@@ -303,20 +292,16 @@ describe('what the league tab says', () => {
   const nine = [90, 80, 70, 60, 50, 40, 30, 20, 10];
 
   it('says the one gap worth acting on, in points', () => {
-    // 1st to 3rd move up: 4th, the first who stays, is who could push you out.
     expect(standing(ranked('silver', nine, 2))).toBe(
       "You'd move up to Gold. 4th is 20 points behind you.",
     );
     expect(standing(ranked('silver', [90, 80, 70, 70, 50, 40, 30, 20, 10], 3))).toBe(
       "You'd move up to Gold. 4th is level with you.",
     );
-    // 3rd is the last place up: 71 beats its 70.
     expect(standing(ranked('silver', nine, 5))).toBe('21 points from moving up to Gold.');
-    // 7th to 9th drop: 8th's 20 has to pass 6th's 40.
     expect(standing(ranked('silver', nine, 8))).toBe(
       "You'd drop to Bronze. 21 points gets you clear.",
     );
-    // Bronze has no drop zone: the bottom only looks up.
     expect(standing(ranked('bronze', nine, 9))).toBe('61 points from moving up to Silver.');
     expect(standing(ranked('gold', nine, 1))).toBe(
       'You lead Gold, the top league. 2nd is 10 points behind you.',
@@ -330,7 +315,6 @@ describe('what the league tab says', () => {
   });
 
   it('says one point is enough while a place that moves up has none', () => {
-    // Two places can move up and only one is held: any point takes the other.
     expect(standing(ranked('bronze', [50, 20, 0, 0, 0, 0], 5, 2))).toBe(
       '21 points from moving up to Silver.',
     );
@@ -351,7 +335,6 @@ describe('what the league tab says', () => {
         last: { week: '2026-11-02', league: 'bronze', rank: 4, points: 30 },
       }),
     ).toBe('A new week. Everyone on your board starts at 0.');
-    // The bottom place drops even at 0: the zone says so before the new week does.
     const lastWeek = { week: '2026-11-02', league: 'silver' as const, rank: 4, points: 30 };
     expect(standing({ ...ranked('silver', [0, 0, 0], 3, 1), last: lastWeek })).toBe(
       "You'd drop to Bronze. 1 point gets you clear.",
@@ -389,11 +372,9 @@ describe('what the league tab says', () => {
   });
 
   it('counts down in days, then hours on the last day, then says the week ended', () => {
-    // Days count from the week's start, Monday 00:00 UTC: Wednesday noon is the third.
     const end = Date.parse('2026-11-16T00:00:00Z');
     expect(weekDay(end, Date.parse('2026-11-11T12:00:00Z'))).toBe(2);
     expect(weekDay(end, Date.parse('2026-11-08T23:00:00Z'))).toBe(0);
-    // Read again after the week ended, offline: still its last day.
     expect(weekDay(end, Date.parse('2026-11-16T07:00:00Z'))).toBe(6);
     const monday = Date.parse('2026-11-16T00:00:00Z');
     const hour = 60 * 60 * 1000;

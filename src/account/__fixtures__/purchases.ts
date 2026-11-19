@@ -38,7 +38,6 @@ type Entitlements = {
     willRenew: boolean;
   };
 };
-/** `all` keeps ended entitlements too; an active one is in both. */
 type Info = {
   entitlements: { active: Entitlements; all: Entitlements };
   managementURL: string | null;
@@ -169,7 +168,6 @@ async function openPaywall() {
   await waitFor(actor, (s) => s.matches('ready') || s.matches('problem'));
   return actor;
 }
-/** The app comes back to the foreground. */
 function foreground() {
   for (const listener of store.appState) listener('active');
 }

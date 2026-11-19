@@ -1,6 +1,3 @@
-// Plain data, no native imports, so Node tests can load it (the package entry pulls in Nitro).
-
-/** MediaPipe Pose Landmarker's 33 joints: indices into `landmarks` and `worldLandmarks`. */
 export const Joint = {
   NOSE: 0,
   LEFT_EYE_INNER: 1,
@@ -37,7 +34,6 @@ export const Joint = {
   RIGHT_FOOT_INDEX: 32,
 } as const;
 
-/** Each side's limb joints by name, for code that picks the better-seen side. */
 export const SIDE = {
   left: {
     shoulder: Joint.LEFT_SHOULDER,

@@ -1,25 +1,12 @@
-// The start of a trace v2 file (the phone's `src/storage/trace-file.ts`):
-// gzip( "SHT2" · header length (uint32, little-endian) · JSON header · frames ).
 const MAGIC = [0x53, 0x48, 0x54, 0x32];
-/** Far over a real header (the column list makes most of it) and a real set's frames. */
 const MAX_HEADER = 1024 * 1024;
 const MAX_INFLATED = 256 * 1024 * 1024;
 
-/**
- * What the server reads of a trace's header: whose set it is, the consents in force when it started, and
- * whether the sharing question had been answered for the current policy then (`asked: false` when not; a
- * header from before the field reads as asked).
- */
 export type TraceHeader = { setId: string; consent: string[]; asked: boolean };
 
-/**
- * The header of a `.sht` file, or null when it isn't a whole, valid gzip holding a trace v2. The whole file
- * is inflated, so gzip's checksum catches a damaged one; only the header is kept.
- */
 export async function readHeader(file: ArrayBuffer): Promise<TraceHeader | null> {
   const reader = new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
   let start = new Uint8Array(0);
-  // Where the header ends, once the first 8 bytes say.
   let end = Infinity;
   let inflated = 0;
   try {

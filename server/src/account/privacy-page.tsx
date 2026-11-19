@@ -1,13 +1,5 @@
-/** @jsxImportSource hono/jsx */
-
-/**
- * The privacy policy (`GET /privacy`; Google Play asks for its URL), rendered on the server like the delete
- * page: plain HTML, no script. The app records consent against this version (`POLICY_VERSION` in
- * src/storage/consent.ts): a new version there needs one here.
- */
 import { raw } from 'hono/html';
 
-/** Without it browsers draw our pages in quirks mode. */
 export const DOCTYPE = raw('<!doctype html>');
 
 export const PRIVACY_POLICY_VERSION = '2026-11-19';
@@ -20,7 +12,6 @@ export const PRIVACY_PAGE_POLICY = [
   "base-uri 'none'",
 ].join('; ');
 
-/** The version is its date; people read it as "11 November 2026". */
 const LAST_UPDATED = new Date(`${PRIVACY_POLICY_VERSION}T00:00:00Z`).toLocaleDateString('en-GB', {
   day: 'numeric',
   month: 'long',

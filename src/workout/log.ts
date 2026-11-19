@@ -3,12 +3,9 @@ import { fromCallback } from 'xstate';
 import { discardWorkout, logSet, saveWorkout, workoutStart, type LogTarget } from './store';
 import type { StepResult } from '@/workout/plan/results';
 
-/** What the session tells its log: a set finished, Done was pressed, or you chose to discard it. */
 export type LogEvent = { type: 'set'; set: StepResult } | { type: 'done' } | { type: 'discard' };
-/** The session's workout: its id, what it counts toward, and when the session started. */
 export type LogInput = { workoutId: string; target: LogTarget; start: Date };
 
-/** Retries failed set writes before Done; counted workouts remain recoverable after teardown. */
 export const workoutLog = fromCallback<LogEvent, LogInput>(
   ({ input: { workoutId, target, start }, receive, sendBack }) => {
     const workout = workoutStart(workoutId, target, start);
@@ -25,7 +22,6 @@ export const workoutLog = fromCallback<LogEvent, LogInput>(
         return false;
       }
     };
-    /** Writes every set not yet in, in order; true when none is left. */
     const writeSets = () => {
       unwritten = unwritten.filter((set) => !write(() => logSet(workout, set)));
       return unwritten.length === 0;

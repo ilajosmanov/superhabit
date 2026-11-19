@@ -8,20 +8,16 @@ import { answerNow, consentsGiven, POLICY_VERSION, sharing } from '@/storage/con
 import { account, LOCAL, writeAccount } from '@/storage/account';
 import { settings } from '@/storage/schema';
 
-// Our server and the network are faked; the machines and what the phone keeps are real.
 const fake = vi.hoisted(() => ({ fetch: vi.fn(), reachable: vi.fn(() => true) }));
 vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('./auth-client', () => ({ authClient: { $fetch: fake.fetch } }));
-// share-traces.test covers Share from `local`.
 vi.mock('./anonymous', () => ({ becomeAnonymous: async () => {} }));
-// No trace files here (share-traces.test moves them).
 vi.mock('expo-file-system', () => ({ Directory: class {}, Paths: {} }));
 vi.mock('expo-network', () => ({
   getNetworkStateAsync: async () => ({ isInternetReachable: fake.reachable() }),
 }));
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 
-/** The server's answers: `/me` with these consents, and yes to everything else. */
 function server(consents: { kind: string; policyVersion: string }[] = []) {
   fake.fetch.mockImplementation(async (url: string) =>
     url.endsWith('/me') ? { data: { consents }, error: null } : { data: null, error: null },
@@ -31,7 +27,6 @@ const sent = () => fake.fetch.mock.calls.filter(([, init]) => init?.method);
 const done = (actor: ReturnType<typeof createActor<typeof consent>>) =>
   waitFor(actor, (s) => s.status === 'done');
 
-/** The sheet as it opens: online, asking. */
 async function asked() {
   const actor = createActor(consent).start();
   await waitFor(actor, (s) => s.matches('asking'));
@@ -42,7 +37,6 @@ describe('the consent sheet', () => {
   beforeEach(async () => {
     await migrateDatabase();
     db().delete(settings).run();
-    // A server account: Share has nobody to create.
     database().transaction((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
     fake.fetch.mockReset();
     fake.reachable.mockReturnValue(true);
@@ -96,14 +90,12 @@ describe('the consent sheet', () => {
     await hearAnswer();
     expect(answerNow()).toBe(true);
 
-    // Not now offline: its withdrawal waits, and the server's old yes doesn't undo it.
     fake.fetch.mockRejectedValue(new Error('fetch failed: Unable to resolve host'));
     await setSharing(false);
     server([{ kind: 'traces', policyVersion: POLICY_VERSION }]);
     await hearAnswer();
     expect(answerNow()).toBe(false);
 
-    // Withdrawn on another phone, and nothing waits here: this one stops too.
     await tellWithdrawal();
     await setSharing(true);
     server();
@@ -121,7 +113,6 @@ describe('the consent sheet', () => {
     actor.send({ type: 'agree' });
     await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
     actor.send({ type: 'dismiss' });
-    // The sheet is gone at once: done (its one close), not after the Share on its way.
     expect(actor.getSnapshot().status).toBe('done');
     answer();
     await vi.waitFor(() =>
@@ -158,7 +149,6 @@ describe('the consent sheet', () => {
     actor.send({ type: 'agree' });
     await waitFor(actor, (s) => s.matches('asking') && s.context.error !== null);
     expect(actor.getSnapshot().context.error).toBe('signedOut');
-    // The next launch asks to sign in; the data stays.
     expect(account()).toMatchObject({ id: 'ann', signedOut: true });
 
     actor.send({ type: 'notNow' });

@@ -15,12 +15,10 @@ import {
   type Challenge,
 } from '@/workout/plan/plan';
 
-/** Whole tables, for the library kept in memory (`library-snapshot.ts`). */
 export const challengeRows = () => db().query.challenges.findMany();
 export const versionRows = () => db().query.challengeVersions.findMany();
 export const runRows = () => db().query.runs.findMany();
 
-/** A challenge's content as a version row; versions are only ever added. */
 const versionRow = (challengeId: string, id: string, number: number, challenge: Challenge) => ({
   id,
   challengeId,
@@ -36,10 +34,6 @@ const versionRow = (challengeId: string, id: string, number: number, challenge: 
 const versionsOf = (tx: Transaction, challengeId: string) =>
   tx.query.challengeVersions.findMany({ where: { challengeId } }).sync();
 
-/**
- * Ours into the database at every start: a missing challenge or version is added and made current.
- * Running it again changes nothing. Not queued for the server: it ships them itself.
- */
 export function seed() {
   transact((tx) => {
     for (const { id, versionId, challenge } of SUGGESTED_CHALLENGES) {
@@ -63,8 +57,6 @@ export function seed() {
   });
 }
 
-// Every change below is one transaction with its outbox row, and returns null, with nothing written,
-// when the phone can't write it. Each returns the id it wrote, already in the library kept in memory.
 function write(change: (tx: Transaction) => string): string | null {
   try {
     return transact(change);
@@ -74,10 +66,6 @@ function write(change: (tx: Transaction) => string): string | null {
   }
 }
 
-/**
- * A run from today. Our challenge is pinned to its version now; yours follows edits.
- * A version this app can't run (from a newer app) can't be joined.
- */
 function joinIn(tx: Transaction, challengeId: string) {
   const challenge = tx.query.challenges
     .findFirst({ where: { id: challengeId }, with: { current: true } })
@@ -111,7 +99,6 @@ type NewChallenge = Pick<
   'id' | 'owner' | 'visibility' | 'currentVersionId'
 >;
 
-/** The library's changes as the server keeps them: each written here and queued again (`queueAllLibrary`). */
 const queue = {
   join: (tx: Transaction, run: Run) =>
     enqueue(tx, { entity: 'run', entityId: run.id, op: 'join', data: run }),
@@ -131,10 +118,6 @@ const queue = {
     enqueue(tx, { entity: 'challenge', entityId: challengeId, op: 'archive', data: { retiredAt } }),
 };
 
-/**
- * Your challenges and every run, queued again as they were made (create, edits, archive; join, leave) for
- * an account whose server has none of them (`bootstrap/start-over`).
- */
 export function queueAllLibrary(tx: Transaction) {
   for (const challenge of tx.select().from(challenges).where(ne(challenges.owner, OURS)).all()) {
     const [first, ...later] = versionsOf(tx, challenge.id).sort((a, b) => a.number - b.number);
@@ -149,10 +132,8 @@ export function queueAllLibrary(tx: Transaction) {
   }
 }
 
-/** Join from today; joining again starts another run beside the first. The new run's id. */
 export const join = (challengeId: string) => write((tx) => joinIn(tx, challengeId));
 
-/** Stop a run today. Its days stay. */
 export const leave = (runId: string) =>
   write((tx) => {
     const end = { endedOn: today(), endReason: 'left' as const };
@@ -161,7 +142,6 @@ export const leave = (runId: string) =>
     return runId;
   });
 
-/** A challenge you made, private, joined from today. Its id. */
 export const create = (challenge: Challenge) =>
   write((tx) => {
     const id = uuid.v4();
@@ -179,10 +159,6 @@ export const create = (challenge: Challenge) =>
     return id;
   });
 
-/**
- * New content for a challenge you made: a new version, current from now; runs that follow it see it next
- * workout. Ours can't be edited.
- */
 export const edit = (challengeId: string, challenge: Challenge) =>
   write((tx) => {
     const row = tx.query.challenges.findFirst({ where: { id: challengeId } }).sync();
@@ -206,7 +182,6 @@ export const edit = (challengeId: string, challenge: Challenge) =>
     return version.id;
   });
 
-/** Permanently archive your challenge. Its runs and workouts stay as history. */
 export const archive = (challengeId: string) =>
   write((tx) => {
     const row = tx.query.challenges.findFirst({ where: { id: challengeId } }).sync();

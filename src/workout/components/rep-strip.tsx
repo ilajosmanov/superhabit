@@ -9,7 +9,6 @@ const H = 28;
 const GAP = 6;
 const MAX_WIDTH = 192;
 
-/** One bar per attempt, its height the rep's depth (accent clean, warn no-rep), with a dashed line at `gauge.down`. */
 export function RepStrip({
   attempts,
   gauge,
@@ -31,7 +30,6 @@ export function RepStrip({
     .join(', ');
   return (
     <Svg
-      // A long open-ended set squeezes into MAX_WIDTH instead of pushing the stats off screen.
       width={Math.min(width, MAX_WIDTH)}
       height={H}
       viewBox={`0 0 ${width} ${H}`}
@@ -44,7 +42,6 @@ export function RepStrip({
         const h = Math.max(2, depthAt(depth, gauge) * H);
         return (
           <Rect
-            // Attempts only ever append.
             key={i}
             x={i * step}
             y={H - h}

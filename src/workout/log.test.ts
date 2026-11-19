@@ -55,7 +55,6 @@ afterEach(() => {
 
 describe('workout log', () => {
   it('opens the workout with its first set, on the local day it started', () => {
-    // 00:30 in Tallinn (UTC+2 in November) is still the 9th in UTC.
     vi.useFakeTimers({ now: Date.UTC(2026, 10, 9, 22, 30) });
     const workout = workoutStart('w', FREE, new Date());
     logSet(workout, set('w', 0));

@@ -3,9 +3,6 @@ import { Text, View } from 'react-native';
 import type { Challenge } from '@/workout/plan/plan';
 import { scheduleLabel } from '@/workout/plan/schedule';
 
-/**
- * The authored calendar: filled training days, outlined recovery days.
- */
 export function SchedulePreview({ challenge }: { challenge: Challenge }) {
   if (!challenge.schedule) return null;
   const heading = (

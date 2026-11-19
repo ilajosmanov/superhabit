@@ -5,7 +5,6 @@ import { SERVER_URL } from '@/account/server';
 import { Icon } from '@/components/icon';
 import { useColors } from '@/components/colors';
 
-/** What sharing means: the consent sheet's points, and Profile's switch when it turns sharing on. */
 export const SHARING_FACTS = [
   {
     icon: 'scatter_plot',
@@ -24,10 +23,8 @@ export const SHARING_FACTS = [
   },
 ] as const satisfies readonly { icon: AndroidSymbol; title: string; text: string }[];
 
-/** Opens our privacy policy in the browser: from the consent sheet and Profile. */
 export const openPrivacyPolicy = () => void Linking.openURL(`${SERVER_URL}/privacy`);
 
-/** One of `SHARING_FACTS`: its icon, title and text. */
 export function SharingFact({
   icon,
   color: given,

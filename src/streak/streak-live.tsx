@@ -9,7 +9,6 @@ import { aliveDays, streak, type Streak } from './streak';
 
 const Shared = createContext<Streak | null>(null);
 
-/** Derive one personal streak per library snapshot and day, shared by Home and League. */
 export function StreakProvider({ children }: { children: ReactNode }) {
   const library = useLibrary();
   const today = useToday();

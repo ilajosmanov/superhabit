@@ -8,7 +8,6 @@ import { ShapePicker } from '@/challenges/components/shape-picker';
 import { SUGGESTED_CHALLENGES } from '@/challenges/suggested';
 import { Screen } from '@/components/screen';
 
-/** A new challenge: pick a shape (design 25a), or `?from=ours` to copy one of ours into the builder. */
 export default function CreateScreen() {
   const { from } = useLocalSearchParams<{ from?: string }>();
   const taken = useComplexTaken();

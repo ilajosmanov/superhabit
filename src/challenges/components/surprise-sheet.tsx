@@ -10,10 +10,6 @@ import { PrimaryButton } from '@/components/primary-button';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 
-/**
- * What the surprise card picked, before the camera opens: the exercise, what counts, where the phone
- * goes, and Start.
- */
 function SurpriseSheet({
   open,
   exercise: id,
@@ -63,14 +59,9 @@ function SurpriseSheet({
   );
 }
 
-/**
- * A random one-go exercise: `pick()` draws one and opens the sheet, and Start opens the camera on it.
- * Render `sheet` where the button is.
- */
 export function useSurprise() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  // Kept after closing, so the sheet still shows it while it slides away.
   const [picked, setPicked] = useState<ExerciseId>(ONE_GO[0]);
   return {
     pick: () => {
@@ -83,7 +74,6 @@ export function useSurprise() {
         exercise={picked}
         onDismiss={() => setOpen(false)}
         onStart={() => {
-          // A second tap while the sheet slides away would open a second camera.
           if (!open) return;
           setOpen(false);
           router.push({ pathname: '/workout/[id]', params: { id: picked } });

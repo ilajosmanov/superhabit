@@ -35,7 +35,6 @@ describe('sign-in', () => {
     expect(await me('')).toBe(401);
     const change = { kind: 'traces', policyVersion: '2026-02-01', granted: true };
     expect((await consent('', change)).status).toBe(401);
-    // Turned away before its body is read: a stranger's upload costs nothing.
     const upload = { method: 'PUT', body: new Uint8Array(9 * 1024 * 1024) };
     expect((await call('/traces/set-1', upload)).status).toBe(401);
     expect((await call('/sync', { ...upload, method: 'POST' })).status).toBe(401);
@@ -108,7 +107,6 @@ describe('sign-in', () => {
       });
     expect((await share({ origin: 'https://evil.example' })).status).toBe(403);
     expect(await me(cookie)).toMatchObject({ consents: [] });
-    // The app sends no Origin.
     expect((await share({})).status).toBe(204);
   });
 
@@ -116,7 +114,6 @@ describe('sign-in', () => {
     const cookie = await signIn(dee);
     const userId = await idOf(cookie);
     const DAY = 24 * 60 * 60 * 1000;
-    // A session signed in two days ago: due for renewal.
     await env.DB.prepare('update session set expires_at = ? where user_id = ?')
       .bind(Date.now() + 363 * DAY, userId)
       .run();

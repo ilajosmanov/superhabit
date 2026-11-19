@@ -2,16 +2,9 @@ import { defineChallenge, type Challenge } from '@/workout/plan/plan';
 import { weeklySchedule } from '@/workout/plan/schedule';
 import { circuit, exerciseSet, ladder, session, sets } from '@/workout/plan/structures';
 
-/**
- * Frozen prescriptions previously shipped or seeded. Keep their ids and payloads unchanged so runs
- * restored from another phone retain their original workload and calendar. New versions live in
- * suggested.ts; when replacing one there, preserve its previous payload here too.
- */
 type Suggested = { id: string; versionId: string; challenge: Challenge };
 
-// Historical testing workloads. Do not edit: joined runs may still reference these versions.
 const suggested: Suggested[] = [
-  // Circuits keep the phone in one spot, or move it once.
   {
     id: 'af715bf8-07f9-48f7-90cc-e0bac035203b',
     versionId: '34c9627b-421d-4489-8f3b-7b1bc9428ff9',
@@ -55,7 +48,6 @@ const suggested: Suggested[] = [
       days: 14,
       restartOnMiss: false,
       dailyTotal: false,
-      // Climbs to 2 push-ups and 2 sit-ups and back down.
       parts: ladder({
         rungs: [1, 2, 1],
         exercises: (n) => [exerciseSet('pushup', n), exerciseSet('situp', n)],
@@ -63,7 +55,6 @@ const suggested: Suggested[] = [
       }),
     },
   },
-  // Cindy's push-ups and squats without the bar or the clock; the phone moves once, between blocks.
   {
     id: '7ec21369-3b9a-4d95-9c17-2a89751a34c0',
     versionId: 'f9a7cb8e-7e66-4871-8902-59e5843ffaf4',
@@ -78,7 +69,6 @@ const suggested: Suggested[] = [
       ),
     },
   },
-  // The five-move daily fifty, with an original name. Lunges count individual reps, either leg.
   {
     id: '66755858-0c93-4950-9a4b-01e15bac19ad',
     versionId: '6facf809-8978-40ef-9281-21c7e3c7b71a',
@@ -98,7 +88,6 @@ const suggested: Suggested[] = [
       }),
     },
   },
-  // Adapted seven-minute shape: rep targets make duration variable; side plank waits for tuning.
   {
     id: '39d72820-8648-42d4-93e9-a31f49f53dbe',
     versionId: 'dae0aa51-f50f-453a-82ff-f0b4f7751110',
@@ -121,7 +110,6 @@ const suggested: Suggested[] = [
       }),
     },
   },
-  // Four moves × 20 × 10 is 800, not 1000. A standalone challenge to repeat when wanted, not a weekly schedule.
   {
     id: 'dca8f88d-d81f-4ba2-9c72-7289e8b95dde',
     versionId: 'a2e36a1f-99f6-4d14-a11e-a2e0a9494df6',
@@ -157,7 +145,6 @@ const suggested: Suggested[] = [
       }),
     },
   },
-  // Burpee suggestions use the existing counter; its timing still needs device-clip tuning (exercises/burpee.ts).
   {
     id: '8121af65-478e-4cbb-af2a-64e4bcaa5d86',
     versionId: '31e05999-4d00-4434-8177-a5eebd3c03b5',
@@ -177,7 +164,6 @@ const suggested: Suggested[] = [
       }),
     },
   },
-  // The top rung occurs once.
   {
     id: '6c6677e7-3c4c-4357-9e32-98b0ea723774',
     versionId: '7a3cd396-7fcb-4a69-928d-06b1c7fac157',
@@ -193,7 +179,6 @@ const suggested: Suggested[] = [
       }),
     },
   },
-  // Untimed two-move version; optional burpees and sit-ups are left out.
   {
     id: '3bdef5bb-03e4-4fb8-b152-b3f14a5025ab',
     versionId: '7c1d7a9a-e96d-47fe-9a37-63f0a44ce8ae',
@@ -209,7 +194,6 @@ const suggested: Suggested[] = [
       }),
     },
   },
-  // Eight fixed rounds, not AMRAP. Different exercises and ordering from the existing 5-10-15.
   {
     id: '590f79b1-eaa8-4f22-8dfb-4c77afe21748',
     versionId: 'a63bf178-602e-491d-9110-626d77fec4fd',
@@ -225,7 +209,6 @@ const suggested: Suggested[] = [
       }),
     },
   },
-  // Twenty alternating rounds; no running, pull-ups, or borrowed hero name.
   {
     id: '4db91547-8f14-46bf-b3d4-02a952dd44c3',
     versionId: '2a786c71-e7eb-42fb-a2e5-57331a0eb1bc',
@@ -261,7 +244,6 @@ const suggested: Suggested[] = [
       }),
     },
   },
-  // Side plank omitted until tuned.
   {
     id: 'dad1966e-fe2d-4644-b561-5e8a8d52fdde',
     versionId: '1f2a3b31-8c21-4fa6-b061-3749a052e275',
@@ -281,7 +263,6 @@ const suggested: Suggested[] = [
       }),
     },
   },
-  // Regular push-ups, no runs; this is a drill, not an official test.
   {
     id: 'ce56086f-c150-4fb7-8fbb-2c7008d7b8a3',
     versionId: '1412f967-e74e-4e02-a5ce-ab8b3b6cf3d5',
@@ -346,7 +327,6 @@ const suggested: Suggested[] = [
       parts: sets({ exercise: exerciseSet('pushup', 22) }),
     },
   },
-  // One session. Multi-exercise totals accumulated across separate workouts are not supported.
   {
     id: '1a0eceb2-fc94-4e27-b81c-9222e827a6c2',
     versionId: '5efeeb62-ae3b-4236-9b29-d4dae0f6ede8',
@@ -366,9 +346,6 @@ const suggested: Suggested[] = [
   },
 ];
 
-// Training frequency follows NSCA's nonconsecutive-day guidance; the 2–4 week durations are
-// our adjustable product defaults, not published prescriptions for these adapted routines.
-// Higher-volume routines get two sessions per week. The 800/500/300-rep benchmarks stay one-off.
 const calendars: Record<string, { versionId: string; days: number; training: readonly number[] }> =
   {
     'Floor circuit': {
@@ -457,12 +434,10 @@ export const PREVIOUS_SUGGESTIONS: readonly Suggested[] = suggested.map((entry) 
   };
 });
 
-/** Replaced versions remain available for joined runs restored on another phone. */
 export const EARLIER_SUGGESTIONS: readonly Suggested[] = suggested.filter(
   (entry) => calendars[entry.challenge.name],
 );
 
-/** Last explicit-rung versions, before the authored ladder format. */
 const explicitLadderRevisions: Record<string, { versionId: string; changes: Partial<Challenge> }> =
   {
     'Floor ladder': {

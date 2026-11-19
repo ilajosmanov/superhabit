@@ -31,14 +31,12 @@ describe('consents', () => {
     expect(await inForce()).toEqual([
       { kind: 'traces', policyVersion: '2026-03-01', grantedAt: expect.any(Number) },
     ]);
-    // An old app's grant arriving late doesn't take you back to the older policy.
     expect((await traces('2026-02-01', true)).status).toBe(204);
     expect(await inForce()).toEqual([
       { kind: 'traces', policyVersion: '2026-03-01', grantedAt: expect.any(Number) },
     ]);
     await traces('2026-03-01', false);
     expect(await inForce()).toEqual([]);
-    // The proof stays: both grants, the first stamped when replaced, the second when withdrawn.
     const rows = await env.DB.prepare('select withdrawn_at from consents where user_id = ?')
       .bind(await idOf(cookie))
       .all();
@@ -48,7 +46,6 @@ describe('consents', () => {
     ]);
     const unknown = { kind: 'faces', policyVersion: '2026-02-01', granted: true };
     expect((await consent(cookie, unknown)).status).toBe(400);
-    // Not a date: it would sort past every real version and stay in force.
     const undated = { kind: 'traces', policyVersion: 'v1', granted: true };
     expect((await consent(cookie, undated)).status).toBe(400);
   });
@@ -72,6 +69,5 @@ describe('consents', () => {
     const passed = await passedBeforeLimit(change, 60);
     expect(passed).toBeGreaterThanOrEqual(60);
     expect(passed).toBeLessThanOrEqual(120);
-    // Up to 120 real requests: well past the default 5 s on a slow run.
   }, 20_000);
 });

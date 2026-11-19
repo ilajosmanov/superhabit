@@ -7,7 +7,6 @@ import { measurePlank, plankPosition } from './plank';
 
 describe('measurePlank', () => {
   it('reads the hips above the wrists along gravity, and a straight body and leg in the picture', () => {
-    // Fixture: shoulders 0.58 m up, hips halfway to the ankles, knees halfway again; forearm 0.28 m.
     const sample = measurePlank(pose({}));
     assert(sample);
     expect(sample.hip).toBeCloseTo(0.29 / 0.28, 1);
@@ -19,7 +18,6 @@ describe('measurePlank', () => {
   });
 
   it('reads a sag as the hip below the body line, and a pike above it', () => {
-    // In the picture, as a share of the shoulder–ankle line: a 40° bend puts the hip 0.18 off it.
     expect(measurePlank(pose({ sag: 40 }))?.drop).toBeCloseTo(0.18, 2);
     const piked = pose({});
     for (const hip of [Joint.LEFT_HIP, Joint.RIGHT_HIP]) piked.landmarks[hip].y -= 0.12;
@@ -27,7 +25,6 @@ describe('measurePlank', () => {
   });
 
   it('reads nothing when the body is turned far from side-on', () => {
-    // Turned 60° to the lens: the picture's line shortens to half and a bend reads twice as big.
     const turned = pose({});
     for (const p of turned.worldLandmarks) [p.x, p.z] = [p.x * 0.5, p.z + p.x * 0.87];
     for (const p of turned.landmarks) p.x = 0.2 + (p.x - 0.2) * 0.5;
@@ -58,7 +55,7 @@ describe('measurePlank', () => {
 
   it('reads the far knee down on the floor only when it is clearly seen', () => {
     const body = pose({});
-    body.landmarks[Joint.RIGHT_KNEE].y = 0.8; // the floor in the fixture's picture
+    body.landmarks[Joint.RIGHT_KNEE].y = 0.8;
     expect(measurePlank(body)?.knee).toBeCloseTo(0);
     body.landmarks[Joint.RIGHT_KNEE].visibility = 0.7;
     expect(measurePlank(body)?.knee).toBeGreaterThan(0.13);
@@ -118,7 +115,6 @@ describe('measurePlank', () => {
 
 describe('plankPosition.setup', () => {
   it('turns away the same shape stood on end', () => {
-    // The fixture lies along +x on a floor at y = 0, so gravity is +y; along x it stands on end.
     const setup = (down: Vec) => {
       const sample = measurePlank({ ...pose({}), down });
       assert(sample);

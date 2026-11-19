@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vite-plus/test';
 import { expand, type Session } from './plan';
 import { circuit, exerciseSet, ladder, session, sets } from './structures';
 
-/** What the runner receives, without the bookkeeping attached to each expanded step. */
 const playback = (plan: Session) => expand(plan).map(({ exercise, goal }) => [exercise, goal]);
 
 describe('authored workout structures', () => {

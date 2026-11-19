@@ -33,15 +33,8 @@ const mono = 'font-label text-xs tracking-widest text-muted';
 const EACH = ['same', 'climbs'] as const;
 const DAYS = ['steady', 'buildup'] as const;
 const SHAPES = ['up', 'updown', 'down'] as const;
-// Short: M3 draws a tick in the picked segment, and three must fit a 360dp phone.
 const SHAPE_NAME = { up: 'Up', updown: 'Up-down', down: 'Down' } as const;
 
-/**
- * Design 25d: a part's rounds. What its exercises share (how many rounds, their order, the rest between)
- * and its defaults (each round the same or climbing, steady or building up over the days, a last-day
- * test), which every exercise takes unless its own page changes it. Then a coach's table (a row per
- * exercise, a number per round in the same columns), the count, the rest, remove the part.
- */
 export function RoundsPage({
   draft,
   part: p,
@@ -53,13 +46,10 @@ export function RoundsPage({
 }: {
   draft: Draft;
   part: number;
-  /** The part as it was before a tap made it a ladder, so tapping Same gives it back. */
   before?: Part;
   onChange: (next: (d: Draft) => Draft) => void;
-  /** About to become a ladder, from this part. */
   onLadder: (before: Part) => void;
   onRow: (at: At) => void;
-  /** Same or Climbs, whichever it isn't, shows but is off (the free limit counts ladders). */
   kindLocked?: boolean;
 }) {
   const colors = useColors();
@@ -77,7 +67,6 @@ export function RoundsPage({
   const value = ladder ? ladder.top : part.rounds;
   const min = ladder ? 2 : 1;
   const gap = columns.length > 12 ? 1 : 4;
-  // One exercise repeats as sets; several go round as a circuit.
   const unit = ladder ? 'RUNG' : rows.length > 1 ? 'ROUND' : 'SET';
   const defaults = defaultsOf(part);
   const once = !ladder && part.rounds === 1;
@@ -152,8 +141,6 @@ export function RoundsPage({
         </>
       )}
 
-      {/* A part that can't build up, for want of training days, isn't offered it. A ladder builds up by
-          moving its first rung; the climb stays. */}
       {(defaults.grows || canBuildUp(draft, p)) && (
         <View className="gap-2">
           <Text className={mono}>OVER THE DAYS</Text>
@@ -182,7 +169,6 @@ export function RoundsPage({
       <View>
         {rows.map(({ row, at }, r) => {
           const goal = row.goal;
-          // Only a ladder's numbers change from round to round; sets repeat what the label says.
           const cells = table?.[r];
           const label = [
             goal.type === 'max'
@@ -223,7 +209,6 @@ export function RoundsPage({
                       adjustsFontSizeToFit
                       minimumFontScale={0.6}
                       className="flex-1 text-center font-label text-soft"
-                      // Pinned: a size that changes with the rung count moves what's under it.
                       style={{ fontSize: 11, lineHeight: 14 }}
                     >
                       {v === 'max' ? 'M' : v}
@@ -238,7 +223,6 @@ export function RoundsPage({
 
       <View className="gap-1">
         <View className="flex-row justify-between">
-          {/* Up and down, the slider sets the top: the part does the rungs up and back down again. */}
           <Text className={mono}>
             {ladder?.shape === 'updown' ? 'RUNGS TO THE TOP' : `${unit}S`}
           </Text>
@@ -247,7 +231,6 @@ export function RoundsPage({
           </Text>
         </View>
         <AmountSlider
-          // Two controls on two scales: one slider moved between them would glide to its new place.
           key={ladder ? 'top' : 'rounds'}
           name={
             ladder?.shape === 'updown' ? 'Rungs to the top' : `${capitalise(unit.toLowerCase())}s`
@@ -260,8 +243,6 @@ export function RoundsPage({
         />
       </View>
 
-      {/* A one-round part has nothing to rest between (its rest after it is on the spine): the slider
-          stays, greyed, so a second set doesn't push a new one onto the page. */}
       <View className="gap-1">
         <View className="flex-row justify-between">
           <Text className={mono}>REST BETWEEN {unit}S</Text>

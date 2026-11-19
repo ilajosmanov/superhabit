@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vite-plus/test';
 import { call, env, passedBeforeLimit } from '../__fixtures__/worker';
 
 let ips = 0;
-/** The home page's form, posted from the page itself, each test from its own IP so none meets the limit. */
 const post = (
   fields: Record<string, string>,
   origin: string = env.BETTER_AUTH_URL,
@@ -31,9 +30,7 @@ describe('waitlist', () => {
       { email: 'ann@example.com', platform: 'android' },
     ]);
 
-    // Again, as a resubmit would: still one row.
     expect((await post({ email: 'ann@example.com', platform: 'android' })).status).toBe(303);
-    // Both phones: one row each.
     expect((await post({ email: 'ann@example.com', platform: 'ios' })).status).toBe(303);
     expect(await rowsFor('ann@example.com')).toEqual([
       { email: 'ann@example.com', platform: 'android' },
@@ -49,7 +46,6 @@ describe('waitlist', () => {
     expect(page).toContain('email address doesn’t look right');
     expect(page).toContain('value="bob-at-example.com"');
     expect(page).toMatch(/value="ios"[^>]*checked/);
-    // The answer opens at the top of the page: the field takes focus and carries the problem.
     expect(page).toMatch(/<input[^>]*name="email"[^>]*autofocus[^>]*aria-invalid="true"/);
     expect(page).toMatch(/aria-describedby="waitlist-problem"/);
 
@@ -61,7 +57,6 @@ describe('waitlist', () => {
 
     const tooLong = await post({ email: `${'b'.repeat(250)}@example.com`, platform: 'ios' });
     expect(tooLong.status).toBe(400);
-    // Not read, and not echoed back: a form is far under 4 KB.
     const huge = await post({ email: `${'b'.repeat(5000)}@example.com`, platform: 'ios' });
     expect(huge.status).toBe(413);
 
@@ -95,7 +90,6 @@ describe('waitlist', () => {
     expect(other).toContain('action="/waitlist"');
     expect(other).not.toContain('on the list');
     expect(other).not.toContain('autofocus');
-    // Android is picked until you pick iPhone.
     expect(other).toMatch(/value="android"[^>]*checked/);
     expect(other).not.toMatch(/value="ios"[^>]*checked/);
   });

@@ -8,7 +8,6 @@ import { db as database } from '@/storage/database';
 import { challenges, settings, syncCursors } from '@/storage/schema';
 
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
-// The phone's documents folder: the paths of the files in it. A folder exists while a file is in it.
 const disk = vi.hoisted(() => ({ files: new Set<string>(), failMoves: 0 }));
 vi.mock('expo-file-system', () => {
   const join = (parts: (string | { path: string })[]) =>
@@ -23,7 +22,6 @@ vi.mock('expo-file-system', () => {
       return this.path.split('/').at(-1) ?? '';
     }
     async move(to: { path: string }) {
-      // The app killed mid-move.
       if (disk.failMoves-- > 0) throw new Error('killed');
       disk.files.delete(this.path);
       disk.files.add(`${to.path}/${this.name}`);
@@ -87,7 +85,6 @@ describe('the phone taking on a new account', () => {
       'documents/anon/videos/s1-1.mp4',
     ]);
 
-    // Ann signed in on this phone before: her folder stays, and the anonymous user's goes into it.
     disk.files.add('documents/ann/videos/s0-1.mp4');
     db().insert(syncCursors).values({ stream: 'changes', cursor: '42' }).run();
     await adopt('anon', ann);
@@ -97,7 +94,6 @@ describe('the phone taking on a new account', () => {
       'documents/ann/videos/s0-1.mp4',
       'documents/ann/videos/s1-1.mp4',
     ]);
-    // The next pull starts over: what Ann holds from other phones comes down.
     expect(db().select().from(syncCursors).all()).toEqual([]);
   });
 
@@ -114,7 +110,6 @@ describe('the phone taking on a new account', () => {
       'documents/ann/videos/s0-1.mp4',
       'documents/ann/videos/s1-1.mp4',
     ]);
-    // Done: a later launch has nothing to finish.
     expect(db().select().from(settings).all()).toHaveLength(1);
   });
 
@@ -140,7 +135,6 @@ describe('the phone taking on a new account', () => {
   it('waits for a trace still being written, so it lands in the folder that moves', async () => {
     let land = () => {};
     const writing = inAccountFolder(async () => {
-      // The path is read when the write starts, the file appears when it lands.
       const path = `documents/${account()?.id}/traces/pending/s2.sht`;
       await new Promise<void>((resolve) => (land = resolve));
       disk.files.add(path);
@@ -169,7 +163,6 @@ describe('the phone taking on a new account', () => {
       });
     const first = write('s2', true);
     const adopting = adopt('local', anon);
-    // Started after the adopt was asked for, before it ran.
     const second = write('s3', false);
     land();
     await Promise.all([first, adopting, second]);

@@ -13,19 +13,8 @@ import { setShare } from '@/workout/plan/results';
 
 const amount = (goal: Goal) => (goal.type === 'max' ? 'Max' : String(goal.n));
 
-/**
- * A day of a challenge you are in: what each exercise set got, in session order (`setAmounts`: reps, or
- * exact seconds held), and the
- * set to do now on today, -1 when none is.
- */
 type DayDone = { done: readonly number[]; next: number };
 
-/**
- * What one day asks for and, given `day`, what it got. A one-exercise, one-round session is its goal as the
- * page's numeral (what you did, once you did any); anything more is a list of parts: each part says its
- * rounds and rest once, each row gives its goal per round, with a segment per round once you are in, and a
- * phone line sits wherever the phone has to move.
- */
 export function SessionPlan({
   plan: { parts, single },
   days,
@@ -67,7 +56,6 @@ export function SessionPlan({
       </View>
     );
   }
-  // Where each part's sets start in session order: a part runs its rows in order, round after round.
   const starts = parts.map((_, i) =>
     parts.slice(0, i).reduce((sum, part) => sum + part.rounds * part.rows.length, 0),
   );
@@ -78,7 +66,6 @@ export function SessionPlan({
         const next = day ? day.next - starts[i] : -1;
         const here = next >= 0 && next < rounds * rows.length;
         return (
-          // Parts don't change while the screen is up.
           <View key={i}>
             {rows[0]?.move && <Move row={rows[0]} />}
             {(label !== '' || here) && (
@@ -94,7 +81,6 @@ export function SessionPlan({
               </View>
             )}
             {rows.map((row, j) => (
-              // A part may repeat an exercise, so the index is part of the key.
               <View key={`${j}-${row.exercise}`}>
                 {j > 0 && row.move && <Move row={row} />}
                 <Row
@@ -111,7 +97,6 @@ export function SessionPlan({
   );
 }
 
-/** A track filled from the left by `share`. */
 export function Fill({ share, height }: { share: number; height: number }) {
   return (
     <View className="overflow-hidden bg-line" style={{ height, borderRadius: height / 2 }}>
@@ -135,10 +120,6 @@ function Move({ row }: { row: PlanRow }) {
   );
 }
 
-/**
- * One exercise and its goal per round. `got`, once you are in, is what each round of it did on the day
- * shown; `live` marks the set to do now.
- */
 function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: boolean }) {
   const colors = useColors();
   const name = capitalise(EXERCISES[row.exercise].name);
@@ -148,7 +129,6 @@ function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: 
     : row.goal.type === 'max'
       ? `as ${isHold(row.exercise) ? 'long' : 'many'} as you can`
       : `${row.goal.n} ${isHold(row.exercise) ? 'seconds' : 'reps'}`;
-  // Held seconds are kept exact; the page shows whole ones.
   const total = Math.floor(got?.reduce((sum, n) => sum + n, 0) ?? 0);
   const tally =
     row.goal.type === 'max' ? String(total) : `${total}/${row.goal.n * (got?.length ?? 0)}`;
@@ -175,10 +155,8 @@ function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: 
         </Text>
         {got ? (
           <View className="flex-row items-center gap-2.5">
-            {/* One segment per round: full when its goal was met, short where it stopped. */}
             <View className="flex-1 flex-row gap-1">
               {got.map((n, r) => (
-                // Rounds don't reorder.
                 <View key={r} className="flex-1">
                   <Fill share={setShare(row.goal, n)} height={4} />
                 </View>

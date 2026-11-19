@@ -41,17 +41,11 @@ import { AmountInput } from './amount-input';
 const mono = 'font-label text-xs tracking-widest text-muted';
 const EACH = ['same', 'climbs'] as const;
 const DAYS = ['steady', 'buildup'] as const;
-/** Climb a rung: slider stops; a typed climb may go past them. */
 const CLIMB_RANGE = {
   reps: { min: 1, max: 10, step: 1 },
   seconds: { min: 5, max: 60, step: 5 },
 } as const;
 
-/**
- * Design 25c: a row's page in the builder. Each round the same or climbing (a first rung and a climb), steady
- * or building up over the days, a test on the last day, a daily total when it's the whole challenge, swap
- * (the + page's exercises) and remove. The part sets the defaults; a row that differs is an exception.
- */
 export function RowPage({
   draft,
   at,
@@ -62,9 +56,7 @@ export function RowPage({
   draft: Draft;
   at: At;
   onChange: (next: (d: Draft) => Draft) => void;
-  /** Opens the exercises to swap this row's for; null when the free limit keeps them. */
   onSwap: (() => void) | null;
-  /** Same or Climbs is off where it would make the part a ladder or not (the free limit). */
   kindLocked?: boolean;
 }) {
   const colors = useColors();
@@ -93,7 +85,6 @@ export function RowPage({
       ? `THE WHOLE CHALLENGE${phone}`
       : `PART ${at.part + 1}${ladder ? ` · LADDER ${SHAPE_LABEL[ladder.shape]}` : ''}${phone}`;
   const goalTo = (next: PartGoal) => onChange((d) => setGoal(d, at, next));
-  // Same or Climbs that would turn the part into a ladder, or out of one, is a kind change.
   const flips = (on: boolean) => !!setClimbs(draft, at, on).parts[at.part]?.ladder !== !!ladder;
 
   const exerciseIndex = part.steps.slice(0, at.step).filter((s) => s.exercise !== 'rest').length;
@@ -107,7 +98,6 @@ export function RowPage({
   // shortcut: resolves every day's session per render, fine to ~100 days; cache per draft if a long growing run stutters.
   const bars = growing ? growthBars(draft, at) : [];
   const peak = Math.max(1, ...bars.map((b) => (typeof b === 'number' ? b : 0)));
-  // A growing number starts on the first training day (an imported calendar may open on a rest).
   const firstDay = firstTrainingDay(draft);
   const lastDay = climbEnd(draft, row.test === true);
   const which = climbing ? 'FIRST RUNG' : unit === 'seconds' ? 'SECONDS' : 'CLEAN REPS';
@@ -127,7 +117,6 @@ export function RowPage({
             onPress={() => onSwap?.()}
           />
         </View>
-        {/* Under the row, full width: beside the Swap button it wrapped to three lines. */}
         <Text className={mono}>{where}</Text>
         {differs(draft, at) && (
           <Text className={mono} style={{ color: colors.mark }}>
@@ -149,7 +138,6 @@ export function RowPage({
         </View>
       )}
 
-      {/* Before the numbers it shapes: Build up adds its days right under the switch, which stays put. */}
       {(growing || canGrow(draft, at)) && (
         <View className="gap-2">
           <Text className={mono}>OVER THE DAYS</Text>
@@ -221,7 +209,6 @@ export function RowPage({
         name={`${name} ${climbing ? 'first rung ' : ''}${growing ? `on day ${end === 'from' ? firstDay : lastDay}` : 'each time'}`}
         onChange={(amount) => {
           if (amount === 'max') return goalTo(MAX);
-          // A refused end (below day 1) stays as typed: no snap-back on the way to "80".
           if (growing) return onChange((d) => setGrowthEnd(d, at, end, amount));
           goalTo(numeric ? { ...numeric, n: amount } : { type: unit, n: amount });
         }}
@@ -272,7 +259,6 @@ export function RowPage({
         />
       )}
 
-      {/* A climbing exercise has no test day: Max would replace the climb. */}
       {!draft.dailyTotal && canTest(draft, at) && (
         <SwitchRow
           label="Last day: as many as you can"

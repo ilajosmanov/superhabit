@@ -277,7 +277,6 @@ describe('the end of a paid period', () => {
   const freezeAt = (iso: string) =>
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: Date.parse(iso) });
 
-  /** Like the SDK: its cached info until the cache is invalidated; after, a fetch that also tells the listener. */
   function cachedSdk(cached: Info) {
     let fresh = false;
     store.invalidateCustomerInfoCache.mockImplementation(async () => {
@@ -290,7 +289,6 @@ describe('the end of a paid period', () => {
     });
   }
 
-  /** A monthly subscriber whose period ends at 12:00, with the app open from 11:55. */
   async function monthlyEndingAtNoon() {
     freezeAt('2026-12-01T11:55:00Z');
     const monthly = subscribed('short', false);
@@ -303,7 +301,6 @@ describe('the end of a paid period', () => {
 
   it('renews in place, then drops Pro once a cancelled plan ends, with the app open and no push', async () => {
     await monthlyEndingAtNoon();
-    // Renewed for one more period, then cancelled in Play.
     const renewed = subscribed('short', false);
     const entitlement = renewed.entitlements.active.reprepgo_pro;
     if (entitlement)
@@ -322,7 +319,6 @@ describe('the end of a paid period', () => {
 
   it('a renewal Play reports late keeps Pro through an hour of checks, then shows Free', async () => {
     const monthly = await monthlyEndingAtNoon();
-    // Ended but still renewing: RevenueCat hasn't heard of the renewal yet.
     store.customers.set(store.user, {
       ...monthly,
       entitlements: { active: {}, all: monthly.entitlements.all },
@@ -345,7 +341,6 @@ describe('the end of a paid period', () => {
     );
     screen.send({ type: 'BUY' });
     await vi.waitFor(() => expect(store.purchasePackage).toHaveBeenCalled());
-    // The monthly period runs out while Play's sheet is open.
     store.customers.set(store.user, store.free);
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(isPaid()).toBe(true);
@@ -366,7 +361,6 @@ describe('the end of a paid period', () => {
     store.getCustomerInfo.mockRejectedValue({ code: '10' });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     await vi.advanceTimersByTimeAsync(6 * 60_000);
-    // Back online, the SDK tells the listener the plan ended but still renews.
     store.customers.set(store.user, ended);
     cachedSdk(ended);
     push(ended);

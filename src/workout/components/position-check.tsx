@@ -17,7 +17,6 @@ export const PART_LABEL: Record<BodyPart, string> = {
   feet: 'Feet',
 };
 
-/** Board 09: waiting for the start position, with what is out of frame. */
 export function PositionCheck(props: PlatterProps) {
   const { view, landscape, onFlipCamera, onToggleSkeleton } = props;
   const { ready, parts, hint } = EXERCISES[view.exercise];
@@ -32,8 +31,6 @@ export function PositionCheck(props: PlatterProps) {
           onPress={onToggleSkeleton}
         />
       </Header>
-      {/* Board 09 v2: which exercise, and how much, readable from the start position. Two lines: "100
-          jumping jacks" on one is wider than the landscape platter. */}
       <View
         accessible
         accessibilityRole="header"

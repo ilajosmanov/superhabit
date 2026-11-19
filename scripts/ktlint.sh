@@ -1,5 +1,4 @@
 #!/usr/bin/env sh
-# Runs a pinned ktlint on our Kotlin sources (not nitrogen output). Rules live in .editorconfig.
 set -eu
 
 version=1.8.0

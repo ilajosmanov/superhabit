@@ -60,7 +60,7 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
     vi.useFakeTimers({ now: NOW });
     const actor = createActor(workoutSession, { input: { ...LOG, challenge } }).start();
     const { workoutId, setId } = actor.getSnapshot().context;
-    vi.advanceTimersByTime(5000); // Setup time belongs to this step, before the first detector frame.
+    vi.advanceTimersByTime(5000);
     squat();
     const view = () => sessionView(actor.getSnapshot());
     expect(sets()[0]).toMatchObject({
@@ -76,7 +76,7 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
       noReps: 0,
       heldMs: 0,
     });
-    vi.advanceTimersByTime(2000); // Moving the phone is outside both exercise steps.
+    vi.advanceTimersByTime(2000);
     actor.send({ type: 'next' });
     const nextSetId = actor.getSnapshot().context.setId;
     expect(nextSetId).not.toBe(setId);
@@ -232,15 +232,15 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
     const held = heldSeconds(actor.getSnapshot());
     actor.send({ type: 'pause' });
     vi.advanceTimersByTime(5000);
-    hold(1500, plank({ sag: 40 })); // Paused frames neither break nor add held time.
+    hold(1500, plank({ sag: 40 }));
     actor.send({ type: 'resume' });
     expect(view()).toMatchObject({ stage: 'counting', waiting: true, results: [] });
     expect(heldSeconds(actor.getSnapshot())).toBe(held);
     hold(500, plank({}));
     expect(view()).toMatchObject({ stage: 'counting', waiting: false, results: [] });
-    hold(1500, plank({ sag: 40 })); // Sagging says the cue and pauses the clock; MAX goes on.
+    hold(1500, plank({ sag: 40 }));
     expect(view()).toMatchObject({ stage: 'counting', waiting: false, results: [] });
-    hold(1500, plank({ kneeling: true })); // Leaving the plank ends it.
+    hold(1500, plank({ kneeling: true }));
     expect(view()).toMatchObject({
       stage: 'finished',
       reachedEnd: true,
@@ -278,14 +278,13 @@ describe('workoutSession starts, stops, writes rows and finishes', () => {
     natural.stop();
 
     const early = createActor(workoutSession, { input: { ...LOG, challenge } }).start();
-    halfSquat(); // ends standing: the start position
+    halfSquat();
     halfSquat();
     early.send({ type: 'end' });
     expect(sessionView(early.getSnapshot())).toMatchObject({
       stage: 'finished',
       reachedEnd: false,
       results: [{ exercise: 'squat', reps: 0, noReps: 1 }],
-      // A no-rep is something counted: back from the Done page asks before discarding it.
       counted: true,
       askFeedback: true,
     });

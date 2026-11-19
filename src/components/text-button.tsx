@@ -14,7 +14,6 @@ import { useColors } from './colors';
 
 import { Icon } from './icon';
 
-/** Material's text button ("Leave challenge", "Done"): a 48dp target and the platform ripple, in Geist. */
 export function TextButton({
   label,
   onPress,
@@ -29,19 +28,13 @@ export function TextButton({
 }: {
   label: string;
   onPress: () => void;
-  /** A leading Material Symbol. */
   icon?: AndroidSymbol;
-  /** A Material Symbol after the label: where it leads ("Find a challenge →"). */
   trailing?: AndroidSymbol;
   color?: string;
   disabled?: boolean;
-  /** As wide as its parent, like the primary above it, so the press ripple matches. */
   wide?: boolean;
-  /** At the end of a row: its 12dp of padding overhang, so what it shows lines up with the row's end. */
   edge?: boolean;
-  /** At the start of a column of text: its padding overhangs left, so the label lines up with the text. */
   start?: boolean;
-  /** Places the Compose host. */
   style?: ViewStyle;
 }) {
   const colors = useColors();

@@ -15,7 +15,6 @@ afterEach(() => {
 
 const folder = 'document/local/videos';
 
-/** A take filmed and finalized the way the camcorder does it, so storage hears of the file. */
 function film(setId: string, take: number, at = folder) {
   const video = videoFile(setId, take);
   files.add(`${at}/${setId}-${take}.mp4`);
@@ -83,7 +82,6 @@ it('drops the previous account index even when the availability revision is unch
   account.id = 'local';
   film('first', 0);
   expect(sharedVideos('local').has('first')).toBe(true);
-  // No video changes between the two reads: only the account does.
   account.id = 'other';
   const next = sharedVideos('other');
   expect(next.has('first')).toBe(false);
@@ -118,7 +116,6 @@ it('lists the folder once more after a sweep deletes many videos', () => {
   try {
     deleteVideos(['a', 'b', 'c']);
     expect(current.size).toBe(0);
-    // One listing to find the files, one to refresh the index.
     expect(scan).toHaveBeenCalledTimes(2);
   } finally {
     unsubscribe();

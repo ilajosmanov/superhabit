@@ -9,11 +9,6 @@ import { useSnackbar } from './snackbar';
 import { Sheet } from './sheet';
 import { TextButton } from './text-button';
 
-/**
- * The feedback form every way in shares: its words, any questions of the caller's (`children`), one text
- * field and Send. It owns what you typed, which survives dismissal until sent, and whether the last send
- * failed; the caller owns its button, whether the sheet is open, and its own answers (`draft` adds them).
- */
 export function FeedbackSheet({
   open,
   onClose,
@@ -27,13 +22,9 @@ export function FeedbackSheet({
   open: boolean;
   onClose: () => void;
   words: { kicker: string; title: string; lede?: string; placeholder: string };
-  /** The text is an extra after the caller's questions, not the answer itself. */
   optional?: boolean;
-  /** Under the field: what goes with the message. */
   note?: string;
-  /** What Send sends, from what was typed (trimmed); null while the caller's questions are unanswered. */
   draft: (message: string) => Feedback | null;
-  /** Sent: clear the caller's own answers. The sheet has closed and thanked already. */
   onSent?: () => void;
   children?: ReactNode;
 }) {
@@ -41,18 +32,15 @@ export function FeedbackSheet({
   const notify = useSnackbar();
   const [message, setMessage] = useState('');
   const [focused, setFocused] = useState(false);
-  // The last send failed: the draft stays and Send reads Try again.
   const [failed, setFailed] = useState(false);
   const current = draft(message.trim());
   const couldNotSend = `Couldn’t send. ${optional ? 'Your answers are' : 'What you wrote is'} still here.`;
-  // Closing unmounts the field before its blur arrives, so focus is cleared here.
   const close = () => {
     setFocused(false);
     onClose();
   };
   const send = () => {
     if (!current || !sendFeedback(current)) {
-      // Announced, not a live region: iOS has none. Queued, so VoiceOver reading the tapped button can't cut it.
       AccessibilityInfo.announceForAccessibilityWithOptions(couldNotSend, { queue: true });
       setFailed(true);
       return;
@@ -67,7 +55,6 @@ export function FeedbackSheet({
     <Sheet
       open={open}
       onDismiss={close}
-      // Pinned while typing, so the keyboard can't cover Send.
       pinFooter={focused}
       footer={
         <View className="flex-row items-center gap-3">
@@ -105,7 +92,6 @@ export function FeedbackSheet({
             <Text className="font-label text-xs tracking-widest text-subtle">OPTIONAL</Text>
           </View>
         )}
-        {/* A well one tone below the sheet, no outline; a ring while you type. */}
         <TextInput
           accessibilityLabel={optional ? 'Anything else? Optional' : 'Your feedback'}
           value={message}
@@ -121,7 +107,6 @@ export function FeedbackSheet({
           placeholderTextColor={colors.faint}
           textAlignVertical="top"
           className={`${optional ? 'h-22' : 'h-28'} rounded-2xl bg-ground font-sans text-base text-chalk`}
-          // Padding as style: Android's own TextInput padding wins over the class.
           style={{
             borderWidth: 1.5,
             borderColor: focused ? colors.mark : 'transparent',

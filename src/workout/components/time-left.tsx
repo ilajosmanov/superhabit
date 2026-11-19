@@ -6,12 +6,6 @@ import { displayCorners, type Corners } from 'reprepgo-display-corners';
 
 import { dark as colors } from '@/theme';
 
-/**
- * Time left as an amber line over a faint track: it runs back toward its start and is gone after
- * `totalS`. `leftS` is where it stands when it mounts (read once: the line moves on its own after that,
- * from a Skia frame clock on the UI thread, so the second-by-second ticks never re-render it). Key it
- * by the step, so a new countdown or rest starts full.
- */
 function Drain({
   path,
   totalS,
@@ -49,14 +43,10 @@ type Clock = { totalS: number; leftS: number };
 
 const EDGE_INSET = 5;
 
-/** Board 18b: the screen's own edge is the countdown, drawn round the display's corners. */
 export function EdgeClock(props: Clock) {
-  // Read once per countdown (it is keyed by the set): a 180° turn keeps the window's size but swaps
-  // its corners. Held here, outside the Suspense, so a suspended first render doesn't read again.
   // shortcut: a turn during one countdown keeps its old corners; listen for orientation if a phone with
   // uneven top and bottom corners shows it.
   const [read] = useState(displayCorners);
-  // The read takes a frame; the edge waits for it rather than redrawing its corners.
   return (
     <Suspense fallback={null}>
       <Edge read={read} {...props} />
@@ -67,7 +57,6 @@ export function EdgeClock(props: Clock) {
 function Edge({ read, ...props }: Clock & { read: Promise<Corners | null> }) {
   const { width, height } = useWindowDimensions();
   const corners = use(read);
-  // Concentric with the glass; 30 where the system doesn't report its corners.
   const at = (display: number | undefined) => {
     const r = display === undefined ? 30 : Math.max(0, display - EDGE_INSET);
     return { x: r, y: r };
@@ -88,13 +77,11 @@ function Edge({ read, ...props }: Clock & { read: Promise<Corners | null> }) {
   );
 }
 
-/** Board 19b: a ring from twelve o'clock; `children` sit in its middle. */
 export function RingClock({
   size,
   children,
   ...props
 }: Clock & { size: number; children: ReactNode }) {
-  // Not quite 360°: a full turn collapses to nothing.
   const path = Skia.PathBuilder.Make()
     .addArc(Skia.XYWHRect(6, 6, size - 12, size - 12), -90, 359.9)
     .detach();
@@ -109,7 +96,6 @@ export function RingClock({
   );
 }
 
-/** Board 19a: a bar that drains to the left. */
 export function BarClock({ width, ...props }: Clock & { width: number }) {
   const path = Skia.PathBuilder.Make()
     .moveTo(6, 6)

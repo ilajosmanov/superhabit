@@ -4,26 +4,20 @@ import type { Detector, Progress } from './progress';
 
 type Measured = { joints: Joints };
 
-/** One frame: the position reached (its index), or null between them; each position's form cue. */
 export type SequenceSample = { at: number | null; joints: Joints; form: (string | null)[] };
 
 export type SequenceState = Progress & {
   next: number;
   stepAt: number | null;
-  /** Last idle start frame, kept across the intermediate positions. */
   startAt: number | null;
   lastSeenAt?: number;
   candidate: { at: number; n: number } | null;
-  /** Since when the position last reached has had poor form. */
   slipAt: number | null;
 };
 
 const TRACKING_TIMEOUT_MS = 1000;
-// Device burpees: jumping the feet in pikes the plank for at most 0.2 s; letting the hips sink to the
-// floor after it held poor form for 1.3–2.8 s.
 const SLIP_MS = 500;
 
-/** The position's sample when it reads: whether the body is in it (setup and form pass), its form cue. */
 function reach<P extends Measured>(p: Position<P>, pose: Pose) {
   const m = p.read(pose);
   if (!m) return null;
@@ -31,13 +25,6 @@ function reach<P extends Measured>(p: Position<P>, pose: Pose) {
   return { joints: m.joints, in: p.setup(m) === null && form === null, form };
 }
 
-/**
- * Positions reached in order, each confirmed on two consecutive frames; returning to the first after
- * the last counts a rep. Form counts too: on device burpees, a pike with the hands down passed as a
- * plank, and a straight line passed on the way down to the floor did too. So the position reached must
- * keep its form until the next: poor form past `SLIP_MS` fails the rep with the form cue. A position
- * not reached within `maxStepMs` fails it with that position's `ready` cue.
- */
 export function sequence<T extends readonly [Measured, Measured, ...Measured[]]>(
   positions: { readonly [K in keyof T]: Position<T[K]> },
   { maxStepMs }: { maxStepMs: number },
@@ -90,7 +77,6 @@ export function sequence<T extends readonly [Measured, Measured, ...Measured[]]>
 
   function step(s: SequenceState, sample: SequenceSample | null, nowMs: number): SequenceState {
     if (s.lastSeenAt !== undefined && nowMs <= s.lastSeenAt) return s;
-    // Expire before checking the step deadline: unseen time is not a failed attempt.
     if (s.lastSeenAt !== undefined && nowMs - s.lastSeenAt > TRACKING_TIMEOUT_MS) {
       s = reset(s);
     }
@@ -107,7 +93,6 @@ export function sequence<T extends readonly [Measured, Measured, ...Measured[]]>
       if (cue && slipAt !== null && nowMs - slipAt > SLIP_MS) return fail(s, nowMs, cue);
       s = { ...s, slipAt };
     }
-    // Holding the start is idle, but returning to it cannot erase an overdue transition.
     if (s.phase === 'up' && at === 0) s = { ...s, stepAt: nowMs, startAt: nowMs };
 
     if (at === null) return { ...s, candidate: null };
@@ -152,7 +137,6 @@ export function sequence<T extends readonly [Measured, Measured, ...Measured[]]>
     step,
     reset,
     live: () => ({ signal: null, lowest: null }),
-    // Null when no position reads: tracking is lost, not a step between them.
     measure: (pose) => {
       const reads = positions.map((p) => reach(p, pose));
       const at = reads.findIndex((r) => r?.in);

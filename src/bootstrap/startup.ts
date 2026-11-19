@@ -20,33 +20,11 @@ import { deleteOldVideos, deleteOrphanVideos, findOpenWorkout } from '@/workout/
 
 type Context = {
   error: string;
-  /** Today, turned at midnight and read again when the app returns (`dayClock`). */
   today: Day;
-  /** The workout a session left open, offered back before anything else shows. */
   open: { id: string } | null;
-  /** A failure/retry or recovery must never hide the native splash a second time. */
   splashHidden: boolean;
 };
 
-/**
- * Gets the phone ready before any screen reads it: opens the database, brings its tables up to date, keeps
- * an account (the `local` placeholder on a first launch, so everything works offline without signing in;
- * an adopt or a move of unasked traces the app was killed in is finished first), adds our challenges, and offers back a workout left
- * open. Once ready it checks the session with the server (`checkSession`) and keeps syncing
- * (`keepSynced`), which also notices when Profile or League signs you in, or out. A deletion clears the
- * phone back to the placeholder and starts again from there. The splash stays up until
- * there is something to show; `error` stays set while a Retry runs. Each step lives with its owner; this
- * only orders them. It also keeps today for the screens (`dayClock`), from launch on, and once ready
- * writes the freezes of days that are over and deletes videos past 30 days, at launch and at each new day.
- * Home never waits on the network: on Pro, what the server holds comes down with `keepSynced`'s first pull.
- *
- *   migrating --> identifying --> seeding --> checking --> reading --> ready
- *       ^    \           \              \--> recovering (Save / Discard) --> ready
- *       |     \-----------\--------------\--> failed (shows the error) --retry
- *   ready --deleted--> forgetting --> identifying
- *   ready --replace--> replacing --> identifying
- */
-// Positional generics (no type assertions allowed): context, events, actors, children, actions.
 export const startup = setup<
   Context,
   | { type: 'retry' }
@@ -75,11 +53,9 @@ export const startup = setup<
     identify: fromPromise(async () => {
       await finishAdopting();
       if (!account()) keepAccount(LOCAL);
-      // A move of unasked traces the app was killed in, or that failed, finishes under the answer kept.
       await settleUnasked(answerNow());
     }),
     session: checkSession,
-    // The cookie first: one left behind would be taken over at the next launch.
     forget: fromPromise(async () => {
       await endSession();
       await forgetAccount();
@@ -87,8 +63,6 @@ export const startup = setup<
     replace: fromPromise(({ input }) => replaceAccount(input)),
     seed: fromPromise(async () => seed()),
     check: fromPromise(async () => {
-      // Until a pull is whole, a video without a set may be one whose set it is still bringing back. Off
-      // Pro none comes; the 30-day sweep (`newDay`) clears those videos by their file's age.
       if (restored()) deleteOrphanVideos();
       return findOpenWorkout();
     }),
@@ -104,12 +78,10 @@ export const startup = setup<
       enqueue.assign({ splashHidden: true });
     }),
     fail: assign({ error: ({ event }) => ('error' in event ? String(event.error) : '') }),
-    // At launch and each new day: the freezes of days that are over, and videos past 30 days.
     newDay: ({ context }) => {
       try {
         keepFreezes(context.today);
       } catch (error) {
-        // Nothing is lost: the next launch or day writes them.
         console.warn('[streak] could not keep freezes', error);
       }
       try {
@@ -155,9 +127,6 @@ export const startup = setup<
       },
     },
     reading: {
-      // The root mounts the shared provider and the screens here, after migration and seeding. Once they
-      // are laid out over the first complete read, dataReady hides the splash; a first read that failed
-      // shows the error with Retry.
       on: {
         dataReady: [
           { guard: ({ event }) => event.error !== undefined, target: 'failed', actions: 'fail' },
@@ -177,15 +146,12 @@ export const startup = setup<
     },
     ready: {
       entry: ['hideSplash', 'newDay'],
-      // Offline the check answers `unknown`; it throws only when taking over a session failed on the
-      // phone, and Retry finishes that adopt (`finishAdopting`) before anything syncs.
       invoke: [
         { src: 'session', onError: { target: 'failed', actions: 'fail' } },
         { src: 'keepSynced' },
         { src: 'keepPurchases' },
       ],
       on: {
-        // The clock tells the day again at each return to the front: only a new one cleans up.
         day: {
           guard: ({ context, event }) => event.day !== context.today,
           actions: [assign({ today: ({ event }) => event.day }), 'newDay'],
@@ -194,8 +160,6 @@ export const startup = setup<
         replace: 'replacing',
       },
     },
-    // Delete account or Delete my data (Me), once the server has deleted it: the screens go, then the phone
-    // is cleared back to the placeholder and the session ends.
     forgetting: {
       invoke: {
         src: 'forget',
@@ -203,8 +167,6 @@ export const startup = setup<
         onError: { target: 'failed', actions: 'fail' },
       },
     },
-    // Sign in over another Google account's data (the card asked): theirs goes, the new account is kept,
-    // and the app starts again from there, our challenges added back.
     replacing: {
       invoke: {
         src: 'replace',

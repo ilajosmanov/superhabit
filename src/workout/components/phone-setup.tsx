@@ -1,6 +1,5 @@
 import { Text, View } from 'react-native';
 
-/** How to place the phone for an exercise: its `place` as a heading, then its numbered steps. */
 export function PhoneSetup({
   exercise,
 }: {

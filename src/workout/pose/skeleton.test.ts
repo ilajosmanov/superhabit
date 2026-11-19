@@ -46,11 +46,10 @@ test('bones need both ends; the neck runs from mid-shoulder to the nose', () => 
     ],
   ]);
   expect(s.far).toEqual([]);
-  expect(s.dots).toHaveLength(4); // nose and three joints
+  expect(s.dots).toHaveLength(4);
 });
 
 test('the measured limb is pulled out, the other side dimmed, the arc spans the inside angle', () => {
-  // Left arm measured, bent 90° at the elbow; right arm on the far side.
   const s = skeleton(
     at({
       [Joint.LEFT_SHOULDER]: [0, 0],
@@ -72,16 +71,15 @@ test('the measured limb is pulled out, the other side dimmed, the arc spans the 
       { x: 10, y: 10 },
     ],
   ]);
-  expect(s.far).toHaveLength(2); // right shoulder-elbow, elbow-wrist
-  expect(s.near).toHaveLength(1); // shoulder line crosses the body
-  expect(s.dots).toHaveLength(3); // right shoulder, elbow, wrist
+  expect(s.far).toHaveLength(2);
+  expect(s.near).toHaveLength(1);
+  expect(s.dots).toHaveLength(3);
   const [a, vertex, c] = s.limbDots.map((d) => d.r);
-  expect(vertex).toBeGreaterThan(Math.max(a, c)); // the measured joint stands out
+  expect(vertex).toBeGreaterThan(Math.max(a, c));
   expect(s.arc).toMatchObject({ x: 0, y: 10, start: -90, sweep: 90 });
 });
 
 test('the arc sweeps the short way across ±180°', () => {
-  // Rays at 170° and -170°: the inside is 20° through 180°, not 340°.
   const v: [number, number] = [0, 0];
   const deg = (d: number): [number, number] => [
     Math.cos((d * Math.PI) / 180) * 10,

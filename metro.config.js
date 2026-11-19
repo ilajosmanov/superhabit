@@ -2,7 +2,6 @@ const { sep } = require('node:path');
 const { withNativewind } = require('nativewind/metro');
 const { getSentryExpoConfig } = require('@sentry/react-native/metro');
 
-// Expo's config plus Sentry's serializer: each bundle and its source map get a debug ID to match on upload.
 const base = getSentryExpoConfig(__dirname);
 const config = withNativewind(base);
 
@@ -15,7 +14,6 @@ config.resolver.resolveRequest = (context, moduleName, platform) =>
     ? (base.resolver.resolveRequest ?? context.resolveRequest)(context, moduleName, platform)
     : nativewindResolve(context, moduleName, platform);
 
-// Drizzle's generated migrations import .sql files (inlined as strings by babel-plugin-inline-import).
 config.resolver.sourceExts.push('sql');
 
 module.exports = config;

@@ -5,13 +5,11 @@ import { sessionOn } from './resolve';
 import { firstTrainingDay, isRestDay } from './schedule';
 import { workoutResults } from './results';
 
-/** A saved try's goals are authoritative; calendar edits may have changed its run-day number. */
 export function recordedSession(
   challenge: Pick<Challenge, 'parts' | 'days' | 'schedule'>,
   sets: readonly LoggedSet[],
   day: number,
 ): Session {
-  // Unreached sets use the try's day when valid for its version, otherwise its first training day.
   const usable =
     Number.isInteger(day) && day >= 1 && day <= challenge.days && !isRestDay(challenge, day);
   const session = sessionOn(challenge, usable ? day : firstTrainingDay(challenge));
@@ -24,7 +22,6 @@ export function recordedSession(
       const [first, ...remaining] = block.steps;
       return [stepOn(first), ...remaining.map(stepOn)] satisfies readonly [Step, ...Step[]];
     });
-    // Rounds logged with the same goals stay one block, so the day still reads "5 ROUNDS".
     const same = rounds.every((steps) => JSON.stringify(steps) === JSON.stringify(rounds[0]));
     return same
       ? [{ rounds: block.rounds, steps: rounds[0] }]

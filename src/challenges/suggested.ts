@@ -9,7 +9,6 @@ import { circuit, exerciseSet, ladder, ladderPart } from '@/workout/plan/structu
 
 export const OURS = 'reprepgo';
 
-/** Fixed identities shared by the app and server. Keep replaced prescriptions in history. */
 type Suggested = { id: string; versionId: string; challenge: Challenge };
 export const SUGGESTED_GROUPS = ['Training', 'Advanced challenges', 'Daily goals'] as const;
 type Group = (typeof SUGGESTED_GROUPS)[number];
@@ -19,7 +18,6 @@ const revisions: Record<string, { versionId: string; changes: Partial<Challenge>
   'Push-up squat crossover': {
     versionId: 'ae0c8e93-6e59-43ff-a7f3-20e1568128f5',
     changes: {
-      // Squats count up while push-ups count down, which no ladder does: explicit rungs.
       parts: ladder({
         rungs: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
         exercises: (n) => [exerciseSet('pushup', n), exerciseSet('squat', 11 - n)],
@@ -263,7 +261,6 @@ export const SUGGESTED_CHALLENGES: readonly (Suggested & Guidance)[] = current.m
   return { ...entry, ...info };
 });
 
-/** Old names, workloads and calendars must remain readable on a fresh install. */
 export const SUGGESTED_HISTORY: readonly Suggested[] = [
   ...EARLIER_SUGGESTIONS,
   ...EXPLICIT_LADDER_SUGGESTIONS,

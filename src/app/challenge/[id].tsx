@@ -19,21 +19,12 @@ import { Screen } from '@/components/screen';
 import { useToday } from '@/components/today';
 import { useColors } from '@/components/colors';
 
-/**
- * A challenge. Not running: the preview teaches it, and a tap joins it from today (again, once a run is
- * over), or Customize opens a suggested one in the builder. Running: how each day went,
- * and hold to start today's session; the pencil in the toolbar edits one you made. The red disc in the
- * footer leaves the run. Archive permanently removes your challenge from the library; its page stays
- * readable. A plan from a newer app asks for an update.
- */
 export default function ChallengeDetailScreen() {
   const colors = useColors();
   const { id, run } = useLocalSearchParams<{ id: string; run?: string }>();
   const router = useRouter();
   const library = useLibrary();
   const day = useToday();
-  // The run Join just started. The library has it once `join` returns, but a second tap can arrive before
-  // this page has rendered without Join, and would start another run.
   const started = useRef<string | null>(null);
   const page = challengePage(library, id, day, run);
   const archiving = useArchive(id);
@@ -45,8 +36,6 @@ export default function ChallengeDetailScreen() {
     <>
       <Stack.Screen
         options={
-          // iOS: native bar items, so the system colours them on their glass as it does the back arrow
-          // (React Native icons there kept our own colour and stood out from it).
           Platform.OS === 'ios'
             ? {
                 unstable_headerRightItems: page.archivable
@@ -149,7 +138,6 @@ export default function ChallengeDetailScreen() {
                   const pending = started.current;
                   if (pending && !library.runs.some((r) => r.id === pending)) return;
                   started.current = join(id);
-                  // The page follows the new run, not the one over that its link named.
                   if (started.current) router.setParams({ run: started.current });
                   else saveFailed();
                 }}
@@ -161,7 +149,6 @@ export default function ChallengeDetailScreen() {
     >
       {toolbar}
       {joined ? (
-        // A new run (a restart, an edit to its days) starts back on today.
         <JoinedChallenge
           key={`${joined.run.id}:${joined.run.from}:${joined.run.days}`}
           joined={joined}

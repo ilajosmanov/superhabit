@@ -26,16 +26,9 @@ import { useColors } from './colors';
 type FigureProps = {
   size?: number;
   color?: string;
-  /** Stroke width on the 32 grid. */
   weight?: number;
 };
 
-/**
- * Our own pictures, drawn as 1.5px lines on a 32 grid: an exercise's figure, the surprise die and the empty
- * day. Icons
- * are Material Symbols (`Icon`); only what no icon set has is drawn here.
- * SVG, not Skia: a Skia canvas is its own GPU surface and blinks when a tab re-attaches.
- */
 function Figure({ d, size = 24, color: given, weight = 1.5 }: FigureProps & { d: string }) {
   const colors = useColors();
   const color = given ?? colors.chalk;
@@ -66,19 +59,15 @@ const DIE =
   ]
     .map(([x, y]) => pip(x, y))
     .join('');
-/** A die seen from its corner: one pip on top, two left, three right. */
 export const DieFigure = (p: FigureProps) => <Figure d={DIE} {...p} />;
 
 const SAD =
   ring(18, 17.6, 2.6) +
-  // Back, legs, the arm round the knees, floor; then the cloud and its rain.
   'M10.5 25.5Q8.5 17.5 15 16.2M10.5 25.5L22 20L23 26M14.6 17L16.5 21.6L22.3 21.9M5 26h22' +
   'M12.5 9.5h11a2.3 2.3 0 0 0 0-4.6a3 3 0 0 0-5.6-1.4a2.5 2.5 0 0 0-4.2 1.9a2.1 2.1 0 0 0-1.2 4.1Z' +
   'M15 11.5v1M18 12v1M21 11.5v1';
-/** Someone hunched over their knees under a rain cloud: a day with no sets. */
 export const SadFigure = (p: FigureProps) => <Figure d={SAD} {...p} />;
 
-// A body seen from the front on a 40 × 52 grid: shoulders, elbows, wrists, hips, knees, ankles.
 const JOINTS = [
   [13, 15],
   [27, 15],
@@ -112,7 +101,6 @@ const BONES =
   ]
     .map(([a, b]) => `M${JOINTS[a].join(' ')}L${JOINTS[b].join(' ')}`)
     .join('');
-// How far each joint's dot lands from the joint.
 export type Fit = 'lost' | 'close' | 'on';
 const MISSES: Record<Fit, Partial<Record<number, number[]>>> = {
   lost: [
@@ -133,10 +121,6 @@ const MISSES: Record<Fit, Partial<Record<number, number[]>>> = {
   on: {},
 };
 
-/**
- * A body with the camera's joint dots on it, `fit` saying how well they landed: scattered (`lost`), a few
- * off (`close`), every dot on its joint in amber (`on`). The workout check-in's three answers.
- */
 export function TrackedFigure({ fit, width = 48 }: { fit: Fit; width?: number }) {
   const colors = useColors();
   const dot = { lost: colors.faint, close: colors.chalk, on: colors.accent }[fit];
@@ -158,10 +142,6 @@ export function TrackedFigure({ fit, width = 48 }: { fit: Fit; width?: number })
   );
 }
 
-/**
- * The session's set-up, drawn wide (358 × 230): a phone leaning on the wall, its camera's view reaching
- * someone squatting. `off`: the camera is dark (no view, the lens struck through, everything dimmed).
- */
 export function CameraScene({ width, off = false }: { width: number; off?: boolean }) {
   const colors = useColors();
   const ink = off ? colors.faint : colors.chalk;
@@ -199,10 +179,6 @@ export function CameraScene({ width, off = false }: { width: number; off?: boole
   );
 }
 
-/**
- * Something broke, drawn wide (358 × 230) like `CameraScene`: someone sitting on the floor, the barbell
- * rolled away. It rolls in once unless the phone asks for less motion.
- */
 export function DroppedBarScene({ width }: { width: number }) {
   const colors = useColors();
   const still = useReducedMotion();
@@ -258,10 +234,6 @@ export function DroppedBarScene({ width }: { width: number }) {
   );
 }
 
-/**
- * Every challenge for today is done, drawn wide like `CameraScene`: someone lying on a mat, hands behind the
- * head, under a setting sun or, at `night`, a crescent moon.
- */
 export function RestingScene({ width, night = false }: { width: number; night?: boolean }) {
   const colors = useColors();
   return (
@@ -290,10 +262,6 @@ export function RestingScene({ width, night = false }: { width: number; night?: 
   );
 }
 
-/**
- * Nothing planned yet, `RestingScene`'s morning: someone standing with arms up, stretching, beside a
- * rolled-up mat, as the sun rises (or the moon, at `night`).
- */
 export function ReadyScene({ width, night = false }: { width: number; night?: boolean }) {
   const colors = useColors();
   return (
@@ -307,7 +275,6 @@ export function ReadyScene({ width, night = false }: { width: number; night?: bo
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      {/* The mat rolled up: its roll and the turn inside. */}
       <Circle cx={160} cy={198} r={12} fill={colors.surface} stroke={colors.edge} strokeWidth={1} />
       <Path
         d={`${ring(160, 198, 5)}M160 210H176`}
@@ -345,11 +312,6 @@ const Bottle = () => {
   );
 };
 
-/**
- * The floor the scenes stand on, 358 × 230, and the sky over it: the sun, or at `night` a crescent moon
- * among stars. Once on mount the sun sinks or rises into place (the moon always rises), unless the phone
- * asks for less motion. `children` draw on top, before the floor line.
- */
 function Floor({
   width,
   night,
@@ -367,7 +329,6 @@ function Floor({
   const height = 230 * scale;
   return (
     <View style={{ width, height }} pointerEvents="none">
-      {/* The sky above the floor clips the sun, and stays put while the sun moves inside it. */}
       <View className="absolute overflow-hidden" style={{ width, height: 210 * scale }}>
         <Animated.View
           style={
@@ -427,24 +388,12 @@ export const ExerciseFigure = ({ exercise, ...p }: FigureProps & { exercise: Exe
   <Figure d={still(EXERCISE[exercise].pose)} {...p} />
 );
 
-/** Whether the exercise has a second pose, so `ExerciseMotion` can play it. */
 export const moves = (exercise: ExerciseKey) => 'rep' in EXERCISE[exercise];
 
 const PERIOD = 2600;
 
-// Skia, not animated SVG props: Reanimated pushes animated SVG props through React Native's view tree
-// every frame, and on a back swipe that tore the page's content down before the screen slid out (only the
-// header left with it). A Skia canvas reads the shared value itself and never touches the tree, yet any
-// running frame loop still does it now and then (3 swipes in 20), even when unmounted on blur: that is
-// the same commit as the pop. So it plays only when asked.
-/**
- * The figure doing one rep, over and over: a frame clock in a shared value, drawn by Skia on the UI
- * thread, no effect or timer. It ignores the reduced-motion setting: a caller that plays it unasked
- * (`Waiting`) shows `ExerciseFigure` instead when the phone asks for less motion.
- */
 export function ExerciseMotion({ exercise, ...p }: FigureProps & { exercise: ExerciseKey }) {
   const figure = EXERCISE[exercise];
-  // Both ends parse to the same verbs, so Skia can blend them point by point.
   const from = Skia.Path.MakeFromSVGString(still(figure.pose));
   const to = 'rep' in figure ? Skia.Path.MakeFromSVGString(still(figure.rep)) : null;
   const mid = 'mid' in figure ? Skia.Path.MakeFromSVGString(still(figure.mid)) : null;
@@ -463,7 +412,6 @@ function Moving({
   const colors = useColors();
   const color = given ?? colors.chalk;
   const clock = useClock();
-  // `interpolate` weighs the path it is called on: 1 = itself, 0 = the argument.
   const path = useDerivedValue(() => {
     const t = repAt(clock.get(), PERIOD);
     if (!mid) return from.interpolate(to, 1 - t) ?? from;

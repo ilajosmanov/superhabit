@@ -58,7 +58,6 @@ const person = () => {
   return { sub: `google-merge-${n}`, email: `merge-${n}@example.com`, name: 'Mia Park' };
 };
 
-/** A phone that shared without signing in: a challenge, a run, a workout of two sets, a freeze and a trace. */
 async function sharer(prefix: string) {
   const cookie = await anonymously();
   const id = await idOf(cookie);
@@ -98,13 +97,11 @@ describe('signing in to Google after sharing anonymously', () => {
     for (const table of [...SYNCED, 'traces', 'consents', 'changes']) {
       expect(await count(table, anon.id), table).toBe(0);
     }
-    // The anonymous user is gone, signed out, and recorded as deleted.
     expect(await me(anon.cookie)).toBe(401);
     const deleted = await env.DB.prepare('select 1 from deletions where user_id = ?')
       .bind(anon.id)
       .first();
     expect(deleted).not.toBeNull();
-    // This phone pulls its own rows back under the Google account.
     const rows = (await pull(google)).rows;
     expect(rows.map((r) => r.entity)).toEqual([
       'challenge_version',
@@ -121,7 +118,6 @@ describe('signing in to Google after sharing anonymously', () => {
     const who = person();
     const otherPhone = await signIn(who);
     const googleId = await idOf(otherPhone);
-    // Sharing there already, under an older policy: the anonymous grant, under the newer one, replaces it.
     await share(otherPhone, '2026-01-01');
     await push(otherPhone, [create('mine-c', 'mine-v'), done('mine-w', null, ['mine-s'])]);
     const before = await pull(otherPhone);
@@ -142,7 +138,6 @@ describe('signing in to Google after sharing anonymously', () => {
       ['streak_event', 'used:2026-11-09'],
     ]);
     expect(after.rows[3]?.row.sets).toHaveLength(2);
-    // Its own rows are untouched, and both grants are kept as proof.
     expect(await count('workouts', googleId)).toBe(2);
     expect(await grants(googleId)).toEqual([
       { policy_version: '2026-01-01', replaced: 1 },
@@ -170,7 +165,6 @@ describe('signing in to Google after sharing anonymously', () => {
   it('keeps a row both accounts synced, reports it, and still signs in', async () => {
     const who = person();
     const otherPhone = await signIn(who);
-    // The same workout, and its first set's trace, reached both accounts.
     await share(otherPhone);
     await push(otherPhone, [done('clash-w', null, ['clash-s1', 'clash-s2'])]);
     expect((await upload(otherPhone, 'clash-s1')).status).toBe(204);
@@ -179,7 +173,6 @@ describe('signing in to Google after sharing anonymously', () => {
     const google = await link(who, anon.cookie);
     expect(await idOf(google)).toBe(await idOf(otherPhone));
     expect(await count('workouts', anon.id)).toBe(1);
-    // Both said yes to the same policy: Google's stays in force, the anonymous one is kept, replaced.
     expect(await grants(await idOf(google))).toEqual([
       { policy_version: '2026-02-01', replaced: 0 },
       { policy_version: '2026-02-01', replaced: 1 },
@@ -191,7 +184,6 @@ describe('signing in to Google after sharing anonymously', () => {
       }),
     );
     vi.mocked(Sentry.captureMessage).mockClear();
-    // The one file both rows named stays with Google's row through the purge of what was left.
     await midnightCron();
     expect(await count('traces', await idOf(google))).toBe(1);
     expect(await env.TRACES.head('traces/clash-s1.sht')).not.toBeNull();

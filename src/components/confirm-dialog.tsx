@@ -8,10 +8,6 @@ import {
 import { COMPOSE_LABEL } from '@/theme';
 import { useColors } from './colors';
 
-/**
- * The platform's dialog for a choice: the action (red when it can't be undone), and Cancel or another
- * word. A tap outside cancels, unless `onDismiss` says otherwise (a choice that must be made).
- */
 export function ConfirmDialog({
   title,
   text,
@@ -25,13 +21,9 @@ export function ConfirmDialog({
 }: {
   title: string;
   text: string;
-  /** The action button's word ("Leave", "Discard", "Save"). */
   action: string;
-  /** The action can't be undone: it is red. */
   warn?: boolean;
-  /** The other button's word. */
   cancel?: string;
-  /** Its action is running: both buttons are off. */
   disabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -39,7 +31,6 @@ export function ConfirmDialog({
 }) {
   const colors = useColors();
   return (
-    // Out of the layout's flow: the dialog draws in its own window, but its host would take a slot.
     <Host matchContents style={{ position: 'absolute' }}>
       <AlertDialog
         onDismissRequest={onDismiss}

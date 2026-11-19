@@ -5,18 +5,12 @@ import { Countdown } from './countdown';
 import type { PlatterProps } from './platter-header';
 import { SetPlatter } from './set-platter';
 
-/**
- * Boards 09–13 over the full-bleed camera: the free camera area (✕ and clock, the coach's caption,
- * "Paused") and the set platter, side by side in landscape, stacked in portrait. The countdown before a
- * set (board 18b) takes the whole screen instead.
- */
 export function LiveView(props: PlatterProps) {
   const { view, landscape, onPause, onToggleVoice } = props;
   const { countdown } = view;
   if (countdown !== null)
     return <Countdown view={{ ...view, countdown }} landscape={landscape} onPause={onPause} />;
   const paused = view.stage === 'paused';
-  // While counting ✕ only pauses: ending is one more tap on the paused platter, so a stray tap loses nothing.
   const close = <CloseButton onPress={onPause} label="Pause. Pauses first; then resume or end" />;
   const clock = (
     <Clock

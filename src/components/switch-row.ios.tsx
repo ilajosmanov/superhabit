@@ -4,7 +4,6 @@ import { Text, View } from 'react-native';
 
 import { useColors } from './colors';
 
-/** A setting: its label and what the current value means, then iOS's switch, which plays its own haptic. */
 export function SwitchRow({
   label,
   note,
@@ -16,7 +15,6 @@ export function SwitchRow({
   note: string;
   value: boolean;
   onChange: (on: boolean) => void;
-  /** While a change is being saved: drawn as it is, but taps wait. */
   disabled?: boolean;
 }) {
   const colors = useColors();
@@ -27,7 +25,6 @@ export function SwitchRow({
         <Text className="font-sans text-sm text-muted">{note}</Text>
       </View>
       <Host matchContents>
-        {/* The hidden label still names the switch for VoiceOver. */}
         <Toggle
           label={label}
           isOn={value}

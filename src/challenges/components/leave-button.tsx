@@ -7,22 +7,16 @@ import { IconButton } from '@/components/icon-button';
 import { saveFailed } from '@/components/save-failed';
 import { useColors } from '@/components/colors';
 
-/**
- * Leaves the run `runId` today. It can't be undone (joining again starts from day 1), so it asks first,
- * in the platform's dialog.
- */
 export function LeaveButton({ runId }: { runId: string }) {
   const colors = useColors();
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const onLeave = () => {
-    // To the tabs, where the challenge drops out of yours. A failed write says so there, where it still shows.
     router.dismissAll();
     if (!leave(runId)) saveFailed();
   };
   return (
     <>
-      {/* A disc as tall as the button beside it, red like the dialog's Leave. */}
       <IconButton
         icon="delete"
         label="Leave challenge"

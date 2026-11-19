@@ -17,12 +17,10 @@ describe('elevation', () => {
   });
 
   it('reads the torso up and the hips up as opposite signs of one line', () => {
-    // 59°, not 60°: the fixture's shoulders sit wider than its hips.
     const sitting = onBack({ lean: 60 });
     expect(elevation('torso').read(sitting, 'left')?.value).toBeCloseTo(59, 0);
     expect(elevation('hips').read(sitting, 'left')).toMatchObject({
       value: expect.closeTo(-59, 0),
-      // Drawn shoulder–hip–knee, the angle at the hip.
       joints: [Joint.LEFT_SHOULDER, Joint.LEFT_HIP, Joint.LEFT_KNEE],
     });
   });

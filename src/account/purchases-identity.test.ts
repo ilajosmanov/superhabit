@@ -100,7 +100,6 @@ describe('RevenueCat identity and listener updates', () => {
       return info;
     });
     store.syncPurchasesForResult.mockImplementationOnce(async () => {
-      // The login notification can arrive after logIn resolves, while receipt sync is pending.
       push(store.free);
       return Promise.reject({ code: '10' });
     });
@@ -217,7 +216,6 @@ describe('RevenueCat identity and listener updates', () => {
     );
     keepAccount(LOCAL);
     await vi.waitFor(() => expect(isPaid()).toBe(false));
-    // Start-over must not transfer the receipt back to a new anonymous RevenueCat ID.
     expect(store.customers.get(store.user)?.entitlements.active.reprepgo_pro).toBeUndefined();
   });
 
@@ -266,7 +264,6 @@ describe('RevenueCat identity and listener updates', () => {
     store.getCustomerInfo.mockRejectedValueOnce({ code: '10' });
     startPurchases();
     await vi.waitFor(() => expect(warning).toHaveBeenCalled());
-    // Ann's plan ran out while the phone was offline; she comes back to the app online.
     push(store.free);
     expect(isPaid()).toBe(true);
     foreground();

@@ -7,8 +7,6 @@ import type { Pose } from '@/exercises/body/geometry';
 import { jumpingJack } from './jumping-jack';
 
 const FRAME = 33;
-// Vertical torso; straight arms rotate out from the sides. Hip width is 20 cm,
-// ankles are 20 cm apart closed and 60 cm apart wide (three hip widths).
 const pose = (abduction = 0, ankleHalfWidth = 0.1): Pose => {
   const result = body({});
   const rad = (abduction * Math.PI) / 180;
@@ -56,7 +54,6 @@ describe('jumping jack', () => {
   });
 
   it('starts from a ready stance with the feet apart', () => {
-    // Feet 0.4 leg lengths apart, wider than a landing.
     expect(play(pose(0, 0.18), pose(180, 0.3), pose())).toMatchObject({ reps: 1, noReps: 0 });
   });
 
@@ -69,7 +66,6 @@ describe('jumping jack', () => {
   });
 
   it('ends a jack only once the feet are back together, whichever lands last', () => {
-    // The arms land first, the feet stay wide: no rep yet, and no failed one.
     const landing = play(pose(), pose(180, 0.3), pose(0, 0.3));
     expect(landing).toMatchObject({ reps: 0, noReps: 0 });
     expect(play(pose(), pose(180, 0.3), pose(0, 0.3), pose())).toMatchObject({
@@ -86,9 +82,6 @@ describe('jumping jack', () => {
   });
 });
 
-// A device take with gravity, facing the phone, labelled from its video in trace seconds: each span
-// holds one real jack, and no rep counts outside them. Between them: an arms-only jack (a failed rep),
-// a knee kick, arms swung level, one arm raised at a time.
 const JACKS: Record<string, [number, number][]> = {
   'jumping-jack-1794189250861.sht': [
     [9.7, 10.7],

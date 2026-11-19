@@ -119,7 +119,6 @@ describe('hold', () => {
     });
     expect(frames(ex, reset, 0, 0, 264)).toMatchObject({ phase: 'waiting', heldMs: 660 });
     expect(frames(ex, reset, 0, 0, 330)).toMatchObject({ phase: 'active', heldMs: 990 });
-    // Pausing an active hold also drops its streak instead of crediting time across the pause.
     expect(frames(ex, ex.reset(active), 0, 2640, 2970)).toMatchObject({
       phase: 'active',
       heldMs: 990,
@@ -186,7 +185,6 @@ describe('hold', () => {
     expect(broken).toMatchObject({ heldMs: 660, noReps: 1 });
   });
   describe('poor form inside the position', () => {
-    // -1 leaves the position; -2 stays in it with the hips sagging.
     const ex = counter({
       setup: (m) => (m === -1 ? 'Get into a plank' : null),
       form: (m) => (m < -1 ? 'Hips up' : null),

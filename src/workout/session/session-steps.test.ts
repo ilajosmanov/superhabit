@@ -72,7 +72,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     });
     expect(spoken()).toEqual(['Go', '1, set done. Next, 1 push-ups. Turn the phone sideways.']);
 
-    pushup(); // ignored: the phone is being moved
+    pushup();
     expect(sessionView(actor.getSnapshot())).toMatchObject({ stage: 'switching', reps: 1 });
 
     actor.send({ type: 'next' });
@@ -87,7 +87,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     pushup();
     expect(sessionView(actor.getSnapshot())).toMatchObject({ stage: 'finished', reps: 1 });
     expect(speak).toHaveBeenLastCalledWith('1. Workout done.', expect.anything());
-    expect(spoken()).toHaveLength(4); // and 'Go' for the push-up set
+    expect(spoken()).toHaveLength(4);
     actor.stop();
   });
 
@@ -95,7 +95,6 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     const onLeave = vi.fn();
     const actor = createActor(workoutSession, { input: { ...LOG, challenge } }).start();
     squat();
-    // Before the last set: the squat set is already kept, so a killed app keeps it.
     expect(sets().map(({ exercise }) => exercise)).toEqual(['squat']);
     actor.send({ type: 'next' });
     pushup();
@@ -129,7 +128,6 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       input: { ...LOG, challenge: squatTest, onFailure },
     }).start();
     actor.send({ type: 'end' });
-    // Nothing counted: back from the Done page leaves without asking.
     expect(sessionView(actor.getSnapshot()).counted).toBe(false);
     db().run(
       sql`create trigger full before insert on outbox begin select raise(abort, 'disk full'); end`,
@@ -448,7 +446,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     squat();
     expect(view().restLeftS).toBe(30);
     expect(view().reps).toBe(1);
-    actor.send({ type: 'pause' }); // Rest cannot be paused.
+    actor.send({ type: 'pause' });
     vi.advanceTimersByTime(29_900);
     expect(view()).toMatchObject({ stage: 'resting', restLeftS: 1, elapsedS: 29 });
     vi.advanceTimersByTime(100);
@@ -636,7 +634,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     squat();
     actor.send({ type: 'next' });
     expect(sessionView(actor.getSnapshot())).toMatchObject({ stage: 'counting', set: 2, reps: 0 });
-    vi.advanceTimersByTime(3000); // The countdown timer left with the countdown state.
+    vi.advanceTimersByTime(3000);
     squat();
     expect(sessionView(actor.getSnapshot())).toMatchObject({ stage: 'finished', reachedEnd: true });
     actor.stop();
@@ -662,7 +660,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     });
     actor.send({ type: 'resume' });
     expect(sessionView(actor.getSnapshot())).toMatchObject({ stage: 'counting', waiting: true });
-    vi.advanceTimersByTime(3000); // The countdown timer was cancelled by the pause.
+    vi.advanceTimersByTime(3000);
     squat();
     expect(sessionView(actor.getSnapshot())).toMatchObject({
       stage: 'finished',

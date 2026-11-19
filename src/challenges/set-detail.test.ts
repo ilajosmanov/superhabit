@@ -29,7 +29,6 @@ describe('setDetail', () => {
       rep(95, 1100, 700),
     ];
     const detail = setDetail([{ reps: 3, noReps: 1, heldMs: 0, attempts }], { down: 100, up: 150 });
-    // The no-rep went to 108°, not deeper than 88°, and its fast tempo stays out of the median.
     expect(detail).toMatchObject({
       reps: 3,
       noReps: 1,

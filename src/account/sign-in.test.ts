@@ -11,7 +11,6 @@ import { db as database } from '@/storage/database';
 import { clearDatabase } from '@/storage/clear';
 import { POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
 
-// Google's sheet, our server and the network are faked; the machine and the kept account are real.
 const fake = vi.hoisted(() => ({
   google: {
     configure: vi.fn(),
@@ -22,7 +21,6 @@ const fake = vi.hoisted(() => ({
   },
   social: vi.fn(),
   signOut: vi.fn(async () => {}),
-  /** The cookie's session as the server answers it: the anonymous user, while it exists. */
   session: vi.fn(
     async (): Promise<{
       data: { user: { id: string; name?: string; image?: null } } | null;
@@ -49,14 +47,12 @@ vi.mock('./auth-client', () => ({
     getCookie: fake.cookie,
   },
   cookieTurn: <T>(job: () => Promise<T>) => job(),
-  // As Expo Linking builds it in a release build.
   appOrigin: () => 'reprepgo://',
 }));
 vi.mock('expo-network', () => ({
   getNetworkStateAsync: async () => ({ isInternetReachable: fake.reachable() }),
 }));
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
-// No folders yet: nothing recorded on this phone.
 vi.mock('expo-file-system', () => ({
   Paths: { document: 'documents' },
   Directory: class {
@@ -80,7 +76,6 @@ const settled = (actor: ReturnType<typeof tap>) =>
 describe('signing in', () => {
   beforeEach(async () => {
     await migrateDatabase();
-    // Not signed in yet: the placeholder.
     keepAccount(LOCAL);
     fake.cookie.mockResolvedValue('');
   });
@@ -111,14 +106,12 @@ describe('signing in', () => {
     expect((await settled(tap())).status).toBe('done');
     expect(fake.social).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        // With a cookie the server checks the origin: without it, 403.
         fetchOptions: {
           headers: { cookie: 'better-auth.session_token=anon', 'expo-origin': 'reprepgo://' },
         },
       }),
     );
     expect(account()).toMatchObject({ id: 'ann', anonymous: false });
-    // The next pull starts over: what the account holds from other phones comes down.
     expect(db().select().from(syncCursors).all()).toEqual([]);
   });
 
@@ -144,7 +137,6 @@ describe('signing in', () => {
     fake.google.signIn.mockResolvedValue(picked);
     fake.social.mockResolvedValue(accepted);
     expect((await settled(tap())).status).toBe('done');
-    // The card goes with the anonymous account, so no second sign-in starts behind it.
     expect(fake.social).not.toHaveBeenCalled();
     expect(account()).toMatchObject({ id: 'bob', anonymous: false });
   });
@@ -203,7 +195,6 @@ describe('signing in', () => {
       actor.send({ type: 'replace' });
       expect(actor.getSnapshot().status).toBe('done');
       expect(handed).toMatchObject([{ id: 'ann' }]);
-      // Startup's step (`replacing`).
       await replaceAccount(handed[0] ?? LOCAL);
       expect(account()).toMatchObject({ id: 'ann', signedOut: false });
       expect(db().select().from(runs).all()).toEqual([]);

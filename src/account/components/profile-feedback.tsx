@@ -10,7 +10,6 @@ const WORDS = {
   placeholder: 'I wish it…',
 };
 
-/** Profile's Share feedback: the form opened on purpose, any time. */
 export function ProfileFeedback() {
   const [open, setOpen] = useState(false);
   return (

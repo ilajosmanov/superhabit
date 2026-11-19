@@ -4,7 +4,6 @@ import { lit } from '@/theme';
 
 import { useColors } from './colors';
 
-/** The screen's one action, as a tap: the lit amber key, dimmed while `disabled`. `className` sizes it. */
 export function PrimaryButton({
   label,
   accessibilityLabel,
@@ -20,7 +19,6 @@ export function PrimaryButton({
 }) {
   const colors = useColors();
   return (
-    // The wrapper takes the size and clips the ripple to the pill.
     <View
       className={`overflow-hidden rounded-full ${className}`}
       style={{ opacity: disabled ? 0.5 : 1 }}
@@ -28,7 +26,6 @@ export function PrimaryButton({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
-        // Ink at 16 %, like HoldToStart's fill.
         android_ripple={{ color: `${colors.ink}29` }}
         onPress={onPress}
         disabled={disabled}

@@ -18,7 +18,6 @@ import {
 type Exercises = readonly [ExerciseStep, ...ExerciseStep[]];
 type Rungs = readonly [number, ...number[]];
 
-/** A counted set, or a timed hold. Numbers use the exercise's unit; Max is open-ended. */
 export function exerciseSet(exercise: ExerciseId, amount: number | 'max'): ExerciseStep {
   return {
     exercise,
@@ -38,7 +37,6 @@ const rest = (n: number): Extract<Step, { exercise: 'rest' }> => ({
   goal: seconds(n),
 });
 
-/** Keep authored plans on the same contract as stored plans. Never end a workout with a rest. */
 function finish(blocks: readonly Block[]): Session {
   const last = blocks.at(-1);
   const normalized =
@@ -68,7 +66,6 @@ function round<T extends PartExercise>(
   ];
 }
 
-/** Repeat the exercises in order. Rest between exercises and rest between rounds are independent. */
 export function circuit({
   exercises,
   rounds = 1,
@@ -83,7 +80,6 @@ export function circuit({
   return finish([{ steps: round(exercises, restBetweenExercises, restBetweenRounds), rounds }]);
 }
 
-/** One exercise repeated, with optional rest between sets. */
 export function sets({
   exercise,
   rounds = 1,
@@ -96,10 +92,6 @@ export function sets({
   return circuit({ exercises: [exercise], rounds, restBetweenRounds: restBetweenSets });
 }
 
-/**
- * Explicit rungs cover ascending/descending ladders and 21–15–9. The callback can give each exercise
- * its own target, e.g. push-ups at n and squats at 11 - n. Each rung runs exactly once.
- */
 export function ladder({
   rungs,
   exercises,
@@ -122,7 +114,6 @@ export function ladder({
   );
 }
 
-/** Join authored parts in order. A repeated part keeps its closing rest before the following part. */
 export function session(...parts: readonly [Session, ...Session[]]): Session;
 export function session(...parts: readonly [Parts, ...Parts[]]): Parts;
 export function session(...parts: readonly [Parts, ...Parts[]]): Parts {
@@ -134,7 +125,6 @@ export function session(...parts: readonly [Parts, ...Parts[]]): Parts {
   return joined;
 }
 
-/** A formula stays one authored part; its closing rest separates rungs (and any following part). */
 export function ladderPart({
   shape,
   top,

@@ -3,10 +3,6 @@ import { View } from 'react-native';
 
 import { useColors } from '@/components/colors';
 
-/**
- * Material's radio button, drawn only: the row around it takes the tap and tells TalkBack it is a radio,
- * so it has no click of its own.
- */
 export function Radio({ selected }: { selected: boolean }) {
   const colors = useColors();
   return (
