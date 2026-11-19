@@ -2,6 +2,7 @@ import type { VideoPlayer } from 'expo-video';
 import { assign, enqueueActions, fromCallback, not, setup } from 'xstate';
 
 import { after, type Clip, type Spot } from './reel';
+import { appAway, type AwayEvent } from '@/workout/session/app-away';
 
 type Player = Pick<
   VideoPlayer,
@@ -20,7 +21,8 @@ type Events =
   | { type: 'ended'; i: number }
   | { type: 'loaded'; i: number; duration: number }
   | { type: 'played'; i: number; currentTime: number }
-  | { type: 'failed'; i: number };
+  | { type: 'failed'; i: number }
+  | AwayEvent;
 
 type Input = {
   clips: readonly Clip[];
@@ -75,7 +77,7 @@ const listen = fromCallback<Events, readonly Player[], Events>(({ input: players
 export const reelPlayback = setup<
   Context,
   Events,
-  { listen: typeof listen },
+  { listen: typeof listen; away: typeof appAway },
   {},
   {
     advance: undefined;
@@ -89,6 +91,7 @@ export const reelPlayback = setup<
     seekInto: undefined;
     went: undefined;
     played: undefined;
+    resume: undefined;
   },
   {
     front: undefined;
@@ -101,7 +104,7 @@ export const reelPlayback = setup<
   string,
   Input
 >({
-  actors: { listen },
+  actors: { listen, away: appAway },
   guards: {
     front: ({ context, event }) => 'i' in event && event.i === context.front,
     here: ({ context, event }) => event.type === 'go' && same(event.to, context.spot),
@@ -179,6 +182,9 @@ export const reelPlayback = setup<
       if (event.type === 'played' && duration > 0)
         onProgress(share(clips, spot, Math.min(1, event.currentTime / duration)), true);
     },
+    // expo-video pauses players in the background and leaves resuming to us; playing also redraws the
+    // picture, which Android drops with the hidden window's surface.
+    resume: ({ context: { players, front } }) => players[front].play(),
   },
 }).createMachine({
   context: ({ input: { start, ...input } }) => ({
@@ -189,7 +195,7 @@ export const reelPlayback = setup<
     broken: [false, false],
     skipped: 0,
   }),
-  invoke: { src: 'listen', input: ({ context }) => context.players },
+  invoke: [{ src: 'listen', input: ({ context }) => context.players }, { src: 'away' }],
   initial: 'playing',
   on: {
     go: [
@@ -215,6 +221,7 @@ export const reelPlayback = setup<
     ],
     loaded: { actions: 'loadedOne' },
     played: { guard: 'front', actions: 'played' },
+    back: { actions: 'resume' },
   },
   states: {
     unavailable: { type: 'final' },

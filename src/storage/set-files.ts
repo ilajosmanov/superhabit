@@ -80,6 +80,29 @@ export function reserveVideo(setId: string, take: number) {
   };
 }
 
+const SHARED_FOR = 24 * 60 * 60 * 1000;
+const sharedFolder = () => new Directory(Paths.cache, 'shared');
+
+export function freshSharedClip(now = Date.now()) {
+  const folder = sharedFolder();
+  folder.create({ intermediates: true, idempotent: true });
+  return new File(folder, `reprepgo-${now}.mp4`);
+}
+
+export function freshSharedSticker(now = Date.now()) {
+  const folder = sharedFolder();
+  folder.create({ intermediates: true, idempotent: true });
+  return new File(folder, `reprepgo-${now}.png`);
+}
+
+export function sweepSharedClips(now = Date.now()) {
+  const folder = sharedFolder();
+  if (!folder.exists) return;
+  for (const old of folder.list())
+    if (old instanceof File && Number(/(\d+)\.(?:mp4|png)$/.exec(old.name)?.[1]) < now - SHARED_FOR)
+      remove(old);
+}
+
 function remove(file: File) {
   try {
     if (!file.exists) return false;
@@ -99,12 +122,19 @@ export function removeVideos(files: readonly File[]) {
   if (files.filter(remove).length > 0) videosChanged();
 }
 
+const VIDEO_NAME = /^(.*)-(\d+)\.(?:mp4|mov)$/;
+
+export function takeOf(uri: string) {
+  const match = VIDEO_NAME.exec(uri.slice(uri.lastIndexOf('/') + 1));
+  return match ? { setId: match[1], take: Number(match[2]) } : null;
+}
+
 export function listVideos() {
   const directory = videoFolder();
   try {
     if (!directory.exists) return [];
     return directory.list().flatMap(({ name }) => {
-      const match = /^(.*)-(\d+)\.(?:mp4|mov)$/.exec(name);
+      const match = VIDEO_NAME.exec(name);
       return match
         ? [{ setId: match[1], take: Number(match[2]), file: new File(directory, name) }]
         : [];
@@ -174,6 +204,14 @@ export function deleteTraces(setIds: readonly string[]) {
       if (temp.exists) temp.delete();
     }
   }
+}
+
+export function traceOf(setId: string) {
+  for (const folder of [...recordedFolders(), sentFolder(), unreadFolder()]) {
+    const file = new File(folder, `${setId}.sht`);
+    if (file.exists) return file;
+  }
+  return null;
 }
 
 export function sweepTraceTemps(writing: ReadonlyMap<string, unknown>) {

@@ -24,7 +24,9 @@ line.
 | `body/`      | reading the pose dots: geometry, smoothing                    |
 
 This top level holds only the exercises themselves (`plank.ts`, `pushup.ts`, …), `exercise.ts`
-(labels, and `exercise()` to join them to a kind) and `registry.ts` (the list of exercises). Workout
+(labels, and `exercise()` to join them to a kind), `registry.ts` (the list of exercises) and `replay.ts`
+(a recorded set through its counter again, frame by frame as the session counted it: the clip tests,
+and the count drawn into a paid share's video). Workout
 code reads the exercise list and shared contracts from `registry.ts`; its session, orientation,
 depth gauge and pose code also import focused helpers and types from `exercise.ts`, `body/` and `kinds/`.
 
@@ -34,8 +36,9 @@ doc.
 Tests replay recorded clips (`.sht`, the trace file in `storage/`) from `__fixtures__/traces/`, which
 is git-ignored: ask the repository owner for that folder and copy it here (see the root README's
 "Recorded traces for the counter tests"). Missing recorded data prints a reminder before clip tests
-skip. `__fixtures__/replay.ts` reads them (`toPose` turns a frame into dots); it is the one place here
-allowed to import `@/storage/trace-file`. Clip tests keep the hand-checked counts and spans; the files
+skip. `__fixtures__/replay.ts` reads them and replays them with `replay.ts` (`toPose` turns a frame into
+dots); it is the one place here allowed to import `@/storage/trace-file`, and `replay.ts` takes the
+file's shape without importing it. Clip tests keep the hand-checked counts and spans; the files
 keep what the phone counted.
 
 `COUNTER_VERSIONS` in `registry.ts` is a hand-bumped semver for every exercise. Bump it when counting

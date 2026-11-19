@@ -12,7 +12,7 @@ import { seed } from '@/challenges/library';
 import { account, LOCAL, type Account } from '@/storage/account';
 import { answerNow } from '@/storage/consent';
 import { migrateDatabase } from '@/storage/database';
-import { settleUnasked } from '@/storage/set-files';
+import { settleUnasked, sweepSharedClips } from '@/storage/set-files';
 import { keepFreezes } from '@/streak/store';
 import { today, type Day } from '@/lib/day';
 import { recovery } from '@/workout/recovery';
@@ -88,6 +88,11 @@ export const startup = setup<
         deleteOldVideos(context.today);
       } catch (error) {
         console.warn('[videos] could not delete old videos', error);
+      }
+      try {
+        sweepSharedClips();
+      } catch (error) {
+        console.warn('[videos] could not delete old shared clips', error);
       }
     },
   },
