@@ -2,6 +2,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
+  Pressable as GesturePressable,
   GestureDetector,
   usePanGesture,
   usePinchGesture,
@@ -11,9 +12,8 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/icon-button';
-import { PrimaryButton } from '@/components/primary-button';
 import { SwitchRow } from '@/components/switch-row';
-import { dark as colors } from '@/theme';
+import { dark as colors, lit } from '@/theme';
 import { keepOn, reelCrop, startPlace, type CardPlace } from '@/challenges/card-place';
 import type { Placing } from '@/challenges/shared-clip';
 
@@ -168,12 +168,52 @@ export function CardPlacer({
           onChange={setStats}
           disabled={making !== null}
         />
-        <PrimaryButton
+        <ShareButton
           label={making !== null ? 'Making the video…' : `Share to ${where}`}
           disabled={making !== null}
           onPress={() => onShare(stats ? { x: x.get(), y: y.get(), width: size.get() } : null)}
         />
       </View>
+    </View>
+  );
+}
+
+// shortcut: RNGH's Pressable, not our PrimaryButton, because after a drag RNGH 3.3 hands React Native the
+// next release about 105 dp off and RN's Pressable drops that tap; back to PrimaryButton once RNGH fixes it.
+function ShareButton({
+  label,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <View className="h-15 overflow-hidden rounded-full" style={{ opacity: disabled ? 0.5 : 1 }}>
+      <GesturePressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        android_ripple={{ color: `${colors.ink}29` }}
+        style={({ pressed }) => [
+          {
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: 16,
+            backgroundColor: colors.accent,
+            opacity: process.env.EXPO_OS === 'ios' && pressed ? 0.7 : 1,
+          },
+          lit,
+        ]}
+      >
+        <Text numberOfLines={1} className="font-sans text-lg font-semibold tracking-tight text-ink">
+          {label}
+        </Text>
+      </GesturePressable>
     </View>
   );
 }
