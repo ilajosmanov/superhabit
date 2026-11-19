@@ -12,6 +12,7 @@ import {
   deletions,
   leaderboardChoices,
   leagueWeeks,
+  proUntil,
   runs,
   session,
   sets,
@@ -163,6 +164,7 @@ const LEFT = [
   changes,
   leagueWeeks,
   leaderboardChoices,
+  proUntil,
 ];
 
 /**

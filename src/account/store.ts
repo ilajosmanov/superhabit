@@ -41,14 +41,14 @@ export type Pro = {
  * Whether you pay (Monetization Plan). The one switch every paid feature reads: screens through
  * `useAccount().paid`, the freeze writer through `isPaid()`. What it unlocks:
  * - streak freezes: earned only when paid (`streak/streak.ts`, `streak/store.ts`);
+ * - pulling the account back down (`sync.ts`; every phone still sends), which the server checks too;
  * - complex challenges (more than one exercise or part, or a ladder; ours retuned don't count):
  *   `FREE_COMPLEX_CHALLENGES` at a time free, unlimited paid (`countsToLimit` in `challenges/builder.ts`;
  *   see `complex-limit.tsx`);
  * - shared clips without a watermark: not built (`shareTake` in `challenges/components/session-viewer.tsx`);
  * - the skeleton drawn over a replayed video: not built.
  * RevenueCat keeps this phone's copy of the `reprepgo_pro` entitlement; startup and offline reads use that copy.
- * shortcut: no server-side entitlement check yet; add a RevenueCat webhook to the Worker when the server
- * needs to know.
+ * The server asks RevenueCat itself (`server/src/pro/pro.ts`) for the one thing it gates, pulls.
  */
 export const isPaid = () => pro() !== null;
 

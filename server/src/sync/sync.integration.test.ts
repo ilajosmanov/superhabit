@@ -11,7 +11,7 @@ import {
   set,
   version,
 } from '../__fixtures__/outbox';
-import { call, env, passedBeforeLimit, someone } from '../__fixtures__/worker';
+import { call, env, passedBeforeLimit, revenuecat, someone } from '../__fixtures__/worker';
 
 type Page = {
   rows: { entity: string; row: Record<string, unknown> }[];
@@ -288,6 +288,41 @@ describe('sync: the phone sends its outbox', () => {
     expect(await push((await someone()).cookie, [])).toEqual({ results: [] });
     // Up to 120 real requests: well past the default 5 s on a slow run.
   }, 20_000);
+
+  it('only Pro pulls: a free account still sends, and RevenueCat is asked once a period', async () => {
+    const { cookie: phone, id: you } = await someone();
+    revenuecat.customers.set(you, 'none');
+    expect(await push(phone, [freeze('2026-11-03')])).toEqual({ results: [{ ok: true }] });
+    expect(await pull(phone)).toBe(402);
+
+    // Bought: it pulls, and the period RevenueCat reported is kept, so the pages don't each ask.
+    revenuecat.customers.set(you, Date.now() + 60 * 60_000);
+    revenuecat.asked.length = 0;
+    expect((await page(phone)).rows.map((r) => r.entity)).toEqual(['streak_event']);
+    await page(phone);
+    expect(revenuecat.asked).toEqual([you]);
+
+    // The period is over and wasn't renewed: asked again, and refused.
+    await env.DB.prepare('update pro_until set until = ? where user_id = ?')
+      .bind(Date.now() - 1, you)
+      .run();
+    revenuecat.customers.set(you, Date.now() - 1);
+    expect(await pull(phone)).toBe(402);
+    expect(revenuecat.asked).toEqual([you, you]);
+    expect(await rows('pro_until', you)).toEqual([]);
+
+    // RevenueCat can't answer: your own rows aren't held back.
+    revenuecat.customers.set(you, 'down');
+    expect((await page(phone)).rows.map((r) => r.entity)).toEqual(['streak_event']);
+
+    // A year bought: its yes is kept a day at most, so a refund shows by tomorrow.
+    const day = 24 * 60 * 60_000;
+    revenuecat.customers.set(you, Date.now() + 365 * day);
+    await page(phone);
+    expect(await rows('pro_until', you)).toEqual([
+      { user_id: you, until: expect.toSatisfy((until: number) => until <= Date.now() + day) },
+    ]);
+  });
 
   it('another phone of the account pulls its rows in pages, as the phone keeps them', async () => {
     const { cookie: phone, id: you } = await someone();

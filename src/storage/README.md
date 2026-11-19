@@ -84,7 +84,7 @@ workout's 30-day sweep removes videos only, and traces go when the account does.
 all existing files once in numeric take order, preserving gaps, and excludes sets whose files are
 still reserved for writing. `sharedVideos` keeps one listing per account for `VideosProvider`: storage
 drops it and tells `subscribeVideos` listeners when a retake hides a playable set, a set's last pending
-take releases, or a video is removed. Retention, discard, failed takes and orphan cleanup use `removeVideo`; account
+take releases, or a video is removed. Discard and failed takes use `removeVideo`; retention and orphan cleanup, `deleteVideos` or `removeVideos`, told once a batch; account
 deletion uses `deleteAccountFiles` for its whole folder. Storage has no React dependency.
 
 Optional `stretches: [{ kind, startMs, endMs }]` use file-relative milliseconds and ordered, non-overlapping

@@ -38,7 +38,7 @@ type Context = {
  * there is something to show; `error` stays set while a Retry runs. Each step lives with its owner; this
  * only orders them. It also keeps today for the screens (`dayClock`), from launch on, and once ready
  * writes the freezes of days that are over and deletes videos past 30 days, at launch and at each new day.
- * Home never waits on the network: what the server holds comes down with `keepSynced`'s first pull.
+ * Home never waits on the network: on Pro, what the server holds comes down with `keepSynced`'s first pull.
  *
  *   migrating --> identifying --> seeding --> checking --> reading --> ready
  *       ^    \           \              \--> recovering (Save / Discard) --> ready
@@ -87,8 +87,8 @@ export const startup = setup<
     replace: fromPromise(({ input }) => replaceAccount(input)),
     seed: fromPromise(async () => seed()),
     check: fromPromise(async () => {
-      // Until then a video without a set may be one whose set a pull is still bringing back.
-      // A phone that never signs in never pulls, so only the 30-day sweep (`newDay`) clears its videos.
+      // Until a pull is whole, a video without a set may be one whose set it is still bringing back. Off
+      // Pro none comes; the 30-day sweep (`newDay`) clears those videos by their file's age.
       if (restored()) deleteOrphanVideos();
       return findOpenWorkout();
     }),

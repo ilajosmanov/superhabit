@@ -5,7 +5,7 @@ import { transact } from '@/storage/changes';
 import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
 import { outbox, sets, workouts } from '@/storage/schema';
-import { deleteTraces, deleteVideos, listVideos, removeVideo } from '@/storage/set-files';
+import { deleteTraces, deleteVideos, listVideos, removeVideos } from '@/storage/set-files';
 import { discardTraceWrites } from '@/workout/capture/recorder-file';
 import { discardVideoWrites } from '@/workout/capture/camcorder';
 import { addDays, today, type Day } from '@/lib/day';
@@ -212,7 +212,11 @@ export const setIsSynced = (setId: string): boolean =>
 /** Days a done workout keeps its videos. */
 const RECORDING_DAYS = 30;
 
-/** Deletes old videos. Traces are never swept: a saved set's trace stays until the account is deleted. */
+/**
+ * Deletes old videos: a done workout's after 30 days, and one whose set isn't on this phone once its file is
+ * that old (its account was replaced here, and off Pro no pull brings the set back). Traces are never swept:
+ * a saved set's trace stays until the account is deleted.
+ */
 // shortcut: selects every old set each day and lists the videos folder; keep a pruned-up-to day if it slows.
 export function deleteOldVideos(day: Day) {
   const old = db()
@@ -222,16 +226,28 @@ export function deleteOldVideos(day: Day) {
     .where(and(eq(workouts.status, 'done'), lt(workouts.day, addDays(day, -RECORDING_DAYS))))
     .all();
   deleteVideos(old.map((row) => row.id));
+  const ids = setIds();
+  const before = Date.now() - RECORDING_DAYS * 24 * 60 * 60_000;
+  removeVideos(
+    listVideos()
+      .filter(
+        ({ setId, file }) => !ids.has(setId) && (file.info().modificationTime ?? before) < before,
+      )
+      .map(({ file }) => file),
+  );
 }
 
-/** At startup only, before any session runs; open workouts' sets must keep their videos for Save. */
-export function deleteOrphanVideos() {
-  const ids = new Set(
+const setIds = () =>
+  new Set(
     db()
       .select({ id: sets.id })
       .from(sets)
       .all()
       .map((row) => row.id),
   );
-  for (const { setId, file } of listVideos()) if (!ids.has(setId)) removeVideo(file);
+
+/** At startup only, before any session runs; open workouts' sets must keep their videos for Save. */
+export function deleteOrphanVideos() {
+  const ids = setIds();
+  removeVideos(listVideos().flatMap(({ setId, file }) => (ids.has(setId) ? [] : [file])));
 }

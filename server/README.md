@@ -24,7 +24,8 @@ are already stored as local dates. Closed league standings remain frozen by the 
 | `src/env.ts`        | the bindings, vars and secrets the Worker gets; Hono route types                                                                        |
 | `src/auth/`         | Better Auth (Google ID tokens, anonymous users, year-long sessions), its routes, `signedIn`, the limits                                 |
 | `src/account/`      | `GET /me`, `DELETE /account`, the web pages, the purge; the anonymous-to-Google merge, which `auth/` calls                              |
-| `src/sync/`         | `POST /sync`: the phones' outbox rows (`changes.ts` is their shape), kept once by id; the changes log; `GET /sync`: pulls               |
+| `src/sync/`         | `POST /sync`: the phones' outbox rows (`changes.ts` is their shape), kept once by id; the changes log; `GET /sync`: pulls, Pro only     |
+| `src/pro/`          | `isPro`: RevenueCat's answer (customer = our user id), kept in `pro_until` until the period it reported ends                            |
 | `src/consents/`     | `PUT /consent`: one consent in force per kind, every grant kept as proof                                                                |
 | `src/traces/`       | `PUT /traces/<set>`: shared traces into R2 (`header.ts` reads a file's header); their deletion and the daily sweep                      |
 | `src/leagues/`      | `GET /leaderboard`, `PUT /leaderboard/visibility`; points (`points.ts`), boards of 30, the weekly close                                 |
@@ -154,8 +155,9 @@ first, try it with a dev build, then production; staging's data can be wiped, pr
   open the https://local.drizzle.studio URL it prints. Production's is live data: edits there are real.
 - Secrets (`vp exec wrangler secret put <name>`): `BETTER_AUTH_SECRET`; `GOOGLE_CLIENT_SECRET` (from
   the root `.env`), which `POST /delete/google` uses for the `/delete` page's Google sign-in; `SENTRY_DSN`
-  (project reprepgo-server), without which errors and the Cron's check-ins aren't sent.
-  Each Worker has its own (`CLOUDFLARE_ENV=staging` for staging's): staging has its own
+  (project reprepgo-server), without which errors and the Cron's check-ins aren't sent;
+  `REVENUECAT_SECRET_KEY` (RevenueCat › API keys, a v2 secret key with Customers read-only), without which
+  `GET /sync` can't tell Pro and lets every pull through (reported to Sentry). Each Worker has its own (`CLOUDFLARE_ENV=staging` for staging's): staging has its own
   `BETTER_AUTH_SECRET` and no `SENTRY_DSN`, so its errors go nowhere but the Worker's logs.
   Production secrets remain stored in Cloudflare; editing `.env` does not upload or rotate them.
   Keep the local `BETTER_AUTH_SECRET` separate from production. Do not bulk-upload the whole `.env`:

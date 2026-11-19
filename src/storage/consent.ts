@@ -40,7 +40,7 @@ export function forgetSharing(tx: Transaction) {
 }
 
 /** The privacy policy the consent is asked under; a new one is asked again. */
-export const POLICY_VERSION = '2026-11-14';
+export const POLICY_VERSION = '2026-11-19';
 
 /** An answer under the current policy: null when there is none (an older policy's is none). */
 export const answerOf = (answer: Sharing | null) =>

@@ -118,6 +118,11 @@ export function removeVideo(file: File) {
   if (remove(file)) videosChanged();
 }
 
+/** Deletes these videos, told once for the lot (each telling makes the shared index list the folder again). */
+export function removeVideos(files: readonly File[]) {
+  if (files.filter(remove).length > 0) videosChanged();
+}
+
 /** The videos folder's `<setId>-<take>.mp4` (`.mov` on iOS) files; none when it can't be read. */
 export function listVideos() {
   const directory = videoFolder();

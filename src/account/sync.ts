@@ -2,6 +2,7 @@ import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 
 import { call, Refused } from './call';
 import { hearAnswer, tellWithdrawal } from './consent';
+import { isPaid } from './store';
 import { oneAtATime } from '@/lib/one-at-a-time';
 import { account, LOCAL_ID } from '@/storage/account';
 import { transact } from '@/storage/changes';
@@ -195,7 +196,7 @@ export const syncTurn = oneAtATime();
 export const send = () => syncTurn(sendAll);
 
 /**
- * keepSynced's round, in one turn: sends, then pulls when asked, your answer to sharing too
+ * keepSynced's round, in one turn: sends, then pulls when asked (on Pro only), your answer to sharing too
  * (`hearAnswer`). Nothing for the `local` placeholder or an
  * account whose session the server ended (a Google one until it signs in again; an anonymous one goes back
  * to `local` first, `bootstrap/start-over.ts`).
@@ -207,7 +208,13 @@ export const syncRound = (pull: boolean) =>
     if (kept.signedOut) return;
     await sendAll();
     if (!pull) return;
-    await pullAll();
+    // Every phone sends (the League scores synced sets, shared traces follow their workouts); only Pro pulls.
+    // The server asks RevenueCat too and answers 402 when it says no: in the hour this phone keeps a late
+    // renewal, say. Then this round pulls nothing; Pro's next change or the next foreground asks again.
+    if (isPaid())
+      await pullAll().catch((error: unknown) => {
+        if (!(error instanceof Refused && error.status === 402)) throw error;
+      });
     // The answer to sharing comes down with the rest; a failure here doesn't fail the round.
     await hearAnswer().catch((error: unknown) => console.warn('[sync] answer not heard', error));
   });

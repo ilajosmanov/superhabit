@@ -219,6 +219,19 @@ export const leagueCloses = sqliteTable('league_closes', {
   closedAt: integer('closed_at').notNull(),
 });
 
+/**
+ * Until when RevenueCat's last yes holds (its period's end, a day at most), so a restore's pages don't each
+ * ask it again. No row: not on Pro when last asked, or never asked.
+ */
+export const proUntil = sqliteTable(
+  'pro_until',
+  {
+    userId: text('user_id').notNull(),
+    until: integer('until').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId] })],
+);
+
 /** Whether others see your name on the leaderboard. No row: hidden, and not asked yet. */
 export const leaderboardChoices = sqliteTable(
   'leaderboard_choices',

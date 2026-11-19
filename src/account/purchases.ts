@@ -91,7 +91,8 @@ async function syncIdentity(id: string): Promise<CustomerInfo> {
     } else {
       info = (await Purchases.logIn(id)).customerInfo;
     }
-    // Adoption and sign-out keep this phone's entitlement. Clearing or replacing the account removes it.
+    // Adoption keeps this phone's entitlement (sign-out never gets here); clearing or replacing the
+    // account removes it.
     // Check even when the SDK ID matches, so an offline transfer can finish on the next job.
     if (wasPaid && account()?.id === id && !info.entitlements.active[ENTITLEMENT]?.isActive)
       info = (await Purchases.syncPurchasesForResult()).customerInfo;

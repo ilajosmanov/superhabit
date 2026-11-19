@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { setSharing } from './consent';
 import { SessionGone } from './server';
-import { keepSignIn, markSignedOut } from './store';
+import { keepPro, keepSignIn, markSignedOut } from './store';
 import { restored, send, syncRound } from './sync';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
@@ -57,6 +57,7 @@ const version = {
   createdAt: 1,
 };
 const me = { id: 'me', name: 'Me', image: null };
+const yearly = { plan: 'yearly' as const, trial: false, until: null, renews: true, manage: null };
 const challenge = {
   id: 'c1',
   owner: 'me',
@@ -122,7 +123,29 @@ describe('sync: the outbox goes up, the account comes down', () => {
       clearDatabase(tx);
       writeAccount(tx, me);
     });
+    // On Pro: only Pro pulls the account back.
+    keepPro(yearly);
     fake.fetch.mockReset();
+  });
+
+  it('free, sends for the League and pulls nothing; on Pro the account comes back', async () => {
+    keepPro(null);
+    queue('streak_event', 'used:2026-11-09');
+    server({ '0': { rows: [{ entity: 'challenge', row: challenge }], cursor: 1, more: false } });
+    await sync();
+    expect(sent()).toEqual([['used:2026-11-09']]);
+    expect(fake.fetch.mock.calls.some(([url]) => url.includes('/sync?'))).toBe(false);
+    // The answer to sharing still comes down: traces go up only with a yes.
+    expect(fake.fetch.mock.calls.some(([url]) => url.endsWith('/me'))).toBe(true);
+    expect(db().select().from(schema.challenges).all()).toEqual([]);
+    expect(restored()).toBe(false);
+
+    keepPro(yearly);
+    await sync();
+    expect(db().select().from(schema.challenges).all()).toEqual([
+      expect.objectContaining({ id: 'c1' }),
+    ]);
+    expect(restored()).toBe(true);
   });
 
   it('sends nothing for the placeholder: the outbox waits for Share or sign-in', async () => {
@@ -192,6 +215,20 @@ describe('sync: the outbox goes up, the account comes down', () => {
       ['b', 'day: Invalid'],
       ['huge', 'over 1 MB'],
     ]);
+  });
+
+  it("on Pro the server doesn't see yet, the round sends and pulls nothing, without failing", async () => {
+    queue('streak_event', 'used:2026-11-09');
+    fake.fetch.mockImplementation(async (url: string, init?: Init) => {
+      if (init?.body?.changes)
+        return { data: { results: init.body.changes.map(() => ({ ok: true })) } };
+      if (url.includes('/sync?'))
+        return { data: null, error: { status: 402, message: 'pulling needs Pro' } };
+      return { data: { consents: [] } };
+    });
+    await sync();
+    expect(sent()).toEqual([['used:2026-11-09']]);
+    expect(restored()).toBe(false);
   });
 
   it('pulls the account back page by page, children before their parents; a cut-off pull resumes', async () => {
@@ -329,6 +366,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
         clearDatabase(tx);
         writeAccount(tx, me);
       });
+      keepPro(yearly);
       if (cursor) db().insert(schema.syncCursors).values({ stream: 'changes', cursor }).run();
       let answer: (value: unknown) => void = () => {};
       fake.fetch.mockReturnValue(new Promise((resolve) => (answer = resolve)));

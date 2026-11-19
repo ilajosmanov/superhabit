@@ -45,7 +45,10 @@ export function ProCard({ pro }: { pro: Pro | null }) {
   const today = useToday();
   const { tag, line, note }: { tag?: string; line: string; note?: string } = pro
     ? words(pro, today)
-    : { line: 'Every challenge you build, and streak freezes.', note: 'Yearly or monthly.' };
+    : {
+        line: 'Sync across phones, every challenge you build, and streak freezes.',
+        note: 'Yearly or monthly.',
+      };
   const manage = pro?.manage;
   return (
     <View className="items-start gap-1.5 rounded-2xl bg-surface p-4">

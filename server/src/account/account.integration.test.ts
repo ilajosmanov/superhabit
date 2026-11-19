@@ -44,7 +44,8 @@ describe('account', () => {
     const phone = await signIn(carl);
     const tablet = await signIn(carl);
     const deleted = await idOf(phone);
-    // A row in every table: shared, synced, a trace, a leaderboard choice, and a board from the Cron.
+    // A row in every table: shared, synced, a trace, a leaderboard choice, Pro as a pull keeps it, and a
+    // board from the Cron.
     await consent(phone, { kind: 'traces', policyVersion: '2026-02-01', granted: true });
     await push(phone, [
       create('c1', 'c1-v1'),
@@ -53,6 +54,7 @@ describe('account', () => {
       freeze('2026-11-10'),
     ]);
     await call('/traces/s1', { method: 'PUT', headers: { cookie: phone }, body: trace('s1') });
+    await call('/sync?after=0', { headers: { cookie: phone } });
     await call('/leaderboard/visibility', {
       method: 'PUT',
       headers: { cookie: phone, 'content-type': 'application/json' },

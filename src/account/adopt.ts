@@ -17,8 +17,8 @@ const KEY = 'adopting';
 
 /**
  * The phone's data becomes `to`'s: `documents/<from>/` (videos and traces) moves into `documents/<to>/`,
- * then one transaction keeps `to` and resets the pull, so the next sync pulls what `to` holds from other
- * phones. Challenges and outbox rows need nothing: a challenge is yours unless it is ours (`OURS`), and the
+ * then one transaction keeps `to` and resets the pull, so on Pro the next sync pulls what `to` holds from
+ * other phones. Challenges and outbox rows need nothing: a challenge is yours unless it is ours (`OURS`), and the
  * server stamps the session's user on what goes up. Runs in the folder's queue (`inAccountFolder`), behind a trace still
  * being written, so the folder never moves under it; nothing happens if `from` is no longer the kept
  * account by then.

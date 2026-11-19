@@ -42,6 +42,8 @@ export const writeFile = vi.fn(async (name: string, bytes: Uint8Array) => {
 });
 // All native files: video output and the gzip boundary create them.
 export const files = new Set<string>();
+/** When each fake file was last written (ms); none: just now. */
+export const modified = new Map<string, number>();
 const folders = new Set<string>();
 const under = (path: string, folder: string) => path.startsWith(`${folder}/`);
 class FakeDirectory {
@@ -72,6 +74,10 @@ const traceFile = (folder: string, name: string) => ({
   get exists() {
     return files.has(`${folder}/${name}`);
   },
+  info: () => ({
+    exists: files.has(`${folder}/${name}`),
+    modificationTime: modified.get(`${folder}/${name}`),
+  }),
   delete: () => {
     if (stuck.has(`${folder}/${name}`)) throw new Error(`cannot delete ${name}`);
     files.delete(`${folder}/${name}`);
@@ -253,6 +259,7 @@ export function reset() {
   stuck.clear();
   written.length = 0;
   files.clear();
+  modified.clear();
   folders.clear();
   db().delete(schema.workouts).run();
   db().delete(schema.outbox).run();

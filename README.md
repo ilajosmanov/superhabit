@@ -125,7 +125,7 @@ vp dlx eas-cli@27.9.0 login
 
 ### 1. Build the `.aab`
 
-From a clean `main`, after `vp run verify`. If the release needs server changes, deploy the Worker first (`server/README.md`): store builds talk to production.
+From a clean `main`, after `vp run verify`. If the release needs server changes, deploy the Worker first (`server/README.md`): store builds talk to production. The exception is a Worker that refuses what the installed app still does (Pro-only pulls refuse free phones' pulls): then the app first, once testers have it.
 
 ```bash
 vp run android:store   # writes dist/reprepgo.aab

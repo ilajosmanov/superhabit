@@ -10,7 +10,7 @@ import { raw } from 'hono/html';
 /** Without it browsers draw our pages in quirks mode. */
 export const DOCTYPE = raw('<!doctype html>');
 
-export const PRIVACY_POLICY_VERSION = '2026-11-14';
+export const PRIVACY_POLICY_VERSION = '2026-11-19';
 
 export const PRIVACY_PAGE_POLICY = [
   "default-src 'none'",
@@ -143,8 +143,8 @@ export function PrivacyPage() {
               <ul>
                 <li>To sign you in and keep your account safe.</li>
                 <li>
-                  If you signed in with Google, to keep your workouts on all your phones and bring
-                  them back when you change or reset your phone.
+                  If you signed in with Google, to keep your workouts in your account and, on Pro,
+                  to bring them back on all your phones when you change or reset your phone.
                 </li>
                 <li>To run the weekly leagues, for people signed in with Google.</li>
                 <li>
@@ -190,11 +190,13 @@ export function PrivacyPage() {
                 Otherwise you appear without a name.
               </p>
               <p>
-                <strong>Companies that help us run the app.</strong> Google provides sign-in. A
-                hosting provider runs our servers and stores our data in data centres in North
-                America. Sentry receives our crash and error reports and keeps them in the United
-                States; it is set not to keep your IP address. So your information may be kept
-                outside your own country.
+                <strong>Companies that help us run the app.</strong> Google provides sign-in, and
+                Google Play takes payments for Pro. RevenueCat keeps track of who has Pro: it
+                receives your account's id and your Pro purchases from Google Play. A hosting
+                provider runs our servers and stores our data in data centres in North America.
+                Sentry receives our crash and error reports and keeps them in the United States; it
+                is set not to keep your IP address. So your information may be kept outside your own
+                country.
               </p>
               <p>
                 <strong>Outside Europe.</strong> When these companies keep your information outside

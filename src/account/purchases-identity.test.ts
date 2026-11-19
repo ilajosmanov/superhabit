@@ -68,7 +68,10 @@ describe('RevenueCat identity and listener updates', () => {
     screen.send({ type: 'BUY' });
     await waitFor(screen, (s) => s.matches('done'));
     markSignedOut();
+    await settled();
     expect(isPaid()).toBe(true);
+    expect(store.user).toBe('ann');
+    expect(store.logOut).not.toHaveBeenCalled();
     lifecycle.stop();
     await replaceAccount({ id: 'bob', name: 'Bob', image: null });
     startPurchases();

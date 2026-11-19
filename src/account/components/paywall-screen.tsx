@@ -3,6 +3,7 @@ import type { AndroidSymbol } from 'expo-symbols';
 import { useRef } from 'react';
 import { Linking, Platform, Text, View } from 'react-native';
 
+import { useAccount } from '@/account/account-live';
 import { openPrivacyPolicy } from '@/account/components/sharing-facts';
 import { paywall } from '@/account/paywall';
 import type { PurchaseProblem } from '@/account/purchases';
@@ -22,21 +23,28 @@ const STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
 const STORE_NAME = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
 
 type Perk = { icon: AndroidSymbol; title: string; text: string };
-// Only what Pro does today: no promises.
+// Only what Pro does today: no promises. Short, so three fit above the plans.
+const SYNC: Perk = {
+  icon: 'cloud_sync',
+  title: 'Sync across phones',
+  text: 'Every set and challenge, on any phone.',
+};
+/** Nothing syncs without a Google account: then the line says how to get one. */
+const SYNC_SIGNED_OUT = "Sign in with Google, and it's on any phone.";
 const BUILD: Perk = {
   icon: 'all_inclusive',
   title: 'Every challenge you build',
-  text: 'Circuits, ladders and parts, no limit. Free keeps two.',
+  text: 'Unlimited complex challenges. Free keeps only two.',
 };
 const FREEZE: Perk = {
   icon: 'ac_unit',
   title: 'Streak freezes',
-  text: 'Every 7 days in a row earns one. A missed day takes a freeze, not your streak.',
+  text: 'Miss a day, keep your streak.',
 };
 const OPENED: Record<PaywallFrom, { title: string; perks: Perk[] }> = {
-  builder: { title: 'Build as many as you like', perks: [BUILD, FREEZE] },
-  freezes: { title: 'Keep your streak through a missed day', perks: [FREEZE, BUILD] },
-  profile: { title: 'More for the days you train', perks: [BUILD, FREEZE] },
+  builder: { title: 'Build as many as you like', perks: [BUILD, SYNC, FREEZE] },
+  freezes: { title: 'Keep your streak through a missed day', perks: [FREEZE, SYNC, BUILD] },
+  profile: { title: 'More for the days you train', perks: [SYNC, BUILD, FREEZE] },
   switch: {
     title: 'Switch to yearly',
     perks: [
@@ -75,6 +83,8 @@ export function PaywallScreen({
   onDone: () => void;
 }) {
   const colors = useColors();
+  const { account } = useAccount();
+  const google = !account.anonymous && !account.signedOut;
   const sheet = useRef<SheetHandle>(null);
   // Yearly is picked from the start; the switch shows no radios, so it stays picked. Nothing to restore.
   const switching = from === 'switch';
@@ -89,7 +99,10 @@ export function PaywallScreen({
   const restoring = snapshot.matches('restoring');
   const loading = snapshot.matches('loading');
   const retry = !plans && problem !== 'unavailable' && snapshot.can({ type: 'RETRY' });
-  const { title, perks } = OPENED[from];
+  const opened = OPENED[from];
+  const perks = google
+    ? opened.perks
+    : opened.perks.map((perk) => (perk === SYNC ? { ...SYNC, text: SYNC_SIGNED_OUT } : perk));
   return (
     <Sheet
       ref={sheet}
@@ -157,7 +170,7 @@ export function PaywallScreen({
           maxFontSizeMultiplier={1.3}
           className="font-sans text-3xl font-light leading-tight tracking-tight text-chalk"
         >
-          {title}
+          {opened.title}
         </Text>
       </View>
       <View className="gap-4">
@@ -172,9 +185,6 @@ export function PaywallScreen({
             </View>
           </View>
         ))}
-        <Text className="font-sans text-sm text-soft">
-          The camera, our challenges and the league stay free.
-        </Text>
       </View>
       {!switching && (
         <PlanRadios

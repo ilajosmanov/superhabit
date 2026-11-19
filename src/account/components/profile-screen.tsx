@@ -186,7 +186,7 @@ export function ProfileScreen({
             account.id === LOCAL_ID
               ? "Your workouts, challenges and videos go from this phone. It can't be undone."
               : state.context.removing
-                ? "Your workouts, challenges and videos go from this phone. Your account stays: signing in brings back what's synced. Videos and anything not synced yet are gone for good."
+                ? "Your workouts, challenges and videos go from this phone. Your account stays: on Pro, signing in brings back what's synced. Videos and anything not synced yet are gone for good."
                 : "Your workouts, challenges and videos go from this phone, and everything we hold about you goes from our server. It can't be undone.",
             state.context.removing &&
               unsentNo &&

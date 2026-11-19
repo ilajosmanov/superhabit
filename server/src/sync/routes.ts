@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/cloudflare';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -5,6 +6,7 @@ import { z } from 'zod';
 import { accountLimit } from '../auth/account-limit';
 import { signedIn } from '../auth/signed-in';
 import type { SignedInRoute } from '../env';
+import { isPro } from '../pro/pro';
 import { change } from './changes';
 import { applyChanges, changesAfter } from './store';
 
@@ -43,13 +45,20 @@ export const syncRoutes = new Hono<SignedInRoute>()
   )
   /**
    * The account's rows written after the cursor `after` (0 for all), oldest first, in pages:
-   * `{ rows: [{ entity, row }], cursor, more }`. The phone sends its own changes first.
+   * `{ rows: [{ entity, row }], cursor, more }`. The phone sends its own changes first. Only Pro pulls (402
+   * otherwise): every account sends, for the leagues and shared traces, but getting it back is Pro's.
    */
-  .get('/sync', signedIn, async (c) => {
+  .get('/sync', signedIn, accountLimit, async (c) => {
     const after = z.coerce
       .number()
       .pipe(z.int().nonnegative())
       .safeParse(c.req.query('after') ?? 0);
     if (!after.success) return c.json({ error: 'after: a cursor from the last page' }, 400);
+    // RevenueCat down (or its key missing): pulling your own rows is let through rather than failed.
+    const pro = await isPro(c.env, c.var.db, c.var.userId).catch((error: unknown) => {
+      Sentry.captureException(error);
+      return true;
+    });
+    if (!pro) return c.json({ error: 'pulling needs Pro' }, 402);
     return c.json(await changesAfter(c.var.db, c.var.userId, after.data));
   });

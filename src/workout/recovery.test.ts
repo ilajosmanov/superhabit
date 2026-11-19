@@ -1,4 +1,4 @@
-import { files, modules, reset } from '@/workout/__fixtures__/session';
+import { files, modified, modules, reset } from '@/workout/__fixtures__/session';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { createActor, fromPromise } from 'xstate';
 
@@ -84,6 +84,22 @@ describe('a workout left open', () => {
     expect(files).toEqual(
       new Set(['document/local/videos/kept-set-0.mp4', 'document/local/videos/s0-0.mp4']),
     );
+  });
+
+  it('a video whose set is not on this phone goes once its file is 30 days old', () => {
+    // An account replaced on this phone keeps its folder; off Pro, no pull brings its sets back.
+    const day = 24 * 60 * 60_000;
+    for (const [name, age] of [
+      ['gone-set-0.mp4', 31 * day],
+      ['recent-set-0.mp4', 29 * day],
+    ] as const) {
+      files.add(`document/local/videos/${name}`);
+      modified.set(`document/local/videos/${name}`, Date.now() - age);
+    }
+
+    deleteOldVideos('2026-11-11');
+
+    expect(files).toEqual(new Set(['document/local/videos/recent-set-0.mp4']));
   });
 
   it('never deletes a trace with the old videos', () => {

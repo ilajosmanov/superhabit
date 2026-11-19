@@ -34,7 +34,7 @@ export function SignInCard({
       <Text className="font-sans text-base leading-normal text-chalk">
         {signedOut
           ? 'Signed out. Everything stays on this phone; sign in to sync it again.'
-          : 'Your progress lives on this phone. Sign in with Google to keep it across phones and join the League.'}
+          : 'Your progress lives on this phone. Sign in with Google to join the League; on Pro, it follows you to any phone.'}
       </Text>
       {error && (
         <View accessibilityLiveRegion="polite" className="flex-row items-center gap-2">
@@ -50,7 +50,7 @@ export function SignInCard({
       {state.matches('asking') && asking && (
         <ConfirmDialog
           title={`Sign in as ${asking.next.name}?`}
-          text={`${asking.replacing}'s workouts and challenges will be removed from this phone. What isn't synced yet is lost.`}
+          text={`${asking.replacing}'s workouts and challenges will be removed from this phone. What isn't synced yet is lost; the rest comes back to them on Pro.`}
           action="Sign in"
           cancel="Keep them"
           onConfirm={() => send({ type: 'replace' })}

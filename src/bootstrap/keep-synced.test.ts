@@ -5,9 +5,15 @@ import { keepSynced } from './keep-synced';
 import type { Account } from '@/storage/account';
 
 // The phone's listeners and the rounds themselves are faked; the timing is the machine's, on a simulated clock.
-vi.mock('expo-network', () => ({}));
-vi.mock('expo-sqlite', () => ({}));
-vi.mock('react-native', () => ({}));
+const writes = vi.hoisted(() => ({ heard: (_change: { tableName: string }) => {} }));
+vi.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => {} }) }));
+vi.mock('expo-sqlite', () => ({
+  addDatabaseChangeListener: (heard: typeof writes.heard) => {
+    writes.heard = heard;
+    return { remove: () => {} };
+  },
+}));
+vi.mock('react-native', () => ({ AppState: { addEventListener: () => ({ remove: () => {} }) } }));
 const stages = vi.hoisted(() => ({
   startOver: vi.fn(async () => {}),
   syncRound: vi.fn(async () => {}),
@@ -15,12 +21,13 @@ const stages = vi.hoisted(() => ({
 }));
 vi.mock('@/account/sync', () => ({ syncRound: stages.syncRound }));
 vi.mock('@/account/share-traces', () => ({ shareTraces: stages.shareTraces }));
-vi.mock('@/account/consent', () => ({}));
+vi.mock('@/account/consent', () => ({ sharingNow: () => false }));
+vi.mock('@/account/store', () => ({ isPaid: () => fake.paid }));
 vi.mock('./start-over', () => ({ startOver: stages.startOver }));
 vi.mock('@/workout/store', () => ({}));
 const fake = vi.hoisted(() => {
   const kept: Account = { id: 'ann', name: 'Ann', image: null, signedOut: false };
-  return { kept };
+  return { kept, paid: false };
 });
 vi.mock('@/storage/account', () => ({ account: () => fake.kept }));
 
@@ -111,6 +118,34 @@ describe('keeping the account synced', () => {
     await wait(1_000);
     // The failed round's pull comes along.
     expect(rounds).toEqual([true, true]);
+  });
+
+  it('buying Pro pulls the account back at once, not at the next foreground', async () => {
+    const clock = new SimulatedClock();
+    const rounds: boolean[] = [];
+    const actor = createActor(
+      keepSynced.provide({
+        actors: {
+          round: fromPromise<void, boolean>(async ({ input }) => void rounds.push(input)),
+        },
+      }),
+      { clock },
+    ).start();
+    const settingsWritten = async () => {
+      writes.heard({ tableName: 'settings' });
+      clock.increment(1_000);
+      await settle();
+    };
+    await settle();
+    expect(rounds).toEqual([true]);
+    // Any other setting: nothing to fetch.
+    await settingsWritten();
+    expect(rounds).toEqual([true]);
+    fake.paid = true;
+    await settingsWritten();
+    expect(rounds).toEqual([true, true]);
+    actor.stop();
+    fake.paid = false;
   });
 
   it('a round stopped while it waits its turn (startup went to Retry) starts nothing more', async () => {

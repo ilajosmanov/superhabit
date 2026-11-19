@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { assign, fromCallback, fromPromise, setup } from 'xstate';
 
 import { sharingNow } from '@/account/consent';
+import { isPaid } from '@/account/store';
 import { shareTraces } from '@/account/share-traces';
 import { syncRound } from '@/account/sync';
 import { startOver } from './start-over';
@@ -16,14 +17,14 @@ const LAST_RETRY_MS = 5 * 60_000;
 /** Something may need sending; `pull` when what the server holds may have changed too. */
 type Kick = { type: 'kick'; pull: boolean };
 
-/** Who the kept account is, whether its session is gone, and whether it shares: a change kicks a round. */
+/** Who the kept account is, whether its session is gone, shares, is on Pro: a change kicks a round. */
 const who = () => {
   const kept = account();
-  return `${kept?.id}:${kept?.signedOut}:${sharingNow()}`;
+  return `${kept?.id}:${kept?.signedOut}:${sharingNow()}:${isPaid()}`;
 };
 
 // When to look again: the app comes back to the front, the network comes back, a change is queued, or the
-// kept account changed (signed in, Share made an anonymous user, sharing turned on).
+// kept account changed (signed in, Share made an anonymous user, sharing turned on, Pro bought: it pulls).
 const listen = fromCallback(({ sendBack }) => {
   let was = who();
   const foreground = AppState.addEventListener('change', (state) => {
@@ -58,13 +59,13 @@ const round = fromPromise<void, boolean>(async ({ input: pull, signal }) => {
 });
 
 /**
- * Keeps your account on the server up to date: sends and pulls at the start, when the app comes back to the
- * front and when the network does, and once the kept account changes (signed in, Share made an anonymous
- * user, sharing turned on); sends a second after a change is queued (Done, a join, a freeze). Each round then
- * shares the traces waiting to go. A failure tries again later, slower each time, up to 5 minutes apart, or
- * at once on the next kick. Nothing goes while the account is the `local` placeholder or a Google session
- * the server ended (until you sign in again); an anonymous one goes back to `local` next round
- * (`syncRound`).
+ * Keeps your account on the server up to date: sends, and on Pro pulls, at the start, when the app comes back
+ * to the front and when the network does, and once the kept account changes (signed in, Share made an
+ * anonymous user, sharing turned on, Pro bought or ended); sends a second after a change is queued (Done, a
+ * join, a freeze). Each round then shares the traces waiting to go. A failure tries again later, slower each
+ * time, up to 5 minutes apart, or at once on the next kick. Nothing goes while the account is the `local`
+ * placeholder or a Google session the server ended (until you sign in again); an anonymous one goes back to
+ * `local` next round (`syncRound`).
  *
  *   running --done--> idle --kick--> soon --1 s--> running
  *      |  \--done or failed, kicked meanwhile--> soon

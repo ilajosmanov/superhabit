@@ -17,6 +17,7 @@ export const env = {
   ...proxy.env,
   BETTER_AUTH_SECRET: 'a test secret, long enough for Better Auth',
   GOOGLE_CLIENT_SECRET: '-',
+  REVENUECAT_SECRET_KEY: 'sk_test',
 };
 
 for (const folder of readdirSync(`${server}migrations`).sort()) {
@@ -44,9 +45,35 @@ const { n, e } = jwk;
 const certs = { keys: [{ kty: 'RSA', n, e, kid: 'test', alg: 'RS256', use: 'sig' }] };
 const urlOf = (input: RequestInfo | URL) =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+/**
+ * RevenueCat, faked: whom it was asked about, and each customer's Pro until when (ms; `null`: no end). Anyone
+ * not listed is on Pro with no end, so tests that pull needn't care; `'none'`: never bought; `'down'`: it fails.
+ */
+export const revenuecat: {
+  asked: string[];
+  customers: Map<string, number | null | 'none' | 'down'>;
+} = {
+  asked: [],
+  customers: new Map(),
+};
+const ENTITLEMENTS =
+  /^https:\/\/api\.revenuecat\.com\/v2\/projects\/proj0a686f8f\/customers\/([^/]+)\/active_entitlements$/;
 // Anything else the Worker fetched would reach the network: it fails the test instead.
-vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
   if (urlOf(input) === 'https://www.googleapis.com/oauth2/v3/certs') return Response.json(certs);
+  const customer = ENTITLEMENTS.exec(urlOf(input))?.[1];
+  if (customer && new Headers(init?.headers).get('authorization') === 'Bearer sk_test') {
+    const id = decodeURIComponent(customer);
+    revenuecat.asked.push(id);
+    const until = revenuecat.customers.has(id) ? revenuecat.customers.get(id) : null;
+    if (until === 'none') return Response.json({ type: 'resource_missing' }, { status: 404 });
+    if (until === 'down') return new Response('unavailable', { status: 503 });
+    const items =
+      until === undefined || (until !== null && until <= Date.now())
+        ? []
+        : [{ object: 'customer.active_entitlement', entitlement_id: 'entl1', expires_at: until }];
+    return Response.json({ object: 'list', items, next_page: null, url: '' });
+  }
   throw new Error(`unexpected fetch: ${urlOf(input)}`);
 });
 

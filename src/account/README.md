@@ -14,7 +14,7 @@ Who the phone's data belongs to, signing in with Google (optional), and the sess
 | `session.ts`                      | `checkSession` at launch (renews; name and photo); `signOut`, from Profile; `endSession`                                            |
 | `consent.ts`                      | `consent`: the sheet's question; `asksAfterSave`, `setSharing`, `shares` (in force)                                                 |
 | `me.ts`                           | `me`: Profile's sharing switch (`sharingShown`), Sign out, Delete account, Delete my data and Remove from this phone                |
-| `sync.ts`                         | `send` the outbox, `syncRound` (send, then pull), `restored` (whole pull flag beside the cursor), `syncTurn`                        |
+| `sync.ts`                         | `send` the outbox, `syncRound` (send, then on Pro pull), `restored` (whole pull flag beside the cursor), `syncTurn`                 |
 | `share-traces.ts`                 | `shareTraces`: shared traces go up once their workout has synced                                                                    |
 | `store.ts`                        | its tables: the kept account, `replacing`, marked signed out, cleared to `local`; the sharing answer; `isPaid`, `pro`, `keepPro`    |
 | `purchases.ts`                    | the RevenueCat boundary: build key, SDK lifecycle, kept-account identity, offering, buy and restore actors                          |
@@ -36,8 +36,8 @@ the outbox keeps filling. Share (the consent sheet or Profile's switch) first ma
 the server (`becomeAnonymous`); Google sign-in, from Profile's or League's card, makes or links a Google
 account. Each step runs `adopt(from, to)`: `documents/<from>/` (videos, traces) is renamed to, or merged
 file by file into, `documents/<to>/` (`moveAccountFiles`), then one transaction keeps the new account and
-resets the pull cursor (a challenge is yours unless it is ours, so challenges need nothing), so the next sync sends the queue under the new session and pulls what the
-account holds from other phones. A row in `settings` marks an adopt under way: one the app was killed in
+resets the pull cursor (a challenge is yours unless it is ours, so challenges need nothing), so the next sync sends the queue under the new session and, on Pro, pulls what
+the account holds from other phones. A row in `settings` marks an adopt under way: one the app was killed in
 is run again at launch (`finishAdopting`). Adopt, trace writes, and clearing or deleting the phone take
 turns in one queue (`inAccountFolder` in `storage/account.ts`): each waits for a write in flight, and a
 write queued after resolves its folder once they are done. Each sign-in and
@@ -74,7 +74,7 @@ while it is open, Share says it needs the internet and the traces stay unasked.
 Yes needs the server, which keeps the proof; Not now is kept on the phone at once, and a withdrawal is
 queued even if this phone never shared: the account may hold a yes from another phone or from before this
 phone was cleared. For `local` it waits, and goes to the account Share or sign-in brings. The server holds one answer
-per account: after each pull the phone keeps it (`hearAnswer`), unless a no of its own still waits to be
+per account: after each round that pulls, or would on Pro, the phone keeps it (`hearAnswer`), unless a no of its own still waits to be
 sent, so signing in again, or another phone, shows what is in force. Traces wait in `unasked/` until then, and the answer moves them to
 `pending/` or `private/` (`settleUnasked`); a move that failed or was cut short finishes at launch, and a
 later yes finishes a no's moves before it asks the server. Decisions run in the order you made them; a yes
@@ -91,8 +91,8 @@ Turning sharing off stops them; the server deletes what was shared when it hears
 
 Delete account (Profile; Delete my data while anonymous) asks the server to delete the account. The
 `local` placeholder and Remove from this phone (signed out of Google) skip that call. Removing keeps
-the server account and brings back only synced data on the next sign-in. If turning off sharing still
-waits for the server, the dialog warns that shared traces stay shared. In all three cases, startup ends
+the server account and, on Pro, brings back synced data on the next sign-in. When you remove while
+turning sharing off still waits for the server, the dialog warns that shared traces stay shared. In all three cases, startup ends
 the session and clears the database and the account's folder (`forgetAccount`) back to the placeholder.
 A retry whose answer is a 401 (the first try's answer was lost, and the session went with the account)
 says you've been signed out
@@ -103,8 +103,11 @@ server's `/delete` page. Profile and the consent sheet link to the privacy polic
 Your account on the server (`sync.ts`) holds your challenges, runs, workouts and freezes. The phone sends
 its outbox oldest first, 10 rows a call (the server takes up to 50), and one at a time after the server
 answers that a call was over its 1 MB; a taken row leaves it, a refused one is parked with the reason and
-the rest go on. Then it pulls the rows written since its cursor, page by page. Each page and its cursor are
-kept in one transaction. A local change waiting to send takes precedence. The server's copy wins for a
+the rest go on. Then, on Pro only, it pulls the rows written since its cursor, page by page: every phone
+sends (the League scores synced sets, and shared traces follow their workouts), but getting the account
+back on a phone is Pro's, and buying Pro kicks a round that pulls what this phone hasn't had. The server asks
+RevenueCat too (`server/src/pro/pro.ts`) and answers 402 off Pro; that round then pulls nothing. Each page and its cursor are
+kept in one transaction. A local change waiting to send takes precedence. On Pro, the server's copy wins for a
 change it has already refused. Rows come in the order the server last wrote them (an edited challenge after its
 runs), so foreign keys are off while a page is kept and hold once the pull is whole. The pull writes each
 feature's tables itself: the rows are the server's copies of what the features wrote, with no rule left to
@@ -116,7 +119,7 @@ with `setSharing`. `bootstrap/keep-synced.ts` decides when.
 
 Sign out (Profile, Google accounts only) works offline too and keeps everything on this phone: the account
 is marked signed out, syncing stops, and Profile shows the card to sign in again. The same account signing
-in again sends what waited and pulls; another account asks first (`replacing`) and clears this one's data
+in again sends what waited and, on Pro, pulls; another account asks first (`replacing`) and clears this one's data
 (its files stay in its folder). Each time a dialog opens it starts afresh (`me` states `signingOut` and
 `deleting`, each `asking` until you tap); while a call runs its buttons are off. The session ends with the
 server and Google first (`endSession`, in the cookie's turn; the Expo plugin clears the stored cookie even
@@ -181,7 +184,7 @@ write; until it succeeds the listener ignores pushes.
 The production Android app uses the Play app's public Google SDK key (`goog_…`) from RevenueCat › API keys.
 The dev app uses its Test Store key only with `__DEV__`; dev release builds, missing keys and iOS without
 an Apple key leave purchases off.
-Server-side enforcement is deferred: add a RevenueCat webhook to the Worker when the server needs to know.
+The server asks RevenueCat itself, by the account's id, before it answers a pull (`server/src/pro/pro.ts`).
 
 Pro is offered only where you reach for a Pro thing: the builder at the free limit (its banner, a locked
 Circuit or Ladder tile, the limit dialog), Home's freezes row and Profile's card, each opening `/pro?from=`
