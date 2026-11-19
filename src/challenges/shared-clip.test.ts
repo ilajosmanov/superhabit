@@ -35,15 +35,22 @@ vi.mock('reprepgo-instagram-share', () => ({
 }));
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibilityWithOptions: vi.fn() },
+  AppState: {
+    addEventListener: (_: string, listener: (state: string) => void) => {
+      phone.listeners.add(listener);
+      return { remove: () => phone.listeners.delete(listener) };
+    },
+  },
 }));
 const { shareAsync } = await import('expo-sharing');
 const { isInstalled, shareToReel, shareToStory } = await import('reprepgo-instagram-share');
 
 const TAKE = 'file:///documents/local/videos/set-1-0.mov';
-const { STICKER, PREVIEW, filmed } = vi.hoisted(() => ({
+const { STICKER, PREVIEW, filmed, phone } = vi.hoisted(() => ({
   STICKER: 'file:///cache/shared/reprepgo-1.png',
   PREVIEW: 'file:///cache/shared/reprepgo-2.png',
   filmed: { seconds: 0 },
+  phone: { listeners: new Set<(state: string) => void>() },
 }));
 const STATS = {
   set: 'SET 2 OF 4',
@@ -119,6 +126,26 @@ describe('sharing a take', () => {
       'file:///cache/shared/1.mp4',
       expect.objectContaining({ mimeType: 'video/mp4' }),
     );
+    expect(actor.getSnapshot().value).toBe('idle');
+  });
+
+  it('holds a video made while the app is hidden, and sends it when the app is back', async () => {
+    const make = pendingMake();
+    const actor = createActor(shareClip).start();
+    actor.send(share('story', 10, true));
+    await settle();
+    for (const listener of phone.listeners) listener('background');
+    make.finish?.('file:///cache/shared/1.mp4');
+    await settle();
+    expect(shareToStory).not.toHaveBeenCalled();
+    expect(actor.getSnapshot().value).toBe('held');
+
+    for (const listener of phone.listeners) listener('active');
+    await settle();
+    expect(shareToStory).toHaveBeenCalledWith('file:///cache/shared/1.mp4', {
+      appId: '1234',
+      stickerUri: STICKER,
+    });
     expect(actor.getSnapshot().value).toBe('idle');
   });
 

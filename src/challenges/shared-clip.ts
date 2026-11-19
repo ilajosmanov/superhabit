@@ -3,13 +3,14 @@ import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { AccessibilityInfo } from 'react-native';
 import { isInstalled, shareToReel, shareToStory } from 'reprepgo-instagram-share';
-import { assertEvent, assign, fromCallback, fromPromise, setup } from 'xstate';
+import { assign, fromCallback, fromPromise, setup } from 'xstate';
 
 import type { CardPlace } from './card-place';
 import { countText, loadLiveCount, type LiveCount, type SetGot } from './live-count';
 import { makeLivePreview, makeSticker, type CardStats } from './share-card';
 import { makeShareCopy, measure, type CopyOptions } from './share-copy';
 import { fit, needsCopy, type ShareTarget } from './share-targets';
+import { appAway, type AwayEvent } from '@/workout/session/app-away';
 
 type Share = {
   type: 'share';
@@ -166,10 +167,18 @@ export const shareClip = setup<
     request: Request | null;
     placing: Placing | null;
     card: LiveCard | 'none' | null;
+    away: boolean;
+    made: { uri: string; sticker?: string } | null;
   },
-  Share | Placed | Made,
-  { make: typeof make; send: typeof send; instagram: typeof instagram; ready: typeof ready }
->({ actors: { make, send, instagram, ready } }).createMachine({
+  Share | Placed | Made | AwayEvent,
+  {
+    make: typeof make;
+    send: typeof send;
+    instagram: typeof instagram;
+    ready: typeof ready;
+    away: typeof appAway;
+  }
+>({ actors: { make, send, instagram, ready, away: appAway } }).createMachine({
   context: {
     done: 0,
     copying: false,
@@ -179,10 +188,19 @@ export const shareClip = setup<
     request: null,
     placing: null,
     card: null,
+    away: false,
+    made: null,
   },
-  invoke: {
-    src: 'instagram',
-    onDone: { actions: assign({ instagram: ({ event }) => event.output }) },
+  invoke: [
+    {
+      src: 'instagram',
+      onDone: { actions: assign({ instagram: ({ event }) => event.output }) },
+    },
+    { src: 'away' },
+  ],
+  on: {
+    away: { actions: assign({ away: true }) },
+    back: { actions: assign({ away: false }) },
   },
   initial: 'idle',
   states: {
@@ -259,7 +277,14 @@ export const shareClip = setup<
           actions: [assign({ copying: true }), () => announce('Making the video')],
         },
         progress: { actions: assign({ done: ({ event }) => event.done }) },
-        made: { target: 'sending', actions: assign({ placing: null }) },
+        made: [
+          {
+            guard: ({ context }) => context.away,
+            target: 'held',
+            actions: assign({ placing: null, made: ({ event }) => event }),
+          },
+          { target: 'sending', actions: assign({ placing: null, made: ({ event }) => event }) },
+        ],
         cancel: { target: 'idle', actions: assign({ placing: null, request: null }) },
         failed: {
           target: 'idle',
@@ -273,12 +298,15 @@ export const shareClip = setup<
         },
       },
     },
+    held: {
+      on: { back: { target: 'sending', actions: assign({ away: false }) } },
+    },
     sending: {
       invoke: {
         src: 'send',
-        input: ({ context, event }) => {
-          assertEvent(event, 'made');
-          return { uri: event.uri, sticker: event.sticker, target: context.target };
+        input: ({ context: { made, target } }) => {
+          if (!made) throw new Error('sending nothing');
+          return { uri: made.uri, sticker: made.sticker, target };
         },
         onDone: 'idle',
         onError: {
