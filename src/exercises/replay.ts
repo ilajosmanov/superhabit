@@ -1,7 +1,7 @@
 import { credible, type Pose } from '@/exercises/body/geometry';
 import type { Progress } from '@/exercises/kinds/progress';
-import type { Placement } from '@/exercises/exercise';
-import { EXERCISES, orientation } from '@/exercises/registry';
+import type { Placement } from './exercise';
+import { EXERCISES, orientation } from './registry';
 
 export type ReplayExercise<S extends Progress, M> = {
   initial: S;

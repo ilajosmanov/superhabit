@@ -18,18 +18,11 @@ private const val INSTAGRAM = "com.instagram.android"
 private const val TAG = "InstagramShare"
 
 class ShareOptions : Record {
-  /** The Meta App ID Instagram checks the share against. */
   @Field val appId: String = ""
 
-  /** A PNG or JPEG laid over the video as a sticker the user can move. */
   @Field val stickerUri: String? = null
 }
 
-/**
- * Meta's documented share intents: ADD_TO_STORY and ADD_TO_REEL open Instagram's editor with a video
- * (https://developers.facebook.com/documentation/instagram-platform/sharing-to-stories,
- * https://developers.facebook.com/documentation/android/sharing-to-reels-instagram).
- */
 class InstagramShareModule : Module() {
   override fun definition() =
     ModuleDefinition {
@@ -57,7 +50,6 @@ class InstagramShareModule : Module() {
       AsyncFunction("shareToReel") { uri: String, options: ShareOptions ->
         share(uri, options) { video ->
           Intent("com.instagram.share.ADD_TO_REEL").apply {
-            // Meta's sample sets both.
             setDataAndType(video, "video/*")
             putExtra(Intent.EXTRA_STREAM, video)
             putExtra("com.instagram.platform.extra.APPLICATION_ID", options.appId)
@@ -66,7 +58,6 @@ class InstagramShareModule : Module() {
       }.runOnQueue(Queues.MAIN)
     }
 
-  /** "opened", "not-installed" or "failed"; Instagram reports nothing back once its editor is open. */
   private fun share(
     uri: String,
     options: ShareOptions,
@@ -82,12 +73,10 @@ class InstagramShareModule : Module() {
         sticker?.let { putExtra("interactive_asset_uri", it) }
       }
     if (intent.resolveActivity(activity.packageManager) == null) return "not-installed"
-    // The flag covers the intent's data; the extras need their own grants, as Meta's samples do.
     for (granted in listOfNotNull(video, sticker)) {
       activity.grantUriPermission(INSTAGRAM, granted, Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     return try {
-      // For a result, as Meta's samples do: Instagram reads who is calling from it.
       activity.startActivityForResult(intent, 0)
       "opened"
     } catch (missing: ActivityNotFoundException) {
@@ -98,7 +87,6 @@ class InstagramShareModule : Module() {
     }
   }
 
-  /** Our provider's content:// uri for a file:// uri (or a plain path); null outside its folders. */
   private fun contentUri(
     activity: Activity,
     uri: String

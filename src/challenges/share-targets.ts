@@ -3,7 +3,7 @@ export type ShareTarget = 'story' | 'reel' | 'more';
 const LONGEST = { story: 20, reel: 60 } as const;
 const SHORTEST_REEL = 3;
 
-export type Fit = { ok: true; keep?: number; note?: string } | { ok: false; note: string };
+type Fit = { ok: true; keep?: number; note?: string } | { ok: false; note: string };
 
 export function fit(target: ShareTarget, seconds: number): Fit {
   if (target === 'more') return { ok: true };

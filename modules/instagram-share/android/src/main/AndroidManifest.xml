@@ -1,6 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application>
-    <!-- Hands Instagram a content:// uri for one file at a time, readable only through the share's grant. -->
     <provider
       android:name=".InstagramShareFileProvider"
       android:authorities="${applicationId}.instagramshare"
@@ -12,7 +11,6 @@
     </provider>
   </application>
 
-  <!-- Android 11+ hides other apps unless they are named here. -->
   <queries>
     <package android:name="com.instagram.android" />
   </queries>

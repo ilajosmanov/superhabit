@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-  <!-- Copies made to share: cache/shared/reprepgo-<ms>.mp4 (src/storage/set-files.ts). -->
   <cache-path name="shared" path="shared/" />
-  <!-- Takes as filmed, sent as they are for paid users: files/<user>/videos/. The user folder varies. -->
   <files-path name="takes" path="." />
 </paths>

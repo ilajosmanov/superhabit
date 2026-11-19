@@ -2,12 +2,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const production = process.env.APP_VARIANT === 'production';
-  const base = {
-    ...config,
-    slug: 'reprepgo',
-    name: 'RepRepGo',
-    extra: { ...config.extra, metaAppId: process.env.META_APP_ID || config.extra?.metaAppId || '' },
-  };
+  const base = { ...config, slug: 'reprepgo', name: 'RepRepGo' };
   if (production) {
     return {
       ...base,

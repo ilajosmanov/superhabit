@@ -2,17 +2,10 @@ import ExpoModulesCore
 import UIKit
 
 struct ShareOptions: Record {
-  /// The Meta App ID Instagram checks the share against.
   @Field var appId: String = ""
-  /// A PNG or JPEG laid over the video as a sticker the user can move.
   @Field var stickerUri: URL?
 }
 
-/// Meta's documented URL schemes: the video goes on the pasteboard, then instagram-stories:// or
-/// instagram-reels:// opens the editor that reads it
-/// (https://developers.facebook.com/documentation/instagram-platform/sharing-to-stories,
-/// https://developers.facebook.com/documentation/ios/sharing-to-reels-instagram).
-/// Both schemes are listed in the app's LSApplicationQueriesSchemes (app.json), or canOpenURL says no.
 public final class InstagramShareModule: Module {
   public func definition() -> ModuleDefinition {
     Name("InstagramShare")
@@ -21,7 +14,6 @@ public final class InstagramShareModule: Module {
       MainActor.assumeIsolated { UIApplication.shared.canOpenURL(URL(string: "instagram-stories://share")!) }
     }.runOnQueue(.main)
 
-    // Read off the main queue (a minute of video is ~19 MB), then hand over on it.
     AsyncFunction("shareToStory") { (uri: URL, options: ShareOptions, promise: Promise) in
       var query = URLComponents(string: "instagram-stories://share")!
       query.queryItems = [URLQueryItem(name: "source_application", value: options.appId)]
@@ -40,10 +32,8 @@ public final class InstagramShareModule: Module {
   }
 }
 
-/// Meta recommends under 50 MB; Instagram may drop a bigger pasteboard item without a word.
 private let maxBytes = 50 * 1024 * 1024
 
-/// Resolves "opened", "not-installed" or "failed"; Instagram reports nothing back once its editor is open.
 private func share(
   _ uri: URL,
   sticker: URL?,

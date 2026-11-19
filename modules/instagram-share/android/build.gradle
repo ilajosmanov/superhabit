@@ -11,6 +11,5 @@ android {
 }
 
 dependencies {
-  // FileProvider (androidx.core) comes with it, as for expo-sharing.
   implementation 'com.facebook.react:react-android'
 }

@@ -195,9 +195,11 @@ export function deleteAccountFiles(accountId: string) {
   }
 }
 
+const traceFolders = () => [...recordedFolders(), sentFolder(), unreadFolder()];
+
 export function deleteTraces(setIds: readonly string[]) {
   for (const setId of setIds) {
-    for (const folder of [...recordedFolders(), sentFolder(), unreadFolder()]) {
+    for (const folder of traceFolders()) {
       const file = new File(folder, `${setId}.sht`);
       if (file.exists) file.delete();
       const temp = traceTemp(setId, folder);
@@ -207,7 +209,7 @@ export function deleteTraces(setIds: readonly string[]) {
 }
 
 export function traceOf(setId: string) {
-  for (const folder of [...recordedFolders(), sentFolder(), unreadFolder()]) {
+  for (const folder of traceFolders()) {
     const file = new File(folder, `${setId}.sht`);
     if (file.exists) return file;
   }
