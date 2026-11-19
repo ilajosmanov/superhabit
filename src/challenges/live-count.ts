@@ -114,6 +114,29 @@ export function countAt({ hold, at, value }: LiveCount, seconds: number) {
   return value[low] + (value[low + 1] - value[low]) * into;
 }
 
+/** How long (s) the bar takes to glide to a new rep. */
+const GLIDE = 0.4;
+
+/**
+ * The count for the progress bar at `seconds`: as `countAt`, but each new rep is reached over a short
+ * glide, easing out, instead of at once.
+ */
+export function smoothAt(live: LiveCount, seconds: number) {
+  'worklet';
+  const now = countAt(live, seconds);
+  if (live.hold) return now;
+  const { at, value } = live;
+  // The rep reached last, and how far into its glide this is.
+  let i = at.length - 1;
+  while (i >= 0 && at[i] > seconds) i--;
+  if (i < 0) return now;
+  const into = (seconds - at[i]) / GLIDE;
+  if (into >= 1) return now;
+  const before = i === 0 ? 0 : value[i - 1];
+  const eased = 1 - (1 - into) * (1 - into) * (1 - into);
+  return before + (value[i] - before) * eased;
+}
+
 /** The count as drawn: reps as a number, a hold as a stopwatch to tenths ("0:23.4"). */
 export function countText(hold: boolean, value: number) {
   'worklet';

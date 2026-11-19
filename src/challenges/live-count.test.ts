@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 
-import { countAt, countText, liveCount, type Counted, type SetGot } from './live-count';
+import { countAt, countText, liveCount, smoothAt, type Counted, type SetGot } from './live-count';
 
 // The trace's files: these tests hand the replayed frames in themselves.
 vi.mock('@/storage/set-files', () => ({ takeOf: vi.fn(), traceOf: vi.fn() }));
@@ -70,6 +70,17 @@ describe('a live hold', () => {
   it('stops at the hold as saved when the replay runs a little long, and is off past a second', () => {
     expect(liveCount(held, ONE, { ...PLANK, amount: 29_400 }, true)?.value.at(-1)).toBe(29_400);
     expect(liveCount(held, ONE, { ...PLANK, amount: 28_000 }, true)).toBeNull();
+  });
+});
+
+describe('the progress bar', () => {
+  it('glides to each new rep over 0.4 s, easing out, and follows a hold as it runs', () => {
+    const reps = { hold: false, at: [1, 2], value: [1, 2], litFrom: 2 };
+    expect(
+      [0.5, 1, 1.2, 1.4, 1.5, 2.2].map((s) => Math.round(smoothAt(reps, s) * 1000) / 1000),
+    ).toEqual([0, 0, 0.875, 1, 1, 1.875]);
+    const held = { hold: true, at: [0, 10], value: [0, 10_000], litFrom: 10_000 };
+    expect(smoothAt(held, 2.5)).toBe(2500);
   });
 });
 

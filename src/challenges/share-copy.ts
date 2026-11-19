@@ -6,7 +6,7 @@ import {
 import { Skia, type SkCanvas, type SkFont, type SkImage } from '@shopify/react-native-skia';
 import { createVideoPlayer } from 'expo-video';
 
-import { countAt, countText, type LiveCount } from './live-count';
+import { countAt, countText, smoothAt, type LiveCount } from './live-count';
 import {
   drawCard,
   drawLiveCard,
@@ -25,10 +25,12 @@ const BIT_RATE = 3_000_000;
 const CARD_WIDTH = 0.62;
 const CARD_MARGIN = 0.05;
 
-/** The live card: a little over a third of the short side, as it stays on screen the whole video. */
-const LIVE_WIDTH = 0.34;
-/** A Reel's caption and buttons cover about the bottom seventh of a full-height video. */
-const ABOVE_INSTAGRAM = 0.14;
+/** The live card: about a third of the short side, as it stays on screen the whole video. */
+const LIVE_WIDTH = 0.32;
+/** Instagram's own top row (a Reel's title, a Story's name) covers about the top tenth. */
+const BELOW_INSTAGRAM = 0.1;
+/** The shape Instagram fills: a wider video loses its sides in a Reel and in the Story viewer. */
+const INSTAGRAM_SHAPE = 9 / 16;
 
 /**
  * What the copy is: with the mark or without (paid), only the take's last `keep` seconds if set, and the
@@ -79,7 +81,7 @@ export async function makeShareCopy(
   let encoderName: string | undefined;
   if (process.env.EXPO_OS === 'android') ({ encoderName, ...size } = encoderFor(width, height));
   const short = Math.min(size.width, size.height);
-  const placed = card && (await placeCard(card, short, size.height, whole - duration));
+  const placed = card && (await placeCard(card, size.width, size.height, whole - duration));
   const drawFrame = drawCopy(mark ? await loadMark(short) : undefined, placed);
   // Cancelled while it prepared: start no export (and no file) nobody waits for.
   signal.throwIfAborted();
@@ -168,27 +170,31 @@ function encoderFor(width: number, height: number) {
 }
 
 /**
- * The stats card for a video whose short side is `short` px and height `tall`, in its bottom-left corner:
- * above the bottom edge by twice the margin (players and share previews put controls there). Live, the
- * smaller live card, above a Reel's caption; it leaves its count and bar to each frame, `from` s into the
- * take.
+ * The stats card for a video `wide` × `tall` px, in its bottom-left corner: above the bottom edge by
+ * twice the margin (players and share previews put controls there). Live, the smaller live card in its
+ * top-left corner, inside what Instagram shows of it; it leaves its count and bar to each frame, `from` s
+ * into the take.
  */
 async function placeCard(
   { stats, named, live }: NonNullable<CopyOptions['card']>,
-  short: number,
+  wide: number,
   tall: number,
   from: number,
 ): Promise<Placed> {
-  const x = short * CARD_MARGIN;
+  const short = Math.min(wide, tall);
   if (!live) {
     const image = await drawCard(stats, Math.round(short * CARD_WIDTH), named);
+    const x = short * CARD_MARGIN;
     return { image, x, y: tall - image.height() - 2 * short * CARD_MARGIN };
   }
+  // In from the left by what a 9:16 crop cuts off, then the margin; below Instagram's top row.
+  const cut = Math.max(0, (wide - tall * INSTAGRAM_SHAPE) / 2);
+  const x = cut + short * CARD_MARGIN;
+  const y = tall * BELOW_INSTAGRAM;
   const end = live.value.at(-1) ?? 0;
   const widest = countText(live.hold, end);
   const drawn = await drawLiveCard(stats, Math.round(short * LIVE_WIDTH), widest);
   const { image, count } = drawn;
-  const y = tall * (1 - ABOVE_INSTAGRAM) - image.height();
   // Reps sit against their target like a scoreboard's; a stopwatch keeps its left edge.
   const room = count.font.measureText(widest).width;
   const shift = live.hold
@@ -254,7 +260,9 @@ function drawCopy(mark: Mark | undefined, card: Placed | undefined): FrameDrawer
       const x = slot.x + (shift[now] ?? 0);
       canvas.drawText(countText(count.hold, now), x, slot.y, paint, slot.font);
       const { bar } = live;
-      const filled = bar && Math.min(1, now / bar.full) * bar.width;
+      // The bar glides to each new rep; a hold's clock already runs smoothly.
+      const filled =
+        bar && Math.min(1, smoothAt(count, live.from + currentTime) / bar.full) * bar.width;
       if (bar && filled)
         canvas.drawRRect(
           Skia.RRectXY(
