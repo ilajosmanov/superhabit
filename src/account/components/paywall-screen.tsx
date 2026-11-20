@@ -15,44 +15,50 @@ import { Sheet, type SheetHandle } from '@/components/sheet';
 import { TextButton } from '@/components/text-button';
 
 import { period, PlanCharge, PlanRadios } from './paywall-plans';
+import { ProSceneView, type ProScene } from './pro-scenes';
 
 export type PaywallFrom = 'builder' | 'freezes' | 'profile' | 'switch';
 
 const STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
 const STORE_NAME = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
 
-type Perk = { icon: AndroidSymbol; title: string; text: string };
-const SYNC: Perk = {
-  icon: 'cloud_sync',
-  title: 'Sync across phones',
-  text: 'Every set and challenge, on any phone.',
-};
-const SYNC_SIGNED_OUT = "Sign in with Google, and it's on any phone.";
-const BUILD: Perk = {
-  icon: 'all_inclusive',
-  title: 'Every challenge you build',
-  text: 'Unlimited complex challenges. Free keeps only two.',
-};
-const FREEZE: Perk = {
-  icon: 'ac_unit',
-  title: 'Streak freezes',
-  text: 'Miss a day, keep your streak.',
-};
-const OPENED: Record<PaywallFrom, { title: string; perks: Perk[] }> = {
-  builder: { title: 'Build as many as you like', perks: [BUILD, SYNC, FREEZE] },
-  freezes: { title: 'Keep your streak through a missed day', perks: [FREEZE, SYNC, BUILD] },
-  profile: { title: 'More for the days you train', perks: [SYNC, BUILD, FREEZE] },
-  switch: {
-    title: 'Switch to yearly',
-    perks: [
-      {
-        icon: 'event_repeat',
-        title: 'Yearly replaces monthly',
-        text: 'Now, and what is left of this month is added to the year.',
-      },
-    ],
+type Perk = { icon: AndroidSymbol; title: string };
+const SYNC: Perk = { icon: 'cloud_sync', title: 'Sync across phones' };
+const BUILD: Perk = { icon: 'all_inclusive', title: 'Every challenge you build' };
+const FREEZE: Perk = { icon: 'ac_unit', title: 'Streak freezes' };
+const SYNC_CAPTION =
+  'Every set and challenge on any phone you sign in on. Free keeps them on this phone.';
+const SYNC_SIGNED_OUT = 'Sign in with Google, and every set and challenge is on any phone.';
+const OPENED: Record<
+  Exclude<PaywallFrom, 'switch'>,
+  { title: string; scene: ProScene; caption: string; also: Perk[] }
+> = {
+  builder: {
+    title: 'Build as many as you like',
+    scene: 'build',
+    caption: 'Circuits, ladders and parts, as many as you like. Free keeps two at a time.',
+    also: [SYNC, FREEZE],
+  },
+  freezes: {
+    title: 'Keep your streak through a missed day',
+    scene: 'freeze',
+    caption:
+      'Your streak earns freezes as it grows. A missed day uses one, and the streak runs on.',
+    also: [SYNC, BUILD],
+  },
+  profile: {
+    title: 'More for the days you train',
+    scene: 'sync',
+    caption: SYNC_CAPTION,
+    also: [BUILD, FREEZE],
   },
 };
+const SWITCH = {
+  title: 'Switch to yearly',
+  icon: 'event_repeat',
+  name: 'Yearly replaces monthly',
+  text: 'Now, and what is left of this month is added to the year.',
+} as const;
 
 const PROBLEM: Record<PurchaseProblem, string> = {
   offline: `You're offline. Prices come from ${STORE} once you're back.`,
@@ -88,10 +94,7 @@ export function PaywallScreen({
   const restoring = snapshot.matches('restoring');
   const loading = snapshot.matches('loading');
   const retry = !plans && problem !== 'unavailable' && snapshot.can({ type: 'RETRY' });
-  const opened = OPENED[from];
-  const perks = google
-    ? opened.perks
-    : opened.perks.map((perk) => (perk === SYNC ? { ...SYNC, text: SYNC_SIGNED_OUT } : perk));
+  const opened = switching ? null : OPENED[from];
   return (
     <Sheet
       ref={sheet}
@@ -156,32 +159,53 @@ export function PaywallScreen({
           maxFontSizeMultiplier={1.3}
           className="font-sans text-3xl font-light leading-tight tracking-tight text-chalk"
         >
-          {opened.title}
+          {opened?.title ?? SWITCH.title}
         </Text>
       </View>
-      <View className="gap-4">
-        {perks.map(({ icon, title: name, text }) => (
-          <View key={name} className="flex-row items-start gap-4">
-            <View className="size-11 items-center justify-center rounded-xl border border-line">
-              <Icon name={icon} size={22} />
-            </View>
-            <View className="shrink gap-1 pt-0.5">
-              <Text className="font-sans text-base text-chalk">{name}</Text>
-              <Text className="font-sans text-sm text-muted">{text}</Text>
+      {opened ? (
+        <>
+          <View className="gap-2.5">
+            <ProSceneView scene={opened.scene} />
+            <Text className="font-sans text-sm text-muted">
+              {opened.scene === 'sync' && !google ? SYNC_SIGNED_OUT : opened.caption}
+            </Text>
+          </View>
+          <View className="gap-2">
+            <Text className="font-label text-xs tracking-widest text-muted">ALSO IN PRO</Text>
+            <View className="flex-row flex-wrap gap-2">
+              {opened.also.map(({ icon, title }) => (
+                <View
+                  key={title}
+                  className="h-8 flex-row items-center gap-1.5 rounded-lg border border-line pr-3 pl-2"
+                >
+                  <Icon name={icon} size={18} />
+                  <Text className="font-sans text-sm text-soft">{title}</Text>
+                </View>
+              ))}
             </View>
           </View>
-        ))}
-      </View>
-      {!switching && (
-        <PlanRadios
-          plans={plans}
-          picked={picked}
-          loading={loading}
-          disabled={buying || restoring}
-          onPick={(id) => actor.send({ type: 'PICK', plan: id })}
-        />
+          <PlanRadios
+            plans={plans}
+            picked={picked}
+            loading={loading}
+            disabled={buying || restoring}
+            onPick={(id) => actor.send({ type: 'PICK', plan: id })}
+          />
+        </>
+      ) : (
+        <>
+          <View className="flex-row items-start gap-4">
+            <View className="size-11 items-center justify-center rounded-xl border border-line">
+              <Icon name={SWITCH.icon} size={22} />
+            </View>
+            <View className="shrink gap-1 pt-0.5">
+              <Text className="font-sans text-base text-chalk">{SWITCH.name}</Text>
+              <Text className="font-sans text-sm text-muted">{SWITCH.text}</Text>
+            </View>
+          </View>
+          <PlanCharge plan={plan ?? null} loading={loading} />
+        </>
       )}
-      <PlanCharge plan={plan ?? null} loading={loading} />
     </Sheet>
   );
 }
