@@ -9,7 +9,6 @@ import { Tag } from '@/components/tag';
 import { dayAt, dayWords, weeks } from './streak-grid';
 import { EARN_EVERY, HOLD, type DayKind, type Streak } from '@/streak/streak';
 import { useColors } from '@/components/colors';
-import { PlainView } from '@/components/plain';
 import type { Colors } from '@/theme';
 import { addDays, dateParts, type Day } from '@/lib/day';
 
@@ -33,8 +32,8 @@ function cellLook(kind: DayKind, colors: Colors): ViewStyle {
 
 const grid = StyleSheet.create({
   row: { flexDirection: 'row', gap: 3 },
-  week: { flex: 1, gap: 3 },
-  month: { flex: 1 },
+  week: { flexGrow: 1, flexShrink: 1, flexBasis: '0%', gap: 3 },
+  month: { flexGrow: 1, flexShrink: 1, flexBasis: '0%' },
   cell: { aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 4 },
   dash: { height: 1, width: 6 },
   key: { width: 10, height: 10, borderRadius: 4 },
@@ -70,13 +69,13 @@ function Grid({
     <View className="gap-2">
       <View aria-hidden className="h-4 flex-row gap-0.75">
         {columns.map((week, i) => (
-          <PlainView key={week[0]} style={grid.month}>
+          <View key={week[0]} style={grid.month}>
             {i > 0 && month(week) !== month(columns[i - 1]) && (
               <Text className="absolute w-10 font-label text-xs tracking-widest text-muted">
                 {month(week)}
               </Text>
             )}
-          </PlainView>
+          </View>
         ))}
       </View>
       <GestureDetector gesture={tap}>
@@ -103,9 +102,9 @@ function Grid({
           style={grid.row}
         >
           {columns.map((week) => (
-            <PlainView key={week[0]} style={grid.week}>
+            <View key={week[0]} style={grid.week}>
               {week.map((day) => (
-                <PlainView
+                <View
                   key={day}
                   style={[
                     grid.cell,
@@ -118,12 +117,12 @@ function Grid({
                   ]}
                 >
                   {kind(day) === 'rest' && (
-                    <PlainView style={[grid.dash, { backgroundColor: colors.muted }]} />
+                    <View style={[grid.dash, { backgroundColor: colors.muted }]} />
                   )}
                   {kind(day) === 'frozen' && <Icon name="ac_unit" size={12} color={colors.soft} />}
-                </PlainView>
+                </View>
               ))}
-            </PlainView>
+            </View>
           ))}
         </View>
       </GestureDetector>
@@ -139,7 +138,7 @@ function Grid({
           .filter(([label]) => freezes || label !== 'FROZEN')
           .map(([label, cell]) => (
             <View key={label} className="flex-row items-center gap-1.5">
-              <PlainView style={[grid.key, cellLook(cell, colors)]} />
+              <View style={[grid.key, cellLook(cell, colors)]} />
               <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
             </View>
           ))}

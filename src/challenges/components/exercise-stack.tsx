@@ -5,7 +5,6 @@ import { Sheet } from '@/components/sheet';
 import { IconButton } from '@/components/icon-button';
 import { ExerciseFigure } from '@/components/illustrations';
 import { useColors } from '@/components/colors';
-import { PlainView } from '@/components/plain';
 import type { CatalogEntry } from '@/challenges/catalog';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
@@ -91,17 +90,14 @@ export function ExerciseStack({ exercises: all }: { exercises: readonly Exercise
       style={stack.row}
     >
       {shown.map((exercise, i) => (
-        <PlainView
-          key={exercise}
-          style={[tile, i > 0 && stack.behind, { zIndex: shown.length - i }]}
-        >
+        <View key={exercise} style={[tile, i > 0 && stack.behind, { zIndex: shown.length - i }]}>
           <ExerciseFigure exercise={exercise} size={22} />
-        </PlainView>
+        </View>
       ))}
       {extra > 0 && (
-        <PlainView style={[tile, stack.behind]}>
+        <View style={[tile, stack.behind]}>
           <Text className="font-label text-xs text-muted">+{extra}</Text>
-        </PlainView>
+        </View>
       )}
     </View>
   );

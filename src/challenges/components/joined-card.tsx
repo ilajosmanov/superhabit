@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 import { ExerciseStack, StepsButton } from './exercise-stack';
 import { Icon } from '@/components/icon';
 import { useColors } from '@/components/colors';
-import { PlainView } from '@/components/plain';
 
 const squares = StyleSheet.create({
   day: {
@@ -28,7 +27,7 @@ function DayGrid({ run: { day, days, progress, restDays } }: { run: RunView }) {
         const share = progress[i] ?? 0;
         const today = i === day - 1 && share < 1;
         return (
-          <PlainView
+          <View
             key={i}
             style={[
               squares.day,
@@ -42,14 +41,14 @@ function DayGrid({ run: { day, days, progress, restDays } }: { run: RunView }) {
             ]}
           >
             {restDays?.includes(i) && (
-              <PlainView style={[squares.rest, { backgroundColor: colors.muted }]} />
+              <View style={[squares.rest, { backgroundColor: colors.muted }]} />
             )}
             {share > 0 && (
-              <PlainView
+              <View
                 style={{ height: `${Math.round(share * 100)}%`, backgroundColor: colors.accent }}
               />
             )}
-          </PlainView>
+          </View>
         );
       })}
     </View>

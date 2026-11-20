@@ -6,10 +6,16 @@ import { dayWord, type RunView } from '@/challenges/run-view';
 import { addDays, dayLabel } from '@/lib/day';
 import { haptic } from '@/components/haptics';
 import { useColors } from '@/components/colors';
-import { PlainView } from '@/components/plain';
 
 const strip = StyleSheet.create({
-  day: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
+  day: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '0%',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+  },
   bar: { overflow: 'hidden', borderRadius: 4 },
   fill: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   dot: { width: 4, height: 4, borderRadius: 2 },
@@ -80,8 +86,8 @@ export function DayStrip({
           {Array.from({ length: run.days }, (_, i) => {
             const on = i === selected;
             return (
-              <PlainView key={i} style={strip.day}>
-                <PlainView
+              <View key={i} style={strip.day}>
+                <View
                   style={[
                     strip.bar,
                     {
@@ -91,7 +97,7 @@ export function DayStrip({
                     },
                   ]}
                 >
-                  <PlainView
+                  <View
                     style={[
                       strip.fill,
                       {
@@ -100,14 +106,14 @@ export function DayStrip({
                       },
                     ]}
                   />
-                </PlainView>
-                <PlainView
+                </View>
+                <View
                   style={[
                     strip.dot,
                     { backgroundColor: i === today ? colors.chalk : 'transparent' },
                   ]}
                 />
-              </PlainView>
+              </View>
             );
           })}
         </View>

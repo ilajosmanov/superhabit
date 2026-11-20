@@ -1,7 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useColors } from '@/components/colors';
-import { PlainView } from '@/components/plain';
 import type { Challenge } from '@/workout/plan/plan';
 import { scheduleLabel } from '@/workout/plan/schedule';
 
@@ -24,7 +23,7 @@ export function SchedulePreview({ challenge }: { challenge: Challenge }) {
       {heading}
       <View className="flex-row flex-wrap gap-1.5">
         {challenge.schedule.map((day, i) => (
-          <PlainView
+          <View
             key={i}
             style={[
               square.day,

@@ -12,7 +12,6 @@ import { isRestDay } from '@/workout/plan/schedule';
 import { expand, sessionOn } from '@/workout/plan/plan';
 import { useVideos } from '@/challenges/videos-live';
 import { setShare } from '@/workout/plan/results';
-import { Later } from '@/components/later';
 
 export function JoinedChallenge({ joined: { challenge, run, amounts } }: { joined: Joined }) {
   const videos = useVideos();
@@ -74,11 +73,7 @@ export function JoinedChallenge({ joined: { challenge, run, amounts } }: { joine
         />
       )}
 
-      {session && (
-        <Later>
-          <HowItCounts exercises={session.exercises} />
-        </Later>
-      )}
+      {session && <HowItCounts exercises={session.exercises} />}
     </>
   );
 }
