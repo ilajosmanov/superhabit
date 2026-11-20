@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, gt, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, gte, inArray, isNull, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 
 import type { Db } from '../db/db';
@@ -9,15 +9,31 @@ import {
   runs,
   sets,
   streakEvents,
+  syncUsage,
   workouts,
 } from '../db/schema';
 import type { Change } from './changes';
 
 type Entity = (typeof changes.$inferInsert)['entity'];
 
+const DAILY_BUDGET = 10 * 1024 * 1024;
+const today = () => new Date().toISOString().slice(0, 10);
+
+export const accountsAtBudget = async (db: Db) =>
+  db.$count(syncUsage, and(eq(syncUsage.day, today()), gte(syncUsage.bytes, DAILY_BUDGET)));
+
 // shortcut: trusts the phone to make a fresh uuid per row and never change a sent one; a client that reuses ids
 // can only muddle its own account's rows. Check stored ownership per row if a shared (group) table ever relies on it.
 export async function applyChanges(db: Db, userId: string, list: Change[]) {
+  const day = today();
+  const bytes = list.reduce((sum, c) => sum + JSON.stringify(c).length, 0);
+  // shortcut: the budget is read before the write, not with it, so each send that passes may take the account
+  // past it by one request (1 MB), parallel sends included. Check and add in one statement if overshoot matters.
+  const [used] = await db
+    .select({ bytes: syncUsage.bytes })
+    .from(syncUsage)
+    .where(and(eq(syncUsage.userId, userId), eq(syncUsage.day, day)));
+  if ((used?.bytes ?? 0) >= DAILY_BUDGET) return false;
   const receivedAt = Date.now();
   const logged = (entity: Entity, entityId: string) => [
     db
@@ -132,7 +148,23 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
     }
   });
   const [first, ...rest] = statements;
-  if (first) await db.batch([first, ...rest]);
+  if (first) {
+    await db.batch([
+      first,
+      ...rest,
+      db
+        .insert(syncUsage)
+        .values({ userId, day, bytes })
+        .onConflictDoUpdate({
+          target: syncUsage.userId,
+          set: {
+            day,
+            bytes: sql`case when ${syncUsage.day} = ${day} then ${syncUsage.bytes} + ${bytes} else ${bytes} end`,
+          },
+        }),
+    ]);
+  }
+  return true;
 }
 
 const SERVER_ONLY = new Set(['userId', 'receivedAt']);

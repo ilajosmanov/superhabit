@@ -25,6 +25,8 @@ export const traceRoutes = new Hono<SignedInRoute>().put(
         return c.body(null, 204);
       case 'sharingOff':
         return c.json({ error: 'sharing is off' }, 403);
+      case 'full':
+        return c.json({ error: 'this account has shared all it may today' }, 403);
       case 'notSynced':
         return c.json({ error: "its workout hasn't synced" }, 409);
       case 'notATrace':

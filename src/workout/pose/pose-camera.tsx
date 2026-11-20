@@ -17,6 +17,7 @@ import {
   useAsyncRunner,
   useFrameOutput,
   useOrientation,
+  type CameraOrientation,
   type CameraRef,
   type CameraVideoOutput,
 } from 'react-native-vision-camera';
@@ -24,6 +25,8 @@ import type { PoseLandmarker } from 'reprepgo-pose';
 
 import { skeleton, type Dot, type Segment } from './skeleton';
 import { dark as colors } from '@/theme';
+
+const RELAYOUT: Record<CameraOrientation, number> = { up: 0, right: -1, down: -2, left: -3 };
 
 function paint(color: string, opacity: number, stroke?: number): SkPaint {
   'worklet';
@@ -97,11 +100,11 @@ export function PoseCamera({
   onCameraFailed: () => void;
 }) {
   const asyncRunner = useAsyncRunner();
-  // shortcut: works around VisionCamera 5.2.4's HybridPreviewView; drop once it refreshes on display change.
+  // shortcut: VisionCamera 5.2.4's HybridPreviewView copies the view matrix before PreviewView applies a new
+  // display rotation, so every orientation gets its own layout to force a second copy; drop once upstream fixes it.
   // shortcut: a 180° flip mid-take leaves the rest of that file upside down (CameraX sets the muxer
   // orientation once per file); roll a new take on the flip if people film that way.
-  const interfaceOrientation = useOrientation('interface');
-  const relayout = interfaceOrientation === 'left' || interfaceOrientation === 'down';
+  const relayout = RELAYOUT[useOrientation('interface') ?? 'up'];
   const frameOutput = useFrameOutput({
     targetResolution: CommonResolutions.VGA_4_3,
     pixelFormat: 'rgb',
@@ -149,7 +152,7 @@ export function PoseCamera({
       <Camera
         key={Platform.OS === 'ios' ? camera : undefined}
         ref={cameraRef}
-        style={[StyleSheet.absoluteFill, relayout && { bottom: -1 }]}
+        style={[StyleSheet.absoluteFill, { bottom: relayout }]}
         device={camera}
         isActive={isActive}
         orientationSource="interface"

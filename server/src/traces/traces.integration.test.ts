@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vite-plus/test';
+import * as Sentry from '@sentry/cloudflare';
+import { describe, expect, it, vi } from 'vite-plus/test';
+
+import { addDays } from '@/lib/day';
 
 import { open } from '../db/db';
 import { dropTraces } from './store';
@@ -25,6 +28,32 @@ const stored = async (...setIds: string[]) =>
 const rows = async (userId: string) =>
   (await env.DB.prepare('select set_id from traces where user_id = ?').bind(userId).all()).results;
 const cron = () => midnightCron();
+const MB = 1024 ** 2;
+const GB = 1024 ** 3;
+const DAY = 86_400_000;
+const pretendShared = (userId: string, setId: string, bytes: number, uploadedAt = Date.now()) =>
+  env.DB.prepare(
+    "insert into traces (user_id, set_id, write_id, bytes, uploaded_at) values (?, ?, 'pretend', ?, ?)",
+  )
+    .bind(userId, setId, bytes, uploadedAt)
+    .run();
+const holding = (sizeAfter: number): D1Database =>
+  Object.assign(Object.create(env.DB), {
+    prepare: (query: string) => {
+      const statement = env.DB.prepare(query);
+      return Object.assign(Object.create(statement), {
+        run: async () => {
+          const result = await statement.run();
+          return { ...result, meta: { ...result.meta, size_after: sizeAfter } };
+        },
+      });
+    },
+  });
+
+vi.mock('@sentry/cloudflare', async (original) => ({
+  ...(await original<typeof Sentry>()),
+  captureMessage: vi.fn(),
+}));
 
 describe('traces: the phone shares a set', () => {
   it('keeps a shared set once, and refuses what sharing never covered', async () => {
@@ -229,6 +258,75 @@ describe('traces: the phone shares a set', () => {
     await cron();
     expect(await stored('s6')).toEqual([]);
     expect(await rows(bob1)).toEqual([]);
+  });
+
+  it('keeps a long hold of several MB, takes no more once an account has shared 1 GB today, and takes it the next UTC day', async () => {
+    const { cookie: phone, id: you } = await someone();
+    await share(phone, true);
+    await push(phone, [done('w-hold', null, ['s-hold', 's-more'])]);
+    await pretendShared(you, 'earlier', GB - MB);
+    const hold = trace('s-hold', undefined, undefined, 9000);
+    expect(hold.length).toBeGreaterThan(3 * MB);
+    expect((await upload(phone, 's-hold', hold)).status).toBe(204);
+
+    const more = await upload(phone, 's-more', trace('s-more'));
+    expect(more.status).toBe(403);
+    expect(await more.json()).toEqual({ error: 'this account has shared all it may today' });
+    expect(await stored('s-hold', 's-more')).toEqual(['traces/s-hold.sht']);
+
+    await env.DB.prepare('update traces set uploaded_at = uploaded_at - ? where user_id = ?')
+      .bind(DAY, you)
+      .run();
+    expect((await upload(phone, 's-more', trace('s-more'))).status).toBe(204);
+  }, 20_000);
+
+  it('warns from the hourly Cron when the database or the traces near what they should hold', async () => {
+    const { cookie: phone, id: you } = await someone();
+    await share(phone, true);
+    await cron();
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+
+    await midnightCron({ ...env, DB: holding(9 * GB) });
+    expect(Sentry.captureMessage).toHaveBeenCalledWith('storage near its limit', {
+      level: 'warning',
+      extra: { databaseBytes: 9 * GB, traceBytes: expect.any(Number) },
+    });
+    vi.mocked(Sentry.captureMessage).mockClear();
+
+    await pretendShared(you, 'huge', 51 * GB, Date.now() - DAY);
+    await cron();
+    expect(Sentry.captureMessage).toHaveBeenCalledWith('storage near its limit', {
+      level: 'warning',
+      extra: {
+        databaseBytes: expect.any(Number),
+        traceBytes: expect.toSatisfy((b: number) => b > 51 * GB),
+      },
+    });
+    await env.DB.prepare("delete from traces where set_id = 'huge'").run();
+  });
+
+  it('warns from the hourly Cron when accounts met a daily budget today, with how many', async () => {
+    const [sent, sentYesterday, shared, sharedYesterday] = await Promise.all(
+      Array.from({ length: 4 }, () => someone()),
+    );
+    const today = new Date().toISOString().slice(0, 10);
+    const syncUsage = (userId: string, day: string) =>
+      env.DB.prepare('insert into sync_usage (user_id, day, bytes) values (?, ?, ?)')
+        .bind(userId, day, 10 * MB)
+        .run();
+    await syncUsage(sent.id, today);
+    await syncUsage(sentYesterday.id, addDays(today, -1));
+    await pretendShared(shared.id, 'a-gig', GB);
+    await pretendShared(sharedYesterday.id, 'a-gig-yesterday', GB, Date.now() - DAY);
+    await cron();
+    expect(Sentry.captureMessage).toHaveBeenCalledWith('accounts at a daily budget', {
+      level: 'warning',
+      extra: { syncAccounts: 1, traceAccounts: 1 },
+    });
+    await env.DB.batch([
+      env.DB.prepare("delete from traces where write_id = 'pretend'"),
+      env.DB.prepare('delete from sync_usage'),
+    ]);
   });
 
   it('takes 60 uploads a minute from one account', async () => {

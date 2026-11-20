@@ -11,6 +11,7 @@ import {
   set,
   version,
 } from '../__fixtures__/outbox';
+import { addDays } from '@/lib/day';
 import { call, env, passedBeforeLimit, revenuecat, someone } from '../__fixtures__/worker';
 
 type Page = {
@@ -27,6 +28,16 @@ const page = async (cookie: string, after?: number) => {
   if (typeof answer === 'number') throw new Error(`pull answered ${answer}`);
   return answer;
 };
+const MB = 1024 * 1024;
+const attemptsOf = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    startMs: i * 2000,
+    bottomMs: i * 2000 + 900,
+    endMs: i * 2000 + 1800,
+    counted: i % 7 !== 0,
+    depth: 0.8 + (i % 20) / 97,
+    cue: i % 7 === 0 ? 'go lower' : null,
+  }));
 const rows = async (table: string, userId: string) =>
   (await env.DB.prepare(`select * from ${table} where user_id = ?`).bind(userId).all()).results;
 
@@ -231,6 +242,75 @@ describe('sync: the phone sends its outbox', () => {
     });
   });
 
+  it('refuses a set bigger than any phone writes, and keeps one at the limits', async () => {
+    const { cookie: phone, id: you } = await someone();
+    const pad = (kb: number) => 'x'.repeat(kb * 1024);
+    const workout = (id: string, fields: object) => {
+      const sent = done(id, null, []);
+      return {
+        ...sent,
+        payload: {
+          workout: { ...sent.payload.workout, sets: [{ ...set(id, `${id}-s`, 0), ...fields }] },
+        },
+      };
+    };
+    const answer = await push(phone, [
+      workout('w-goal', { goal: { type: 'reps', n: 10, note: pad(1) } }),
+      workout('w-metrics', { metrics: { note: pad(17) } }),
+      workout('w-reps', { reps: 10_001 }),
+      workout('w-noreps', { noReps: 10_001 }),
+      workout('w-held', { heldMs: 86_400_001 }),
+      workout('w-step', { planStep: 400 }),
+      workout('w-edge', {
+        reps: 10_000,
+        noReps: 10_000,
+        heldMs: 86_400_000,
+        planStep: 399,
+        attempts: attemptsOf(3_000),
+      }),
+    ]);
+    expect(answer).toMatchObject({
+      results: [...Array.from({ length: 6 }, () => ({ ok: false })), { ok: true }],
+    });
+    expect((await rows('sets', you)).map((s) => s.id)).toEqual(['w-edge-s']);
+  });
+
+  it('takes an 8-week backlog of full workouts within one day', async () => {
+    const { cookie: phone, id: you } = await someone();
+    const backlog = Array.from({ length: 250 }, (_, i) => {
+      const setIds = Array.from({ length: 8 }, (_, s) => `backlog-${i}-${s}`);
+      const sent = done(`backlog-${i}`, null, setIds);
+      const sets = sent.payload.workout.sets.map((s) => ({ ...s, attempts: attemptsOf(15) }));
+      return { ...sent, payload: { ...sent.payload, workout: { ...sent.payload.workout, sets } } };
+    });
+    for (let i = 0; i < backlog.length; i += 10) {
+      expect(await push(phone, backlog.slice(i, i + 10))).toEqual({
+        results: Array.from({ length: 10 }, () => ({ ok: true })),
+      });
+    }
+    expect(await rows('workouts', you)).toHaveLength(250);
+    const [usage] = await rows('sync_usage', you);
+    expect(usage?.bytes).toBeGreaterThan(3 * MB);
+  }, 30_000);
+
+  it('refuses whole sends once an account has sent 10 MB today, and takes them the next UTC day', async () => {
+    const { cookie: phone, id: you } = await someone();
+    const today = new Date().toISOString().slice(0, 10);
+    await env.DB.prepare('insert into sync_usage (user_id, day, bytes) values (?, ?, ?)')
+      .bind(you, today, 10 * MB - 1)
+      .run();
+    expect(await push(phone, [freeze('2026-11-01')])).toEqual({ results: [{ ok: true }] });
+    expect(await push(phone, [freeze('2026-11-02')])).toBe(429);
+    expect((await rows('streak_events', you)).map((e) => e.day)).toEqual(['2026-11-01']);
+
+    await env.DB.prepare('update sync_usage set day = ? where user_id = ?')
+      .bind(addDays(today, -1), you)
+      .run();
+    expect(await push(phone, [freeze('2026-11-02')])).toEqual({ results: [{ ok: true }] });
+    const [usage] = await rows('sync_usage', you);
+    expect(usage).toMatchObject({ day: today, bytes: expect.toSatisfy((b: number) => b < 1024) });
+  });
+
   it("refuses a change it can't read and keeps the others", async () => {
     const { cookie: phone, id: you } = await someone();
     const broken = done('w-bad', null, ['s-bad']);
@@ -267,6 +347,12 @@ describe('sync: the phone sends its outbox', () => {
         Array.from({ length: 51 }, () => freeze('2026-11-07')),
       ),
     ).toBe(400);
+    const garbled = await call('/sync', {
+      method: 'POST',
+      headers: { cookie: phone, 'content-type': 'application/json' },
+      body: '{"changes": [',
+    });
+    expect(garbled.status).toBe(400);
   });
 
   it('takes 60 sends a minute from one account; another account still syncs', async () => {

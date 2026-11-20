@@ -162,6 +162,22 @@ describe('signing in to Google after sharing anonymously', () => {
     expect(Sentry.captureMessage).not.toHaveBeenCalled();
   });
 
+  it('moves nothing when the anonymous account was deleted before the merge ran', async () => {
+    const anon = await sharer('gone');
+    const google = await signIn(person());
+    await share(google, '2026-01-01');
+    const googleId = await idOf(google);
+    await call('/account', { method: 'DELETE', headers: { cookie: anon.cookie } });
+
+    await mergeAccount(open(env), anon.id, googleId);
+    expect(Object.values(await counts(googleId))).toEqual(SYNCED.map(() => 0));
+    expect(await count('traces', googleId)).toBe(0);
+    expect(await grants(googleId)).toEqual([{ policy_version: '2026-01-01', replaced: 0 }]);
+    expect(await count('traces', anon.id)).toBe(1);
+    expect((await pull(google)).rows).toEqual([]);
+    vi.mocked(Sentry.captureMessage).mockClear();
+  });
+
   it('keeps a row both accounts synced, reports it, and still signs in', async () => {
     const who = person();
     const otherPhone = await signIn(who);

@@ -191,14 +191,14 @@ export async function someone(name = 'Sam Doe') {
   return { cookie, id: await idOf(cookie) };
 }
 
-export const midnightCron = () =>
+export const midnightCron = (bindings: typeof env = env) =>
   worker.scheduled(
     {
       cron: '0 * * * *',
       scheduledTime: Date.parse('2026-11-12T00:00:00Z'),
       noRetry() {},
     },
-    env,
+    bindings,
     proxy.ctx,
   );
 

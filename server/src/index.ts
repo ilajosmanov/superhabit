@@ -1,18 +1,20 @@
 import * as Sentry from '@sentry/cloudflare';
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 
 import { accountRoutes, deletePageRoutes, privacyRoutes } from './account/routes';
 import { deleteExpiredAnonymous, purgeDeleted } from './account/store';
 import { authRoutes } from './auth/routes';
 import { consentRoutes } from './consents/routes';
-import { open } from './db/db';
+import { open, type Db } from './db/db';
 import type { Bindings, Route } from './env';
 import { leagueRoutes } from './leagues/routes';
 import { closeWeek, placeTrainers, weekOf } from './leagues/store';
 import { addDays } from './leagues/points';
 import { syncRoutes } from './sync/routes';
+import { accountsAtBudget } from './sync/store';
 import { traceRoutes } from './traces/routes';
-import { sweepTraces } from './traces/store';
+import { accountsAtQuota, allSharedBytes, sweepTraces } from './traces/store';
 
 const app = new Hono<Route>()
   .get('/health', async (c) => {
@@ -28,9 +30,34 @@ const app = new Hono<Route>()
   .route('/', traceRoutes)
   .route('/', leagueRoutes)
   .onError((error, c) => {
+    if (error instanceof HTTPException) return error.getResponse();
     Sentry.captureException(error);
     return c.text('Internal Server Error', 500);
   });
+
+const GB = 1024 ** 3;
+
+const watchStorage = async (env: Bindings, db: Db) => {
+  const [{ meta }, traceBytes, syncAccounts, traceAccounts] = await Promise.all([
+    env.DB.prepare('select 1').run(),
+    allSharedBytes(db),
+    accountsAtBudget(db),
+    accountsAtQuota(db),
+  ]);
+  const databaseBytes = meta.size_after;
+  if (databaseBytes > 8 * GB || traceBytes > 50 * GB) {
+    Sentry.captureMessage('storage near its limit', {
+      level: 'warning',
+      extra: { databaseBytes, traceBytes },
+    });
+  }
+  if (syncAccounts + traceAccounts > 0) {
+    Sentry.captureMessage('accounts at a daily budget', {
+      level: 'warning',
+      extra: { syncAccounts, traceAccounts },
+    });
+  }
+};
 
 const scheduled = async (
   controller: ScheduledController,
@@ -46,7 +73,12 @@ const scheduled = async (
   };
   const daily =
     new Date(due).getUTCHours() === 0 ? [sweepTraces(db, env.TRACES), purgeDeleted(db)] : [];
-  const runs = await Promise.allSettled([leagues(), deleteExpiredAnonymous(db, due), ...daily]);
+  const runs = await Promise.allSettled([
+    leagues(),
+    deleteExpiredAnonymous(db, due),
+    watchStorage(env, db),
+    ...daily,
+  ]);
   const failed = runs.flatMap((run) => (run.status === 'rejected' ? [run.reason] : []));
   if (failed.length > 0) throw new AggregateError(failed, 'hourly Cron');
 };
