@@ -51,7 +51,7 @@ const send = fromPromise<void, Made & { target: ShareTarget }>(
 const instagram = fromPromise<boolean>(() => isInstalled());
 
 type Context = {
-  instagram: boolean;
+  instagram: boolean | null;
   problem: Problem | null;
   request: Request | null;
   made: Made | null;
@@ -67,10 +67,14 @@ export const shareClip = setup<
   Share,
   { make: typeof make; send: typeof send; instagram: typeof instagram }
 >({ actors: { make, send, instagram } }).createMachine({
-  context: { instagram: false, problem: null, request: null, made: null },
+  context: { instagram: null, problem: null, request: null, made: null },
   invoke: {
     src: 'instagram',
     onDone: { actions: assign({ instagram: ({ event }) => event.output }) },
+    onError: {
+      actions: ({ event }) =>
+        console.warn('[share] could not tell if Instagram is here', event.error),
+    },
   },
   initial: 'idle',
   states: {

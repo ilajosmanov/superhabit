@@ -45,7 +45,6 @@ export function useReel(clips: readonly Clip[], start: Spot, onUnavailable: (at:
     clips: source.clips,
     players,
     front,
-    shown: players[front],
     shape,
     length,
     spot,

@@ -71,7 +71,8 @@ function fake(file: string) {
       on[event] = listener;
       return { remove: () => void delete on[event] };
     },
-    generateThumbnailsAsync: () => Promise.resolve([{ width: 1280, height: 720 }]),
+    generateThumbnailsAsync: (): Promise<{ width: number; height: number }[]> =>
+      Promise.resolve([{ width: 1280, height: 720 }]),
     listening: () => Object.keys(on),
     load: () => {
       player.status = 'readyToPlay';
@@ -105,7 +106,7 @@ function reel(missing: readonly string[] = [], loaded = false) {
   const players = [fake(source.first), fake(source.next)] as const;
   players[0].play();
   for (const player of players) if (missing.includes(player.file)) player.status = 'error';
-  if (loaded) players[0].status = 'readyToPlay';
+  if (loaded) Object.assign(players[0], { status: 'readyToPlay', duration: 10 });
   const onProgress = vi.fn<(along: number, glide: boolean) => void>();
   const onUnavailable = vi.fn();
   const actor = createActor(reelPlayback, {
@@ -153,9 +154,28 @@ describe('the reel playback', () => {
     expect(length()).toBe(10);
   });
 
-  it('learns the shape of a take that loaded before the reel started listening', async () => {
+  it('learns the shape and length of a take that loaded before the reel started listening', async () => {
     const { actor } = reel([], true);
     await vi.waitFor(() => expect(actor.getSnapshot().context.shapes).toEqual([1280 / 720, null]));
+    expect(actor.getSnapshot().context.lengths[0]).toBe(10);
+  });
+
+  it('keeps the last shape when the next take is not shaped yet, so the frame never loses its size', async () => {
+    const { players, actor } = reel();
+    players[0].load();
+    await vi.waitFor(() => expect(actor.getSnapshot().context.shapes[0]).toBe(1280 / 720));
+    actor.send({ type: 'go', to: { clip: 1, part: 0 }, along: 0 });
+    const { front, shapes } = actor.getSnapshot().context;
+    expect(front).toBe(1);
+    expect(shapes[front]).toBe(1280 / 720);
+  });
+
+  it('shows a take whose first frame cannot be read across the whole area, not hidden', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { players, actor } = reel();
+    players[0].generateThumbnailsAsync = () => Promise.reject(new Error('no frame'));
+    players[0].load();
+    await vi.waitFor(() => expect(actor.getSnapshot().context.shapes[0]).toBe('unread'));
   });
 
   it('ends each file straight into the next, the other player loading the one after', () => {
@@ -269,6 +289,17 @@ describe('the reel playback', () => {
     actor.send({ type: 'release' });
     expect(on()).toBe('a (b)');
     expect(players[1].playing).toBe(false);
+  });
+
+  it('starts nothing while held, whether a take ends or the reel jumps', () => {
+    const { players, actor, on } = reel();
+    actor.send({ type: 'hold' });
+    players[0].end();
+    expect(on()).toBe('(c) (b)');
+    actor.send({ type: 'go', to: { clip: 0, part: 0 }, along: 0 });
+    expect(on()).toBe('(b) (a)');
+    actor.send({ type: 'release' });
+    expect(on()).toBe('(b) a');
   });
 
   it('stops listening to the players when it stops', () => {

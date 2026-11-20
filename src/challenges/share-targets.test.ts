@@ -20,6 +20,10 @@ describe('the share menu', () => {
     ]);
   });
 
+  it('leaves Instagram on until the phone says whether it is there', () => {
+    expect(shareRows(43, null).every((row) => row.enabled && !row.note)).toBe(true);
+  });
+
   it('allows a Reel before the length is known', () => {
     expect(shareRows(0, true)[1]).toMatchObject({ enabled: true });
     expect(shareRows(Number.NaN, true)[1]).toMatchObject({ enabled: true });

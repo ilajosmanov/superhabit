@@ -22,12 +22,14 @@ type Events =
   | { type: 'go'; to: Spot; along: number }
   | { type: 'ended'; i: number }
   | { type: 'loaded'; i: number; duration: number }
-  | { type: 'shaped'; i: number; shape: number }
+  | { type: 'shaped'; i: number; shape: Shape }
   | { type: 'hold' }
   | { type: 'release' }
   | { type: 'played'; i: number; currentTime: number }
   | { type: 'failed'; i: number }
   | AwayEvent;
+
+export type Shape = number | 'unread';
 
 type Input = {
   clips: readonly Clip[];
@@ -43,7 +45,7 @@ type Context = Omit<Input, 'start'> & {
   into: number;
   broken: readonly boolean[];
   skipped: number;
-  shapes: readonly (number | null)[];
+  shapes: readonly (Shape | null)[];
   lengths: readonly (number | null)[];
   held: boolean;
 };
@@ -58,10 +60,15 @@ const share = (clips: readonly Clip[], at: Spot, along: number) =>
   (at.part + along) / clips[at.clip].takes.length;
 const missing = ({ broken, front }: Context, event: Events) =>
   (event.type === 'failed' ? 1 : 0) + (broken[1 - front] ? 1 : 0);
+const only = <T>(values: readonly (T | null)[], i: number, value = values[i]) =>
+  values.map((_, j) => (j === i ? value : null));
+const start = (player: Player, held: boolean) => {
+  if (!held) player.play();
+};
 
-function load({ clips, players, front }: Context, to: Spot) {
+function load({ clips, players, front, held }: Context, to: Spot) {
   void players[front].replaceAsync(uri(clips, to));
-  players[front].play();
+  start(players[front], held);
   void players[1 - front].replaceAsync(uri(clips, after(clips, to)));
 }
 
@@ -70,20 +77,24 @@ const listen = fromCallback<Events, readonly Player[], Events>(({ input: players
   let stopped = false;
   const shapeOf = (player: Player, i: number) => {
     const load = ++loads[i];
+    const shaped = (shape: Shape) => {
+      if (!stopped && load === loads[i]) sendBack({ type: 'shaped', i, shape });
+    };
     player.generateThumbnailsAsync(0).then(
-      ([still]) => {
-        if (!stopped && still && load === loads[i])
-          sendBack({ type: 'shaped', i, shape: still.width / still.height });
+      ([still]) => shaped(still ? still.width / still.height : 'unread'),
+      (error) => {
+        console.warn("[reel] could not read a take's shape", error);
+        shaped('unread');
       },
-      (error) => console.warn("[reel] could not read a take's shape", error),
     );
+  };
+  const loaded = (player: Player, i: number, duration: number) => {
+    sendBack({ type: 'loaded', i, duration });
+    shapeOf(player, i);
   };
   const subscriptions = players.flatMap((player, i) => [
     player.addListener('playToEnd', () => sendBack({ type: 'ended', i })),
-    player.addListener('sourceLoad', ({ duration }) => {
-      sendBack({ type: 'loaded', i, duration });
-      shapeOf(player, i);
-    }),
+    player.addListener('sourceLoad', ({ duration }) => loaded(player, i, duration)),
     player.addListener('timeUpdate', ({ currentTime }) =>
       sendBack({ type: 'played', i, currentTime }),
     ),
@@ -93,7 +104,7 @@ const listen = fromCallback<Events, readonly Player[], Events>(({ input: players
   ]);
   players.forEach((player, i) => {
     if (player.status === 'error') sendBack({ type: 'failed', i });
-    if (player.status === 'readyToPlay') shapeOf(player, i);
+    if (player.status === 'readyToPlay') loaded(player, i, player.duration);
   });
   return () => {
     stopped = true;
@@ -147,10 +158,13 @@ export const reelPlayback = setup<
   },
   actions: {
     advance: enqueueActions(
-      ({ context: { clips, players, spot, front, broken, lengths, onProgress }, enqueue }) => {
+      ({
+        context: { clips, players, spot, front, broken, shapes, lengths, held, onProgress },
+        enqueue,
+      }) => {
         const next = after(clips, spot);
         enqueue(() => {
-          players[1 - front].play();
+          start(players[1 - front], held);
           players[front].pause();
           onProgress(share(clips, next, 0), false);
           void players[front].replaceAsync(uri(clips, after(clips, next)));
@@ -159,7 +173,8 @@ export const reelPlayback = setup<
           spot: next,
           front: 1 - front,
           broken: [0, 1].map((i) => i !== front && broken[i]),
-          lengths: lengths.map((length, i) => (i === front ? null : length)),
+          shapes: only(shapes, 1 - front, shapes[1 - front] ?? shapes[front]),
+          lengths: only(lengths, 1 - front),
         });
       },
     ),
@@ -170,6 +185,7 @@ export const reelPlayback = setup<
         spot: event.to,
         into: event.along,
         broken: [false, false],
+        shapes: only(context.shapes, context.front),
         lengths: [null, null],
       });
     }),
@@ -184,6 +200,7 @@ export const reelPlayback = setup<
         spot: to,
         into: 0,
         broken: [false, false],
+        shapes: only(context.shapes, context.front),
         lengths: [null, null],
         skipped: context.skipped + missing(context, event),
       });
@@ -222,9 +239,7 @@ export const reelPlayback = setup<
       if (event.type === 'played' && duration > 0)
         onProgress(share(clips, spot, Math.min(1, event.currentTime / duration)), true);
     },
-    resume: ({ context: { players, front, held } }) => {
-      if (!held) players[front].play();
-    },
+    resume: ({ context: { players, front, held } }) => start(players[front], held),
   },
 }).createMachine({
   context: ({ input: { start, ...input } }) => ({

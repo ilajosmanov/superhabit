@@ -67,9 +67,20 @@ describe('sharing a take', () => {
 });
 
 describe('sharing a take to Instagram', () => {
-  it('offers Instagram only when it is on the phone', async () => {
+  it('still shares through the share sheet when the phone cannot say whether Instagram is there', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(isInstalled).mockRejectedValueOnce(new Error('no module'));
     const actor = createActor(shareClip).start();
-    expect(actor.getSnapshot().context.instagram).toBe(false);
+    await settle();
+    expect(actor.getSnapshot().context.instagram).toBeNull();
+    actor.send(share('more'));
+    await settle();
+    expect(shareAsync).toHaveBeenCalledWith(TAKE, expect.anything());
+  });
+
+  it('knows whether Instagram is on the phone only once the phone has answered', async () => {
+    const actor = createActor(shareClip).start();
+    expect(actor.getSnapshot().context.instagram).toBeNull();
     await settle();
     expect(actor.getSnapshot().context.instagram).toBe(true);
 

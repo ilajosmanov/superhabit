@@ -12,14 +12,14 @@ const TITLES: Record<ShareTarget, string> = {
 
 const TARGETS: ShareTarget[] = ['story', 'reel', 'more'];
 
-function noteFor(target: ShareTarget, seconds: number, instagram: boolean) {
+function noteFor(target: ShareTarget, seconds: number, instagram: boolean | null) {
   if (target === 'more') return undefined;
-  if (!instagram) return 'Not installed';
+  if (instagram === false) return 'Not installed';
   if (target === 'reel' && seconds > 0 && seconds < SHORTEST_REEL) return 'Under 3 s';
   return undefined;
 }
 
-export function shareRows(seconds: number, instagram: boolean): ShareRow[] {
+export function shareRows(seconds: number, instagram: boolean | null): ShareRow[] {
   return TARGETS.map((target) => {
     const note = noteFor(target, seconds, instagram);
     return { target, title: TITLES[target], note, enabled: !note };

@@ -49,7 +49,7 @@ export function SessionViewer({
 }) {
   const { top, bottom } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { clips, players, front, shown, shape, length, spot, go, pause, progress } = useReel(
+  const { clips, players, front, shape, length, spot, go, pause, progress } = useReel(
     available,
     start,
     onClose,
@@ -104,10 +104,12 @@ export function SessionViewer({
   const frame =
     shape === null
       ? { ...area, opacity: 0 }
-      : {
-          width: Math.min(area.width, area.height * shape),
-          height: Math.min(area.height, area.width / shape),
-        };
+      : shape === 'unread'
+        ? area
+        : {
+            width: Math.min(area.width, area.height * shape),
+            height: Math.min(area.height, area.width / shape),
+          };
   const problem = sharing.context.problem?.path === take ? sharing.context.problem.kind : null;
   const stats: CardStats = {
     set: label,
@@ -162,8 +164,8 @@ export function SessionViewer({
                   if (by === 1 && last) close();
                   else step(by);
                 }}
-                onLongPress={() => shown.pause()}
-                onPressOut={() => shown.play()}
+                onLongPress={() => pause(true)}
+                onPressOut={() => pause(false)}
                 className="flex-1 items-center justify-center px-4 py-3"
               >
                 <View
