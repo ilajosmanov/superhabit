@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Numeral } from './numeral';
 import { isHold } from '@/challenges/hold';
@@ -8,8 +8,35 @@ import { ExerciseFigure } from '@/components/illustrations';
 import { EXERCISES, orientation } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
+import { PlainView } from '@/components/plain';
 import type { Goal } from '@/workout/plan/plan';
 import { setShare } from '@/workout/plan/results';
+
+const plan = StyleSheet.create({
+  fill: { overflow: 'hidden' },
+  full: { height: '100%' },
+  row: {
+    minHeight: 76,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    borderTopWidth: 1,
+    paddingVertical: 12,
+  },
+  figure: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  middle: { flex: 1, gap: 8 },
+  tally: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rounds: { flex: 1, flexDirection: 'row', gap: 4 },
+  round: { flex: 1 },
+  goal: { width: 96, flexShrink: 0, alignItems: 'flex-end', gap: 4 },
+});
 
 const amount = (goal: Goal) => (goal.type === 'max' ? 'Max' : String(goal.n));
 
@@ -98,10 +125,15 @@ export function SessionPlan({
 }
 
 export function Fill({ share, height }: { share: number; height: number }) {
+  const colors = useColors();
   return (
-    <View className="overflow-hidden bg-line" style={{ height, borderRadius: height / 2 }}>
-      <View className="h-full bg-accent" style={{ width: `${share * 100}%` }} />
-    </View>
+    <PlainView
+      style={[plan.fill, { height, borderRadius: height / 2, backgroundColor: colors.line }]}
+    >
+      <PlainView
+        style={[plan.full, { width: `${share * 100}%`, backgroundColor: colors.accent }]}
+      />
+    </PlainView>
   );
 }
 
@@ -133,44 +165,46 @@ function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: 
   const tally =
     row.goal.type === 'max' ? String(total) : `${total}/${row.goal.n * (got?.length ?? 0)}`;
   return (
-    <View
+    <PlainView
       accessible
       accessibilityLabel={`${name}, ${spoken}${got && got.length > 1 ? ' a round' : ''}${
         got ? `, ${total} ${isHold(row.exercise) ? 'seconds' : 'reps'} done` : ''
       }${live ? ', up next' : ''}`}
-      className="min-h-19 flex-row items-center gap-4 border-t border-line py-3"
+      style={[plan.row, { borderColor: colors.line }]}
     >
-      <View
-        className="size-12 items-center justify-center rounded-xl border"
-        style={{
-          borderColor: live ? colors.faint : colors.line,
-          backgroundColor: live ? colors.surface : undefined,
-        }}
+      <PlainView
+        style={[
+          plan.figure,
+          {
+            borderColor: live ? colors.faint : colors.line,
+            backgroundColor: live ? colors.surface : undefined,
+          },
+        ]}
       >
         <ExerciseFigure exercise={row.exercise} size={30} />
-      </View>
-      <View className="flex-1 gap-2">
+      </PlainView>
+      <PlainView style={plan.middle}>
         <Text numberOfLines={1} className="font-sans text-lg tracking-tight text-chalk">
           {name}
         </Text>
         {got ? (
-          <View className="flex-row items-center gap-2.5">
-            <View className="flex-1 flex-row gap-1">
+          <PlainView style={plan.tally}>
+            <PlainView style={plan.rounds}>
               {got.map((n, r) => (
-                <View key={r} className="flex-1">
+                <PlainView key={r} style={plan.round}>
                   <Fill share={setShare(row.goal, n)} height={4} />
-                </View>
+                </PlainView>
               ))}
-            </View>
+            </PlainView>
             <Text className="font-label text-xs tracking-wider text-muted">{tally}</Text>
-          </View>
+          </PlainView>
         ) : (
           <Text className="font-label text-xs tracking-widest text-muted">
             {row.preview?.note ?? (isHold(row.exercise) ? 'TIMED HOLD' : 'CLEAN REPS')}
           </Text>
         )}
-      </View>
-      <View className="w-24 shrink-0 items-end gap-1">
+      </PlainView>
+      <PlainView style={plan.goal}>
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
@@ -179,7 +213,7 @@ function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: 
           {row.preview?.amount ?? amount(row.goal)}
         </Text>
         <Text className="font-label text-xs tracking-widest text-muted">{unit}</Text>
-      </View>
-    </View>
+      </PlainView>
+    </PlainView>
   );
 }

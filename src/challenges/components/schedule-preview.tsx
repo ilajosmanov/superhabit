@@ -1,9 +1,14 @@
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { useColors } from '@/components/colors';
+import { PlainView } from '@/components/plain';
 import type { Challenge } from '@/workout/plan/plan';
 import { scheduleLabel } from '@/workout/plan/schedule';
 
+const square = StyleSheet.create({ day: { width: 12, height: 12, borderRadius: 4 } });
+
 export function SchedulePreview({ challenge }: { challenge: Challenge }) {
+  const colors = useColors();
   if (!challenge.schedule) return null;
   const heading = (
     <Text className="font-label text-xs tracking-widest text-muted">
@@ -19,9 +24,14 @@ export function SchedulePreview({ challenge }: { challenge: Challenge }) {
       {heading}
       <View className="flex-row flex-wrap gap-1.5">
         {challenge.schedule.map((day, i) => (
-          <View
+          <PlainView
             key={i}
-            className={`size-3 rounded-sm ${day === 'rest' ? 'border border-muted' : 'bg-accent'}`}
+            style={[
+              square.day,
+              day === 'rest'
+                ? { borderWidth: 1, borderColor: colors.muted }
+                : { backgroundColor: colors.accent },
+            ]}
           />
         ))}
       </View>

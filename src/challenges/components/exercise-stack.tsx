@@ -1,15 +1,29 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Sheet } from '@/components/sheet';
 import { IconButton } from '@/components/icon-button';
 import { ExerciseFigure } from '@/components/illustrations';
 import { useColors } from '@/components/colors';
+import { PlainView } from '@/components/plain';
 import type { CatalogEntry } from '@/challenges/catalog';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 
 const MAX_TILES = 5;
+
+const stack = StyleSheet.create({
+  row: { flexDirection: 'row' },
+  tile: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  behind: { marginLeft: -8 },
+});
 
 function StepLines({ entry }: { entry: CatalogEntry }) {
   return (
@@ -67,27 +81,27 @@ export function ExerciseStack({ exercises: all }: { exercises: readonly Exercise
   const exercises = [...new Map(all.map((id) => [EXERCISES[id].name, id])).values()];
   const shown = exercises.length > MAX_TILES + 1 ? exercises.slice(0, MAX_TILES) : exercises;
   const extra = exercises.length - shown.length;
-  const tile = 'size-9 items-center justify-center rounded-lg border border-edge bg-surface';
+  const colors = useColors();
+  const tile = [stack.tile, { borderColor: colors.edge, backgroundColor: colors.surface }];
 
   return (
     <View
       accessible
       accessibilityLabel={exercises.map((id) => capitalise(EXERCISES[id].name)).join(', ')}
-      className="flex-row"
+      style={stack.row}
     >
       {shown.map((exercise, i) => (
-        <View
+        <PlainView
           key={exercise}
-          className={`${tile} ${i > 0 ? '-ml-2' : ''}`}
-          style={{ zIndex: shown.length - i }}
+          style={[tile, i > 0 && stack.behind, { zIndex: shown.length - i }]}
         >
           <ExerciseFigure exercise={exercise} size={22} />
-        </View>
+        </PlainView>
       ))}
       {extra > 0 && (
-        <View className={`${tile} -ml-2`}>
+        <PlainView style={[tile, stack.behind]}>
           <Text className="font-label text-xs text-muted">+{extra}</Text>
-        </View>
+        </PlainView>
       )}
     </View>
   );

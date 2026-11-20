@@ -1,9 +1,22 @@
 import { Link } from 'expo-router';
-import { Pressable, Text, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { ExerciseStack, StepsButton } from './exercise-stack';
 import { Icon } from '@/components/icon';
 import { useColors } from '@/components/colors';
+import { PlainView } from '@/components/plain';
+
+const squares = StyleSheet.create({
+  day: {
+    width: 12,
+    height: 12,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+    borderRadius: 4,
+    borderWidth: 1,
+  },
+  rest: { marginHorizontal: 2, marginBottom: 4, height: 1 },
+});
 import type { CatalogEntry } from '@/challenges/catalog';
 import { doneToday, restingToday, todayWord, type RunView } from '@/challenges/run-view';
 
@@ -15,22 +28,28 @@ function DayGrid({ run: { day, days, progress, restDays } }: { run: RunView }) {
         const share = progress[i] ?? 0;
         const today = i === day - 1 && share < 1;
         return (
-          <View
+          <PlainView
             key={i}
-            style={{
-              borderColor: restDays?.includes(i)
-                ? colors.muted
-                : share > 0 || today
-                  ? colors.accent
-                  : colors.line,
-            }}
-            className="size-3 justify-end overflow-hidden rounded-sm border"
+            style={[
+              squares.day,
+              {
+                borderColor: restDays?.includes(i)
+                  ? colors.muted
+                  : share > 0 || today
+                    ? colors.accent
+                    : colors.line,
+              },
+            ]}
           >
-            {restDays?.includes(i) && <View className="mx-0.5 mb-1 h-px bg-muted" />}
-            {share > 0 && (
-              <View className="bg-accent" style={{ height: `${Math.round(share * 100)}%` }} />
+            {restDays?.includes(i) && (
+              <PlainView style={[squares.rest, { backgroundColor: colors.muted }]} />
             )}
-          </View>
+            {share > 0 && (
+              <PlainView
+                style={{ height: `${Math.round(share * 100)}%`, backgroundColor: colors.accent }}
+              />
+            )}
+          </PlainView>
         );
       })}
     </View>

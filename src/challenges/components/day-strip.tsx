@@ -1,11 +1,19 @@
 import { useRef } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { dayWord, type RunView } from '@/challenges/run-view';
 import { addDays, dayLabel } from '@/lib/day';
 import { haptic } from '@/components/haptics';
 import { useColors } from '@/components/colors';
+import { PlainView } from '@/components/plain';
+
+const strip = StyleSheet.create({
+  day: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
+  bar: { overflow: 'hidden', borderRadius: 4 },
+  fill: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  dot: { width: 4, height: 4, borderRadius: 2 },
+});
 
 export function DayStrip({
   run,
@@ -72,25 +80,34 @@ export function DayStrip({
           {Array.from({ length: run.days }, (_, i) => {
             const on = i === selected;
             return (
-              <View key={i} className="flex-1 items-center justify-end gap-1.5">
-                <View
-                  className="overflow-hidden rounded-sm"
-                  style={{
-                    width: on ? 6 : 4,
-                    height: run.restDays?.includes(i) ? 4 : i < run.day ? 28 : 10,
-                    backgroundColor: on ? colors.faint : colors.line,
-                  }}
+              <PlainView key={i} style={strip.day}>
+                <PlainView
+                  style={[
+                    strip.bar,
+                    {
+                      width: on ? 6 : 4,
+                      height: run.restDays?.includes(i) ? 4 : i < run.day ? 28 : 10,
+                      backgroundColor: on ? colors.faint : colors.line,
+                    },
+                  ]}
                 >
-                  <View
-                    className="absolute inset-x-0 bottom-0 bg-accent"
-                    style={{ height: `${(run.progress[i] ?? 0) * 100}%` }}
+                  <PlainView
+                    style={[
+                      strip.fill,
+                      {
+                        height: `${(run.progress[i] ?? 0) * 100}%`,
+                        backgroundColor: colors.accent,
+                      },
+                    ]}
                   />
-                </View>
-                <View
-                  className="size-1 rounded-full"
-                  style={{ backgroundColor: i === today ? colors.chalk : 'transparent' }}
+                </PlainView>
+                <PlainView
+                  style={[
+                    strip.dot,
+                    { backgroundColor: i === today ? colors.chalk : 'transparent' },
+                  ]}
                 />
-              </View>
+              </PlainView>
             );
           })}
         </View>

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useRef } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 
 import { Icon } from '@/components/icon';
@@ -9,6 +9,8 @@ import { Tag } from '@/components/tag';
 import { dayAt, dayWords, weeks } from './streak-grid';
 import { EARN_EVERY, HOLD, type DayKind, type Streak } from '@/streak/streak';
 import { useColors } from '@/components/colors';
+import { PlainView } from '@/components/plain';
+import type { Colors } from '@/theme';
 import { addDays, dateParts, type Day } from '@/lib/day';
 
 const STATUS: Record<Streak['status'], string> = {
@@ -19,15 +21,24 @@ const STATUS: Record<Streak['status'], string> = {
   rest: 'Rest day. Your streak is protected.',
 };
 
-const CELL: Record<DayKind, string> = {
-  alive: 'bg-accent',
-  rest: 'border border-muted',
-  frozen: 'border border-soft',
-  missed: 'bg-line',
-  open: 'border-accent',
-  before: 'bg-surface',
-  future: '',
-};
+function cellLook(kind: DayKind, colors: Colors): ViewStyle {
+  if (kind === 'alive') return { backgroundColor: colors.accent };
+  if (kind === 'rest') return { borderWidth: 1, borderColor: colors.muted };
+  if (kind === 'frozen') return { borderWidth: 1, borderColor: colors.soft };
+  if (kind === 'missed') return { backgroundColor: colors.line };
+  if (kind === 'open') return { borderWidth: 1.5, borderColor: colors.accent };
+  if (kind === 'before') return { backgroundColor: colors.surface };
+  return {};
+}
+
+const grid = StyleSheet.create({
+  row: { flexDirection: 'row', gap: 3 },
+  week: { flex: 1, gap: 3 },
+  month: { flex: 1 },
+  cell: { aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 4 },
+  dash: { height: 1, width: 6 },
+  key: { width: 10, height: 10, borderRadius: 4 },
+});
 
 function Grid({
   today,
@@ -59,13 +70,13 @@ function Grid({
     <View className="gap-2">
       <View aria-hidden className="h-4 flex-row gap-0.75">
         {columns.map((week, i) => (
-          <View key={week[0]} className="flex-1">
+          <PlainView key={week[0]} style={grid.month}>
             {i > 0 && month(week) !== month(columns[i - 1]) && (
               <Text className="absolute w-10 font-label text-xs tracking-widest text-muted">
                 {month(week)}
               </Text>
             )}
-          </View>
+          </PlainView>
         ))}
       </View>
       <GestureDetector gesture={tap}>
@@ -89,42 +100,46 @@ function Grid({
           onLayout={({ nativeEvent: { layout } }) => {
             size.current = { width: layout.width, height: layout.height };
           }}
-          className="flex-row gap-0.75"
+          style={grid.row}
         >
           {columns.map((week) => (
-            <View key={week[0]} className="flex-1 gap-0.75">
+            <PlainView key={week[0]} style={grid.week}>
               {week.map((day) => (
-                <View
+                <PlainView
                   key={day}
-                  className={`aspect-square items-center justify-center rounded ${CELL[kind(day)]}`}
-                  style={{
-                    borderWidth: kind(day) === 'open' ? 1.5 : undefined,
-                    outlineWidth: day === picked ? 1.5 : 0,
-                    outlineColor: colors.chalk,
-                    outlineStyle: 'solid',
-                  }}
+                  style={[
+                    grid.cell,
+                    cellLook(kind(day), colors),
+                    {
+                      outlineWidth: day === picked ? 1.5 : 0,
+                      outlineColor: colors.chalk,
+                      outlineStyle: 'solid',
+                    },
+                  ]}
                 >
-                  {kind(day) === 'rest' && <View className="h-px w-1.5 bg-muted" />}
+                  {kind(day) === 'rest' && (
+                    <PlainView style={[grid.dash, { backgroundColor: colors.muted }]} />
+                  )}
                   {kind(day) === 'frozen' && <Icon name="ac_unit" size={12} color={colors.soft} />}
-                </View>
+                </PlainView>
               ))}
-            </View>
+            </PlainView>
           ))}
         </View>
       </GestureDetector>
       <View aria-hidden className="mt-1 flex-row gap-4">
         {(
           [
-            ['DONE', 'bg-accent'],
-            ['REST', 'border border-muted'],
-            ['FROZEN', 'border border-soft'],
-            ['MISSED', 'bg-line'],
+            ['DONE', 'alive'],
+            ['REST', 'rest'],
+            ['FROZEN', 'frozen'],
+            ['MISSED', 'missed'],
           ] as const
         )
           .filter(([label]) => freezes || label !== 'FROZEN')
           .map(([label, cell]) => (
             <View key={label} className="flex-row items-center gap-1.5">
-              <View className={`size-2.5 rounded-sm ${cell}`} />
+              <PlainView style={[grid.key, cellLook(cell, colors)]} />
               <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
             </View>
           ))}

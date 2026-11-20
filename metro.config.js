@@ -9,8 +9,11 @@ const config = withNativewind(base);
 // AssetRegistry, so expo-asset gets undefined and every bundled asset (e.g. tab icons) fails to load.
 // expo-asset gets the real module; drop this once react-native-css re-exports AssetRegistry.
 const nativewindResolve = config.resolver.resolveRequest;
+const PLAIN = `${sep}src${sep}components${sep}plain.ts`;
 config.resolver.resolveRequest = (context, moduleName, platform) =>
-  moduleName === 'react-native' && context.originModulePath.includes(`${sep}expo-asset${sep}`)
+  moduleName === 'react-native' &&
+  (context.originModulePath.includes(`${sep}expo-asset${sep}`) ||
+    context.originModulePath.endsWith(PLAIN))
     ? (base.resolver.resolveRequest ?? context.resolveRequest)(context, moduleName, platform)
     : nativewindResolve(context, moduleName, platform);
 
