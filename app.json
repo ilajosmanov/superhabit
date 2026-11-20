@@ -130,6 +130,7 @@
       "./plugins/backup-rules.js",
       "./plugins/mediapipe-gtm.js",
       "./plugins/sentry-gradle-order.js",
+      "./plugins/optional-portrait.js",
       [
         "@sentry/react-native/expo",
         {
