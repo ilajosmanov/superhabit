@@ -157,6 +157,16 @@ export const changes = sqliteTable(
   ],
 );
 
+export const syncUsage = sqliteTable(
+  'sync_usage',
+  {
+    userId: text('user_id').notNull(),
+    day: text('day').notNull(),
+    bytes: integer('bytes').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId] })],
+);
+
 export const traces = sqliteTable(
   'traces',
   {

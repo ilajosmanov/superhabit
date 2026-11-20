@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
+import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
@@ -18,9 +20,17 @@ export const leagueRoutes = new Hono<SignedInRoute>()
     if (!yours) return c.json({ error: 'last week is closing' }, 503);
     return c.json(yours);
   })
-  .put('/leaderboard/visibility', signedIn, member, async (c) => {
-    const body = z.object({ visible: z.boolean() }).safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: 'expected { visible }' }, 400);
-    await chooseVisibility(c.var.db, c.var.userId, body.data.visible);
-    return c.body(null, 204);
-  });
+  .put(
+    '/leaderboard/visibility',
+    signedIn,
+    member,
+    accountLimit,
+    bodyLimit({ maxSize: 4096, onError: (c) => c.json({ error: 'over 4 KB' }, 413) }),
+    zValidator('json', z.object({ visible: z.boolean() }), (result, c) => {
+      if (!result.success) return c.json({ error: 'expected { visible }' }, 400);
+    }),
+    async (c) => {
+      await chooseVisibility(c.var.db, c.var.userId, c.req.valid('json').visible);
+      return c.body(null, 204);
+    },
+  );

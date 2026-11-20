@@ -62,6 +62,17 @@ describe('consents', () => {
     expect(rows.results).toHaveLength(1);
   });
 
+  it('refuses a consent body over 4 KB', async () => {
+    const { cookie } = await someone();
+    const padded = {
+      kind: 'video',
+      policyVersion: '2026-02-01',
+      granted: true,
+      note: 'x'.repeat(4096),
+    };
+    expect((await consent(cookie, padded)).status).toBe(413);
+  });
+
   it('takes 60 consent changes a minute from one account', async () => {
     const { cookie } = await someone();
     const change = async () =>

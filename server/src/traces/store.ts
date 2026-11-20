@@ -1,4 +1,4 @@
-import { and, eq, isNull, notExists, or } from 'drizzle-orm';
+import { and, eq, gte, isNull, notExists, or, sql } from 'drizzle-orm';
 
 import type { Db } from '../db/db';
 import { consents, sets, traces, user } from '../db/schema';
@@ -9,6 +9,23 @@ import { readHeader } from './header';
 const keyOf = (setId: string) => `traces/${setId}.sht`;
 
 const CHUNK = 45;
+const DAILY_QUOTA = 1024 ** 3;
+const DAY_MS = 86_400_000;
+const sharedBytes = sql<number>`coalesce(sum(${traces.bytes}), 0)`;
+const sharedToday = () => gte(traces.uploadedAt, Math.floor(Date.now() / DAY_MS) * DAY_MS);
+
+export const allSharedBytes = async (db: Db) =>
+  (await db.select({ bytes: sharedBytes }).from(traces))[0]?.bytes ?? 0;
+
+export const accountsAtQuota = async (db: Db) =>
+  (
+    await db
+      .select({ userId: traces.userId })
+      .from(traces)
+      .where(sharedToday())
+      .groupBy(traces.userId)
+      .having(gte(sharedBytes, DAILY_QUOTA))
+  ).length;
 
 const sharing = (db: Db, userId: string) =>
   db
@@ -22,18 +39,28 @@ const sharing = (db: Db, userId: string) =>
 export const sharesTraces = async (db: Db, userId: string) =>
   (await sharing(db, userId)).length > 0;
 
+// shortcut: the quota is read before the upload, not with it, so each upload that passes may take the account
+// past it by one trace (8 MB), parallel uploads included. Check and add in one statement if overshoot matters.
 async function mayKeep(db: Db, userId: string, setId: string) {
-  const [shared, synced] = await db.batch([
+  const [shared, synced, [kept]] = await db.batch([
     sharing(db, userId),
     db
       .select({ id: sets.id })
       .from(sets)
       .where(and(eq(sets.userId, userId), eq(sets.id, setId))),
+    db
+      .select({ bytes: sharedBytes })
+      .from(traces)
+      .where(and(eq(traces.userId, userId), sharedToday())),
   ]);
-  return { consentId: shared[0]?.id ?? null, synced: synced.length > 0 };
+  return {
+    consentId: shared[0]?.id ?? null,
+    synced: synced.length > 0,
+    full: (kept?.bytes ?? 0) >= DAILY_QUOTA,
+  };
 }
 
-type TraceOutcome = 'kept' | 'sharingOff' | 'notSynced' | 'notATrace';
+type TraceOutcome = 'kept' | 'sharingOff' | 'full' | 'notSynced' | 'notATrace';
 
 export async function offerTrace(
   db: Db,
@@ -41,8 +68,9 @@ export async function offerTrace(
   { userId, setId }: { userId: string; setId: string },
   read: () => Promise<ArrayBuffer>,
 ): Promise<TraceOutcome> {
-  const { consentId, synced } = await mayKeep(db, userId, setId);
+  const { consentId, synced, full } = await mayKeep(db, userId, setId);
   if (!consentId) return 'sharingOff';
+  if (full) return 'full';
   if (!synced) return 'notSynced';
   const file = await read();
   const header = await readHeader(file);

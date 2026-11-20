@@ -389,4 +389,17 @@ describe('leagues', () => {
     expect(passed).toBeGreaterThanOrEqual(60);
     expect(passed).toBeLessThanOrEqual(120);
   }, 20_000);
+
+  it('takes 60 visibility choices a minute from one account, each under 4 KB', async () => {
+    const { cookie } = await someone();
+    const padded = await call('/leaderboard/visibility', {
+      method: 'PUT',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ visible: true, note: 'x'.repeat(4096) }),
+    });
+    expect(padded.status).toBe(413);
+    const passed = await passedBeforeLimit(async () => (await show(cookie, true)).status, 60);
+    expect(passed).toBeGreaterThanOrEqual(59);
+    expect(passed).toBeLessThanOrEqual(120);
+  }, 20_000);
 });
