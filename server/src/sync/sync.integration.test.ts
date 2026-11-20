@@ -347,6 +347,12 @@ describe('sync: the phone sends its outbox', () => {
         Array.from({ length: 51 }, () => freeze('2026-11-07')),
       ),
     ).toBe(400);
+    const garbled = await call('/sync', {
+      method: 'POST',
+      headers: { cookie: phone, 'content-type': 'application/json' },
+      body: '{"changes": [',
+    });
+    expect(garbled.status).toBe(400);
   });
 
   it('takes 60 sends a minute from one account; another account still syncs', async () => {

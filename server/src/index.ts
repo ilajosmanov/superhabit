@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/cloudflare';
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 
 import { accountRoutes, deletePageRoutes, privacyRoutes } from './account/routes';
 import { deleteExpiredAnonymous, purgeDeleted } from './account/store';
@@ -29,6 +30,7 @@ const app = new Hono<Route>()
   .route('/', traceRoutes)
   .route('/', leagueRoutes)
   .onError((error, c) => {
+    if (error instanceof HTTPException) return error.getResponse();
     Sentry.captureException(error);
     return c.text('Internal Server Error', 500);
   });
