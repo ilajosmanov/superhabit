@@ -20,15 +20,15 @@ const STATUS: Record<Streak['status'], string> = {
   rest: 'Rest day. Your streak is protected.',
 };
 
-function cellLook(kind: DayKind, colors: Colors): ViewStyle {
-  if (kind === 'alive') return { backgroundColor: colors.accent };
-  if (kind === 'rest') return { borderWidth: 1, borderColor: colors.muted };
-  if (kind === 'frozen') return { borderWidth: 1, borderColor: colors.soft };
-  if (kind === 'missed') return { backgroundColor: colors.line };
-  if (kind === 'open') return { borderWidth: 1.5, borderColor: colors.accent };
-  if (kind === 'before') return { backgroundColor: colors.surface };
-  return {};
-}
+const cellLooks = (colors: Colors): Record<DayKind, ViewStyle> => ({
+  alive: { backgroundColor: colors.accent },
+  rest: { borderWidth: 1, borderColor: colors.muted },
+  frozen: { borderWidth: 1, borderColor: colors.soft },
+  missed: { backgroundColor: colors.line },
+  open: { borderWidth: 1.5, borderColor: colors.accent },
+  before: { backgroundColor: colors.surface },
+  future: {},
+});
 
 const grid = StyleSheet.create({
   row: { flexDirection: 'row', gap: 3 },
@@ -53,6 +53,7 @@ function Grid({
   onPick: (day: Day) => void;
 }) {
   const colors = useColors();
+  const look = cellLooks(colors);
   const columns = weeks(today);
   const month = (week: Day[]) => dateParts(week[0]).month;
   const size = useRef({ width: 1, height: 1 });
@@ -108,7 +109,7 @@ function Grid({
                   key={day}
                   style={[
                     grid.cell,
-                    cellLook(kind(day), colors),
+                    look[kind(day)],
                     {
                       outlineWidth: day === picked ? 1.5 : 0,
                       outlineColor: colors.chalk,
@@ -138,7 +139,7 @@ function Grid({
           .filter(([label]) => freezes || label !== 'FROZEN')
           .map(([label, cell]) => (
             <View key={label} className="flex-row items-center gap-1.5">
-              <View style={[grid.key, cellLook(cell, colors)]} />
+              <View style={[grid.key, look[cell]]} />
               <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
             </View>
           ))}

@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 import { ExerciseStack, StepsButton } from './exercise-stack';
 import { Icon } from '@/components/icon';
 import { useColors } from '@/components/colors';
+import type { CatalogEntry } from '@/challenges/catalog';
+import { doneToday, restingToday, todayWord, type RunView } from '@/challenges/run-view';
 
 const squares = StyleSheet.create({
   day: {
@@ -16,8 +18,6 @@ const squares = StyleSheet.create({
   },
   rest: { marginHorizontal: 2, marginBottom: 4, height: 1 },
 });
-import type { CatalogEntry } from '@/challenges/catalog';
-import { doneToday, restingToday, todayWord, type RunView } from '@/challenges/run-view';
 
 function DayGrid({ run: { day, days, progress, restDays } }: { run: RunView }) {
   const colors = useColors();
