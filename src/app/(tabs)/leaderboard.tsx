@@ -1,4 +1,4 @@
-import { useNavigation } from 'expo-router';
+import { useNavigation, useIsFocused } from 'expo-router';
 
 import { SignInCard } from '@/account/components/sign-in-card';
 import { useSurprise } from '@/challenges/components/surprise-sheet';
@@ -7,7 +7,7 @@ import { Screen } from '@/components/screen';
 import { LeagueScreen } from '@/leaderboard/components/league-screen';
 import { useStreak } from '@/streak/streak-live';
 import { useLeave } from '@/bootstrap/leave';
-import { Deferred } from '@/components/deferred';
+import { Later } from '@/components/later';
 
 function Leaderboard() {
   const navigation = useNavigation();
@@ -35,8 +35,8 @@ function Leaderboard() {
 
 export default function LeaderboardRoute() {
   return (
-    <Deferred>
+    <Later now={useIsFocused()}>
       <Leaderboard />
-    </Deferred>
+    </Later>
   );
 }

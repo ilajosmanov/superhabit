@@ -1,8 +1,9 @@
+import { useIsFocused } from 'expo-router';
 import { ProfileScreen } from '@/account/components/profile-screen';
 import { chooseTheme } from '@/bootstrap/appearance';
 import { useLeave } from '@/bootstrap/leave';
 import { useAccount } from '@/account/account-live';
-import { Deferred } from '@/components/deferred';
+import { Later } from '@/components/later';
 
 function Me() {
   const { account, sharing, pro } = useAccount();
@@ -19,8 +20,8 @@ function Me() {
 
 export default function MeRoute() {
   return (
-    <Deferred>
+    <Later now={useIsFocused()}>
       <Me />
-    </Deferred>
+    </Later>
   );
 }

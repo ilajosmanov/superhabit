@@ -5,6 +5,7 @@ import { HowItCounts } from './how-it-counts';
 import { SessionPlan } from './session-plan';
 import { SchedulePreview } from './schedule-preview';
 import type { Challenge } from '@/workout/plan/plan';
+import { Later } from '@/components/later';
 
 export function ChallengePreview({ challenge }: { challenge: Challenge }) {
   const session = planView(challenge);
@@ -17,7 +18,9 @@ export function ChallengePreview({ challenge }: { challenge: Challenge }) {
         <Text className="font-sans text-sm text-muted">{tracking}</Text>
       </View>
 
-      <HowItCounts exercises={session.exercises} />
+      <Later>
+        <HowItCounts exercises={session.exercises} />
+      </Later>
     </>
   );
 }
