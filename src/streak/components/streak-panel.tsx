@@ -1,8 +1,7 @@
-import { useIsFocused, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Icon } from '@/components/icon';
 import { haptic } from '@/components/haptics';
@@ -29,33 +28,6 @@ const CELL: Record<DayKind, string> = {
   before: 'bg-surface',
   future: '',
 };
-
-const PULSE = {
-  from: { transform: [{ scale: 1 }], opacity: 0.6 },
-  to: { transform: [{ scale: 2.6 }], opacity: 0 },
-};
-
-function RiskDot() {
-  const still = useReducedMotion();
-  const focused = useIsFocused();
-  return (
-    <View className="size-1.5">
-      {!still && (
-        <Animated.View
-          className="absolute inset-0 rounded-full bg-accent"
-          style={{
-            animationName: PULSE,
-            animationDuration: '2.4s',
-            animationIterationCount: 'infinite',
-            animationTimingFunction: 'ease-out',
-            animationPlayState: focused ? 'running' : 'paused',
-          }}
-        />
-      )}
-      <View className="absolute inset-0 rounded-full bg-accent" />
-    </View>
-  );
-}
 
 function Grid({
   today,
@@ -202,7 +174,7 @@ export function StreakPanel({
           </Text>
         </View>
         <View className="mt-2 flex-row items-center gap-2.5">
-          {status === 'atRisk' && <RiskDot />}
+          {status === 'atRisk' && <View className="size-1.5 rounded-full bg-accent" />}
           <Text className="shrink font-sans text-base text-soft">
             {status === 'rest' && current === 0
               ? 'Rest day. Your next workout starts your streak.'

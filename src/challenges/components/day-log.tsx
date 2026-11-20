@@ -7,7 +7,6 @@ import type { LogRow } from '@/challenges/library-view';
 import { dayReel, type Clip } from '@/challenges/reel';
 import { mss } from '@/lib/duration';
 import { SadFigure } from '@/components/illustrations';
-import { RollingLines } from './rolling-lines';
 import { useColors } from '@/components/colors';
 import { clockAt } from '@/lib/day';
 
@@ -24,19 +23,15 @@ export function DayLog({
 }) {
   const colors = useColors();
   const [watching, setWatching] = useState<{ clips: Clip[]; sets: number } | null>(null);
+  const [pick] = useState(Math.random);
+  const words = typeof empty === 'string' ? empty : empty[Math.floor(pick * empty.length)];
   return (
     <View className="gap-3">
       <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
       {rows.length === 0 && (
         <View className="items-center gap-3 py-6">
           <SadFigure size={88} weight={1} color={colors.muted} />
-          {typeof empty === 'string' ? (
-            <Text className="text-center font-sans text-base leading-normal text-soft">
-              {empty}
-            </Text>
-          ) : (
-            <RollingLines lines={empty} />
-          )}
+          <Text className="text-center font-sans text-base leading-normal text-soft">{words}</Text>
         </View>
       )}
       <View className="gap-2.5">
