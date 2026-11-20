@@ -9,9 +9,10 @@ const instant = z.int().nonnegative().refine(isTimestamp, 'must be a representab
 const count = z.int().nonnegative();
 const label = z.string().max(100);
 const KB = 1024;
-const json = (max = Infinity) =>
+const json = (max: number) =>
   z.json().refine((value) => JSON.stringify(value).length <= max, `must be at most ${max / KB} KB`);
-const filled = (max?: number) => json(max).refine((value) => value !== null, 'must not be null');
+const notNull = <T extends z.ZodType>(schema: T) =>
+  schema.refine((value) => value !== null, 'must not be null');
 
 const version = z
   .object({
@@ -22,7 +23,7 @@ const version = z
     days: z.int().positive().max(MAX_DAYS),
     dailyTotal: z.boolean(),
     restartOnMiss: z.boolean(),
-    plan: filled(64 * KB),
+    plan: notNull(json(64 * KB)),
     createdAt: instant,
   })
   .refine(
@@ -45,14 +46,14 @@ const set = z.object({
   workoutId: id,
   planStep: count.max(2 * MAX_SETS - 1),
   exercise: label,
-  goal: filled(KB),
+  goal: notNull(json(KB)),
   reps: count.max(MAX_GOAL),
   noReps: count.max(MAX_GOAL),
-  heldMs: count.max((MAX_GOAL + 60) * 1000),
+  heldMs: count.max(24 * 60 * 60 * 1000),
   startedAt: instant,
   endedAt: instant,
   counterVersion: label,
-  attempts: filled(),
+  attempts: notNull(z.json()),
   metrics: json(16 * KB).nullable(),
 });
 

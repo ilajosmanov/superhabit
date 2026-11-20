@@ -26,7 +26,7 @@ lint holds those layers.
 
 ## Limits
 
-Rate limits are per Cloudflare location and approximate; days are UTC. A refused phone backs off and retries.
+Rate limits are per Cloudflare location and approximate; days are UTC. A refused sync backs off and retries; a refused trace waits for the next round.
 
 | Limit                                          | On                                                                                                    | Over |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---- |
@@ -42,6 +42,10 @@ Rate limits are per Cloudflare location and approximate; days are UTC. A refused
 The hourly Cron closes league weeks (Monday 00:00), deletes anonymous accounts a year old with no live
 session, and warns in Sentry past 8 GB of D1 or 50 GB of traces, or when an account met a daily budget. At
 00:00 it also drops traces no longer shared and purges deleted accounts.
+
+Budgets are per account and cap growth a day, not in total; consent changes and new anonymous accounts (5 a
+minute per IP) sit outside them, so the Cron's warnings are the backstop. The 00:00 run counts the new day, so
+an account that meets a budget after 23:00 is not reported.
 
 `GOOGLE_CLIENT_ID` is the Web client, the audience of the phone's ID tokens. D1 and R2 were created with
 `--location enam`. `env.staging` inherits no bindings or vars, so it restates each.
