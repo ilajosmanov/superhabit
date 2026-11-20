@@ -31,6 +31,7 @@ vi.mock('expo-constants', () => modules['expo-constants']);
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 
 const { workoutSession } = await import('./session');
+const { sessionView } = await import('./session-view');
 vi.stubGlobal('requestAnimationFrame', (callback: (time: number) => void) => callback(0));
 beforeAll(migrateDatabase);
 afterEach(reset);
@@ -44,7 +45,7 @@ it('keeps the times of both counted and shallow cycle attempts in the finished s
     native.onResult?.(detection(pose, 10_000 + i * 1000)),
   );
   actor.send({ type: 'end' });
-  expect(actor.getSnapshot().context.results[0]).toMatchObject({
+  expect(sessionView(actor.getSnapshot()).results[0]).toMatchObject({
     reps: 1,
     noReps: 1,
     attempts: [
@@ -67,7 +68,7 @@ it('keeps sequence attempts with no depth or bottom, including a timed-out attem
   hold(132, plank({}));
   hold(3300, plank({}));
   actor.send({ type: 'end' });
-  expect(actor.getSnapshot().context.results[0]).toMatchObject({
+  expect(sessionView(actor.getSnapshot()).results[0]).toMatchObject({
     reps: 1,
     noReps: 1,
     attempts: [

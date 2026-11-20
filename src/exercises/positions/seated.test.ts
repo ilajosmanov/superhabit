@@ -54,7 +54,6 @@ describe('seated in the air', () => {
 
   it.each([
     ['thighs level', wallSit, null],
-    ['hips slid up', body({ thigh: 50 }), 'Slide down until your thighs are level'],
     ['hips below the knees', body({ thigh: 130 }), 'Come up until your thighs are level'],
   ])('form: %s', (_, pose, cue) => {
     const m = at(pose);

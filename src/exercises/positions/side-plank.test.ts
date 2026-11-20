@@ -56,8 +56,9 @@ describe('side plank', () => {
   });
 
   it('times a held side plank', () => {
-    expect(play(pose(), 2000)).toMatchObject({ phase: 'active', heldMs: expect.any(Number) });
-    expect(play(pose(), 2000).heldMs).toBeGreaterThan(1500);
+    const held = play(pose(), 2000);
+    expect(held.phase).toBe('active');
+    expect(held.heldMs).toBeGreaterThan(1500);
   });
 
   it.each([

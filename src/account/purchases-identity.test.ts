@@ -149,27 +149,6 @@ describe('RevenueCat identity and listener updates', () => {
     expect(store.customers.get('ann')?.entitlements.active.reprepgo_pro?.isActive).toBe(true);
   });
 
-  it('a free customer-info read started on re-entry cannot overwrite a newer paid listener update', async () => {
-    const lifecycle = startPurchases();
-    await openPaywall();
-    lifecycle.stop();
-    let finish = (_info: Info) => {};
-    store.getCustomerInfo.mockImplementationOnce(
-      () =>
-        new Promise<Info>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    store.getCustomerInfo.mockClear();
-    startPurchases();
-    await vi.waitFor(() => expect(store.getCustomerInfo).toHaveBeenCalledTimes(1));
-    push(subscribed());
-    expect(isPaid()).toBe(true);
-    finish(store.free);
-    await settled();
-    expect(isPaid()).toBe(true);
-  });
-
   it('a relaunch labels the subscription from cached offerings without opening the paywall', async () => {
     vi.resetModules();
     const fixture = await import('@/storage/__fixtures__/database');

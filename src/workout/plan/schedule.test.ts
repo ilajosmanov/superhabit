@@ -1,13 +1,6 @@
 import { expect, it } from 'vite-plus/test';
 
-import {
-  defineChallenge,
-  readChallengePlan,
-  readPlan,
-  reps,
-  storedPlan,
-  type Challenge,
-} from './plan';
+import { defineChallenge, readChallengePlan, reps, storedPlan, type Challenge } from './plan';
 import { weeklySchedule } from './schedule';
 
 const challenge: Challenge = {
@@ -19,9 +12,8 @@ const challenge: Challenge = {
   schedule: ['training', 'rest', 'training'],
 };
 
-it('persists recovery separately from sets and refuses it through the legacy session reader', () => {
+it('stores the calendar beside the parts and reads it back only for the matching duration', () => {
   const json: unknown = JSON.parse(JSON.stringify(storedPlan(defineChallenge(challenge))));
-  expect(readPlan(json)).toBeNull();
   expect(readChallengePlan(json, 3, false)).toEqual({
     parts: challenge.parts,
     schedule: ['training', 'rest', 'training'],

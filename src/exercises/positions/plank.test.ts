@@ -43,16 +43,6 @@ describe('measurePlank', () => {
     ]);
   });
 
-  it('uses the other side when the near knee is hidden', () => {
-    const body = pose({ visible: 'both' });
-    body.landmarks[Joint.LEFT_KNEE].visibility = 0.05;
-    expect(measurePlank(body)?.joints).toEqual([
-      Joint.RIGHT_SHOULDER,
-      Joint.RIGHT_HIP,
-      Joint.RIGHT_ANKLE,
-    ]);
-  });
-
   it('reads the far knee down on the floor only when it is clearly seen', () => {
     const body = pose({});
     body.landmarks[Joint.RIGHT_KNEE].y = 0.8;

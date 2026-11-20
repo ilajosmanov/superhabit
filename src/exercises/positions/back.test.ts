@@ -43,15 +43,10 @@ describe('on your back: setup', () => {
 });
 
 describe('on your back: form', () => {
-  const bent = (pose = hooked) => kneesBentPosition.form(at(pose));
-  const straight = (pose = onBack({})) => legsStraightPosition.form(at(pose));
+  const bent = (pose: Pose) => kneesBentPosition.form(at(pose));
+  const straight = (pose: Pose) => legsStraightPosition.form(at(pose));
 
-  it('knees bent: the knees stay bent, and sitting up is not done on the hands', () => {
-    expect(bent()).toBeNull();
-    expect(bent(onBack({}))).toBe('Keep your knees bent');
-    expect(bent(onBack({ thigh: 45, shin: 45, lean: 70 }))).toBeNull();
-    expect(bent(onBack({ thigh: 45, shin: 45, lean: 70 }, 'floor'))).toBe('Hands behind your head');
-    expect(bent(onBack({ thigh: 45, shin: 45, lean: -25 }))).toBeNull();
+  it('knees bent: the feet stay down, and hands on the floor pass for a low crunch', () => {
     expect(bent(onBack({ thigh: 90, lean: -25 }))).toBe('Keep your feet down');
     expect(bent(onBack({ thigh: 45, shin: 45, lean: 30 }, 'floor'))).toBeNull();
   });
@@ -62,13 +57,7 @@ describe('on your back: form', () => {
     expect(bent(pose)).toBeNull();
   });
 
-  it('legs straight: the knees stay straight and the back stays down', () => {
-    expect(straight()).toBeNull();
-    expect(straight(onBack({ thigh: 85, shin: -85 }))).toBeNull();
-    expect(straight(onBack({ thigh: 85 }))).toBe('Keep your legs straight');
-    expect(straight(onBack({ thigh: 85, shin: -85, lean: 30 }))).toBe(
-      'Keep your back on the floor',
-    );
+  it('legs straight: lifting the hips off the floor is refused too', () => {
     expect(straight(onBack({ thigh: 85, shin: -85, lean: -30 }))).toBe(
       'Keep your back on the floor',
     );

@@ -16,11 +16,8 @@ const reportMissing = () => {
   );
 };
 
-export function traceFiles(
-  exercise: string,
-  tracesRoot = fileURLToPath(new URL('./traces/', import.meta.url)),
-): string[] {
-  const directory = join(tracesRoot, exercise);
+export function traceFiles(exercise: string): string[] {
+  const directory = fileURLToPath(new URL(`./traces/${exercise}/`, import.meta.url));
   if (!existsSync(directory)) {
     reportMissing();
     return [];

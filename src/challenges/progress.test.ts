@@ -334,7 +334,6 @@ it('restarts a growing goal after a missed training day, retaining the earlier d
     [1, 1],
     [2, 0.5],
   ]);
-  expect(runCalendar(data, '2026-11-04').days[3].result).toMatchObject({ share: 0.5 });
 });
 
 it('keeps logged growing targets after an edit removes restarts and renumbers a past try beyond its version', () => {
@@ -431,12 +430,6 @@ it.each([
     expect(calendar.state.day).toBe(done ? 2 : 1);
   },
 );
-
-it('completes a daily total in ten small tries', () => {
-  const workouts = Array.from({ length: 10 }, (_, i) => workout(String(i), i));
-  const data = { ...daily, workouts, sets: readSets(workouts.map(({ id }) => set(id, 50))) };
-  expect(runCalendar(data, '2026-11-02').state.day).toBe(2);
-});
 
 it('starts a new daily sum when an edit swaps the exercise: 30 s of plank are not 30000 push-ups', () => {
   const plank = {

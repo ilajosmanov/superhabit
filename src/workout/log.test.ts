@@ -126,16 +126,14 @@ describe('workout log', () => {
   });
 
   it.each([
-    ['reps', 1, 0],
-    ['held time', 0, 1000],
-    ['nothing', 0, 0],
-  ])('keeps a stopped workout open only when it counted %s', (_, reps, heldMs) => {
+    ['reps', 1, 0, [['left', 'open']]],
+    ['held time', 0, 1000, [['left', 'open']]],
+    ['nothing', 0, 0, []],
+  ])('keeps a stopped workout open only when it counted %s', (_, reps, heldMs, left) => {
     const log = createActor(workoutLog, { input: input('left') }).start();
     log.send({ type: 'set', set: { ...set('left', 0), reps, heldMs } });
     log.stop();
-    expect(workouts().map(({ id, status }) => [id, status])).toEqual(
-      reps || heldMs ? [['left', 'open']] : [],
-    );
+    expect(workouts().map(({ id, status }) => [id, status])).toEqual(left);
   });
 });
 

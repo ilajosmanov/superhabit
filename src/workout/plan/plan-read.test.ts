@@ -14,8 +14,8 @@ import {
 } from './plan';
 
 describe('readPlan', () => {
-  it('reads stored rounds, reps, holds and MAX rests without changing the plan', () => {
-    const stored: Session = [
+  it('keeps a built plan with rounds, reps, holds and MAX rests unchanged', () => {
+    const built: Session = [
       {
         steps: [
           { exercise: 'pushup', goal: reps(10) },
@@ -26,7 +26,7 @@ describe('readPlan', () => {
         rounds: 2,
       },
     ];
-    expect(readPlan(JSON.parse(JSON.stringify(stored)))).toEqual(stored);
+    expect(readPlan(JSON.parse(JSON.stringify(built)))).toEqual(built);
   });
 
   it.each(
@@ -36,7 +36,7 @@ describe('readPlan', () => {
       [{ steps: [{ exercise: 'pushup', goal: reps(10), future: true }], rounds: 1 }],
       [{ steps: [{ exercise: 'pushup', goal: reps(10) }], rounds: 1001 }],
     ].map((stored) => ({ stored })),
-  )('returns null for a plan from a newer app: $stored', ({ stored }) => {
+  )('refuses a plan no builder may produce: $stored', ({ stored }) => {
     expect(readPlan(stored)).toBeNull();
   });
 });

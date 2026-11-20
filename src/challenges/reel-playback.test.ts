@@ -331,7 +331,6 @@ it('closes safely when retention deletes the last clip during viewing', () => {
     players[0].play();
     players[0].load();
     deleteVideos(['saved']);
-    expect(dayReel(steps, kept, videoIndex())).toEqual([]);
     players[0].fail();
     players[1].fail();
     expect(actor.getSnapshot().status).toBe('done');

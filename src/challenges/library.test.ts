@@ -456,7 +456,7 @@ describe('writes', () => {
     expect(challengePage(library(), id, today())?.archived).toBe(true);
   });
 
-  it('lets you edit only a one-exercise challenge you made', () => {
+  it('lets you edit only a challenge you made', () => {
     const id = create(squats(21)) ?? '';
     expect(challengePage(library(), id, today())?.editable).toBe(true);
     theirs('theirs', squats(21).parts);
