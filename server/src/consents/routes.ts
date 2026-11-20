@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { accountLimit } from '../auth/account-limit';
@@ -16,6 +17,7 @@ export const consentRoutes = new Hono<SignedInRoute>().put(
   '/consent',
   signedIn,
   accountLimit,
+  bodyLimit({ maxSize: 4096, onError: (c) => c.json({ error: 'over 4 KB' }, 413) }),
   async (c) => {
     const body = consentChange.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: 'expected { kind, policyVersion, granted }' }, 400);

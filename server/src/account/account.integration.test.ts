@@ -17,7 +17,9 @@ import {
   midnightCron,
   idOf,
   me,
+  passedBeforeLimit,
   signIn,
+  someone,
 } from '../__fixtures__/worker';
 
 const accountTables = Object.values(schema)
@@ -189,4 +191,47 @@ describe('account', () => {
       true,
     ]);
   });
+
+  it('purges a deleted account for a week, then leaves its tombstone be', async () => {
+    const DAY = 24 * 60 * 60_000;
+    const now = Date.now();
+    const tombstones = [
+      ['purged-last-month', now - 30 * DAY, now - 29 * DAY],
+      ['never-purged', now - 30 * DAY, null],
+      ['purged-yesterday', now - 2 * DAY, now - DAY],
+    ] as const;
+    for (const [userId, requestedAt, purgedAt] of tombstones) {
+      await env.DB.batch([
+        env.DB.prepare(
+          'insert into deletions (user_id, requested_at, purged_at) values (?, ?, ?)',
+        ).bind(userId, requestedAt, purgedAt),
+        env.DB.prepare(
+          'insert into leaderboard_choices (user_id, visible, chosen_at) values (?, 1, 0)',
+        ).bind(userId),
+      ]);
+    }
+    await midnightCron();
+    const { results } = await env.DB.prepare(
+      'select user_id from leaderboard_choices where user_id in (?, ?, ?)',
+    )
+      .bind(...tombstones.map(([userId]) => userId))
+      .all();
+    expect(results).toEqual([{ user_id: 'purged-last-month' }]);
+  });
+
+  it('refuses a deletion form over 4 KB, and answers 60 account reads a minute', async () => {
+    const fromHere = { origin: env.BETTER_AUTH_URL };
+    const padded = new URLSearchParams({ account: 'x', note: 'x'.repeat(4096) });
+    for (const path of ['/delete', '/delete/code', '/delete/sign-out']) {
+      const response = await call(path, { method: 'POST', headers: fromHere, body: padded });
+      expect(response.status, path).toBe(413);
+    }
+    const { cookie } = await someone();
+    const passed = await passedBeforeLimit(async () => {
+      const you = await me(cookie);
+      return typeof you === 'number' ? you : 200;
+    }, 60);
+    expect(passed).toBeGreaterThanOrEqual(59);
+    expect(passed).toBeLessThanOrEqual(120);
+  }, 20_000);
 });

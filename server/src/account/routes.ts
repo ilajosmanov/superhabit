@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
+import { accountLimit } from '../auth/account-limit';
 import { createAuth } from '../auth/auth';
 import { signInLimit } from '../auth/sign-in-limit';
 import { fromAnotherSite, sessionOf, signedIn } from '../auth/signed-in';
@@ -29,13 +30,15 @@ const passCookies = (c: Context<Route>, headers: Headers) => {
   for (const cookie of headers.getSetCookie()) c.header('set-cookie', cookie, { append: true });
 };
 
+const smallForm = bodyLimit({ maxSize: 4096, onError: (c) => c.text('Too big', 413) });
+
 const shown = (user: { id: string; name: string; email: string }) => ({
   name: user.name || user.email,
   account: user.id,
 });
 
 export const accountRoutes = new Hono<SignedInRoute>()
-  .get('/me', signedIn, async (c) => c.json(await me(c.var.db, c.var.userId)))
+  .get('/me', signedIn, accountLimit, async (c) => c.json(await me(c.var.db, c.var.userId)))
   .delete('/account', signedIn, async (c) => {
     await deleteAccount(c.var.db, c.var.userId);
     return c.body(null, 204);
@@ -66,7 +69,7 @@ export const deletePageRoutes = new Hono<Route>()
     passCookies(c, headers);
     return c.redirect(response.url, 303);
   })
-  .post('/delete', sameOrigin, async (c) => {
+  .post('/delete', sameOrigin, smallForm, async (c) => {
     const session = await sessionOf(c);
     if (!session) return c.redirect('/delete', 303);
     const { account } = await c.req.parseBody();
@@ -86,7 +89,7 @@ export const deletePageRoutes = new Hono<Route>()
     passCookies(c, headers);
     return page(c, { step: 'deleted' });
   })
-  .post('/delete/code', sameOrigin, signInLimit, async (c) => {
+  .post('/delete/code', sameOrigin, signInLimit, smallForm, async (c) => {
     const { code } = await c.req.parseBody();
     if (typeof code === 'string' && (await deleteByCode(open(c.env), code.trim()))) {
       return page(c, { step: 'deleted' });
@@ -96,7 +99,7 @@ export const deletePageRoutes = new Hono<Route>()
       problem: "That code doesn't match. Copy it again from Profile in the app.",
     });
   })
-  .post('/delete/sign-out', sameOrigin, async (c) => {
+  .post('/delete/sign-out', sameOrigin, smallForm, async (c) => {
     const { headers } = await createAuth(c.env, open(c.env)).api.signOut({
       headers: c.req.raw.headers,
       returnHeaders: true,
@@ -126,20 +129,14 @@ export const privacyRoutes = new Hono<Route>()
   .get('/', (c) => {
     return home(c, c.req.query('joined') === 'ios' ? { step: 'joined' } : undefined);
   })
-  .post(
-    '/waitlist',
-    sameOrigin,
-    signInLimit,
-    bodyLimit({ maxSize: 4096, onError: (c) => c.text('Too big', 413) }),
-    async (c) => {
-      const body = await c.req.parseBody();
-      const parsed = joining.safeParse(body);
-      if (parsed.success) {
-        await join(open(c.env), parsed.data.email);
-        return c.redirect('/?joined=ios#waitlist', 303);
-      }
-      const email = typeof body.email === 'string' ? body.email : undefined;
-      const problem = 'That email address doesn’t look right. Check it and try again.';
-      return home(c, { step: 'form', problem, email }, 400);
-    },
-  );
+  .post('/waitlist', sameOrigin, signInLimit, smallForm, async (c) => {
+    const body = await c.req.parseBody();
+    const parsed = joining.safeParse(body);
+    if (parsed.success) {
+      await join(open(c.env), parsed.data.email);
+      return c.redirect('/?joined=ios#waitlist', 303);
+    }
+    const email = typeof body.email === 'string' ? body.email : undefined;
+    const problem = 'That email address doesn’t look right. Check it and try again.';
+    return home(c, { step: 'form', problem, email }, 400);
+  });

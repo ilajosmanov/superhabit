@@ -26,11 +26,12 @@ export const syncRoutes = new Hono<SignedInRoute>()
         return c.json({ error: `expected { changes: [...] }, at most ${MAX_CHANGES}` }, 400);
       }
       const checked = body.data.changes.map((raw) => change.safeParse(raw));
-      await applyChanges(
+      const taken = await applyChanges(
         c.var.db,
         c.var.userId,
         checked.flatMap((result) => (result.success ? [result.data] : [])),
       );
+      if (!taken) return c.json({ error: 'this account has sent all it may today' }, 429);
       return c.json({
         results: checked.map((result) =>
           result.success ? { ok: true } : { ok: false, reason: z.prettifyError(result.error) },

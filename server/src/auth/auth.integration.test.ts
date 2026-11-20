@@ -97,6 +97,40 @@ describe('sign-in', () => {
     expect(passed).toBeLessThanOrEqual(10);
   });
 
+  it('counts an IPv6 network as one caller, and an IPv4-mapped address as its IPv4', async () => {
+    const post = async (ip: string) => {
+      const response = await call('/api/auth/sign-in/anonymous', {
+        method: 'POST',
+        headers: { 'expo-origin': 'reprepgo://', 'cf-connecting-ip': ip },
+      });
+      return response.status;
+    };
+    let host = 0;
+    const network = await passedBeforeLimit(() => post(`2001:db8:7:9::${++host}`), 5);
+    expect(network).toBeLessThanOrEqual(10);
+    expect(await post('2001:db8:7:a::1')).toBe(200);
+
+    const cases = [
+      '2001:db8:ab:cd::1',
+      '2001:DB8:AB:CD::2',
+      '2001:Db8:aB:cD::3',
+      '2001:dB8:Ab:Cd::4',
+    ];
+    let typed = 0;
+    const cased = await passedBeforeLimit(() => post(cases[typed++ % 4] ?? ''), 5);
+    expect(cased).toBeLessThanOrEqual(10);
+
+    const spellings = [
+      '192.0.2.3',
+      '::ffff:192.0.2.3',
+      '::ffff:c000:203',
+      '0:0:0:0:0:ffff:c000:0203',
+    ];
+    let turn = 0;
+    const mapped = await passedBeforeLimit(() => post(spellings[turn++ % 4] ?? ''), 5);
+    expect(mapped).toBeLessThanOrEqual(10);
+  });
+
   it("refuses a change another site's page asks for, though the browser sends the cookie", async () => {
     const { cookie } = await someone();
     const share = (headers: Record<string, string>) =>

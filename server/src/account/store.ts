@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/cloudflare';
-import { and, eq, getTableName, gt, inArray, isNull, lt, notExists, sql } from 'drizzle-orm';
+import { and, eq, getTableName, gt, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import { consentsInForce } from '../consents/store';
@@ -17,6 +17,7 @@ import {
   session,
   sets,
   streakEvents,
+  syncUsage,
   traces,
   user,
   workouts,
@@ -45,27 +46,32 @@ const MOVED = [challenges, challengeVersions, runs, workouts, sets];
 
 export async function mergeAccount(db: Db, anonId: string, googleId: string) {
   const ofAnon = sql`user_id = ${anonId}`;
+  const anonLives = sql`exists (select 1 from ${user} where id = ${anonId})`;
   const now = Date.now();
   const move = (table: SQLiteTable) =>
-    db.run(sql`update or ignore ${table} set user_id = ${googleId} where ${ofAnon}`);
+    db.run(
+      sql`update or ignore ${table} set user_id = ${googleId} where ${ofAnon} and ${anonLives}`,
+    );
+  const dropLeft = (table: typeof changes | typeof streakEvents | typeof traces) =>
+    db.delete(table).where(and(eq(table.userId, anonId), anonLives));
   await db.batch([
     db.run(
-      sql`delete from ${changes} where user_id = ${googleId} and (entity, entity_id) in (select entity, entity_id from ${changes} where ${ofAnon})`,
+      sql`delete from ${changes} where user_id = ${googleId} and ${anonLives} and (entity, entity_id) in (select entity, entity_id from ${changes} where ${ofAnon})`,
     ),
     db.run(
-      sql`insert into ${changes} (user_id, entity, entity_id) select ${googleId}, entity, entity_id from ${changes} where ${ofAnon} order by seq`,
+      sql`insert into ${changes} (user_id, entity, entity_id) select ${googleId}, entity, entity_id from ${changes} where ${ofAnon} and ${anonLives} order by seq`,
     ),
-    db.delete(changes).where(eq(changes.userId, anonId)),
+    dropLeft(changes),
     ...MOVED.map(move),
     move(streakEvents),
-    db.delete(streakEvents).where(eq(streakEvents.userId, anonId)),
+    dropLeft(streakEvents),
     move(traces),
-    db.delete(traces).where(eq(traces.userId, anonId)),
+    dropLeft(traces),
     db.run(
-      sql`update ${consents} set withdrawn_at = ${now} where user_id = ${googleId} and withdrawn_at is null and exists (select 1 from ${consents} as anon where anon.user_id = ${anonId} and anon.kind = ${consents}.kind and anon.withdrawn_at is null and anon.policy_version > ${consents}.policy_version)`,
+      sql`update ${consents} set withdrawn_at = ${now} where user_id = ${googleId} and withdrawn_at is null and ${anonLives} and exists (select 1 from ${consents} as anon where anon.user_id = ${anonId} and anon.kind = ${consents}.kind and anon.withdrawn_at is null and anon.policy_version > ${consents}.policy_version)`,
     ),
     db.run(
-      sql`update ${consents} set withdrawn_at = ${now} where ${ofAnon} and withdrawn_at is null and exists (select 1 from ${consents} as google where google.user_id = ${googleId} and google.kind = ${consents}.kind and google.withdrawn_at is null)`,
+      sql`update ${consents} set withdrawn_at = ${now} where ${ofAnon} and withdrawn_at is null and ${anonLives} and exists (select 1 from ${consents} as google where google.user_id = ${googleId} and google.kind = ${consents}.kind and google.withdrawn_at is null)`,
     ),
     move(consents),
     ...deletingAccount(db, anonId),
@@ -132,12 +138,22 @@ const LEFT = [
   leagueWeeks,
   leaderboardChoices,
   proUntil,
-];
+  syncUsage,
+] as const;
+const PURGE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function purgeDeleted(db: Db) {
-  const deleted = db.select({ userId: deletions.userId }).from(deletions);
+  const now = Date.now();
+  const deleted = db
+    .select({ userId: deletions.userId })
+    .from(deletions)
+    .where(or(isNull(deletions.purgedAt), gt(deletions.requestedAt, now - PURGE_WINDOW_MS)));
+  const purge = (table: (typeof LEFT)[number]) =>
+    db.delete(table).where(inArray(table.userId, deleted));
+  const [first, ...rest] = LEFT;
   return db.batch([
-    db.update(deletions).set({ purgedAt: Date.now() }).where(isNull(deletions.purgedAt)),
-    ...LEFT.map((table) => db.delete(table).where(inArray(table.userId, deleted))),
+    purge(first),
+    ...rest.map(purge),
+    db.update(deletions).set({ purgedAt: now }).where(isNull(deletions.purgedAt)),
   ]);
 }

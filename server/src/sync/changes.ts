@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isTimestamp } from '@/lib/day';
-import { MAX_DAYS, MAX_SETS, readChallengePlan } from '@/workout/plan/plan';
+import { MAX_DAYS, MAX_GOAL, MAX_SETS, readChallengePlan } from '@/workout/plan/plan';
 
 const id = z.string().min(1).max(64);
 const FIRST_DAY = '2026-01-01';
@@ -8,7 +8,10 @@ const day = z.iso.date().refine((value) => value >= FIRST_DAY, `must be ${FIRST_
 const instant = z.int().nonnegative().refine(isTimestamp, 'must be a representable timestamp');
 const count = z.int().nonnegative();
 const label = z.string().max(100);
-const filled = z.json().refine((value) => value !== null, 'must not be null');
+const KB = 1024;
+const json = (max = Infinity) =>
+  z.json().refine((value) => JSON.stringify(value).length <= max, `must be at most ${max / KB} KB`);
+const filled = (max?: number) => json(max).refine((value) => value !== null, 'must not be null');
 
 const version = z
   .object({
@@ -19,7 +22,7 @@ const version = z
     days: z.int().positive().max(MAX_DAYS),
     dailyTotal: z.boolean(),
     restartOnMiss: z.boolean(),
-    plan: filled,
+    plan: filled(64 * KB),
     createdAt: instant,
   })
   .refine(
@@ -40,17 +43,17 @@ const run = z.object({
 const set = z.object({
   id,
   workoutId: id,
-  planStep: count,
+  planStep: count.max(2 * MAX_SETS - 1),
   exercise: label,
-  goal: filled,
-  reps: count,
-  noReps: count,
-  heldMs: count,
+  goal: filled(KB),
+  reps: count.max(MAX_GOAL),
+  noReps: count.max(MAX_GOAL),
+  heldMs: count.max((MAX_GOAL + 60) * 1000),
   startedAt: instant,
   endedAt: instant,
   counterVersion: label,
-  attempts: filled,
-  metrics: z.json().nullable(),
+  attempts: filled(),
+  metrics: json(16 * KB).nullable(),
 });
 
 const workout = z.object({
