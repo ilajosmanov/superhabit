@@ -44,6 +44,7 @@ type Context = Omit<Input, 'start'> & {
   broken: readonly boolean[];
   skipped: number;
   shapes: readonly (number | null)[];
+  lengths: readonly (number | null)[];
   held: boolean;
 };
 
@@ -146,7 +147,7 @@ export const reelPlayback = setup<
   },
   actions: {
     advance: enqueueActions(
-      ({ context: { clips, players, spot, front, broken, shapes, onProgress }, enqueue }) => {
+      ({ context: { clips, players, spot, front, broken, lengths, onProgress }, enqueue }) => {
         const next = after(clips, spot);
         enqueue(() => {
           players[1 - front].play();
@@ -158,7 +159,7 @@ export const reelPlayback = setup<
           spot: next,
           front: 1 - front,
           broken: [0, 1].map((i) => i !== front && broken[i]),
-          shapes: shapes.map((shape, i) => (i === front ? null : shape)),
+          lengths: lengths.map((length, i) => (i === front ? null : length)),
         });
       },
     ),
@@ -169,7 +170,7 @@ export const reelPlayback = setup<
         spot: event.to,
         into: event.along,
         broken: [false, false],
-        shapes: [null, null],
+        lengths: [null, null],
       });
     }),
     passOver: enqueueActions(({ context, event, enqueue }) => {
@@ -183,7 +184,7 @@ export const reelPlayback = setup<
         spot: to,
         into: 0,
         broken: [false, false],
-        shapes: [null, null],
+        lengths: [null, null],
         skipped: context.skipped + missing(context, event),
       });
     }),
@@ -192,7 +193,13 @@ export const reelPlayback = setup<
         context.broken.map((b, i) => b || ('i' in event && event.i === i)),
     }),
     count: assign({ skipped: ({ context }) => context.skipped + 1 }),
-    loadedOne: assign({ skipped: 0 }),
+    loadedOne: assign({
+      skipped: 0,
+      lengths: ({ context, event }) =>
+        context.lengths.map((length, i) =>
+          event.type === 'loaded' && event.i === i ? event.duration : length,
+        ),
+    }),
     giveUp: ({ context: { players, spot, onUnavailable } }) => {
       console.warn('[reel] no file left to play');
       for (const player of players) player.pause();
@@ -228,6 +235,7 @@ export const reelPlayback = setup<
     broken: [false, false],
     skipped: 0,
     shapes: [null, null],
+    lengths: [null, null],
     held: false,
   }),
   invoke: [{ src: 'listen', input: ({ context }) => context.players }, { src: 'away' }],

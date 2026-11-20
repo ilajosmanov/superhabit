@@ -130,6 +130,29 @@ describe('the reel playback', () => {
     await vi.waitFor(() => expect(actor.getSnapshot().context.shapes).toEqual([1280 / 720, null]));
   });
 
+  it('keeps the last shape while a jump loads another take, so the frame never loses its size', async () => {
+    const { players, actor } = reel();
+    players[0].load();
+    await vi.waitFor(() => expect(actor.getSnapshot().context.shapes[0]).toBe(1280 / 720));
+    actor.send({ type: 'go', to: { clip: 1, part: 1 }, along: 0 });
+    const { front, shapes } = actor.getSnapshot().context;
+    expect(shapes[front]).toBe(1280 / 720);
+  });
+
+  it("knows the shown take's length for the share menu, and forgets it while a jump loads another", () => {
+    const { players, actor } = reel();
+    const length = () => {
+      const { front, lengths } = actor.getSnapshot().context;
+      return lengths[front];
+    };
+    players[0].load();
+    expect(length()).toBe(10);
+    actor.send({ type: 'go', to: { clip: 1, part: 1 }, along: 0 });
+    expect(length()).toBeNull();
+    players[0].load();
+    expect(length()).toBe(10);
+  });
+
   it('learns the shape of a take that loaded before the reel started listening', async () => {
     const { actor } = reel([], true);
     await vi.waitFor(() => expect(actor.getSnapshot().context.shapes).toEqual([1280 / 720, null]));

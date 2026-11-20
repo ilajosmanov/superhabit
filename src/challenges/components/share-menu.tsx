@@ -48,7 +48,7 @@ export function ShareMenu({
         label={label}
         fill={fill}
         disabled={disabled}
-        onPress={() => (rows.length === 1 ? onPick(rows[0].target) : toggle(true))}
+        onPress={() => toggle(true)}
       />
       <Sheet ref={sheet} open={open} onDismiss={() => toggle(false)}>
         <Text className="font-label text-xs tracking-widest text-soft">{label.toUpperCase()}</Text>

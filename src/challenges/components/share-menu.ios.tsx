@@ -9,7 +9,6 @@ import {
 import { View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { IconButton } from '@/components/icon-button';
 import type { ShareRow, ShareTarget } from '@/challenges/share-targets';
 import { dark as colors } from '@/theme';
 
@@ -31,16 +30,6 @@ export function ShareMenu({
   onOpenChange: (open: boolean) => void;
   onPick: (target: ShareTarget) => void;
 }) {
-  if (rows.length === 1)
-    return (
-      <IconButton
-        icon="share"
-        label={label}
-        fill={fill}
-        disabled={disabled}
-        onPress={() => onPick(rows[0].target)}
-      />
-    );
   return (
     <Host matchContents style={{ minWidth: SIDE, minHeight: SIDE }}>
       <Menu

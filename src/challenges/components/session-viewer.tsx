@@ -1,6 +1,4 @@
 import { useMachine } from '@xstate/react';
-import { useEvent } from 'expo';
-import type { VideoPlayer } from 'expo-video';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   GestureDetector,
@@ -18,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useRef, useState } from 'react';
 
-import { OVER_VIDEO, Screens, useReel } from './reel-player';
+import { Screens, useReel } from './reel-player';
 import { ShareMenu } from './share-menu';
 import { useStreak } from '@/streak/streak-live';
 import { IconButton } from '@/components/icon-button';
@@ -30,10 +28,8 @@ import { isHold } from '@/challenges/hold';
 import { pointAt, weight, type Clip, type Spot } from '@/challenges/reel';
 import type { CardStats } from '@/challenges/share-card';
 import { shareClip, type ShareProblem } from '@/challenges/shared-clip';
-import { shareRows, type ShareTarget } from '@/challenges/share-targets';
+import { shareRows } from '@/challenges/share-targets';
 import { setShare } from '@/workout/plan/results';
-
-const FADE = 64;
 
 const PROBLEMS: Record<ShareProblem, string> = {
   gone: 'THIS VIDEO IS NO LONGER ON YOUR PHONE',
@@ -53,12 +49,12 @@ export function SessionViewer({
 }) {
   const { top, bottom } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { clips, players, front, shown, shape, spot, go, pause, progress } = useReel(
+  const { clips, players, front, shown, shape, length, spot, go, pause, progress } = useReel(
     available,
     start,
     onClose,
   );
-  const [edges, setEdges] = useState({ above: 0, below: 0 });
+  const [area, setArea] = useState({ width: 0, height: 0 });
   const streak = useStreak();
   const [sharing, send] = useMachine(shareClip);
   const close = () => onClose(spot);
@@ -105,11 +101,13 @@ export function SessionViewer({
   const goal = result.goal.type === 'max' ? '' : `/${result.goal.n}${hold ? 'S' : ''}`;
   const label = `SET ${set + 1} OF ${sets}${rounds ? ` · ROUND ${result.round}` : ''}`;
   const met = setShare(result.goal, got) >= 1;
-  const room = edges.below - edges.above;
-  const fits = shape !== null && width / shape <= room;
-  const screen = fits
-    ? { position: 'absolute' as const, left: 0, right: 0, top: edges.above - top, height: room }
-    : StyleSheet.absoluteFill;
+  const frame =
+    shape === null
+      ? { ...area, opacity: 0 }
+      : {
+          width: Math.min(area.width, area.height * shape),
+          height: Math.min(area.height, area.width / shape),
+        };
   const problem = sharing.context.problem?.path === take ? sharing.context.problem.kind : null;
   const stats: CardStats = {
     set: label,
@@ -135,7 +133,20 @@ export function SessionViewer({
             style={[StyleSheet.absoluteFill, { backgroundColor: colors.ground }, backdrop]}
           />
           <GestureDetector gesture={pan}>
-            <Animated.View style={[{ flex: 1, paddingTop: top, paddingBottom: bottom }, content]}>
+            <Animated.View
+              style={[{ flex: 1, paddingTop: top + 8, paddingBottom: bottom + 20 }, content]}
+            >
+              <View className="flex-row justify-between px-4">
+                <IconButton icon="close" label="Close" fill={colors.surface} onPress={close} />
+                <ShareMenu
+                  label="Send this set"
+                  fill={colors.surface}
+                  disabled={!sharing.matches('idle')}
+                  rows={shareRows(length ?? 0, sharing.context.instagram)}
+                  onOpenChange={pause}
+                  onPick={(target) => send({ type: 'share', path: take, target, stats })}
+                />
+              </View>
               <Pressable
                 accessibilityRole="adjustable"
                 accessibilityLabel="Sets of this session"
@@ -153,49 +164,25 @@ export function SessionViewer({
                 }}
                 onLongPress={() => shown.pause()}
                 onPressOut={() => shown.play()}
-                className="flex-1"
+                className="flex-1 items-center justify-center px-4 py-3"
               >
-                <View style={screen} pointerEvents="none">
+                <View
+                  pointerEvents="none"
+                  className="absolute inset-x-4 inset-y-3"
+                  onLayout={({ nativeEvent: { layout } }) =>
+                    setArea({ width: layout.width, height: layout.height })
+                  }
+                />
+                <View pointerEvents="none" className="overflow-hidden rounded-2xl" style={frame}>
                   <Screens players={players} front={front} fit="contain" />
                 </View>
               </Pressable>
-              <View
-                className="absolute inset-x-0 flex-row justify-between px-4"
-                style={{ top: top + 8 }}
-                onLayout={({ nativeEvent: { layout } }) =>
-                  setEdges((was) => ({ ...was, above: layout.y + layout.height }))
-                }
-              >
-                <IconButton icon="close" label="Close" fill={OVER_VIDEO} onPress={close} />
-                <ShareButton
-                  key={take}
-                  player={shown}
-                  instagram={sharing.context.instagram}
-                  disabled={!sharing.matches('idle')}
-                  onHold={pause}
-                  onShare={(target) => send({ type: 'share', path: take, target, stats })}
-                />
-              </View>
-              {problem && (
-                <Text
-                  className="absolute right-5 font-label text-xs tracking-widest text-soft"
-                  style={{ top: top + 64 }}
-                >
-                  {PROBLEMS[problem]}
-                </Text>
-              )}
-              <View
-                className="absolute inset-x-0 gap-4 px-5"
-                onLayout={({ nativeEvent: { layout } }) =>
-                  setEdges((was) => ({ ...was, below: layout.y + FADE }))
-                }
-                style={{
-                  bottom: 0,
-                  paddingTop: FADE,
-                  paddingBottom: bottom + 28,
-                  backgroundImage: `linear-gradient(180deg, transparent 0%, ${colors.ground}D9 45%)`,
-                }}
-              >
+              <View className="gap-3 px-5">
+                {problem && (
+                  <Text className="font-label text-xs tracking-widest text-soft">
+                    {PROBLEMS[problem]}
+                  </Text>
+                )}
                 <View className="flex-row items-end justify-between gap-4">
                   <View className="shrink gap-1.5">
                     <Text className="font-label text-xs tracking-widest text-soft">{label}</Text>
@@ -225,32 +212,6 @@ export function SessionViewer({
         </GestureHandlerRootView>
       </Night>
     </Modal>
-  );
-}
-
-function ShareButton({
-  player,
-  instagram,
-  disabled,
-  onHold,
-  onShare,
-}: {
-  player: VideoPlayer;
-  instagram: boolean;
-  disabled: boolean;
-  onHold: (held: boolean) => void;
-  onShare: (target: ShareTarget) => void;
-}) {
-  const duration = useEvent(player, 'sourceLoad')?.duration ?? player.duration;
-  return (
-    <ShareMenu
-      label="Send this set"
-      fill={OVER_VIDEO}
-      disabled={disabled}
-      rows={shareRows(duration, instagram)}
-      onOpenChange={onHold}
-      onPick={onShare}
-    />
   );
 }
 

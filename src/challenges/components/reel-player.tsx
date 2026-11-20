@@ -38,6 +38,7 @@ export function useReel(clips: readonly Clip[], start: Spot, onUnavailable: (at:
   const spot = useSelector(reel, (s) => s.context.spot);
   const front = useSelector(reel, (s) => s.context.front);
   const shape = useSelector(reel, (s) => s.context.shapes[s.context.front]);
+  const length = useSelector(reel, (s) => s.context.lengths[s.context.front]);
   const go = (to: Spot, along = 0) => reel.send({ type: 'go', to, along });
   const pause = (held: boolean) => reel.send({ type: held ? 'hold' : 'release' });
   return {
@@ -46,6 +47,7 @@ export function useReel(clips: readonly Clip[], start: Spot, onUnavailable: (at:
     front,
     shown: players[front],
     shape,
+    length,
     spot,
     go,
     pause,
