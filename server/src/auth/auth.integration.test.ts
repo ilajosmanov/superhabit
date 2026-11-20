@@ -119,6 +119,7 @@ describe('sign-in', () => {
     let typed = 0;
     const cased = await passedBeforeLimit(() => post(cases[typed++ % 4] ?? ''), 5);
     expect(cased).toBeLessThanOrEqual(10);
+    for (const ip of cases) expect(await post(ip)).toBe(429);
 
     const spellings = [
       '192.0.2.3',
@@ -129,6 +130,7 @@ describe('sign-in', () => {
     let turn = 0;
     const mapped = await passedBeforeLimit(() => post(spellings[turn++ % 4] ?? ''), 5);
     expect(mapped).toBeLessThanOrEqual(10);
+    for (const ip of spellings) expect(await post(ip)).toBe(429);
   });
 
   it("refuses a change another site's page asks for, though the browser sends the cookie", async () => {
