@@ -7,8 +7,9 @@ import { Screen } from '@/components/screen';
 import { LeagueScreen } from '@/leaderboard/components/league-screen';
 import { useStreak } from '@/streak/streak-live';
 import { useLeave } from '@/bootstrap/leave';
+import { Deferred } from '@/components/deferred';
 
-export default function LeaderboardRoute() {
+function Leaderboard() {
   const navigation = useNavigation();
   const { account } = useAccount();
   const streak = useStreak();
@@ -29,5 +30,13 @@ export default function LeaderboardRoute() {
     >
       {surprise.sheet}
     </LeagueScreen>
+  );
+}
+
+export default function LeaderboardRoute() {
+  return (
+    <Deferred>
+      <Leaderboard />
+    </Deferred>
   );
 }

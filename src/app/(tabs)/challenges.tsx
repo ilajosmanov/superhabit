@@ -8,10 +8,11 @@ import {
 } from '@/challenges/components/catalog';
 import { YourChallenges } from '@/challenges/components/your-challenges';
 import { Screen } from '@/components/screen';
+import { Deferred } from '@/components/deferred';
 
 // shortcut: a run drops off both rows once it is over (it stays in the database); list finished runs
 // when there is a history screen.
-export default function ChallengesScreen() {
+function ChallengesScreen() {
   const library = useLibrary();
   const running = useYourRuns();
   const filter = useCatalogFilter(catalog(library, running));
@@ -21,5 +22,13 @@ export default function ChallengesScreen() {
       <CatalogFilters filter={filter} style={FILTERS_STYLE} />
       <Catalog filter={filter} />
     </Screen>
+  );
+}
+
+export default function ChallengesRoute() {
+  return (
+    <Deferred>
+      <ChallengesScreen />
+    </Deferred>
   );
 }

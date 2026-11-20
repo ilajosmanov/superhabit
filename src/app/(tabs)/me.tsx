@@ -2,8 +2,9 @@ import { ProfileScreen } from '@/account/components/profile-screen';
 import { chooseTheme } from '@/bootstrap/appearance';
 import { useLeave } from '@/bootstrap/leave';
 import { useAccount } from '@/account/account-live';
+import { Deferred } from '@/components/deferred';
 
-export default function MeRoute() {
+function Me() {
   const { account, sharing, pro } = useAccount();
   return (
     <ProfileScreen
@@ -13,5 +14,13 @@ export default function MeRoute() {
       leave={useLeave()}
       onTheme={chooseTheme}
     />
+  );
+}
+
+export default function MeRoute() {
+  return (
+    <Deferred>
+      <Me />
+    </Deferred>
   );
 }
