@@ -130,9 +130,12 @@ export function PrivacyPage() {
               <p>
                 <strong>Sharing a video yourself.</strong> You can choose to share a set’s video,
                 for example to an Instagram Story or Reel or to another app on your phone. The app
-                makes a copy on your phone and hands it to the app you pick; it does not pass
-                through our servers, and we do not receive your Instagram account or anything you
-                post. From then on, that app’s own privacy policy applies to what you share.
+                hands the video, as it was filmed, straight to the app you pick. For Instagram it
+                also adds a sticker made on your phone with that set’s numbers: which set and
+                exercise it was, your count and goal, and your streak. You can move or remove the
+                sticker in Instagram. Neither passes through our servers, and we do not receive your
+                Instagram account or anything you post. From then on, that app’s own privacy policy
+                applies to what you share.
               </p>
             </section>
 
