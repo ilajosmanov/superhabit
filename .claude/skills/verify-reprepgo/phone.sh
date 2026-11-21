@@ -16,8 +16,10 @@ guard() {
   fi
 }
 dump() {
-  a shell uiautomator dump /sdcard/verify-ui.xml >/dev/null
-  a exec-out cat /sdcard/verify-ui.xml
+  local tree
+  tree=$(a exec-out sh -c 'rm -f /sdcard/verify-ui.xml; uiautomator dump /sdcard/verify-ui.xml >/dev/null 2>&1; cat /sdcard/verify-ui.xml 2>/dev/null')
+  [ -n "$tree" ] || { echo "uiautomator could not dump: the screen never went idle (a playing video?)" >&2; return 5; }
+  printf '%s' "$tree"
 }
 center() {
   python3 -I -c '
@@ -41,7 +43,7 @@ case "${1:-}" in
     echo "reverse: $(a reverse --list | grep 8081 || echo none)"
     echo "debug_http_host: $(a shell run-as "$PKG" cat "shared_prefs/${PKG}_preferences.xml" 2>/dev/null | grep -o 'debug_http_host">[^<]*' || echo unset)"
     pid=$(ss -ltnpH 'sport = :8081' | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2 || true)
-    [ -n "$pid" ] && echo "metro pid $pid server: $(tr '\0' '\n' </proc/"$pid"/environ 2>/dev/null | grep EXPO_PUBLIC_SERVER_URL || echo 'default (staging)')"
+    [ -n "$pid" ] && echo "metro pid $pid checkout: $(readlink /proc/"$pid"/cwd) server: $(tr '\0' '\n' </proc/"$pid"/environ 2>/dev/null | grep EXPO_PUBLIC_SERVER_URL || echo 'default (staging)')"
     ;;
   open)
     a shell am start -W -a android.intent.action.VIEW -d "reprepgo://${2:-}" "$PKG" >/dev/null
@@ -65,13 +67,20 @@ for n in ET.parse(sys.argv[1]).iter("node"):
     ;;
   tap|hold)
     guard
-    xy=$(dump | center "$2") || { echo "no node with text or description '$2'" >&2; exit 4; }
+    tree=$(dump)
+    xy=$(center "$2" <<<"$tree") || { echo "no node with text or description '$2'" >&2; exit 4; }
     if [ "$1" = tap ]; then a shell input tap $xy; else a shell input swipe $xy $xy "${3:-1200}"; fi
+    sleep "${WAIT:-1}"
+    ;;
+  at)
+    guard
+    if [ -n "${4:-}" ]; then a shell input swipe "$2" "$3" "$2" "$3" "$4"; else a shell input tap "$2" "$3"; fi
     sleep "${WAIT:-1}"
     ;;
   drag)
     guard
-    read -r x y < <(dump | center "$2") || { echo "no node with text or description '$2'" >&2; exit 4; }
+    tree=$(dump)
+    read -r x y < <(center "$2" <<<"$tree") || { echo "no node with text or description '$2'" >&2; exit 4; }
     a shell input swipe "$x" "$y" "$x" $((y + ${3:-1200})) 300
     sleep "${WAIT:-1}"
     ;;
@@ -88,7 +97,7 @@ for n in ET.parse(sys.argv[1]).iter("node"):
     node -e "const ws=new WebSocket('ws://localhost:8081/message');ws.onopen=()=>{ws.send(JSON.stringify({version:2,method:'reload'}));setTimeout(()=>process.exit(0),500)}"
     ;;
   *)
-    echo "usage: phone.sh doctor | open <path> | shot <name> | ui <name> | tap <text> | hold <text> [ms] | drag <text> [dy] | db [name] | reload" >&2
+    echo "usage: phone.sh doctor | open <path> | shot <name> | ui <name> | tap <text> | hold <text> [ms] | at <x> <y> [ms] | drag <text> [dy] | db [name] | reload" >&2
     exit 64
     ;;
 esac
