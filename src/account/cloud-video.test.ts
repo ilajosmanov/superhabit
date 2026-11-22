@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 
-import { cloudUri, NoRoom, shareableCopy } from './cloud-video';
+import { cloudUri, NoRoom, shareableCopy, takeNumber } from './cloud-video';
 
 const fake = vi.hoisted(() => {
   const copies: { uri: string; exists: boolean; delete: () => void }[] = [];
@@ -32,6 +32,12 @@ vi.mock('@/storage/set-files', () => ({
     return copy;
   },
 }));
+
+describe('a backed-up take played from the cloud', () => {
+  it('keeps the take number it was filmed under, so its pose trace lines up', () => {
+    expect(takeNumber(cloudUri('3ede0bab-1', 2, 'mov'))).toBe(2);
+  });
+});
 
 describe('a backed-up take shared from a phone without it', () => {
   it('downloads it under the type it was filmed in, whatever this phone films', async () => {
