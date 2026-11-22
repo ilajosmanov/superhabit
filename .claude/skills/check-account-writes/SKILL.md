@@ -36,6 +36,10 @@ Read a violation with the pstack `/statechart` skill (it turns the TLC trace int
 
 Found by this model before the video backup shipped: a "Delete backed-up videos" queued behind a Google sign-in as B went out with B's cookie. `deleteCloudVideos()` now takes `owner()` when asked and, inside `syncTurn`, sends nothing unless `account()` is still that id and not signed out, and forgets the local list only if the account is still that id. The `DeleteSend` and `DeleteForget` guards model exactly that.
 
+### `withdraw next` (fixed 2026-11-22)
+
+Found by this model when the `ads` consent joined `traces`: `withdraw()` checked `account()?.signedOut` once, before its loop over kinds. With the traces "no" in flight, a 401 plus a Google sign-in as B (account still A while "Sign in as B?" is open) sent the ads "no" with B's cookie and dropped A's queued withdrawal. `withdraw()` now re-checks signed-out and the owner before each `tell`; the `WithdrawNext` and `RoundWithdrawNext` guards model exactly that.
+
 ## Does my change touch this?
 
 Covered code, last confirmed against commit `aab07fe` (2026-11-19). `git diff aab07fe -- <files>` on any of these means the model needs another look:
@@ -43,8 +47,8 @@ Covered code, last confirmed against commit `aab07fe` (2026-11-19). `git diff aa
 | Model action(s)                                                     | Code                                                                                                                                                                       |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `RoundStart` … `RoundDone`                                          | `syncRound`, `sendAll`, `pullAll`, `keepPage` in `src/account/sync.ts`; started by `round` in `src/bootstrap/keep-synced.ts`                                               |
-| `RoundWithdraw`, `Withdraw`                                         | `tellWithdrawal` / `withdraw`, `decline` in `src/account/consent.ts`                                                                                                       |
-| `GrantStart` … `GrantTell`                                          | `grant` in `src/account/consent.ts`, `becomeAnonymous` in `src/account/anonymous.ts`, `keepSignIn` in `src/account/store.ts`                                               |
+| `RoundWithdraw` … `WithdrawNext`                                    | `tellWithdrawal` / `withdraw`, `decline` in `src/account/consent.ts`; `declineAds` in `src/account/ads.ts`                                                                 |
+| `GrantStart` … `GrantTell`                                          | `grant` in `src/account/consent.ts`, `grantAds` in `src/account/ads.ts`, `becomeAnonymous` in `src/account/anonymous.ts`, `keepSignIn` in `src/account/store.ts`           |
 | `ShareStart`, `ShareFile`, `ShareUpload`                            | `shareTraces` in `src/account/share-traces.ts`                                                                                                                             |
 | `SignInStart` … `SignInKeep`                                        | `signInWithGoogle`, `mergeable` in `src/account/sign-in.ts`; `replacing`, `keepSignIn` in `src/account/store.ts`                                                           |
 | `Replace`, `ReplaceClear`, `ReplaceAdopt`, `KeepTheirs`             | the dialog in `src/account/components/sign-in-card.tsx`; `replaceAccount` in `src/account/store.ts`; `forgetting` actor / `endSession`                                     |
@@ -59,7 +63,7 @@ Covered code, last confirmed against commit `aab07fe` (2026-11-19). `git diff aa
 | `HearStart`, `HearAsk`, `HearKeep`                                  | `hearVideosDeleteOn` in `src/account/video-backup.ts` (`/me` in `syncTurn`, then `forgetCloudVideos` / `keepVideosDeleteOn`); called by `round` in keep-synced.ts          |
 | `DeleteAsk`, `DeleteSend`, `DeleteForget`                           | `deleteCloudVideos` and the `backups` machine in `src/account/video-backup.ts`, its dialog in `src/account/components/video-backup-card.tsx`                               |
 
-Video rows confirmed against the uncommitted `video-backup` change (2026-11-22); move the commit above once it lands.
+Video rows confirmed against the uncommitted `video-backup` change (2026-11-22); the `ads` consent rows (`grantAds`, `declineAds`, the per-kind withdrawal loop) against the `meta-ads` change (2026-11-22). RevenueCat's `$fbAnonId` (`setFBAnonymousID` in `src/account/purchases.ts`) was read, not modelled: both calls run inside `identityTurn` in the same tick as their account check.
 
 Read on purpose and not modelled:
 
