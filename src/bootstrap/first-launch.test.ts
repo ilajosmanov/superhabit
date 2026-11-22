@@ -15,6 +15,7 @@ vi.mock('expo-video', () => ({
   setVideoCacheSizeAsync: async () => {},
   clearVideoCacheAsync: async () => {},
 }));
+vi.mock('expo', () => ({ uuid: { v4: () => crypto.randomUUID() } }));
 vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('@/account/auth-client', () => ({
   authClient: { $fetch: server.call, getSession: server.call, getCookie: async () => '' },
@@ -63,7 +64,10 @@ it('opens Home on a first launch offline, as the local placeholder, asking the s
   expect(actor.getSnapshot().matches('ready')).toBe(true);
   await new Promise((resolve) => setTimeout(resolve, 10));
   expect(account()).toMatchObject({ id: 'local', anonymous: true });
-  expect(db().select().from(settings).all()).toHaveLength(1);
+  expect(db().select({ key: settings.key }).from(settings).all()).toEqual([
+    { key: 'account' },
+    { key: 'install' },
+  ]);
   expect(server.call).not.toHaveBeenCalled();
   actor.stop();
 });

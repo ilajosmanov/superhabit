@@ -36,6 +36,7 @@ import { camcorder, type VideoOutput } from '@/workout/capture/camcorder';
 import { roomToFilm } from '@/storage/set-files';
 import { appAway, type AwayEvent } from './app-away';
 import { workoutLog } from '@/workout/log';
+import { pauseReplay, resumeReplay } from '@/components/usage';
 import type { LogTarget } from '@/workout/store';
 import { done, expand, sessionOn, type Challenge } from '@/workout/plan/plan';
 
@@ -158,8 +159,14 @@ const ticker = fromCallback(({ sendBack }) => {
   return () => clearInterval(id);
 });
 
+const noReplay = fromCallback(() => {
+  pauseReplay();
+  return resumeReplay;
+});
+
 type Actors = {
   awake: typeof keepAwake;
+  noReplay: typeof noReplay;
   landmarker: typeof landmarker;
   speech: typeof speech;
   orientation: typeof orientationLock;
@@ -227,6 +234,7 @@ const session = setup<
 >({
   actors: {
     awake: keepAwake,
+    noReplay,
     landmarker,
     speech,
     orientation: orientationLock,
@@ -377,6 +385,7 @@ export const workoutSession = session.createMachine({
   },
   invoke: [
     { src: 'awake', id: 'awake', input: ({ context }) => context.workoutId },
+    { src: 'noReplay', id: 'noReplay' },
     { src: 'landmarker' },
     { src: 'away' },
     { src: 'speech', id: 'speech' },
@@ -701,6 +710,7 @@ export const workoutSession = session.createMachine({
       type: 'parallel',
       entry: [
         stopChild('awake'),
+        stopChild('noReplay'),
         sendTo('camcorder', { type: 'wrap' }),
         sendTo('orientation', { type: 'lock', orientation: 'portrait' }),
       ],

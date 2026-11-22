@@ -16,6 +16,7 @@ import {
 } from './store';
 import { account, inAccountFolder, LOCAL, userId } from '@/storage/account';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
+import { installId, keepInstallId } from '@/storage/install';
 import { subscribeVideos } from '@/storage/set-files';
 import { clearDatabase } from '@/storage/clear';
 import { db as database } from '@/storage/database';
@@ -125,8 +126,9 @@ describe('keeping the account that signed in', () => {
 });
 
 describe('deleting the account', () => {
-  it('clears the phone back to the placeholder: every table and its folder', async () => {
+  it('clears the phone back to the placeholder: every table and its folder, the install id included, so the next start makes a new one', async () => {
     keepAccount(ann);
+    keepInstallId(() => 'install-1');
     train();
     let videosRemoved = false;
     const unsubscribe = subscribeVideos(() => {
@@ -140,6 +142,7 @@ describe('deleting the account', () => {
     expect(videosRemoved).toBe(true);
     expect(rowsLeft().every((n) => n === 0)).toBe(true);
     expect(account()).toMatchObject(LOCAL);
+    expect(installId()).toBeNull();
     expect(folders.deleted).toEqual(['documents/ann']);
     expect(videoCacheStale()).toBe(true);
   });

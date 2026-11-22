@@ -12,6 +12,7 @@ import {
   queueWithdrawal,
   withdrawalQueued,
 } from './store';
+import { report } from '@/components/usage';
 import { account, inAccountFolder, LOCAL_ID } from '@/storage/account';
 import { answerNow, answerOf, POLICY_VERSION, type Sharing } from '@/storage/consent';
 import { settleUnasked, unaskedTraces } from '@/storage/set-files';
@@ -60,6 +61,7 @@ const grant = () =>
     if (account()?.id !== owner) return;
     if (newer()) return queueWithdrawal(POLICY_VERSION);
     keepGrant(POLICY_VERSION);
+    report({ name: 'consent_answered', granted: true });
     await settle().catch((error: unknown) =>
       console.warn('[consent] shared traces not moved yet', error),
     );
@@ -67,6 +69,7 @@ const grant = () =>
 
 function decline() {
   keepWithdrawal(POLICY_VERSION);
+  report({ name: 'consent_answered', granted: false });
   return inOrder(async () => {
     await settle().catch((error: unknown) =>
       console.warn('[consent] declined traces not moved yet', error),

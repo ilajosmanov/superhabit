@@ -1,7 +1,9 @@
+import { uuid } from 'expo';
 import * as SplashScreen from 'expo-splash-screen';
 import { assign, enqueueActions, fromPromise, setup, type PromiseActorLogic } from 'xstate';
 
 import { dayClock, type DayEvent } from './day';
+import { foregroundTime } from './foreground-time';
 import { keepSynced } from './keep-synced';
 import { keepPurchases } from '@/account/purchases';
 import { finishAdopting } from '@/account/adopt';
@@ -11,8 +13,10 @@ import { restored } from '@/account/sync';
 import { keepsOldVideo } from '@/account/video-backup';
 import { readyVideoCache } from '@/account/video-cache';
 import { seed } from '@/challenges/library';
+import { identify } from '@/components/usage';
 import { account, LOCAL, type Account } from '@/storage/account';
 import { answerNow } from '@/storage/consent';
+import { keepInstallId } from '@/storage/install';
 import { migrateDatabase } from '@/storage/database';
 import { settleUnasked, sweepSharedClips } from '@/storage/set-files';
 import { keepFreezes } from '@/streak/store';
@@ -44,6 +48,7 @@ export const startup = setup<
     check: PromiseActorLogic<{ id: string } | null>;
     recovery: typeof recovery;
     dayClock: typeof dayClock;
+    foregroundTime: typeof foregroundTime;
     keepSynced: typeof keepSynced;
     keepPurchases: typeof keepPurchases;
   },
@@ -55,7 +60,9 @@ export const startup = setup<
     identify: fromPromise(async () => {
       await readyVideoCache();
       await finishAdopting();
-      if (!account()) keepAccount(LOCAL);
+      const fresh = !account();
+      if (fresh) keepAccount(LOCAL);
+      identify({ id: keepInstallId(() => uuid.v4()), first: fresh });
       await settleUnasked(answerNow());
     }),
     session: checkSession,
@@ -71,6 +78,7 @@ export const startup = setup<
     }),
     recovery,
     dayClock,
+    foregroundTime,
     keepSynced,
     keepPurchases,
   },
@@ -106,7 +114,7 @@ export const startup = setup<
     open: null,
     splashHidden: false,
   },
-  invoke: { src: 'dayClock' },
+  invoke: [{ src: 'dayClock' }, { src: 'foregroundTime' }],
   on: { day: { actions: assign({ today: ({ event }) => event.day }) } },
   initial: 'migrating',
   states: {

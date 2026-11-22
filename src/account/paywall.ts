@@ -1,6 +1,7 @@
 import { assign, setup } from 'xstate';
 
 import type { Plan } from './store';
+import { report, type PaywallFrom } from '@/components/usage';
 
 import {
   buyPlan,
@@ -13,6 +14,7 @@ import {
 } from './purchases';
 
 type Context = {
+  from: PaywallFrom;
   plans: Plan[] | null;
   picked: Plan['id'];
   problem: PurchaseProblem | null;
@@ -21,9 +23,16 @@ type Context = {
 export const paywall = setup<
   Context,
   { type: 'PICK'; plan: Plan['id'] } | { type: 'BUY' } | { type: 'RESTORE' } | { type: 'RETRY' },
-  { loadPlans: typeof loadPlans; buyPlan: typeof buyPlan; restorePro: typeof restorePro }
+  { loadPlans: typeof loadPlans; buyPlan: typeof buyPlan; restorePro: typeof restorePro },
+  {},
+  {},
+  {},
+  never,
+  string,
+  { from: PaywallFrom }
 >({ actors: { loadPlans, buyPlan, restorePro } }).createMachine({
-  context: { plans: null, picked: 'yearly', problem: null },
+  context: ({ input }) => ({ from: input.from, plans: null, picked: 'yearly', problem: null }),
+  entry: ({ context }) => report({ name: 'paywall_shown', from: context.from }),
   initial: 'loading',
   states: {
     loading: {

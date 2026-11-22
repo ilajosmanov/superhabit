@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react-native';
 import type { AndroidSymbol } from 'expo-symbols';
 import { Text, View } from 'react-native';
 
@@ -67,12 +68,14 @@ function Place({ row, top, hidden }: { row: Row; top: number; hidden: boolean })
       )}
       <View className="flex-1 gap-1.5">
         <View className="flex-row items-center gap-1.5">
-          <Text
-            numberOfLines={1}
-            className={`shrink font-sans text-base ${name ? 'text-chalk' : 'text-muted'}`}
-          >
-            {name ?? 'Hidden athlete'}
-          </Text>
+          <Sentry.Mask style={{ flexShrink: 1 }}>
+            <Text
+              numberOfLines={1}
+              className={`font-sans text-base ${name ? 'text-chalk' : 'text-muted'}`}
+            >
+              {name ?? 'Hidden athlete'}
+            </Text>
+          </Sentry.Mask>
           {you && hidden && <Icon name="visibility_off" size={14} color={colors.faint} />}
         </View>
         {points > 0 && (

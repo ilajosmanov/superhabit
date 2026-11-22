@@ -326,6 +326,11 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    alias: {
+      '@sentry/react-native': fileURLToPath(
+        new URL('./src/components/__fixtures__/sentry-react-native.ts', import.meta.url),
+      ),
+    },
     env: { TZ: 'Europe/Tallinn' },
     clearMocks: true,
     restoreMocks: true,

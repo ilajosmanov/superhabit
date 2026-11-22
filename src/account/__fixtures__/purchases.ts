@@ -163,7 +163,7 @@ function startPurchases() {
   return actor;
 }
 async function openPaywall() {
-  const actor = createActor(paywall).start();
+  const actor = createActor(paywall, { input: { from: 'profile' } }).start();
   actors.push(actor);
   await waitFor(actor, (s) => s.matches('ready') || s.matches('problem'));
   return actor;

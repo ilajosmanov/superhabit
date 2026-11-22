@@ -2,6 +2,7 @@ import { and, eq, inArray, lt, notExists, sql } from 'drizzle-orm';
 import Constants from 'expo-constants';
 import type { File } from 'expo-file-system';
 
+import { report } from '@/components/usage';
 import { transact } from '@/storage/changes';
 import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
@@ -62,7 +63,7 @@ export function logSet(workout: ReturnType<typeof workoutStart>, set: StepResult
 }
 
 export function saveWorkout(workoutId: string, endedAt = Date.now()) {
-  transact((tx) => {
+  const workout = transact((tx) => {
     const saved = tx
       .update(workouts)
       .set({ status: 'done', endedAt })
@@ -70,12 +71,22 @@ export function saveWorkout(workoutId: string, endedAt = Date.now()) {
       .returning()
       .all();
     if (saved.length === 0) return;
-    const workout = tx.query.workouts
+    const done = tx.query.workouts
       .findFirst({ where: { id: workoutId }, with: { sets: true } })
       .sync();
-    if (workout) queueDone(tx, workout);
+    if (done) queueDone(tx, done);
+    return done;
   }, workoutId);
+  if (workout)
+    report({
+      name: 'workout_finished',
+      minutes: Math.round((lastSetEnd(workout) - workout.startedAt) / 60_000),
+      sets: workout.sets.length,
+    });
 }
+
+const lastSetEnd = (workout: { startedAt: number; sets: { endedAt: number }[] }) =>
+  workout.sets.reduce((end, set) => Math.max(end, set.endedAt), workout.startedAt);
 
 const queueDone = (tx: Transaction, workout: { id: string }) =>
   enqueue(tx, { entity: 'workout', entityId: workout.id, op: 'done', data: { workout } });

@@ -16,6 +16,8 @@ const kept = vi.hoisted(() => ({
 vi.mock('@/storage/account', () => ({ account: kept.account }));
 const traces = vi.hoisted(() => ({ settle: vi.fn(async (_answer: boolean | null) => {}) }));
 vi.mock('@/storage/consent', () => ({ answerNow: () => true }));
+vi.mock('@/storage/install', () => ({ keepInstallId: () => 'install' }));
+vi.mock('expo', () => ({}));
 const shared = vi.hoisted(() => ({ sweep: vi.fn() }));
 vi.mock('@/storage/set-files', () => ({
   settleUnasked: traces.settle,
