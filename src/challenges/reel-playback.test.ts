@@ -96,6 +96,7 @@ function fake(file: string) {
     load: () => {
       player.status = 'readyToPlay';
       player.duration = 10;
+      on.statusChange?.({ status: 'readyToPlay' });
       on.sourceLoad?.({
         duration: 10,
         videoSource: player.file,
@@ -169,6 +170,17 @@ describe('the reel playback', () => {
     expect(length()).toBeNull();
     players[0].load();
     expect(length()).toBe(10);
+  });
+
+  it('shows the take on screen loading until it is ready, one ready before the reel listened included', () => {
+    const loading = ({ context }: ReturnType<typeof fresh.actor.getSnapshot>) =>
+      context.waiting[context.front];
+    const fresh = reel();
+    expect(loading(fresh.actor.getSnapshot())).toBe(true);
+    fresh.players[0].load();
+    expect(loading(fresh.actor.getSnapshot())).toBe(false);
+    const ready = reel([], true);
+    expect(loading(ready.actor.getSnapshot())).toBe(false);
   });
 
   it('learns the shape and length of a take that loaded before the reel started listening', async () => {
@@ -405,6 +417,21 @@ describe('a reel with a take in the cloud', () => {
     players[0].end();
     expect(actor.getSnapshot().context.spot).toEqual({ clip: 2, part: 0 });
     expect(lostCloud()).toBe(true);
+  });
+
+  it('keeps waiting on a cloud take still loading, however often the viewer taps a missing set', () => {
+    const { players, actor } = cloudReel();
+    const missingFails = () =>
+      players.filter((p) => p.file === 'b' && p.status === 'loading').forEach((p) => p.fail());
+    missingFails();
+    for (let tap = 0; tap < 4; tap++) {
+      actor.send({ type: 'go', to: { clip: 1, part: 0 }, along: 0 });
+      missingFails();
+      missingFails();
+    }
+    const { front } = actor.getSnapshot().context;
+    expect(actor.getSnapshot().status).toBe('active');
+    expect(players[front].file).toBe('https://cloud/a');
   });
 
   it('stops, still knowing why, when the only take is in the cloud and will not load', () => {

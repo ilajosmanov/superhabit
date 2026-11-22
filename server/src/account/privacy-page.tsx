@@ -171,7 +171,8 @@ export function PrivacyPage() {
               <p>
                 Videos of your workouts are stored on your phone, and are never sent to us unless
                 you choose to back them up on Pro. The app removes each video from your phone after
-                30 days, and all of them are removed if you delete your account in the app or
+                30 days, except one still waiting to be backed up, and a backed-up one while you are
+                signed out. All of them are removed if you delete your account in the app or
                 uninstall the app. A backed-up video can leave your phone sooner, when space runs
                 low, and stays in your backup.
               </p>

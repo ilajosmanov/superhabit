@@ -1,5 +1,6 @@
 import { disk, files, modified, modules, reset } from '@/workout/__fixtures__/session';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { eq } from 'drizzle-orm';
 import { createActor, fromPromise } from 'xstate';
 
 import {
@@ -115,6 +116,28 @@ describe('a workout left open', () => {
     deleteOldVideos('2026-11-11', (setId, take) => setId === 'old-set' && take === 1);
 
     expect(files).toEqual(new Set(['document/local/videos/old-set-1.mp4']));
+  });
+
+  it('tells the keep rule which old takes belong to a workout the server refused, so they can go', () => {
+    const old = new Date(2026, 9, 1, 12);
+    for (const id of ['refused', 'waiting']) {
+      logSet(workoutStart(id, { runId: null, versionId: null }, old), {
+        ...set(0, old.getTime()),
+        id: `${id}-set`,
+        workoutId: id,
+      });
+      saveOpenWorkout(id);
+      files.add(`document/local/videos/${id}-set-0.mp4`);
+    }
+    db()
+      .update(schema.outbox)
+      .set({ lastError: 'workout: more than 200 sets' })
+      .where(eq(schema.outbox.entityId, 'refused'))
+      .run();
+
+    deleteOldVideos('2026-11-11', (_setId, _take, _file, refused) => !refused);
+
+    expect(files).toEqual(new Set(['document/local/videos/waiting-set-0.mp4']));
   });
 
   it('low on space, drops the oldest backed-up copies until there is room, never one not backed up', () => {

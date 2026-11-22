@@ -362,15 +362,19 @@ describe('backing up videos', () => {
     expect(inCloud()).toEqual([]);
   });
 
-  it('keeps a take past 30 days while it waits for upload, and a backed-up one while signed out', () => {
+  it('keeps a take past 30 days while it can still upload, and a backed-up one until a pull or while signed out', () => {
     film('s1-0.mp4', 40);
     film('s2-0.mp4', 40);
     film('s3-0.mp4', 40, 0);
-    const keeps = (setId: string) =>
-      keepsOldVideo()(setId, 0, new File(new Directory(videos()), `${setId}-0.mp4`));
-    expect([keeps('s1'), keeps('s3')]).toEqual([true, false]);
+    const keeps = (setId: string, { pulled = true, refused = false } = {}) =>
+      keepsOldVideo(pulled)(setId, 0, new File(new Directory(videos()), `${setId}-0.mp4`), refused);
+    expect([keeps('s1'), keeps('s3'), keeps('s1', { refused: true })]).toEqual([
+      true,
+      false,
+      false,
+    ]);
     keepCloudVideo({ setId: 's1', take: 0, type: 'mp4' });
-    expect(keeps('s1')).toBe(false);
+    expect([keeps('s1'), keeps('s1', { pulled: false })]).toEqual([false, true]);
     database().transaction((tx) => writeAccount(tx, { ...ANN, signedOut: true }));
     expect([keeps('s1'), keeps('s2'), keeps('s3')]).toEqual([true, true, false]);
     keepPro(null);

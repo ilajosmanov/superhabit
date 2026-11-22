@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, notExists, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, lt, notExists, sql } from 'drizzle-orm';
 import Constants from 'expo-constants';
 import type { File } from 'expo-file-system';
 
@@ -204,19 +204,28 @@ export const setIsSynced = (setId: string): boolean =>
     )
     .get() !== undefined;
 
-// shortcut: selects every old set each day and lists the videos folder; keep a pruned-up-to day if it slows.
+// shortcut: selects every old set each day and after each pull, and lists the videos folder; keep a
+// pruned-up-to day if it slows.
 export function deleteOldVideos(
   day: Day,
-  keeps: (setId: string, take: number, file: File) => boolean,
+  keeps: (setId: string, take: number, file: File, refused: boolean) => boolean,
 ) {
-  const old = new Set(
+  const old = new Map(
     db()
-      .select({ id: sets.id })
+      .select({ id: sets.id, refused: outbox.id })
       .from(sets)
       .innerJoin(workouts, eq(workouts.id, sets.workoutId))
+      .leftJoin(
+        outbox,
+        and(
+          eq(outbox.entity, 'workout'),
+          eq(outbox.entityId, workouts.id),
+          isNotNull(outbox.lastError),
+        ),
+      )
       .where(and(eq(workouts.status, 'done'), lt(workouts.day, addDays(day, -VIDEO_DAYS))))
       .all()
-      .map((row) => row.id),
+      .map((row) => [row.id, row.refused !== null]),
   );
   const ids = setIds();
   const before = Date.now() - VIDEO_DAYS * 24 * 60 * 60_000;
@@ -224,16 +233,14 @@ export function deleteOldVideos(
     listVideos()
       .filter(
         ({ setId, take, file }) =>
-          (old.has(setId) && !keeps(setId, take, file)) ||
+          (old.has(setId) && !keeps(setId, take, file, old.get(setId) === true)) ||
           (!ids.has(setId) && (file.info().modificationTime ?? before) < before),
       )
       .map(({ file }) => file),
   );
 }
 
-type Uploaded = (setId: string, take: number) => boolean;
-
-export function freeUpSpace(backedUp: Uploaded) {
+export function freeUpSpace(backedUp: (setId: string, take: number) => boolean) {
   if (roomToFilm()) return;
   const copies = finishedVideos()
     .filter(({ setId, take }) => backedUp(setId, take))

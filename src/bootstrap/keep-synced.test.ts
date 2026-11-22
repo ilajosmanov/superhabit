@@ -24,6 +24,7 @@ const stages = vi.hoisted(() => ({
   askStoreAgain: vi.fn(async () => {}),
   shareTraces: vi.fn(async () => {}),
   freeUpSpace: vi.fn(),
+  deleteOldVideos: vi.fn(),
 }));
 vi.mock('@/account/sync', () => ({ syncRound: stages.syncRound }));
 vi.mock('@/account/purchases', () => ({ askStoreAgain: stages.askStoreAgain }));
@@ -38,10 +39,15 @@ vi.mock('@/account/video-backup', () => ({
   backUpVideo: async () => false,
   backedUp: () => () => false,
   backingUp: () => fake.paid && fake.backupOn,
+  keepsOldVideo: (pulled: boolean) => pulled,
 }));
 vi.mock('./start-over', () => ({ startOver: stages.startOver }));
 vi.mock('@/storage/set-files', () => ({ roomToFilm: () => fake.room }));
-vi.mock('@/workout/store', () => ({ setIsSynced: () => true, freeUpSpace: stages.freeUpSpace }));
+vi.mock('@/workout/store', () => ({
+  setIsSynced: () => true,
+  freeUpSpace: stages.freeUpSpace,
+  deleteOldVideos: stages.deleteOldVideos,
+}));
 const fake = vi.hoisted(() => {
   const kept: Account = { id: 'ann', name: 'Ann', image: null, signedOut: false };
   return { kept, paid: false, room: true, backupOn: false };
@@ -171,7 +177,7 @@ describe('keeping the account synced', () => {
     fake.backupOn = false;
   });
 
-  it('turning backup off stops the upload under way; any other change lets it finish', async () => {
+  it('stops the upload under way once it may no longer back up; a mobile-data or sync change lets it finish', async () => {
     fake.paid = true;
     fake.backupOn = true;
     const signals: AbortSignal[] = [];
@@ -284,7 +290,7 @@ describe('keeping the account synced', () => {
     expect(stages.shareTraces).not.toHaveBeenCalled();
   });
 
-  it('frees space only after a round that pulled, when the cloud list is current', async () => {
+  it('frees space and sweeps old backed-up copies only after a round that pulled, when the cloud list is current', async () => {
     let tell = (_pull: boolean) => {};
     const clock = new SimulatedClock();
     createActor(
@@ -299,11 +305,14 @@ describe('keeping the account synced', () => {
       { clock },
     ).start();
     await vi.waitFor(() => expect(stages.freeUpSpace).toHaveBeenCalledTimes(1));
+    expect(stages.deleteOldVideos).toHaveBeenCalledTimes(1);
+    expect(stages.deleteOldVideos.mock.calls[0][1]).toBe(true);
     tell(false);
     clock.increment(1_000);
     await vi.waitFor(() => expect(stages.syncRound).toHaveBeenCalledTimes(2));
     await settle();
     expect(stages.freeUpSpace).toHaveBeenCalledTimes(1);
+    expect(stages.deleteOldVideos).toHaveBeenCalledTimes(1);
 
     stages.syncRound.mockResolvedValueOnce({ refusedIn: 'ann:1', pulled: false });
     tell(true);
@@ -311,6 +320,7 @@ describe('keeping the account synced', () => {
     await vi.waitFor(() => expect(stages.syncRound).toHaveBeenCalledTimes(3));
     await settle();
     expect(stages.freeUpSpace).toHaveBeenCalledTimes(1);
+    expect(stages.deleteOldVideos).toHaveBeenCalledTimes(1);
   });
 
   it('a failed upload waits, slower each time, and a sync round tries it again at once', async () => {

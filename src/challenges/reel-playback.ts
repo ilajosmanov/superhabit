@@ -29,6 +29,7 @@ type Events =
   | { type: 'release' }
   | { type: 'played'; i: number; currentTime: number }
   | { type: 'failed'; i: number }
+  | { type: 'waiting'; i: number; waiting: boolean }
   | AwayEvent;
 
 export type Shape = number | 'unread';
@@ -50,6 +51,7 @@ type Context = Omit<Input, 'start'> & {
   lengths: readonly (number | null)[];
   held: boolean;
   lostCloud: boolean;
+  waiting: readonly boolean[];
 };
 
 const same = (a: Spot, b: Spot) => a.clip === b.clip && a.part === b.part;
@@ -109,10 +111,12 @@ const listen = fromCallback<Events, readonly Player[], Events>(({ input: players
       sendBack({ type: 'played', i, currentTime }),
     ),
     player.addListener('statusChange', ({ status }) => {
+      sendBack({ type: 'waiting', i, waiting: status === 'loading' });
       if (status === 'error') sendBack({ type: 'failed', i });
     }),
   ]);
   players.forEach((player, i) => {
+    sendBack({ type: 'waiting', i, waiting: player.status === 'loading' });
     if (player.status === 'error') sendBack({ type: 'failed', i });
     if (player.status === 'readyToPlay')
       loaded(player, i, player.duration, player.availableVideoTracks);
@@ -198,6 +202,7 @@ export const reelPlayback = setup<
         spot: event.to,
         into: event.along,
         broken: [false, false],
+        skipped: 0,
         shapes: only(context.shapes, context.front),
         lengths: [null, null],
       });
@@ -270,6 +275,7 @@ export const reelPlayback = setup<
     lengths: [null, null],
     held: false,
     lostCloud: false,
+    waiting: [false, false],
   }),
   invoke: [{ src: 'listen', input: ({ context }) => context.players }, { src: 'away' }],
   initial: 'playing',
@@ -296,6 +302,14 @@ export const reelPlayback = setup<
       },
     ],
     loaded: { actions: 'loadedOne' },
+    waiting: {
+      actions: assign({
+        waiting: ({ context, event }) =>
+          context.waiting.map((was, i) =>
+            event.type === 'waiting' && event.i === i ? event.waiting : was,
+          ),
+      }),
+    },
     shaped: {
       actions: assign({
         shapes: ({ context, event }) =>

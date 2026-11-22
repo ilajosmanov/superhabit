@@ -1,6 +1,5 @@
 import * as Sentry from '@sentry/react-native';
 import { useActorRef, useSelector } from '@xstate/react';
-import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { StyleSheet } from 'react-native';
 import { Easing, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -37,16 +36,13 @@ export function useReel(clips: readonly Clip[], start: Spot) {
         ),
     },
   });
-  const statuses = [
-    useEvent(players[0], 'statusChange', { status: players[0].status }),
-    useEvent(players[1], 'statusChange', { status: players[1].status }),
-  ];
   const spot = useSelector(reel, (s) => s.context.spot);
   const front = useSelector(reel, (s) => s.context.front);
   const shape = useSelector(reel, (s) => s.context.shapes[s.context.front]);
   const length = useSelector(reel, (s) => s.context.lengths[s.context.front]);
   const unavailable = useSelector(reel, (s) => s.matches('unavailable'));
   const lostCloud = useSelector(reel, (s) => s.context.lostCloud);
+  const loading = useSelector(reel, (s) => s.context.waiting[s.context.front]);
   const go = (to: Spot, along = 0) => reel.send({ type: 'go', to, along });
   const pause = (held: boolean) => reel.send({ type: held ? 'hold' : 'release' });
   return {
@@ -59,7 +55,7 @@ export function useReel(clips: readonly Clip[], start: Spot) {
     go,
     pause,
     progress,
-    loading: statuses[front]?.status === 'loading',
+    loading,
     unavailable,
     lostCloud,
   };

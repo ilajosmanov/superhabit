@@ -96,7 +96,7 @@ export const startup = setup<
         console.warn('[streak] could not keep freezes', error);
       }
       try {
-        deleteOldVideos(context.today, keepsOldVideo());
+        deleteOldVideos(context.today, keepsOldVideo(false));
       } catch (error) {
         console.warn('[videos] could not delete old videos', error);
       }

@@ -36,7 +36,7 @@ function waiting(synced: (setId: string) => boolean) {
   return finishedVideos()
     .filter((video) => {
       const key = takeKey(video.setId, video.take);
-      return synced(video.setId) && !cloud.has(key) && !refused.has(key) && uploadable(video.file);
+      return !cloud.has(key) && !refused.has(key) && uploadable(video.file) && synced(video.setId);
     })
     .map((video) => ({ ...video, at: video.file.info().modificationTime ?? 0 }))
     .sort((a, b) => a.at - b.at);
@@ -82,29 +82,24 @@ export async function backUpVideo(
   if (!next || !(await networkAllows(videoBackup().mobileData))) return false;
   const key = takeKey(next.setId, next.take);
   const path = `/videos/${next.setId}/${next.take}.${next.type}`;
+  const skip = (error: unknown) => {
+    if (refusedFor(error, 400, 409, 413)) refused.add(key);
+    if (refusedFor(error, 400, 402, 403, 409, 413)) return null;
+    throw error;
+  };
+  const moveOn = () => refused.has(key) && rest.length > 0;
   const link = await syncTurn(async () => {
     if (account()?.id !== id) return null;
     return call<{ url: string }>(`${path}/upload?size=${next.file.size}`, {
       method: 'POST',
-    }).catch((error: unknown) => {
-      if (refusedFor(error, 400, 409, 413)) refused.add(key);
-      if (refusedFor(error, 400, 402, 403, 409, 413)) return null;
-      throw error;
-    });
+    }).catch(skip);
   });
-  if (!link) return refused.has(key) && rest.length > 0;
+  if (!link) return moveOn();
   if (!(await upload(next.file, link.url, signal))) return false;
   return syncTurn(async () => {
     if (account()?.id !== id) return false;
-    const kept = await call(path, { method: 'PUT' }).then(
-      () => true,
-      (error: unknown) => {
-        if (refusedFor(error, 400, 409, 413)) refused.add(key);
-        if (refusedFor(error, 400, 402, 403, 409, 413)) return false;
-        throw error;
-      },
-    );
-    if (!kept) return refused.has(key) && rest.length > 0;
+    const kept = await call(path, { method: 'PUT' }).then(() => true, skip);
+    if (!kept) return moveOn();
     if (account()?.id !== id) return false;
     keepCloudVideo({ setId: next.setId, take: next.take, type: next.type });
     return rest.length > 0;
@@ -126,12 +121,12 @@ export async function hearVideosDeleteOn() {
   });
 }
 
-export function keepsOldVideo() {
+export function keepsOldVideo(pulled: boolean) {
   const waits = isPaid() && videoBackup().on;
   const signedOut = account()?.signedOut === true;
   const cloud = inCloud();
-  return (setId: string, take: number, file: File) =>
-    cloud.has(takeKey(setId, take)) ? signedOut : waits && uploadable(file);
+  return (setId: string, take: number, file: File, refused: boolean) =>
+    cloud.has(takeKey(setId, take)) ? signedOut || !pulled : waits && !refused && uploadable(file);
 }
 
 export function backedUp() {

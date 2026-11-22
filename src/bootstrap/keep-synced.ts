@@ -8,11 +8,18 @@ import { askStoreAgain } from '@/account/purchases';
 import { isPaid, videoBackup } from '@/account/store';
 import { shareTraces } from '@/account/share-traces';
 import { syncRound } from '@/account/sync';
-import { backedUp, backingUp, backUpVideo, hearVideosDeleteOn } from '@/account/video-backup';
+import {
+  backedUp,
+  backingUp,
+  backUpVideo,
+  hearVideosDeleteOn,
+  keepsOldVideo,
+} from '@/account/video-backup';
 import { startOver } from './start-over';
 import { account } from '@/storage/account';
 import { roomToFilm } from '@/storage/set-files';
-import { freeUpSpace, setIsSynced } from '@/workout/store';
+import { today } from '@/lib/day';
+import { deleteOldVideos, freeUpSpace, setIsSynced } from '@/workout/store';
 
 const FIRST_RETRY_MS = 5_000;
 const LAST_RETRY_MS = 5 * 60_000;
@@ -55,11 +62,14 @@ const round = fromPromise<boolean, boolean>(async ({ input: pull, signal }) => {
       console.warn('[sync] Pro not asked again', error),
     );
   if (signal.aborted) return false;
-  if (pulled) freeUpSpace(backedUp());
+  if (pulled) {
+    deleteOldVideos(today(), keepsOldVideo(true));
+    freeUpSpace(backedUp());
+  }
   await shareTraces(setIsSynced);
   if (signal.aborted) return false;
   if (pull) await hearVideosDeleteOn();
-  return !pull && !roomToFilm() && isPaid() && videoBackup().on;
+  return !pull && !roomToFilm() && backingUp();
 });
 
 const upload = fromPromise<boolean>(({ signal }) => backUpVideo(setIsSynced, signal));
