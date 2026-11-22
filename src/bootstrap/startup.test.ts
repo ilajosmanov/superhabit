@@ -25,6 +25,8 @@ vi.mock('@/storage/set-files', () => ({
 }));
 vi.mock('@/account/adopt', () => ({ finishAdopting: () => {} }));
 vi.mock('@/account/store', () => ({}));
+vi.mock('@/account/video-backup', () => ({ keepsOldVideo: () => () => false }));
+vi.mock('@/account/video-cache', () => ({ readyVideoCache: async () => {} }));
 vi.mock('@/account/session', async () => {
   const { fromPromise: promise } = await import('xstate');
   return {
@@ -283,12 +285,12 @@ describe('startup', () => {
     actor.send({ type: 'dataReady' });
     const { today } = actor.getSnapshot().context;
     expect(freezes.keep).toHaveBeenCalledWith(today);
-    expect(videos.deleteOld).toHaveBeenCalledWith(today);
+    expect(videos.deleteOld).toHaveBeenCalledWith(today, expect.any(Function));
     expect(shared.sweep).toHaveBeenCalledTimes(1);
 
     actor.send({ type: 'day', day: '2030-01-02' });
     expect(freezes.keep).toHaveBeenLastCalledWith('2030-01-02');
-    expect(videos.deleteOld).toHaveBeenLastCalledWith('2030-01-02');
+    expect(videos.deleteOld).toHaveBeenLastCalledWith('2030-01-02', expect.any(Function));
     expect(freezes.keep).toHaveBeenCalledTimes(2);
     expect(shared.sweep).toHaveBeenCalledTimes(2);
     actor.stop();

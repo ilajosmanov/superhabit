@@ -1,13 +1,13 @@
 ---
 name: check-account-writes
-description: Model-check (TLA+, TLC) that the RepRepGo phone app never sends one account's data under another account's session while sign-in, sign-out, Replace, Delete my data, anonymous sign-in, crashes and sync rounds interleave. Use when a change touches sync.ts, keep-synced, sign-in/sign-out/session, adopt, account store, consent grant/withdraw, shareTraces, startOver, the startup machine's forget/replace, or the oneAtATime turns.
+description: Model-check (TLA+, TLC) that the RepRepGo phone app never sends one account's data under another account's session while sign-in, sign-out, Replace, Delete my data, anonymous sign-in, crashes and sync rounds interleave. Use when a change touches sync.ts, keep-synced, sign-in/sign-out/session, adopt, account store, consent grant/withdraw, shareTraces, video backup (video-backup.ts, cloud-video.ts), startOver, the startup machine's forget/replace, or the oneAtATime turns.
 ---
 
 # Check: no cross-account writes
 
-**Property.** Every request that writes to the server (`/sync` POST, `/consent` PUT, `/traces` PUT) or pulls rows into the phone (`keepPage`) carries the session cookie of the account whose data it is, or of the account that data was merged into (anonymous → Google), or no session at all.
+**Property.** Every request that writes to the server (`/sync` POST, `/consent` PUT, `/traces` PUT, `/videos` DELETE) or pulls rows into the phone (`keepPage`, `/me` in `hearVideosDeleteOn`, the local forget after `/videos` DELETE) carries the session cookie of the account whose data it is, or of the account that data was merged into (anonymous → Google), or no session at all.
 
-**Harm if broken.** One person's workouts, challenges or trace-sharing consent land in another person's server account (two Google accounts on one phone, or a signed-out account whose session expired while someone else signs in).
+**Harm if broken.** One person's workouts, challenges or trace-sharing consent land in another person's server account, or one person's "Delete backed-up videos" deletes another person's cloud videos (two Google accounts on one phone, or a signed-out account whose session expired while someone else signs in).
 
 ## Run
 
@@ -15,20 +15,26 @@ description: Model-check (TLA+, TLC) that the RepRepGo phone app never sends one
 .claude/skills/check-account-writes/check.sh
 ```
 
-Needs Java 17+ (`mise` has it). The script fetches the pinned `tla2tools.jar` v1.7.4 into `~/.cache/tla/`, checks its sha256, and runs two configurations (~30 s together, 11 M states):
+Needs Java 17+ (`mise` has it). The script fetches the pinned `tla2tools.jar` v1.7.4 into `~/.cache/tla/`, checks its sha256, and runs two configurations (a few minutes together):
 
-| Config          | Models                                                             | Expected today                                               |
-| --------------- | ------------------------------------------------------------------ | ------------------------------------------------------------ |
-| `AccountWrites` | the code as it is                                                  | **fails** with the known finding below (`by                  | -> "grant"`) |
-| `GrantFixed`    | the same, with the finding's fix modelled (`GrantRechecks = TRUE`) | passes: `Model checking completed. No error has been found.` |
+| Config          | Models                                                    | Expected today                                               |
+| --------------- | --------------------------------------------------------- | ------------------------------------------------------------ |
+| `AccountWrites` | the code as it is                                         | **fails** with the known finding below (`by` is `"grant"`)   |
+| `Fixed`         | the same, with that fix modelled (`GrantRechecks = TRUE`) | passes: `Model checking completed. No error has been found.` |
 
-Exit 0 only when both pass, so today it exits 1. Any violation whose `by` is not `"grant"` in `AccountWrites`, or any violation at all in `GrantFixed`, is new. One config alone: `check.sh GrantFixed`.
+Exit 0 only when both pass, so today it exits 1. Any violation whose `by` is not `"grant"` in `AccountWrites`, or any violation at all in `Fixed`, is new. One config alone: `check.sh Fixed`.
 
 Read a violation with the pstack `/statechart` skill (it turns the TLC trace into the shortest path in plain words and draws the state chart when it passes). `check.sh` also prints each step with only the variables that changed.
 
-## Known finding (open, reported 2026-11-19)
+## Known findings
 
-`grant()` in `src/account/consent.ts` checks `account()?.signedOut` before `await settle()` and sends `tell(true)` after it. In that gap: the server ends A's session, then someone signs in with Google as B and reaches the "Sign in as B?" dialog (the cookie is now B's). `tell(true)` then sends A's "yes, share my traces" under B's session, so B's account records a consent B never gave. The gap only exists when the previous answer was No (`answerNow() === false`), and the sign-in has to finish within a file move, so it is very unlikely in practice. The fix the model was checked with: repeat the signed-out check (or compare the cookie's user to `owner`) right before `tell(true)`. Once the code is fixed, make the `GrantTell` guard unconditional, delete `GrantRechecks` and `GrantFixed.cfg`, and the default run must pass.
+### `grant` (open, reported 2026-11-19)
+
+`grant()` in `src/account/consent.ts` checks `account()?.signedOut` before `await settle()` and sends `tell(true)` after it. In that gap: the server ends A's session, then someone signs in with Google as B and reaches the "Sign in as B?" dialog (the cookie is now B's). `tell(true)` then sends A's "yes, share my traces" under B's session, so B's account records a consent B never gave. The gap only exists when the previous answer was No (`answerNow() === false`), and the sign-in has to finish within a file move, so it is very unlikely in practice. The fix the model was checked with: repeat the signed-out check (or compare the cookie's user to `owner`) right before `tell(true)`. Once the code is fixed, make the `GrantTell` guard unconditional and delete `GrantRechecks` from the model and both configs.
+
+### `deleteCloudVideos` (fixed 2026-11-22)
+
+Found by this model before the video backup shipped: a "Delete backed-up videos" queued behind a Google sign-in as B went out with B's cookie. `deleteCloudVideos()` now takes `owner()` when asked and, inside `syncTurn`, sends nothing unless `account()` is still that id and not signed out, and forgets the local list only if the account is still that id. The `DeleteSend` and `DeleteForget` guards model exactly that.
 
 ## Does my change touch this?
 
@@ -50,6 +56,16 @@ Covered code, last confirmed against commit `aab07fe` (2026-11-19). `git diff aa
 | `Ready`                                                             | `ready` / `forgetting` / `replacing` states in `src/bootstrap/startup.ts` (keep-synced and the UI only exist in `ready`)                                                   |
 | `syncT`, `cookieT`, `folderT`, `consentT`                           | `syncTurn` (sync.ts), `cookieTurn` (auth-client.ts), `inAccountFolder` (`src/storage/account.ts`), `inTurn` (consent.ts), all `oneAtATime` from `src/lib/one-at-a-time.ts` |
 | `adopt` inside `GrantAdopt`, `SignInKeep`, `ReplaceAdopt`, `AskGot` | `adopt` in `src/account/adopt.ts`                                                                                                                                          |
+| `HearStart`, `HearAsk`, `HearKeep`                                  | `hearVideosDeleteOn` in `src/account/video-backup.ts` (`/me` in `syncTurn`, then `forgetCloudVideos` / `keepVideosDeleteOn`); called by `round` in keep-synced.ts          |
+| `DeleteAsk`, `DeleteSend`, `DeleteForget`                           | `deleteCloudVideos` and the `backups` machine in `src/account/video-backup.ts`, its dialog in `src/account/components/video-backup-card.tsx`                               |
+
+Video rows confirmed against the uncommitted `video-backup` change (2026-11-22); move the commit above once it lands.
+
+Read on purpose and not modelled:
+
+- `backUpVideo` (upload link POST, `File.upload`, confirm PUT, `keepCloudVideo`). The server binds the take to the session's user: `uploadLink` signs only if `sets` has the set under that user (else 409, and the phone returns `false`), the signed key is `videos/<that user>/<set>-<take>` (`keyOf` in `server/src/videos/store.ts`), the presigned PUT carries no cookie, and `keepVideo` HEADs `keyOf(<cookie's user>)`, so a link or confirm under another account finds no set or no object. Set ids reach another account's server rows only through a crossed `/sync`, which `RoundSend` already checks. Its turns write nothing shared, so leaving them out only adds interleavings.
+- The local `video_backup` outbox change from the switch or `deleteCloudVideos` is sent by `sendAll` (`RoundSend`); pulled `video` / `video_backup` rows go through `keepPage` (`RoundKeep`).
+- `cloud-video.ts` playback and `shareableCopy` (GET `/videos/...` with `cookieNow()`): reads; the server answers only for the cookie's user's own `videos` rows.
 
 A new code path that writes to the server, changes the cookie, or changes the account also needs a new action, even if it lives in a file not listed.
 
@@ -59,9 +75,11 @@ A new code path that writes to the server, changes the cookie, or changes the ac
 - Turns are mutexes: an action that needs one waits until it is `Free`. Holding a turn across an await is modelled; a request issued and answered inside one turn may be collapsed into one action when the code after the answer only touches the phone.
 - A write is recorded with the cookie at the moment of the request and the account whose rows are read at that moment. `Crossed` allows the local account (its data always goes to whoever signs in), cookies of `none` (401), and an anonymous account merged into a Google one by `signIn.social`.
 - `Crash` drops everything in memory at any point; the account, cookie, merges and server stay.
+- Turns are not FIFO in the model, but `oneAtATime` is: a job queued first runs first. Actions that tap, queue and take the turn in one step (`RoundStart`, `SignInStart`, `AskStart`) may not take `syncT` while a job queued earlier waits for it (`SyncQueued`: `hear = "ask"`, `del = "send"`). Without it TLC reports a sign-in that overtakes a queued `hearVideosDeleteOn`, which the code cannot do: hear queues only while signed in, and a Google sign-in can only be tapped while signed out.
+- Modal dialogs: the "Delete backed-up videos" dialog stays open until the job ends, so `SignInStart` and `ForgetStart` (both start from a tap) need `del = "idle"`, and `DeleteAsk` needs `signIn # "asking"`.
 - Over-approximations (fine for safety): rounds and uploads may send any number of batches; `SessionEnds` can fire whenever an account is signed in; every round may pull (`isPaid` not modelled).
 
-**Bounds and what is left out.** Two Google users (`A`, `B`), two anonymous users (`X`, `Y`), every interleaving and crash point, unbounded steps (the state graph is finite and fully explored). Not modelled: the server's own correctness (that `/sync` writes under the cookie's user, that the anonymous merge moves everything), purchases/RevenueCat, iOS-specific code, and reads that write nothing (`hearAnswer`, `/me`). `Crossed` checks accounts, not rows: a row the wrong account reads is out of scope.
+**Bounds and what is left out.** Two Google users (`A`, `B`), two anonymous users (`X`, `Y`), every interleaving and crash point, unbounded steps (the state graph is finite and fully explored). Not modelled: the server's own correctness (that `/sync` writes under the cookie's user, that the anonymous merge moves everything), purchases/RevenueCat, iOS-specific code, and reads that write nothing (`hearAnswer`; `/me` except in `hearVideosDeleteOn`). `Crossed` checks accounts, not rows: a row the wrong account reads is out of scope.
 
 ## Real bug or modelling error?
 

@@ -5,9 +5,13 @@ import { SessionViewer } from './session-viewer';
 import { SetSheet } from './set-sheet';
 import { SwipeRow } from './swipe-row';
 import { isHold } from '@/challenges/hold';
+import { noVideoWords } from '@/challenges/no-video';
 import type { TrackedSets } from '@/challenges/plan-view';
 import { dayReel, setIndex, type Clip, type Spot } from '@/challenges/reel';
+import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
+import { useToday } from '@/components/today';
+import { useAccount } from '@/account/account-live';
 import { ExerciseFigure } from '@/components/illustrations';
 import { EXERCISES } from '@/exercises/registry';
 import { clockAt } from '@/lib/day';
@@ -46,7 +50,11 @@ export function WatchDay({
     kicker: string;
     kept: ReturnType<typeof setDetails>;
     onPlay?: () => void;
+    noVideo?: string;
   } | null>(null);
+  const today = useToday();
+  const { videos: cloud } = useAccount();
+  const inCloud = new Set(cloud.takes.map((take) => take.setId));
   const clips = dayReel(steps, kept, videos);
   const frameOf = ({ planStep, exercise }: LoggedSet) =>
     steps[planStep]?.exercise === exercise ? setIndex(steps, planStep) : -1;
@@ -65,6 +73,15 @@ export function WatchDay({
               ? undefined
               : () => setWatching({ clips, start: { clip, part: 0 }, sets: sets.length });
           const ids = keptAt.get(i) ?? [];
+          const first = kept.find((k) => k.id === ids[0]);
+          const noVideo =
+            play || !first
+              ? undefined
+              : noVideoWords(
+                  first.startedAt,
+                  today,
+                  ids.some((id) => inCloud.has(id)),
+                );
           const open = () => {
             const rows = setDetails(ids);
             const first = rows.at(0);
@@ -74,7 +91,13 @@ export function WatchDay({
               rows.length > 1
                 ? `${rows.length} TRIES`
                 : clockAt(first.startedAt, first.tzOffsetMin);
-            setCloseUp({ set, kept: rows, kicker: `SET ${i + 1}${round} · ${when}`, onPlay: play });
+            setCloseUp({
+              set,
+              kept: rows,
+              kicker: `SET ${i + 1}${round} · ${when}`,
+              onPlay: play,
+              noVideo,
+            });
           };
           return (
             <Frame
@@ -84,6 +107,7 @@ export function WatchDay({
               n={i + 1}
               onPress={ids.length > 0 ? open : undefined}
               onPlay={play}
+              noVideo={noVideo}
             />
           );
         })}
@@ -94,6 +118,7 @@ export function WatchDay({
           goal={closeUp.set.goal}
           kicker={closeUp.kicker}
           kept={closeUp.kept}
+          noVideo={closeUp.noVideo}
           onPlay={
             closeUp.onPlay &&
             (() => {
@@ -122,12 +147,14 @@ function Frame({
   n,
   onPress,
   onPlay,
+  noVideo,
 }: {
   set: Step;
   got: number;
   n: number;
   onPress?: () => void;
   onPlay?: () => void;
+  noVideo?: string;
 }) {
   const colors = useColors();
   const { name } = EXERCISES[set.exercise];
@@ -150,6 +177,12 @@ function Frame({
           <Text className="absolute left-3 top-3 font-label text-xs tracking-widest text-muted">
             {`SET ${n}`}
           </Text>
+          {noVideo && (
+            <View className="absolute inset-x-3 bottom-3 flex-row items-center gap-1.5">
+              <Icon name="videocam_off" size={14} color={colors.muted} />
+              <Text className="flex-1 font-label text-xs tracking-wide text-muted">{noVideo}</Text>
+            </View>
+          )}
         </View>
         <View className="gap-1 px-1">
           <Text numberOfLines={1} className="font-sans text-base text-chalk">

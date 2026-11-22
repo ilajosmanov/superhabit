@@ -12,6 +12,7 @@ import {
   keepSignIn,
   keepWithdrawal,
   markSignedOut,
+  videoCacheStale,
 } from './store';
 import { account, inAccountFolder, LOCAL, userId } from '@/storage/account';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
@@ -143,6 +144,7 @@ describe('deleting the account', () => {
     expect(account()).toMatchObject(LOCAL);
     expect(installId()).toBeNull();
     expect(folders.deleted).toEqual(['documents/ann']);
+    expect(videoCacheStale()).toBe(true);
   });
 
   it('waits for the traces being written, so none lands after the folder went or under the placeholder', async () => {

@@ -77,6 +77,27 @@ describe('workoutSession filming', () => {
     actor.stop();
   });
 
+  it('keeps the take the phone stopped for space and says storage is low at once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const actor = createActor(workoutSession, {
+      input: { ...LOG, challenge: squatTest, video },
+    }).start();
+    const view = () => sessionView(actor.getSnapshot());
+    play(body({}));
+    await flush();
+    squat();
+    disk.free = 40 * 1024 ** 2;
+    takes[0].end(new Error('ERROR_INSUFFICIENT_STORAGE'));
+    await flush();
+    expect(view()).toMatchObject({ recording: false, lowSpace: true });
+    squat();
+    actor.send({ type: 'end' });
+    await flush();
+    expect(view().results[0]).toMatchObject({ reps: 2, takes: [expect.any(String)] });
+    actor.stop();
+    warn.mockRestore();
+  });
+
   it('films each set from the start position into its own file and keeps every file on the phone', async () => {
     const actor = createActor(workoutSession, { input: { ...LOG, challenge, video } }).start();
     const view = () => sessionView(actor.getSnapshot());

@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 
 import { call, Refused } from './call';
 import { hearAnswer, tellWithdrawal } from './consent';
-import { isPaid, sessionNow } from './store';
+import { isPaid, sessionNow, writePulledBackup, writeVideoCacheStale } from './store';
 import { oneAtATime } from '@/lib/one-at-a-time';
 import { account, LOCAL_ID } from '@/storage/account';
 import { transact } from '@/storage/changes';
@@ -10,6 +10,7 @@ import { db } from '@/storage/database';
 import {
   challengeVersions,
   challenges,
+  cloudVideos,
   outbox,
   runs,
   sets,
@@ -31,7 +32,12 @@ type Pulled =
       entity: 'workout';
       row: typeof workouts.$inferInsert & { sets: (typeof sets.$inferInsert)[] };
     }
-  | { entity: 'streak_event'; row: typeof streakEvents.$inferInsert };
+  | { entity: 'streak_event'; row: typeof streakEvents.$inferInsert }
+  | {
+      entity: 'video';
+      row: (typeof cloudVideos.$inferInsert & { id: string }) | { id: string; gone: true };
+    }
+  | { entity: 'video_backup'; row: { id: string; on: boolean } };
 type Page = { rows: Pulled[]; cursor: number; more: boolean };
 
 const cursorNow = () =>
@@ -131,6 +137,24 @@ function keepPage({ rows, cursor, more }: Page) {
           for (const set of done) tx.insert(sets).values(set).onConflictDoNothing().run();
         } else if (entity === 'streak_event') {
           tx.insert(streakEvents).values(row).onConflictDoNothing().run();
+        } else if (entity === 'video') {
+          if ('gone' in row) {
+            const at = row.id.lastIndexOf(':');
+            tx.delete(cloudVideos)
+              .where(
+                and(
+                  eq(cloudVideos.setId, row.id.slice(0, at)),
+                  eq(cloudVideos.take, Number(row.id.slice(at + 1))),
+                ),
+              )
+              .run();
+            writeVideoCacheStale(tx);
+          } else {
+            const { setId, take, type } = row;
+            tx.insert(cloudVideos).values({ setId, take, type }).onConflictDoNothing().run();
+          }
+        } else if (entity === 'video_backup') {
+          writePulledBackup(tx, row.on);
         }
       }
       tx.insert(syncCursors)
@@ -154,9 +178,9 @@ async function pullAll() {
     const after = cursorNow();
     const page = await call<Page>(`/sync?after=${after}`);
     if (!page) throw new Error('/sync: no answer');
-    if (account()?.id !== owner || cursorNow() !== after) return;
+    if (account()?.id !== owner || cursorNow() !== after) return false;
     keepPage(page);
-    if (!page.more) return;
+    if (!page.more) return true;
   }
 }
 
@@ -167,19 +191,21 @@ export const send = () => syncTurn(sendAll);
 export const syncRound = (pull: boolean) =>
   syncTurn(async () => {
     const kept = account();
-    if (!kept || kept.id === LOCAL_ID || kept.signedOut) return { refusedIn: null };
+    if (!kept || kept.id === LOCAL_ID || kept.signedOut) return { refusedIn: null, pulled: false };
     await sendAll();
-    if (!pull) return { refusedIn: null };
+    if (!pull) return { refusedIn: null, pulled: false };
     let refusedIn: string | null = null;
+    let pulled = false;
     if (isPaid()) {
       const session = sessionNow();
-      await pullAll().catch((error: unknown) => {
+      pulled = await pullAll().catch((error: unknown) => {
         if (error instanceof Refused && error.status === 402) refusedIn = session;
         else throw error;
+        return false;
       });
     }
     await hearAnswer().catch((error: unknown) => console.warn('[sync] answer not heard', error));
-    return { refusedIn };
+    return { refusedIn, pulled };
   });
 
 export const restored = () =>

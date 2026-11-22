@@ -10,7 +10,7 @@ fi
 echo "$SHA  $JAR" | sha256sum -c --quiet || exit 2
 work=$(mktemp -d)
 status=0
-for cfg in ${@:-AccountWrites GrantFixed}; do
+for cfg in ${@:-AccountWrites Fixed}; do
   echo "== $cfg"
   java -XX:+UseParallelGC -cp "$JAR" tlc2.TLC -workers auto -cleanup -metadir "$work/$cfg" \
     -config "$cfg.cfg" AccountWrites >"$work/$cfg.out" 2>&1

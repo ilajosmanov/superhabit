@@ -10,11 +10,23 @@ import {
   sets,
   streakEvents,
   syncUsage,
+  videoBackups,
+  videos,
   workouts,
 } from '../db/schema';
 import type { Change } from './changes';
 
 type Entity = (typeof changes.$inferInsert)['entity'];
+
+export const logChange = (db: Db, userId: string, entity: Entity, entityId: string) =>
+  [
+    db
+      .delete(changes)
+      .where(
+        and(eq(changes.userId, userId), eq(changes.entity, entity), eq(changes.entityId, entityId)),
+      ),
+    db.insert(changes).values({ userId, entity, entityId }),
+  ] as const;
 
 const DAILY_BUDGET = 10 * 1024 * 1024;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -35,14 +47,7 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
     .where(and(eq(syncUsage.userId, userId), eq(syncUsage.day, day)));
   if ((used?.bytes ?? 0) >= DAILY_BUDGET) return false;
   const receivedAt = Date.now();
-  const logged = (entity: Entity, entityId: string) => [
-    db
-      .delete(changes)
-      .where(
-        and(eq(changes.userId, userId), eq(changes.entity, entity), eq(changes.entityId, entityId)),
-      ),
-    db.insert(changes).values({ userId, entity, entityId }),
-  ];
+  const logged = (entity: Entity, entityId: string) => logChange(db, userId, entity, entityId);
   const keepVersion = (version: Extract<Change, { op: 'edit' }>['payload']['version']) => [
     db
       .insert(challengeVersions)
@@ -145,6 +150,17 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
             .onConflictDoNothing(),
           ...logged('streak_event', c.entityId),
         ];
+      case 'set':
+        return [
+          db
+            .insert(videoBackups)
+            .values({ userId, backingUp: c.payload.on })
+            .onConflictDoUpdate({
+              target: videoBackups.userId,
+              set: { backingUp: c.payload.on },
+            }),
+          ...logged('video_backup', 'mine'),
+        ];
     }
   });
   const [first, ...rest] = statements;
@@ -171,6 +187,8 @@ const SERVER_ONLY = new Set(['userId', 'receivedAt']);
 const kept = (row: object) =>
   Object.fromEntries(Object.entries(row).filter(([key]) => !SERVER_ONLY.has(key)));
 
+export const videoId = sql<string>`${videos.setId} || ':' || ${videos.take}`;
+
 export const PULL_PAGE = 50;
 
 export async function changesAfter(db: Db, userId: string, after: number) {
@@ -182,7 +200,16 @@ export async function changesAfter(db: Db, userId: string, after: number) {
     .limit(PULL_PAGE);
   const ids = (entity: Entity) => log.filter((e) => e.entity === entity).map((e) => e.entityId);
   const workoutIds = ids('workout');
-  const [challengeRows, versionRows, runRows, workoutRows, setRows, eventRows] = await db.batch([
+  const [
+    challengeRows,
+    versionRows,
+    runRows,
+    workoutRows,
+    setRows,
+    eventRows,
+    videoRows,
+    backupRows,
+  ] = await db.batch([
     db
       .select()
       .from(challenges)
@@ -212,6 +239,14 @@ export async function changesAfter(db: Db, userId: string, after: number) {
       .select()
       .from(streakEvents)
       .where(and(eq(streakEvents.userId, userId), inArray(streakEvents.id, ids('streak_event')))),
+    db
+      .select({ setId: videos.setId, take: videos.take, type: videos.type })
+      .from(videos)
+      .where(and(eq(videos.userId, userId), inArray(videoId, ids('video')))),
+    db
+      .select({ backingUp: videoBackups.backingUp })
+      .from(videoBackups)
+      .where(eq(videoBackups.userId, userId)),
   ]);
   const stored = new Map<string, object>([
     ...challengeRows.map(
@@ -231,11 +266,17 @@ export async function changesAfter(db: Db, userId: string, after: number) {
         ] as const,
     ),
     ...eventRows.map((row) => [`streak_event:${row.id}`, kept(row)] as const),
+    ...videoRows.map((row) => {
+      const id = `${row.setId}:${row.take}`;
+      return [`video:${id}`, { id, ...row }] as const;
+    }),
+    ...backupRows.map((row) => [`video_backup:mine`, { id: 'mine', on: row.backingUp }] as const),
   ]);
   return {
     rows: log.flatMap(({ entity, entityId }) => {
       const row = stored.get(`${entity}:${entityId}`);
-      return row ? [{ entity, row }] : [];
+      if (row) return [{ entity, row }];
+      return entity === 'video' ? [{ entity, row: { id: entityId, gone: true } }] : [];
     }),
     cursor: log.at(-1)?.seq ?? after,
     more: log.length === PULL_PAGE,

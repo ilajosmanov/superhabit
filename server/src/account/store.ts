@@ -1,5 +1,18 @@
 import * as Sentry from '@sentry/cloudflare';
-import { and, eq, getTableName, gt, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm';
+import {
+  and,
+  count,
+  eq,
+  exists,
+  getTableName,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import { consentsInForce } from '../consents/store';
@@ -20,18 +33,33 @@ import {
   syncUsage,
   traces,
   user,
+  videoBackups,
+  videoKeepers,
+  videos,
   workouts,
 } from '../db/schema';
+import { GRACE_MS, keptUnder } from '../videos/store';
 
 export async function me(db: Db, userId: string) {
-  const [[you], consents] = await db.batch([
+  const [[you], consents, [keeper], [cloud]] = await db.batch([
     db
       .select({ id: user.id, name: user.name, image: user.image, isAnonymous: user.isAnonymous })
       .from(user)
       .where(eq(user.id, userId)),
     consentsInForce(db, userId),
+    db
+      .select({ proEndedAt: videoKeepers.proEndedAt })
+      .from(videoKeepers)
+      .where(eq(videoKeepers.userId, userId)),
+    db.select({ count: count() }).from(videos).where(eq(videos.userId, userId)),
   ]);
-  return { ...you, consents };
+  const proEndedAt = keeper?.proEndedAt;
+  return {
+    ...you,
+    consents,
+    videosDeleteOn: proEndedAt == null ? null : proEndedAt + GRACE_MS,
+    cloudVideos: cloud?.count ?? 0,
+  };
 }
 
 const deletingAccount = (db: Db, userId: string) =>
@@ -42,7 +70,7 @@ const deletingAccount = (db: Db, userId: string) =>
 
 export const deleteAccount = (db: Db, userId: string) => db.batch(deletingAccount(db, userId));
 
-const MOVED = [challenges, challengeVersions, runs, workouts, sets];
+const MOVED = [challenges, challengeVersions, runs, workouts, sets, videos];
 
 export async function mergeAccount(db: Db, anonId: string, googleId: string) {
   const ofAnon = sql`user_id = ${anonId}`;
@@ -52,8 +80,14 @@ export async function mergeAccount(db: Db, anonId: string, googleId: string) {
     db.run(
       sql`update or ignore ${table} set user_id = ${googleId} where ${ofAnon} and ${anonLives}`,
     );
-  const dropLeft = (table: typeof changes | typeof streakEvents | typeof traces) =>
-    db.delete(table).where(and(eq(table.userId, anonId), anonLives));
+  const dropLeft = (
+    table:
+      | typeof changes
+      | typeof streakEvents
+      | typeof traces
+      | typeof videoKeepers
+      | typeof videoBackups,
+  ) => db.delete(table).where(and(eq(table.userId, anonId), anonLives));
   await db.batch([
     db.run(
       sql`delete from ${changes} where user_id = ${googleId} and ${anonLives} and (entity, entity_id) in (select entity, entity_id from ${changes} where ${ofAnon})`,
@@ -67,6 +101,25 @@ export async function mergeAccount(db: Db, anonId: string, googleId: string) {
     dropLeft(streakEvents),
     move(traces),
     dropLeft(traces),
+    move(videoKeepers),
+    dropLeft(videoKeepers),
+    db
+      .update(videoKeepers)
+      .set({ proEndedAt: null })
+      .where(
+        and(
+          eq(videoKeepers.userId, googleId),
+          anonLives,
+          exists(
+            db
+              .select()
+              .from(videos)
+              .where(and(eq(videos.userId, googleId), keptUnder(anonId))),
+          ),
+        ),
+      ),
+    move(videoBackups),
+    dropLeft(videoBackups),
     db.run(
       sql`update ${consents} set withdrawn_at = ${now} where user_id = ${googleId} and withdrawn_at is null and ${anonLives} and exists (select 1 from ${consents} as anon where anon.user_id = ${anonId} and anon.kind = ${consents}.kind and anon.withdrawn_at is null and anon.policy_version > ${consents}.policy_version)`,
     ),

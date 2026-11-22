@@ -13,8 +13,8 @@ export const SHARING_FACTS = [
   },
   {
     icon: 'videocam_off',
-    title: 'What stays here',
-    text: 'Videos and photos of you. They never leave this phone.',
+    title: 'What it never uses',
+    text: 'Videos and photos of you. Backing up videos is a separate choice on Pro.',
   },
   {
     icon: 'toggle_off',

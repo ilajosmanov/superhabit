@@ -8,11 +8,12 @@ import { useState } from 'react';
 
 import type { Clip, Spot } from '@/challenges/reel';
 import { openReel, reelPlayback } from '@/challenges/reel-playback';
+import { playSource } from '@/account/cloud-video';
 
 export const OVER_VIDEO = 'rgba(13,14,11,0.7)';
 const REPORT_S = 0.1;
 
-export function useReel(clips: readonly Clip[], start: Spot, onUnavailable: (at: Spot) => void) {
+export function useReel(clips: readonly Clip[], start: Spot) {
   const [source] = useState(() => openReel(clips, start));
   const setup = (play: boolean) => (p: VideoPlayer) => {
     p.muted = true;
@@ -20,8 +21,8 @@ export function useReel(clips: readonly Clip[], start: Spot, onUnavailable: (at:
     if (play) p.play();
   };
   const players = [
-    useVideoPlayer(source.first, setup(true)),
-    useVideoPlayer(source.next, setup(false)),
+    useVideoPlayer(playSource(source.first), setup(true)),
+    useVideoPlayer(playSource(source.next), setup(false)),
   ] as const;
   const progress = useSharedValue(0);
   const reel = useActorRef(reelPlayback, {
@@ -29,7 +30,6 @@ export function useReel(clips: readonly Clip[], start: Spot, onUnavailable: (at:
       clips: source.clips,
       players,
       start: source.start,
-      onUnavailable,
       onProgress: (along, glide) =>
         progress.set(
           glide ? withTiming(along, { duration: REPORT_S * 1000, easing: Easing.linear }) : along,
@@ -40,6 +40,9 @@ export function useReel(clips: readonly Clip[], start: Spot, onUnavailable: (at:
   const front = useSelector(reel, (s) => s.context.front);
   const shape = useSelector(reel, (s) => s.context.shapes[s.context.front]);
   const length = useSelector(reel, (s) => s.context.lengths[s.context.front]);
+  const unavailable = useSelector(reel, (s) => s.matches('unavailable'));
+  const lostCloud = useSelector(reel, (s) => s.context.lostCloud);
+  const loading = useSelector(reel, (s) => s.context.waiting[s.context.front]);
   const go = (to: Spot, along = 0) => reel.send({ type: 'go', to, along });
   const pause = (held: boolean) => reel.send({ type: held ? 'hold' : 'release' });
   return {
@@ -52,6 +55,9 @@ export function useReel(clips: readonly Clip[], start: Spot, onUnavailable: (at:
     go,
     pause,
     progress,
+    loading,
+    unavailable,
+    lostCloud,
   };
 }
 

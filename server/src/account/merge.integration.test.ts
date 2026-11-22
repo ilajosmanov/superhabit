@@ -196,7 +196,7 @@ describe('signing in to Google after sharing anonymously', () => {
     expect(Sentry.captureMessage).toHaveBeenCalledWith(
       'merge left rows under the anonymous account',
       expect.objectContaining({
-        extra: { challenges: 0, challenge_versions: 0, runs: 0, workouts: 1, sets: 2 },
+        extra: { challenges: 0, challenge_versions: 0, runs: 0, workouts: 1, sets: 2, videos: 0 },
       }),
     );
     vi.mocked(Sentry.captureMessage).mockClear();

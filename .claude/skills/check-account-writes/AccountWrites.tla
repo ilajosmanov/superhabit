@@ -17,6 +17,8 @@ VARIABLES
     signIn, target,
     ask, aKept, aUser,
     out, forget,
+    hear, hOwner, hCookie,
+    del, dOwner, dCookie,
     bad
 
 phone == <<acct, signedOut, cookie, merged, usedAnon>>
@@ -27,7 +29,8 @@ grantV == <<grant, gUser>>
 signInV == <<signIn, target>>
 askV == <<ask, aKept, aUser>>
 leaveV == <<out, forget>>
-vars == <<phone, turns, roundV, shareV, grantV, signInV, askV, leaveV, bad>>
+videoV == <<hear, hOwner, hCookie, del, dOwner, dCookie>>
+vars == <<phone, turns, roundV, shareV, grantV, signInV, askV, leaveV, videoV, bad>>
 
 Related(a, b) == a = b \/ <<a, b>> \in merged \/ <<b, a>> \in merged
 
@@ -49,6 +52,8 @@ NoCrossAccountWrite == bad = {}
 
 Ready == forget = "idle" /\ signIn \notin {"clear", "adopt"}
 
+SyncQueued == hear = "ask" \/ del = "send"
+
 Init ==
     /\ acct = Local /\ signedOut = FALSE /\ cookie = None
     /\ merged = {} /\ usedAnon = {}
@@ -59,62 +64,64 @@ Init ==
     /\ signIn = "idle" /\ target = None
     /\ ask = "idle" /\ aKept = None /\ aUser = None
     /\ out = "idle" /\ forget = "idle"
+    /\ hear = "idle" /\ hOwner = None /\ hCookie = None
+    /\ del = "idle" /\ dOwner = None /\ dCookie = None
     /\ bad = {}
 
 RoundStart ==
-    /\ round = "idle" /\ syncT = Free /\ Ready
+    /\ round = "idle" /\ syncT = Free /\ ~SyncQueued /\ Ready
     /\ acct # Local /\ ~signedOut
     /\ syncT' = "round" /\ round' = "withdraw"
-    /\ UNCHANGED <<phone, cookieT, folderT, consentT, rOwner, rCookie, shareV, grantV, signInV, askV, leaveV, bad>>
+    /\ UNCHANGED <<phone, cookieT, folderT, consentT, rOwner, rCookie, shareV, grantV, signInV, askV, leaveV, bad, videoV>>
 
 RoundWithdraw ==
     /\ round = "withdraw" /\ consentT = Free
     /\ IF acct # Local /\ ~signedOut THEN Write(cookie, acct, "tellWithdrawal") ELSE UNCHANGED bad
     /\ round' = "send"
-    /\ UNCHANGED <<phone, turns, rOwner, rCookie, shareV, grantV, signInV, askV, leaveV>>
+    /\ UNCHANGED <<phone, turns, rOwner, rCookie, shareV, grantV, signInV, askV, leaveV, videoV>>
 
 RoundSend ==
     /\ round = "send"
     /\ Write(cookie, acct, "sendAll")
     /\ round' \in {"send", "pull", "done"}
-    /\ UNCHANGED <<phone, turns, rOwner, rCookie, shareV, grantV, signInV, askV, leaveV>>
+    /\ UNCHANGED <<phone, turns, rOwner, rCookie, shareV, grantV, signInV, askV, leaveV, videoV>>
 
 RoundPull ==
     /\ round = "pull"
     /\ rOwner' = acct /\ rCookie' = cookie /\ round' = "keep"
-    /\ UNCHANGED <<phone, turns, shareV, grantV, signInV, askV, leaveV, bad>>
+    /\ UNCHANGED <<phone, turns, shareV, grantV, signInV, askV, leaveV, bad, videoV>>
 
 RoundKeep ==
     /\ round = "keep"
     /\ IF acct = rOwner /\ rCookie # None THEN Write(rCookie, acct, "keepPage") ELSE UNCHANGED bad
     /\ round' \in {"pull", "done"}
-    /\ UNCHANGED <<phone, turns, rOwner, rCookie, shareV, grantV, signInV, askV, leaveV>>
+    /\ UNCHANGED <<phone, turns, rOwner, rCookie, shareV, grantV, signInV, askV, leaveV, videoV>>
 
 RoundDone ==
     /\ round = "done"
     /\ syncT' = Free /\ round' = "idle" /\ rOwner' = None /\ rCookie' = None
-    /\ UNCHANGED <<phone, cookieT, folderT, consentT, shareV, grantV, signInV, askV, leaveV, bad>>
+    /\ UNCHANGED <<phone, cookieT, folderT, consentT, shareV, grantV, signInV, askV, leaveV, bad, videoV>>
 
 ShareStart ==
     /\ share = "idle" /\ Ready /\ acct # Local /\ ~signedOut
     /\ sOwner' = acct /\ share' = "file"
-    /\ UNCHANGED <<phone, turns, roundV, sCookie, grantV, signInV, askV, leaveV, bad>>
+    /\ UNCHANGED <<phone, turns, roundV, sCookie, grantV, signInV, askV, leaveV, bad, videoV>>
 
 ShareFile ==
     /\ share = "file" /\ syncT = Free
     /\ syncT' = "share" /\ sCookie' = cookie /\ share' = "upload"
-    /\ UNCHANGED <<phone, cookieT, folderT, consentT, roundV, sOwner, grantV, signInV, askV, leaveV, bad>>
+    /\ UNCHANGED <<phone, cookieT, folderT, consentT, roundV, sOwner, grantV, signInV, askV, leaveV, bad, videoV>>
 
 ShareUpload ==
     /\ share = "upload"
     /\ IF acct = sOwner /\ ~signedOut THEN Write(sCookie, acct, "shareTraces") ELSE UNCHANGED bad
     /\ syncT' = Free /\ share' \in {"file", "idle"} /\ sCookie' = None
-    /\ UNCHANGED <<phone, cookieT, folderT, consentT, roundV, sOwner, grantV, signInV, askV, leaveV>>
+    /\ UNCHANGED <<phone, cookieT, folderT, consentT, roundV, sOwner, grantV, signInV, askV, leaveV, videoV>>
 
 GrantStart ==
     /\ grant = "idle" /\ Ready /\ consentT = Free
     /\ consentT' = "grant" /\ grant' = "anon"
-    /\ UNCHANGED <<phone, syncT, cookieT, folderT, roundV, shareV, gUser, signInV, askV, leaveV, bad>>
+    /\ UNCHANGED <<phone, syncT, cookieT, folderT, roundV, shareV, gUser, signInV, askV, leaveV, bad, videoV>>
 
 Checked(sOut) ==
     IF sOut
@@ -124,44 +131,44 @@ Checked(sOut) ==
 GrantAnon ==
     /\ grant = "anon" /\ cookieT = Free
     /\ IF acct # Local
-       THEN Checked(signedOut) /\ UNCHANGED <<cookieT, gUser>>
+       THEN Checked(signedOut) /\ UNCHANGED <<cookieT, gUser, videoV>>
        ELSE /\ cookieT' = "grant" /\ UNCHANGED consentT
             /\ IF cookie \in Users
                THEN gUser' = cookie /\ grant' = "adopt"
                ELSE grant' = "anonIn" /\ UNCHANGED gUser
-    /\ UNCHANGED <<phone, syncT, folderT, roundV, shareV, signInV, askV, leaveV, bad>>
+    /\ UNCHANGED <<phone, syncT, folderT, roundV, shareV, signInV, askV, leaveV, bad, videoV>>
 
 GrantAnonIn ==
     /\ grant = "anonIn"
     /\ \E x \in Anon \ usedAnon :
         /\ cookie' = x /\ usedAnon' = usedAnon \cup {x} /\ gUser' = x
     /\ grant' = "adopt"
-    /\ UNCHANGED <<acct, signedOut, merged, turns, roundV, shareV, signInV, askV, leaveV, bad>>
+    /\ UNCHANGED <<acct, signedOut, merged, turns, roundV, shareV, signInV, askV, leaveV, bad, videoV>>
 
 GrantAdopt ==
     /\ grant = "adopt" /\ folderT = Free
     /\ IF acct = Local
        THEN acct' = gUser /\ signedOut' = FALSE /\ Checked(FALSE)
-       ELSE UNCHANGED <<acct, signedOut>> /\ Checked(signedOut)
+       ELSE UNCHANGED <<acct, signedOut, videoV>> /\ Checked(signedOut)
     /\ cookieT' = Free
-    /\ UNCHANGED <<cookie, merged, usedAnon, syncT, folderT, roundV, shareV, gUser, signInV, askV, leaveV, bad>>
+    /\ UNCHANGED <<cookie, merged, usedAnon, syncT, folderT, roundV, shareV, gUser, signInV, askV, leaveV, bad, videoV>>
 
 GrantTell ==
     /\ grant = "tell"
     /\ IF GrantRechecks /\ signedOut THEN UNCHANGED bad ELSE Write(cookie, acct, "grant")
     /\ grant' = "idle" /\ consentT' = Free /\ gUser' = None
-    /\ UNCHANGED <<phone, syncT, cookieT, folderT, roundV, shareV, signInV, askV, leaveV>>
+    /\ UNCHANGED <<phone, syncT, cookieT, folderT, roundV, shareV, signInV, askV, leaveV, videoV>>
 
 Withdraw ==
     /\ Ready /\ consentT = Free /\ acct # Local /\ ~signedOut
     /\ Write(cookie, acct, "withdraw")
-    /\ UNCHANGED <<phone, turns, roundV, shareV, grantV, signInV, askV, leaveV>>
+    /\ UNCHANGED <<phone, turns, roundV, shareV, grantV, signInV, askV, leaveV, videoV>>
 
 SignInStart(u) ==
-    /\ signIn = "idle" /\ Ready /\ syncT = Free /\ cookieT = Free
+    /\ signIn = "idle" /\ Ready /\ syncT = Free /\ ~SyncQueued /\ cookieT = Free /\ del = "idle"
     /\ (acct \in Anon \cup {Local} \/ signedOut)
     /\ syncT' = "signIn" /\ cookieT' = "signIn" /\ target' = u /\ signIn' = "merge"
-    /\ UNCHANGED <<phone, folderT, consentT, roundV, shareV, grantV, askV, leaveV, bad>>
+    /\ UNCHANGED <<phone, folderT, consentT, roundV, shareV, grantV, askV, leaveV, bad, videoV>>
 
 SignInRelease == syncT' = Free /\ cookieT' = Free
 
@@ -169,18 +176,18 @@ SignInMerge ==
     /\ signIn = "merge"
     /\ IF acct \in Anon /\ ~signedOut
        THEN IF cookie = acct
-            THEN signIn' = "social" /\ UNCHANGED <<acct, signedOut, syncT, cookieT, target>>
+            THEN signIn' = "social" /\ UNCHANGED <<acct, signedOut, syncT, cookieT, target, videoV>>
             ELSE IF cookie = None
             THEN signedOut' = TRUE /\ signIn' = "idle" /\ SignInRelease /\ target' = None /\ UNCHANGED acct
             ELSE /\ folderT = Free
                  /\ acct' = cookie /\ signedOut' = FALSE
                  /\ IF cookie \in Anon
-                    THEN signIn' = "social" /\ UNCHANGED <<syncT, cookieT, target>>
+                    THEN signIn' = "social" /\ UNCHANGED <<syncT, cookieT, target, videoV>>
                     ELSE signIn' = "idle" /\ SignInRelease /\ target' = None
        ELSE IF acct \in Anon
-       THEN signIn' = "idle" /\ SignInRelease /\ target' = None /\ UNCHANGED <<acct, signedOut>>
-       ELSE signIn' = "social" /\ UNCHANGED <<acct, signedOut, syncT, cookieT, target>>
-    /\ UNCHANGED <<cookie, merged, usedAnon, folderT, consentT, roundV, shareV, grantV, askV, leaveV, bad>>
+       THEN signIn' = "idle" /\ SignInRelease /\ target' = None /\ UNCHANGED <<acct, signedOut, videoV>>
+       ELSE signIn' = "social" /\ UNCHANGED <<acct, signedOut, syncT, cookieT, target, videoV>>
+    /\ UNCHANGED <<cookie, merged, usedAnon, folderT, consentT, roundV, shareV, grantV, askV, leaveV, bad, videoV>>
 
 SignInSocial ==
     /\ signIn = "social"
@@ -188,40 +195,40 @@ SignInSocial ==
     /\ merged' = IF cookie \in Anon THEN merged \cup {<<cookie, target>>} ELSE merged
     /\ IF acct \in Google /\ acct # target
        THEN signIn' = "asking" /\ SignInRelease
-       ELSE signIn' = "keep" /\ UNCHANGED <<syncT, cookieT>>
-    /\ UNCHANGED <<acct, signedOut, usedAnon, folderT, consentT, roundV, shareV, grantV, target, askV, leaveV, bad>>
+       ELSE signIn' = "keep" /\ UNCHANGED <<syncT, cookieT, videoV>>
+    /\ UNCHANGED <<acct, signedOut, usedAnon, folderT, consentT, roundV, shareV, grantV, target, askV, leaveV, bad, videoV>>
 
 SignInKeep ==
     /\ signIn = "keep" /\ folderT = Free
     /\ acct' = target /\ signedOut' = FALSE
     /\ signIn' = "idle" /\ target' = None /\ SignInRelease
-    /\ UNCHANGED <<cookie, merged, usedAnon, folderT, consentT, roundV, shareV, grantV, askV, leaveV, bad>>
+    /\ UNCHANGED <<cookie, merged, usedAnon, folderT, consentT, roundV, shareV, grantV, askV, leaveV, bad, videoV>>
 
 Replace ==
     /\ signIn = "asking" /\ Ready /\ signIn' = "clear"
-    /\ UNCHANGED <<phone, turns, roundV, shareV, grantV, target, askV, leaveV, bad>>
+    /\ UNCHANGED <<phone, turns, roundV, shareV, grantV, target, askV, leaveV, bad, videoV>>
 
 ReplaceClear ==
     /\ signIn = "clear" /\ folderT = Free
     /\ acct' = Local /\ signedOut' = FALSE /\ signIn' = "adopt"
-    /\ UNCHANGED <<cookie, merged, usedAnon, turns, roundV, shareV, grantV, target, askV, leaveV, bad>>
+    /\ UNCHANGED <<cookie, merged, usedAnon, turns, roundV, shareV, grantV, target, askV, leaveV, bad, videoV>>
 
 ReplaceAdopt ==
     /\ signIn = "adopt" /\ folderT = Free
-    /\ IF acct = Local THEN acct' = target /\ signedOut' = FALSE ELSE UNCHANGED <<acct, signedOut>>
+    /\ IF acct = Local THEN acct' = target /\ signedOut' = FALSE ELSE UNCHANGED <<acct, signedOut, videoV>>
     /\ signIn' = "idle" /\ target' = None /\ ask' = "idle"
-    /\ UNCHANGED <<cookie, merged, usedAnon, turns, roundV, shareV, grantV, aKept, aUser, leaveV, bad>>
+    /\ UNCHANGED <<cookie, merged, usedAnon, turns, roundV, shareV, grantV, aKept, aUser, leaveV, bad, videoV>>
 
 KeepTheirs ==
     /\ signIn = "asking" /\ cookieT = Free
     /\ cookie' = None /\ signIn' = "idle" /\ target' = None
-    /\ UNCHANGED <<acct, signedOut, merged, usedAnon, turns, roundV, shareV, grantV, askV, leaveV, bad>>
+    /\ UNCHANGED <<acct, signedOut, merged, usedAnon, turns, roundV, shareV, grantV, askV, leaveV, bad, videoV>>
 
 AskStart ==
-    /\ ask = "idle" /\ Ready /\ syncT = Free /\ cookieT = Free
+    /\ ask = "idle" /\ Ready /\ syncT = Free /\ ~SyncQueued /\ cookieT = Free
     /\ syncT' = "ask" /\ cookieT' = "ask"
     /\ aKept' = acct /\ aUser' = cookie /\ ask' = "got"
-    /\ UNCHANGED <<phone, folderT, consentT, roundV, shareV, grantV, signInV, leaveV, bad>>
+    /\ UNCHANGED <<phone, folderT, consentT, roundV, shareV, grantV, signInV, leaveV, bad, videoV>>
 
 AskGot ==
     /\ ask = "got" /\ folderT = Free
@@ -233,37 +240,72 @@ AskGot ==
                             [] aUser = now -> FALSE
                             [] OTHER -> wasOut
     /\ syncT' = Free /\ cookieT' = Free /\ ask' = "done"
-    /\ UNCHANGED <<cookie, merged, usedAnon, folderT, consentT, roundV, shareV, grantV, signInV, aKept, aUser, leaveV, bad>>
+    /\ UNCHANGED <<cookie, merged, usedAnon, folderT, consentT, roundV, shareV, grantV, signInV, aKept, aUser, leaveV, bad, videoV>>
 
 SignOutStart ==
     /\ out = "idle" /\ cookieT = Free /\ acct \in Google /\ ~signedOut
     /\ cookie' = None /\ out' = "mark"
-    /\ UNCHANGED <<acct, signedOut, merged, usedAnon, turns, roundV, shareV, grantV, signInV, askV, forget, bad>>
+    /\ UNCHANGED <<acct, signedOut, merged, usedAnon, turns, roundV, shareV, grantV, signInV, askV, forget, bad, videoV>>
 
 SignOutMark ==
     /\ out = "mark"
     /\ signedOut' = TRUE /\ out' = "idle"
-    /\ UNCHANGED <<acct, cookie, merged, usedAnon, turns, roundV, shareV, grantV, signInV, askV, forget, bad>>
+    /\ UNCHANGED <<acct, cookie, merged, usedAnon, turns, roundV, shareV, grantV, signInV, askV, forget, bad, videoV>>
 
 SessionEnds ==
     /\ acct \in Users /\ ~signedOut
     /\ signedOut' = TRUE
-    /\ UNCHANGED <<acct, cookie, merged, usedAnon, turns, roundV, shareV, grantV, signInV, askV, leaveV, bad>>
+    /\ UNCHANGED <<acct, cookie, merged, usedAnon, turns, roundV, shareV, grantV, signInV, askV, leaveV, bad, videoV>>
 
 ForgetStart ==
-    /\ forget = "idle" /\ Ready /\ signIn # "asking" /\ acct # Local /\ cookieT = Free
+    /\ forget = "idle" /\ Ready /\ signIn # "asking" /\ del = "idle" /\ acct # Local /\ cookieT = Free
     /\ cookie' = None /\ forget' = "clear"
-    /\ UNCHANGED <<acct, signedOut, merged, usedAnon, turns, roundV, shareV, grantV, signInV, askV, out, bad>>
+    /\ UNCHANGED <<acct, signedOut, merged, usedAnon, turns, roundV, shareV, grantV, signInV, askV, out, bad, videoV>>
 
 ForgetClear ==
     /\ forget = "clear" /\ folderT = Free
     /\ acct' = Local /\ signedOut' = FALSE /\ forget' = "idle" /\ ask' = "idle"
-    /\ UNCHANGED <<cookie, merged, usedAnon, turns, roundV, shareV, grantV, signInV, aKept, aUser, out, bad>>
+    /\ UNCHANGED <<cookie, merged, usedAnon, turns, roundV, shareV, grantV, signInV, aKept, aUser, out, bad, videoV>>
 
 StartOver ==
     /\ syncT = Free /\ folderT = Free /\ acct \in Anon /\ signedOut
     /\ acct' = Local /\ signedOut' = FALSE
-    /\ UNCHANGED <<cookie, merged, usedAnon, turns, roundV, shareV, grantV, signInV, askV, leaveV, bad>>
+    /\ UNCHANGED <<cookie, merged, usedAnon, turns, roundV, shareV, grantV, signInV, askV, leaveV, bad, videoV>>
+
+HearStart ==
+    /\ hear = "idle" /\ Ready /\ acct # Local /\ ~signedOut
+    /\ hOwner' = acct /\ hear' = "ask"
+    /\ UNCHANGED <<phone, turns, roundV, shareV, grantV, signInV, askV, leaveV, hCookie, del, dOwner, dCookie, bad>>
+
+HearAsk ==
+    /\ hear = "ask" /\ syncT = Free
+    /\ syncT' = "hear" /\ hCookie' = cookie /\ hear' = "keep"
+    /\ UNCHANGED <<phone, cookieT, folderT, consentT, roundV, shareV, grantV, signInV, askV, leaveV, hOwner, del, dOwner, dCookie, bad>>
+
+HearKeep ==
+    /\ hear = "keep"
+    /\ IF acct = hOwner /\ hCookie # None THEN Write(hCookie, acct, "hearVideosDeleteOn") ELSE UNCHANGED bad
+    /\ syncT' = Free /\ hear' = "idle" /\ hOwner' = None /\ hCookie' = None
+    /\ UNCHANGED <<phone, cookieT, folderT, consentT, roundV, shareV, grantV, signInV, askV, leaveV, del, dOwner, dCookie>>
+
+DeleteAsk ==
+    /\ del = "idle" /\ Ready /\ signIn # "asking"
+    /\ dOwner' = acct /\ del' = "send"
+    /\ UNCHANGED <<phone, turns, roundV, shareV, grantV, signInV, askV, leaveV, hear, hOwner, hCookie, dCookie, bad>>
+
+DeleteSend ==
+    /\ del = "send" /\ syncT = Free
+    /\ IF ~(acct = dOwner /\ ~signedOut)
+       THEN del' = "idle" /\ dOwner' = None /\ UNCHANGED <<syncT, dCookie, bad>>
+       ELSE /\ Write(cookie, dOwner, "deleteCloudVideos")
+            /\ syncT' = "delete" /\ dCookie' = cookie /\ del' = "forget" /\ UNCHANGED dOwner
+    /\ UNCHANGED <<phone, cookieT, folderT, consentT, roundV, shareV, grantV, signInV, askV, leaveV, hear, hOwner, hCookie>>
+
+DeleteForget ==
+    /\ del = "forget"
+    /\ IF dCookie # None /\ acct = dOwner THEN Write(dCookie, acct, "forgetCloudVideos") ELSE UNCHANGED bad
+    /\ syncT' = Free /\ del' = "idle" /\ dOwner' = None /\ dCookie' = None
+    /\ UNCHANGED <<phone, cookieT, folderT, consentT, roundV, shareV, grantV, signInV, askV, leaveV, hear, hOwner, hCookie>>
 
 Crash ==
     /\ syncT' = Free /\ cookieT' = Free /\ folderT' = Free /\ consentT' = Free
@@ -273,6 +315,8 @@ Crash ==
     /\ signIn' = "idle" /\ target' = None
     /\ ask' = "idle" /\ aKept' = None /\ aUser' = None
     /\ out' = "idle" /\ forget' = "idle"
+    /\ hear' = "idle" /\ hOwner' = None /\ hCookie' = None
+    /\ del' = "idle" /\ dOwner' = None /\ dCookie' = None
     /\ UNCHANGED <<phone, bad>>
 
 Next ==
@@ -288,6 +332,8 @@ Next ==
     \/ SessionEnds
     \/ ForgetStart \/ ForgetClear
     \/ StartOver
+    \/ HearStart \/ HearAsk \/ HearKeep
+    \/ DeleteAsk \/ DeleteSend \/ DeleteForget
     \/ Crash
 
 Spec == Init /\ [][Next]_vars

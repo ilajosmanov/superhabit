@@ -63,6 +63,13 @@ export const freeze = (day: string) => ({
   },
 });
 
+export const backUp = (on: boolean) => ({
+  entity: 'video_backup',
+  entityId: 'mine',
+  op: 'set',
+  payload: { on },
+});
+
 export const set = (workoutId: string, id: string, planStep: number) => ({
   id,
   workoutId,

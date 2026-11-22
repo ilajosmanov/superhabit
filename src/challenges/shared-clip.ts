@@ -6,12 +6,13 @@ import { isInstalled, shareToReel, shareToStory } from 'reprepgo-instagram-share
 import { assign, fromPromise, setup } from 'xstate';
 
 import { makeSticker, type CardStats } from './share-card';
+import { isCloud, NoRoom, shareableCopy } from '@/account/cloud-video';
 import type { ShareTarget } from './share-targets';
 
 type Share = { type: 'share'; path: string; target: ShareTarget; stats: CardStats };
 type Request = Omit<Share, 'type'>;
 type Made = { uri: string; sticker?: string };
-export type ShareProblem = 'make' | 'gone';
+export type ShareProblem = 'make' | 'gone' | 'download' | 'space';
 type Problem = { kind: ShareProblem; path: string };
 
 const META_APP_ID: string = Constants.expoConfig?.extra?.metaAppId ?? '';
@@ -19,9 +20,25 @@ const META_APP_ID: string = Constants.expoConfig?.extra?.metaAppId ?? '';
 const announce = (message: string) =>
   AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
 
-const make = fromPromise<Made, Request>(async ({ input: { path, target, stats } }) =>
-  target === 'more' ? { uri: path } : { uri: path, sticker: await makeSticker(stats) },
-);
+class NotDownloaded extends Error {}
+
+const kindOf = (error: unknown): ShareProblem =>
+  error instanceof NoRoom ? 'space' : error instanceof NotDownloaded ? 'download' : 'make';
+
+const ANNOUNCED: Record<ShareProblem, string> = {
+  gone: 'This video is no longer on your phone.',
+  make: "Couldn't make the card. Try again.",
+  download: "Couldn't get this video. Check your connection and try again.",
+  space:
+    'Your phone is out of space, so this video could not be shared. Free up some space and try again.',
+};
+
+const make = fromPromise<Made, Request>(async ({ input: { path, target, stats } }) => {
+  const uri = await shareableCopy(path).catch((error: unknown) => {
+    throw error instanceof NoRoom ? error : new NotDownloaded(String(error));
+  });
+  return target === 'more' ? { uri } : { uri, sticker: await makeSticker(stats) };
+});
 
 async function toInstagram(uri: string, target: 'story' | 'reel', sticker: string | undefined) {
   const options = { appId: META_APP_ID, stickerUri: sticker };
@@ -83,10 +100,10 @@ export const shareClip = setup<
       on: {
         share: [
           {
-            guard: ({ event }) => !new File(event.path).exists,
+            guard: ({ event }) => !isCloud(event.path) && !new File(event.path).exists,
             actions: [
               assign({ problem: ({ event }) => ({ kind: 'gone', path: event.path }) }),
-              () => announce('This video is no longer on your phone.'),
+              () => announce(ANNOUNCED.gone),
             ],
           },
           {
@@ -107,12 +124,12 @@ export const shareClip = setup<
         onError: {
           target: 'idle',
           actions: [
-            ({ event }) => console.warn('[share] could not draw the card', event.error),
+            ({ event }) => console.warn('[share] could not make the share', event.error),
             assign({
-              problem: ({ context }) =>
-                context.request && { kind: 'make' as const, path: context.request.path },
+              problem: ({ context, event }) =>
+                context.request && { kind: kindOf(event.error), path: context.request.path },
             }),
-            () => announce("Couldn't make the card. Try again."),
+            ({ event }) => announce(ANNOUNCED[kindOf(event.error)]),
           ],
         },
       },

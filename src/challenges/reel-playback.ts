@@ -1,8 +1,9 @@
-import type { VideoPlayer } from 'expo-video';
+import type { VideoPlayer, VideoTrack } from 'expo-video';
 import { assign, enqueueActions, fromCallback, not, setup } from 'xstate';
 
 import { after, type Clip, type Spot } from './reel';
 import { appAway, type AwayEvent } from '@/workout/session/app-away';
+import { isCloud, playSource } from '@/account/cloud-video';
 
 type Player = Pick<
   VideoPlayer,
@@ -14,6 +15,7 @@ type Player = Pick<
   | 'seekBy'
   | 'replaceAsync'
   | 'addListener'
+  | 'availableVideoTracks'
 > & {
   generateThumbnailsAsync: (at: number) => Promise<readonly { width: number; height: number }[]>;
 };
@@ -27,6 +29,7 @@ type Events =
   | { type: 'release' }
   | { type: 'played'; i: number; currentTime: number }
   | { type: 'failed'; i: number }
+  | { type: 'waiting'; i: number; waiting: boolean }
   | AwayEvent;
 
 export type Shape = number | 'unread';
@@ -36,7 +39,6 @@ type Input = {
   players: readonly [Player, Player];
   start: Spot;
   onProgress: (along: number, glide: boolean) => void;
-  onUnavailable: (at: Spot) => void;
 };
 
 type Context = Omit<Input, 'start'> & {
@@ -48,6 +50,8 @@ type Context = Omit<Input, 'start'> & {
   shapes: readonly (Shape | null)[];
   lengths: readonly (number | null)[];
   held: boolean;
+  lostCloud: boolean;
+  waiting: readonly boolean[];
 };
 
 const same = (a: Spot, b: Spot) => a.clip === b.clip && a.part === b.part;
@@ -58,8 +62,11 @@ export function openReel(clips: readonly Clip[], start: Spot) {
 
 const share = (clips: readonly Clip[], at: Spot, along: number) =>
   (at.part + along) / clips[at.clip].takes.length;
-const missing = ({ broken, front }: Context, event: Events) =>
-  (event.type === 'failed' ? 1 : 0) + (broken[1 - front] ? 1 : 0);
+const missed = ({ clips, spot, broken, front }: Context, event: Events) => [
+  ...(event.type === 'failed' ? [spot] : []),
+  ...(broken[1 - front] ? [after(clips, spot)] : []),
+];
+const missing = (context: Context, event: Events) => missed(context, event).length;
 const only = <T>(values: readonly (T | null)[], i: number, value = values[i]) =>
   values.map((_, j) => (j === i ? value : null));
 const start = (player: Player, held: boolean) => {
@@ -67,44 +74,52 @@ const start = (player: Player, held: boolean) => {
 };
 
 function load({ clips, players, front, held }: Context, to: Spot) {
-  void players[front].replaceAsync(uri(clips, to));
+  void players[front].replaceAsync(playSource(uri(clips, to)));
   start(players[front], held);
-  void players[1 - front].replaceAsync(uri(clips, after(clips, to)));
+  void players[1 - front].replaceAsync(playSource(uri(clips, after(clips, to))));
 }
 
 const listen = fromCallback<Events, readonly Player[], Events>(({ input: players, sendBack }) => {
   const loads = players.map(() => 0);
   let stopped = false;
-  const shapeOf = (player: Player, i: number) => {
+  const shapeOf = (player: Player, i: number, tracks: readonly VideoTrack[]) => {
     const load = ++loads[i];
     const shaped = (shape: Shape) => {
       if (!stopped && load === loads[i]) sendBack({ type: 'shaped', i, shape });
     };
+    const size = tracks[0]?.size;
+    const stored = size && size.width > 0 && size.height > 0 ? size.width / size.height : null;
+    if (stored !== null) shaped(stored);
     player.generateThumbnailsAsync(0).then(
-      ([still]) => shaped(still ? still.width / still.height : 'unread'),
+      ([still]) => shaped(still ? still.width / still.height : (stored ?? 'unread')),
       (error) => {
         console.warn("[reel] could not read a take's shape", error);
-        shaped('unread');
+        shaped(stored ?? 'unread');
       },
     );
   };
-  const loaded = (player: Player, i: number, duration: number) => {
+  const loaded = (player: Player, i: number, duration: number, tracks: readonly VideoTrack[]) => {
     sendBack({ type: 'loaded', i, duration });
-    shapeOf(player, i);
+    shapeOf(player, i, tracks);
   };
   const subscriptions = players.flatMap((player, i) => [
     player.addListener('playToEnd', () => sendBack({ type: 'ended', i })),
-    player.addListener('sourceLoad', ({ duration }) => loaded(player, i, duration)),
+    player.addListener('sourceLoad', ({ duration, availableVideoTracks }) =>
+      loaded(player, i, duration, availableVideoTracks),
+    ),
     player.addListener('timeUpdate', ({ currentTime }) =>
       sendBack({ type: 'played', i, currentTime }),
     ),
     player.addListener('statusChange', ({ status }) => {
+      sendBack({ type: 'waiting', i, waiting: status === 'loading' });
       if (status === 'error') sendBack({ type: 'failed', i });
     }),
   ]);
   players.forEach((player, i) => {
+    sendBack({ type: 'waiting', i, waiting: player.status === 'loading' });
     if (player.status === 'error') sendBack({ type: 'failed', i });
-    if (player.status === 'readyToPlay') loaded(player, i, player.duration);
+    if (player.status === 'readyToPlay')
+      loaded(player, i, player.duration, player.availableVideoTracks);
   });
   return () => {
     stopped = true;
@@ -123,6 +138,8 @@ export const reelPlayback = setup<
     passOver: undefined;
     mark: undefined;
     count: undefined;
+    noteLost: undefined;
+    forgetLost: undefined;
     loadedOne: undefined;
     giveUp: undefined;
     seek: undefined;
@@ -167,7 +184,7 @@ export const reelPlayback = setup<
           start(players[1 - front], held);
           players[front].pause();
           onProgress(share(clips, next, 0), false);
-          void players[front].replaceAsync(uri(clips, after(clips, next)));
+          void players[front].replaceAsync(playSource(uri(clips, after(clips, next))));
         });
         enqueue.assign({
           spot: next,
@@ -185,6 +202,7 @@ export const reelPlayback = setup<
         spot: event.to,
         into: event.along,
         broken: [false, false],
+        skipped: 0,
         shapes: only(context.shapes, context.front),
         lengths: [null, null],
       });
@@ -210,6 +228,11 @@ export const reelPlayback = setup<
         context.broken.map((b, i) => b || ('i' in event && event.i === i)),
     }),
     count: assign({ skipped: ({ context }) => context.skipped + 1 }),
+    noteLost: assign({
+      lostCloud: ({ context, event }) =>
+        context.lostCloud || missed(context, event).some((at) => isCloud(uri(context.clips, at))),
+    }),
+    forgetLost: assign({ lostCloud: false }),
     loadedOne: assign({
       skipped: 0,
       lengths: ({ context, event }) =>
@@ -217,10 +240,9 @@ export const reelPlayback = setup<
           event.type === 'loaded' && event.i === i ? event.duration : length,
         ),
     }),
-    giveUp: ({ context: { players, spot, onUnavailable } }) => {
+    giveUp: ({ context: { players } }) => {
       console.warn('[reel] no file left to play');
       for (const player of players) player.pause();
-      onUnavailable(spot);
     },
     seek: ({ context: { players, front }, event }) => {
       const shown = players[front];
@@ -252,32 +274,42 @@ export const reelPlayback = setup<
     shapes: [null, null],
     lengths: [null, null],
     held: false,
+    lostCloud: false,
+    waiting: [false, false],
   }),
   invoke: [{ src: 'listen', input: ({ context }) => context.players }, { src: 'away' }],
   initial: 'playing',
   on: {
     go: [
-      { guard: 'onward', target: '.playing', actions: 'advance' },
-      { target: '.loading', actions: ['jump', 'went'] },
+      { guard: 'onward', target: '.playing', actions: ['forgetLost', 'advance'] },
+      { target: '.loading', actions: ['forgetLost', 'jump', 'went'] },
     ],
     ended: [
       { guard: not('front') },
-      { guard: 'spent', target: '.unavailable', actions: 'giveUp' },
-      { guard: 'nextBroken', target: '.loading', actions: 'passOver' },
+      { guard: 'spent', target: '.unavailable', actions: ['noteLost', 'giveUp'] },
+      { guard: 'nextBroken', target: '.loading', actions: ['noteLost', 'passOver'] },
       { target: '.playing', actions: 'advance' },
     ],
     // shortcut: scrubbing onto a missing file retries it. Remember failed sources if retention during
     // long viewers makes repeated failed scrubs noticeable.
     failed: [
       { guard: not('front'), actions: 'mark' },
-      { guard: 'spent', target: '.unavailable', actions: 'giveUp' },
-      { guard: 'nextBroken', target: '.loading', actions: 'passOver' },
+      { guard: 'spent', target: '.unavailable', actions: ['noteLost', 'giveUp'] },
+      { guard: 'nextBroken', target: '.loading', actions: ['noteLost', 'passOver'] },
       {
         target: '.playing',
-        actions: [() => console.warn('[reel] a file is missing'), 'advance', 'count'],
+        actions: [() => console.warn('[reel] a file is missing'), 'noteLost', 'advance', 'count'],
       },
     ],
     loaded: { actions: 'loadedOne' },
+    waiting: {
+      actions: assign({
+        waiting: ({ context, event }) =>
+          context.waiting.map((was, i) =>
+            event.type === 'waiting' && event.i === i ? event.waiting : was,
+          ),
+      }),
+    },
     shaped: {
       actions: assign({
         shapes: ({ context, event }) =>
@@ -299,11 +331,14 @@ export const reelPlayback = setup<
   states: {
     unavailable: { type: 'final' },
     playing: {
-      on: { go: { guard: 'here', actions: ['seek', 'went'] } },
+      on: { go: { guard: 'here', actions: ['forgetLost', 'seek', 'went'] } },
     },
     loading: {
       on: {
-        go: { guard: 'here', actions: [assign(({ event }) => ({ into: event.along })), 'went'] },
+        go: {
+          guard: 'here',
+          actions: ['forgetLost', assign(({ event }) => ({ into: event.along })), 'went'],
+        },
         loaded: { guard: 'front', target: 'playing', actions: ['seekInto', 'loadedOne'] },
       },
     },

@@ -10,6 +10,8 @@ import { finishAdopting } from '@/account/adopt';
 import { checkSession, endSession } from '@/account/session';
 import { forgetAccount, keepAccount, replaceAccount } from '@/account/store';
 import { restored } from '@/account/sync';
+import { keepsOldVideo } from '@/account/video-backup';
+import { readyVideoCache } from '@/account/video-cache';
 import { seed } from '@/challenges/library';
 import { identify } from '@/components/usage';
 import { account, LOCAL, type Account } from '@/storage/account';
@@ -56,6 +58,7 @@ export const startup = setup<
   actors: {
     migrate: fromPromise(() => migrateDatabase()),
     identify: fromPromise(async () => {
+      await readyVideoCache();
       await finishAdopting();
       const fresh = !account();
       if (fresh) keepAccount(LOCAL);
@@ -93,7 +96,7 @@ export const startup = setup<
         console.warn('[streak] could not keep freezes', error);
       }
       try {
-        deleteOldVideos(context.today);
+        deleteOldVideos(context.today, keepsOldVideo(false));
       } catch (error) {
         console.warn('[videos] could not delete old videos', error);
       }

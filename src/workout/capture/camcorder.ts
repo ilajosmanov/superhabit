@@ -4,6 +4,9 @@ import { removeVideo, reserveVideo } from '@/storage/set-files';
 
 const jobs = new Map<string, Set<{ discarded: boolean }>>();
 
+const stoppedForSpace = (error: unknown) =>
+  error instanceof Error && error.message.includes('ERROR_INSUFFICIENT_STORAGE');
+
 export function videoFile(setId: string, index: number) {
   const reservation = reserveVideo(setId, index);
   const { file } = reservation;
@@ -201,7 +204,7 @@ export const camcorder = fromCallback<CamcorderEvent, CamcorderInput>(
             () => complete(true),
             (error) => {
               console.warn('[camcorder] recording failed', error);
-              complete(false);
+              complete(stoppedForSpace(error) && recording !== null);
             },
           );
           if (terminal()) {

@@ -4,6 +4,8 @@ export type Bindings = Env & {
   BETTER_AUTH_SECRET: string;
   GOOGLE_CLIENT_SECRET: string;
   REVENUECAT_SECRET_KEY: string;
+  R2_ACCESS_KEY_ID: string;
+  R2_SECRET_ACCESS_KEY: string;
   SENTRY_DSN?: string;
 };
 

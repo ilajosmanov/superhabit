@@ -120,6 +120,12 @@ const anyChange = z.discriminatedUnion('op', [
     entityId: id,
     payload: z.object({ event: streakEvent }),
   }),
+  z.object({
+    entity: z.literal('video_backup'),
+    op: z.literal('set'),
+    entityId: z.literal('mine'),
+    payload: z.object({ on: z.boolean() }),
+  }),
 ]);
 export const change = anyChange.refine(matches, 'the ids in the payload must match entityId');
 export type Change = z.infer<typeof anyChange>;
@@ -146,5 +152,7 @@ function matches(c: Change) {
       );
     case 'add':
       return c.payload.event.id === c.entityId;
+    case 'set':
+      return true;
   }
 }

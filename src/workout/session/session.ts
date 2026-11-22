@@ -461,6 +461,7 @@ export const workoutSession = session.createMachine({
     taken: {
       actions: enqueueActions(({ context: c, event: { uri, ok }, enqueue }) => {
         if (c.take === uri) enqueue.assign({ take: null });
+        if (c.video !== undefined && !roomToFilm()) enqueue.assign({ lowSpace: true });
         if (!ok)
           enqueue.assign({
             takes: without(c.takes, uri),

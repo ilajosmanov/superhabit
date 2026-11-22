@@ -17,9 +17,11 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useRef, useState } from 'react';
 
 import { Screens, useReel } from './reel-player';
+import { VideoLoading } from './video-loading';
 import { ShareMenu } from './share-menu';
 import { useStreak } from '@/streak/streak-live';
 import { IconButton } from '@/components/icon-button';
+import { MissingVideoScene } from '@/components/illustrations';
 import { haptic } from '@/components/haptics';
 import { EXERCISES } from '@/exercises/registry';
 import { Night } from '@/components/colors';
@@ -34,7 +36,18 @@ import { setShare } from '@/workout/plan/results';
 const PROBLEMS: Record<ShareProblem, string> = {
   gone: 'THIS VIDEO IS NO LONGER ON YOUR PHONE',
   make: "COULDN'T MAKE THE CARD · TRY AGAIN",
+  download: "COULDN'T GET THIS VIDEO · CHECK YOUR CONNECTION",
+  space: 'NOT ENOUGH SPACE ON YOUR PHONE TO SHARE IT',
 };
+
+const reelNotice = (unavailable: boolean, lostCloud: boolean) =>
+  unavailable
+    ? lostCloud
+      ? "COULDN'T LOAD THESE VIDEOS · CHECK YOUR CONNECTION"
+      : 'THESE VIDEOS ARE NO LONGER ON YOUR PHONE'
+    : lostCloud
+      ? "SKIPPED A VIDEO THAT WOULDN'T LOAD · CHECK YOUR CONNECTION"
+      : null;
 
 export function SessionViewer({
   clips: available,
@@ -49,11 +62,20 @@ export function SessionViewer({
 }) {
   const { top, bottom } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { clips, players, front, shape, length, spot, go, pause, progress } = useReel(
-    available,
-    start,
-    onClose,
-  );
+  const {
+    clips,
+    players,
+    front,
+    shape,
+    length,
+    spot,
+    go,
+    pause,
+    progress,
+    loading,
+    unavailable,
+    lostCloud,
+  } = useReel(available, start);
   const [area, setArea] = useState({ width: 0, height: 0 });
   const streak = useStreak();
   const [sharing, send] = useMachine(shareClip);
@@ -111,6 +133,7 @@ export function SessionViewer({
             height: Math.min(area.height, area.width / shape),
           };
   const problem = sharing.context.problem?.path === take ? sharing.context.problem.kind : null;
+  const notice = problem ? PROBLEMS[problem] : reelNotice(unavailable, lostCloud);
   const stats: CardStats = {
     set: label,
     exercise: name,
@@ -178,11 +201,24 @@ export function SessionViewer({
                 <View pointerEvents="none" className="overflow-hidden rounded-2xl" style={frame}>
                   <Screens players={players} front={front} fit="contain" />
                 </View>
+                {unavailable ? (
+                  <View
+                    pointerEvents="none"
+                    className="absolute inset-0 items-center justify-center"
+                  >
+                    <MissingVideoScene height={Math.min(200, area.height / 2)} />
+                  </View>
+                ) : (
+                  (loading || shape === null) && <VideoLoading />
+                )}
               </Pressable>
               <View className="gap-3 px-5">
-                {problem && (
-                  <Text className="font-label text-xs tracking-widest text-soft">
-                    {PROBLEMS[problem]}
+                {notice && (
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    className="font-label text-xs tracking-widest text-soft"
+                  >
+                    {notice}
                   </Text>
                 )}
                 <View className="flex-row items-end justify-between gap-4">

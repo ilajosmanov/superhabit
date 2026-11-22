@@ -1,7 +1,7 @@
 import { files, modules } from '@/workout/__fixtures__/session';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createActor } from 'xstate';
-import type { VideoPlayerEvents, VideoPlayerStatus, VideoSource } from 'expo-video';
+import type { VideoPlayerEvents, VideoPlayerStatus, VideoSource, VideoTrack } from 'expo-video';
 
 import { reps } from '@/workout/plan/plan';
 import { deleteVideos, videoIndex } from '@/storage/set-files';
@@ -11,6 +11,10 @@ import { dayReel, reelOf } from './reel';
 import { openReel, reelPlayback } from './reel-playback';
 import type { StepResult } from '@/workout/plan/results';
 
+vi.mock('@/account/cloud-video', () => ({
+  playSource: (uri: string) => uri,
+  isCloud: (uri: string) => uri.startsWith('https://'),
+}));
 vi.mock('expo-file-system', () => modules['expo-file-system']);
 vi.mock('@/storage/account', () => ({ userId: () => 'local' }));
 const app: { onChange: (state: string) => void } = vi.hoisted(() => ({ onChange: () => {} }));
@@ -44,15 +48,30 @@ const set = (takes: string[]): StepResult => ({
 
 const clips = reelOf([set(['a']), set(['b', 'c'])]);
 
+const portrait: VideoTrack = {
+  id: '1',
+  url: null,
+  size: { width: 720, height: 1280 },
+  mimeType: 'video/avc',
+  isSupported: true,
+  bitrate: null,
+  averageBitrate: null,
+  peakBitrate: null,
+  frameRate: 30,
+  videoRange: 'sdr',
+};
+
 function fake(file: string) {
   const status: { status: VideoPlayerStatus } = { status: 'loading' };
   const on: Partial<VideoPlayerEvents> = {};
+  const tracks: VideoTrack[] = [];
   const player = {
     file,
     loads: 0,
     playing: false,
     duration: 0,
     currentTime: 0,
+    availableVideoTracks: tracks,
     ...status,
     play: () => void (player.playing = true),
     pause: () => void (player.playing = false),
@@ -77,10 +96,11 @@ function fake(file: string) {
     load: () => {
       player.status = 'readyToPlay';
       player.duration = 10;
+      on.statusChange?.({ status: 'readyToPlay' });
       on.sourceLoad?.({
         duration: 10,
         videoSource: player.file,
-        availableVideoTracks: [],
+        availableVideoTracks: player.availableVideoTracks,
         availableSubtitleTracks: [],
         availableAudioTracks: [],
       });
@@ -108,16 +128,14 @@ function reel(missing: readonly string[] = [], loaded = false) {
   for (const player of players) if (missing.includes(player.file)) player.status = 'error';
   if (loaded) Object.assign(players[0], { status: 'readyToPlay', duration: 10 });
   const onProgress = vi.fn<(along: number, glide: boolean) => void>();
-  const onUnavailable = vi.fn();
   const actor = createActor(reelPlayback, {
-    input: { clips, players, start: source.start, onProgress, onUnavailable },
+    input: { clips, players, start: source.start, onProgress },
   }).start();
   const on = () => players.map(({ file, playing }) => (playing ? file : `(${file})`)).join(' ');
   return {
     players,
     actor,
     onProgress,
-    onUnavailable,
     on,
     spot: () => actor.getSnapshot().context.spot,
   };
@@ -154,6 +172,17 @@ describe('the reel playback', () => {
     expect(length()).toBe(10);
   });
 
+  it('shows the take on screen loading until it is ready, one ready before the reel listened included', () => {
+    const loading = ({ context }: ReturnType<typeof fresh.actor.getSnapshot>) =>
+      context.waiting[context.front];
+    const fresh = reel();
+    expect(loading(fresh.actor.getSnapshot())).toBe(true);
+    fresh.players[0].load();
+    expect(loading(fresh.actor.getSnapshot())).toBe(false);
+    const ready = reel([], true);
+    expect(loading(ready.actor.getSnapshot())).toBe(false);
+  });
+
   it('learns the shape and length of a take that loaded before the reel started listening', async () => {
     const { actor } = reel([], true);
     await vi.waitFor(() => expect(actor.getSnapshot().context.shapes).toEqual([1280 / 720, null]));
@@ -176,6 +205,30 @@ describe('the reel playback', () => {
     players[0].generateThumbnailsAsync = () => Promise.reject(new Error('no frame'));
     players[0].load();
     await vi.waitFor(() => expect(actor.getSnapshot().context.shapes[0]).toBe('unread'));
+  });
+
+  it("shows a take in its video track's shape as it loads, before its first frame is read over the network", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { players, actor } = reel();
+    let readFrame: (frames: { width: number; height: number }[]) => void = () => {};
+    players[0].generateThumbnailsAsync = () => new Promise((resolve) => (readFrame = resolve));
+    players[0].availableVideoTracks = [portrait];
+    players[0].load();
+    expect(actor.getSnapshot().context.shapes[0]).toBe(720 / 1280);
+    readFrame([{ width: 1280, height: 720 }]);
+    await vi.waitFor(() => expect(actor.getSnapshot().context.shapes[0]).toBe(1280 / 720));
+  });
+
+  it("keeps the video track's shape when the first frame cannot be read offline", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { players, actor } = reel();
+    let fail: (error: Error) => void = () => {};
+    players[0].generateThumbnailsAsync = () => new Promise((_, reject) => (fail = reject));
+    players[0].availableVideoTracks = [portrait];
+    players[0].load();
+    fail(new Error('Unable to resolve host'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(actor.getSnapshot().context.shapes[0]).toBe(720 / 1280);
   });
 
   it('ends each file straight into the next, the other player loading the one after', () => {
@@ -317,15 +370,8 @@ it('closes safely when retention deletes the last clip during viewing', () => {
   const kept = [keptSet('workout', 10, { id: 'saved' })];
   const source = openReel(dayReel(steps, kept, videoIndex()), { clip: 0, part: 0 });
   const players = [fake(source.first), fake(source.next)] as const;
-  const onUnavailable = vi.fn();
   const actor = createActor(reelPlayback, {
-    input: {
-      clips: source.clips,
-      start: source.start,
-      players,
-      onProgress: () => {},
-      onUnavailable,
-    },
+    input: { clips: source.clips, start: source.start, players, onProgress: () => {} },
   }).start();
   try {
     players[0].play();
@@ -334,9 +380,87 @@ it('closes safely when retention deletes the last clip during viewing', () => {
     players[0].fail();
     players[1].fail();
     expect(actor.getSnapshot().status).toBe('done');
-    expect(onUnavailable).toHaveBeenCalledExactlyOnceWith({ clip: 0, part: 0 });
+    expect(actor.getSnapshot().context.lostCloud).toBe(false);
     expect(players.some(({ playing }) => playing)).toBe(false);
   } finally {
     actor.stop();
   }
+});
+
+describe('a reel with a take in the cloud', () => {
+  function cloudReel(clips = reelOf([set(['https://cloud/a']), set(['b'])])) {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const source = openReel(clips, { clip: 0, part: 0 });
+    const players = [fake(source.first), fake(source.next)] as const;
+    const actor = createActor(reelPlayback, {
+      input: { clips, players, start: source.start, onProgress: () => {} },
+    }).start();
+    return { players, actor, lostCloud: () => actor.getSnapshot().context.lostCloud };
+  }
+
+  it('says it skipped the cloud take that would not load, until the viewer moves', () => {
+    const { players, actor, lostCloud } = cloudReel();
+    players[0].fail();
+    expect(actor.getSnapshot().context.spot).toEqual({ clip: 1, part: 0 });
+    expect(lostCloud()).toBe(true);
+    actor.send({ type: 'go', to: { clip: 1, part: 0 }, along: 0.5 });
+    expect(lostCloud()).toBe(false);
+  });
+
+  it('says it skipped a cloud take that failed while it waited its turn', () => {
+    const { players, actor, lostCloud } = cloudReel(
+      reelOf([set(['a']), set(['https://cloud/b']), set(['c'])]),
+    );
+    players[1].fail();
+    expect(lostCloud()).toBe(false);
+    players[0].load();
+    players[0].end();
+    expect(actor.getSnapshot().context.spot).toEqual({ clip: 2, part: 0 });
+    expect(lostCloud()).toBe(true);
+  });
+
+  it('keeps waiting on a cloud take still loading, however often the viewer taps a missing set', () => {
+    const { players, actor } = cloudReel();
+    const missingFails = () =>
+      players.filter((p) => p.file === 'b' && p.status === 'loading').forEach((p) => p.fail());
+    missingFails();
+    for (let tap = 0; tap < 4; tap++) {
+      actor.send({ type: 'go', to: { clip: 1, part: 0 }, along: 0 });
+      missingFails();
+      missingFails();
+    }
+    const { front } = actor.getSnapshot().context;
+    expect(actor.getSnapshot().status).toBe('active');
+    expect(players[front].file).toBe('https://cloud/a');
+  });
+
+  it('stops, still knowing why, when the only take is in the cloud and will not load', () => {
+    const { players, actor, lostCloud } = cloudReel(reelOf([set(['https://cloud/a'])]));
+    for (let i = 0; i < 10; i++) players[actor.getSnapshot().context.front].fail();
+    expect(actor.getSnapshot().status).toBe('done');
+    expect(lostCloud()).toBe(true);
+  });
+
+  it('stops knowing why when the waiting player fails first, both loading the only cloud take', () => {
+    const { players, actor, lostCloud } = cloudReel(reelOf([set(['https://cloud/a'])]));
+    players[1].fail();
+    players[0].fail();
+    expect(actor.getSnapshot().status).toBe('done');
+    expect(lostCloud()).toBe(true);
+  });
+
+  it('stops knowing why when the viewer scrubbed back to the cloud takes between failures', () => {
+    const { players, actor, lostCloud } = cloudReel(
+      reelOf([set(['https://cloud/a']), set(['https://cloud/b'])]),
+    );
+    players[0].fail();
+    actor.send({ type: 'go', to: { clip: 0, part: 0 }, along: 0.5 });
+    for (let i = 0; i < 10 && actor.getSnapshot().status === 'active'; i++) {
+      const front = actor.getSnapshot().context.front;
+      players[1 - front].fail();
+      players[front].fail();
+    }
+    expect(actor.getSnapshot().status).toBe('done');
+    expect(lostCloud()).toBe(true);
+  });
 });

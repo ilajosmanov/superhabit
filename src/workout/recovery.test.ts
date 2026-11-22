@@ -1,5 +1,6 @@
-import { files, modified, modules, reset } from '@/workout/__fixtures__/session';
+import { disk, files, modified, modules, reset } from '@/workout/__fixtures__/session';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { eq } from 'drizzle-orm';
 import { createActor, fromPromise } from 'xstate';
 
 import {
@@ -7,6 +8,7 @@ import {
   deleteOrphanVideos,
   discardWorkout,
   findOpenWorkout,
+  freeUpSpace,
   logSet,
   saveOpenWorkout,
   workoutStart,
@@ -78,7 +80,7 @@ describe('a workout left open', () => {
     logSet(open, set(0, daysAgo(40).getTime()));
     files.add('document/local/videos/s0-0.mp4');
 
-    deleteOldVideos('2026-11-11');
+    deleteOldVideos('2026-11-11', () => false);
 
     expect(files).toEqual(
       new Set(['document/local/videos/kept-set-0.mp4', 'document/local/videos/s0-0.mp4']),
@@ -95,9 +97,74 @@ describe('a workout left open', () => {
       modified.set(`document/local/videos/${name}`, Date.now() - age);
     }
 
-    deleteOldVideos('2026-11-11');
+    deleteOldVideos('2026-11-11', () => false);
 
     expect(files).toEqual(new Set(['document/local/videos/recent-set-0.mp4']));
+  });
+
+  it('keeps an old take that still waits for its backup, and drops the backed-up one', () => {
+    const old = new Date(2026, 9, 1, 12);
+    logSet(workoutStart('old', { runId: null, versionId: null }, old), {
+      ...set(0, old.getTime()),
+      id: 'old-set',
+      workoutId: 'old',
+    });
+    saveOpenWorkout('old');
+    files.add('document/local/videos/old-set-0.mp4');
+    files.add('document/local/videos/old-set-1.mp4');
+
+    deleteOldVideos('2026-11-11', (setId, take) => setId === 'old-set' && take === 1);
+
+    expect(files).toEqual(new Set(['document/local/videos/old-set-1.mp4']));
+  });
+
+  it('tells the keep rule which old takes belong to a workout the server refused, so they can go', () => {
+    const old = new Date(2026, 9, 1, 12);
+    for (const id of ['refused', 'waiting']) {
+      logSet(workoutStart(id, { runId: null, versionId: null }, old), {
+        ...set(0, old.getTime()),
+        id: `${id}-set`,
+        workoutId: id,
+      });
+      saveOpenWorkout(id);
+      files.add(`document/local/videos/${id}-set-0.mp4`);
+    }
+    db()
+      .update(schema.outbox)
+      .set({ lastError: 'workout: more than 200 sets' })
+      .where(eq(schema.outbox.entityId, 'refused'))
+      .run();
+
+    deleteOldVideos('2026-11-11', (_setId, _take, _file, refused) => !refused);
+
+    expect(files).toEqual(new Set(['document/local/videos/waiting-set-0.mp4']));
+  });
+
+  it('low on space, drops the oldest backed-up copies until there is room, never one not backed up', () => {
+    const GB = 1024 ** 3;
+    const day = 24 * 60 * 60_000;
+    for (const [name, age] of [
+      ['newest-0.mp4', 1],
+      ['oldest-0.mp4', 9],
+      ['middle-0.mp4', 5],
+      ['only-here-0.mp4', 20],
+    ] as const) {
+      files.add(`document/local/videos/${name}`);
+      modified.set(`document/local/videos/${name}`, Date.now() - age * day);
+    }
+    const videos = () => [...files].filter((f) => f.includes('/videos/')).length;
+    Object.defineProperty(disk, 'free', {
+      configurable: true,
+      get: () => 2 * GB - videos() * 0.5 * GB,
+      set: () => {},
+    });
+
+    freeUpSpace((setId) => setId !== 'only-here');
+
+    expect(files).toEqual(
+      new Set(['document/local/videos/newest-0.mp4', 'document/local/videos/only-here-0.mp4']),
+    );
+    Object.defineProperty(disk, 'free', { configurable: true, writable: true, value: 64 * GB });
   });
 
   it('never deletes a trace with the old videos', () => {
@@ -113,7 +180,7 @@ describe('a workout left open', () => {
     );
     for (const path of [...traces, 'document/local/videos/old-set-0.mp4']) files.add(path);
 
-    deleteOldVideos('2026-11-11');
+    deleteOldVideos('2026-11-11', () => false);
 
     expect(files).toEqual(new Set(traces));
   });

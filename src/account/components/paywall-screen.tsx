@@ -26,8 +26,9 @@ const SYNC: Perk = { icon: 'cloud_sync', title: 'Sync across phones' };
 const BUILD: Perk = { icon: 'all_inclusive', title: 'Every challenge you build' };
 const FREEZE: Perk = { icon: 'ac_unit', title: 'Streak freezes' };
 const SYNC_CAPTION =
-  'Every set and challenge on any phone you sign in on. Free keeps them on this phone.';
-const SYNC_SIGNED_OUT = 'Sign in with Google, and every set and challenge is on any phone.';
+  'Your challenges, workouts and videos on any phone you sign in on. Free keeps them on this phone.';
+const SYNC_SIGNED_OUT =
+  'Sign in with Google, and your challenges, workouts and videos are on any phone.';
 const OPENED: Record<
   Exclude<PaywallFrom, 'switch'>,
   { title: string; scene: ProScene; caption: string; also: Perk[] }

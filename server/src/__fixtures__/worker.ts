@@ -16,6 +16,8 @@ export const env = {
   BETTER_AUTH_SECRET: 'a test secret, long enough for Better Auth',
   GOOGLE_CLIENT_SECRET: '-',
   REVENUECAT_SECRET_KEY: 'sk_test',
+  R2_ACCESS_KEY_ID: 'test-key-id',
+  R2_SECRET_ACCESS_KEY: 'test-secret',
 };
 
 for (const folder of readdirSync(`${server}migrations`).sort()) {
@@ -160,7 +162,15 @@ export async function link(who: Person, anonymousCookie: string) {
   return cookiesOf(response);
 }
 
-type Me = { id: string; name: string; image: string; isAnonymous: boolean; consents: object[] };
+type Me = {
+  id: string;
+  name: string;
+  image: string;
+  isAnonymous: boolean;
+  consents: object[];
+  videosDeleteOn: number | null;
+  cloudVideos: number;
+};
 
 export async function me(cookie: string): Promise<Me | number> {
   const response = await call('/me', { headers: { cookie } });

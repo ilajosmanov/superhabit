@@ -3,7 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { setSharing } from './consent';
 import { SessionGone } from './server';
-import { keepPro, keepSignIn, markSignedOut, sessionNow } from './store';
+import {
+  keepPro,
+  keepSignIn,
+  keepVideoBackup,
+  markSignedOut,
+  sessionNow,
+  videoBackup,
+  videoCacheStale,
+} from './store';
 import { restored, send, syncRound } from './sync';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
@@ -125,7 +133,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     keepPro(null);
     queue('streak_event', 'used:2026-11-09');
     server({ '0': { rows: [{ entity: 'challenge', row: challenge }], cursor: 1, more: false } });
-    await sync();
+    expect(await sync()).toEqual({ refusedIn: null, pulled: false });
     expect(sent()).toEqual([['used:2026-11-09']]);
     expect(fake.fetch.mock.calls.some(([url]) => url.includes('/sync?'))).toBe(false);
     expect(fake.fetch.mock.calls.some(([url]) => url.endsWith('/me'))).toBe(true);
@@ -133,7 +141,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     expect(restored()).toBe(false);
 
     keepPro(yearly);
-    await sync();
+    expect(await sync()).toEqual({ refusedIn: null, pulled: true });
     expect(db().select().from(schema.challenges).all()).toEqual([
       expect.objectContaining({ id: 'c1' }),
     ]);
@@ -215,7 +223,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
         return { data: null, error: { status: 402, message: 'pulling needs Pro' } };
       return { data: { consents: [] } };
     });
-    expect(await sync()).toEqual({ refusedIn: sessionNow() });
+    expect(await sync()).toEqual({ refusedIn: sessionNow(), pulled: false });
     expect(sent()).toEqual([['used:2026-11-09']]);
     expect(restored()).toBe(false);
   });
@@ -246,7 +254,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     expect(restored()).toBe(false);
 
     server({ '3': second });
-    expect(await sync()).toEqual({ refusedIn: null });
+    expect(await sync()).toEqual({ refusedIn: null, pulled: true });
     expect(db().select().from(schema.challenges).all()).toEqual([
       expect.objectContaining({ id: 'c1', owner: 'me', currentVersionId: 'v1' }),
     ]);
@@ -274,6 +282,69 @@ describe('sync: the outbox goes up, the account comes down', () => {
     expect(db().select().from(schema.runs).all()).toEqual([
       expect.objectContaining({ endedOn: '2026-11-11' }),
     ]);
+  });
+
+  it('learns from another phone which videos are in the cloud, which are gone, and whether backup is on; a gone one empties the cache of streamed copies', async () => {
+    const cloud = () =>
+      db()
+        .select()
+        .from(schema.cloudVideos)
+        .all()
+        .map((row) => `${row.setId}:${row.take}.${row.type}`);
+    server({
+      '0': {
+        rows: [
+          { entity: 'video', row: { id: 's1:0', setId: 's1', take: 0, type: 'mp4' } },
+          { entity: 'video', row: { id: 's1:1', setId: 's1', take: 1, type: 'mov' } },
+          { entity: 'video_backup', row: { id: 'mine', on: true } },
+        ],
+        cursor: 3,
+        more: false,
+      },
+    });
+    keepVideoBackup({ on: false, mobileData: true });
+    db().delete(schema.outbox).run();
+    await sync();
+    expect(cloud()).toEqual(['s1:0.mp4', 's1:1.mov']);
+    expect(videoBackup()).toEqual({ on: true, mobileData: true });
+    expect(videoCacheStale()).toBe(false);
+
+    server({
+      '3': {
+        rows: [
+          { entity: 'video', row: { id: 's1:0', gone: true } },
+          { entity: 'video_backup', row: { id: 'mine', on: false } },
+        ],
+        cursor: 5,
+        more: false,
+      },
+    });
+    await sync();
+    expect(cloud()).toEqual(['s1:1.mov']);
+    expect(videoBackup()).toEqual({ on: false, mobileData: true });
+    expect(videoCacheStale()).toBe(true);
+  });
+
+  it('sends the backup switch, and a pull never undoes a flip not sent yet', async () => {
+    keepVideoBackup({ on: true, mobileData: false });
+    expect(outbox()).toEqual([
+      expect.objectContaining({ entity: 'video_backup', entityId: 'mine', payload: { on: true } }),
+    ]);
+    fake.fetch.mockImplementation(async (_url: string, init?: Init) => {
+      if (init?.body?.changes)
+        return { data: { results: init.body.changes.map(() => ({ ok: true })) } };
+      keepVideoBackup({ on: false, mobileData: false });
+      return {
+        data: {
+          rows: [{ entity: 'video_backup', row: { id: 'mine', on: true } }],
+          cursor: 1,
+          more: false,
+        },
+      };
+    });
+    await sync();
+    expect(sent()).toEqual([['mine']]);
+    expect(videoBackup().on).toBe(false);
   });
 
   it("takes the server's copy of a row whose change of this phone's was refused", async () => {
