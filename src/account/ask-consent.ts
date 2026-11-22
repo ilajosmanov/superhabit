@@ -1,0 +1,93 @@
+import { getNetworkStateAsync } from 'expo-network';
+import { assign, fromPromise, setup } from 'xstate';
+
+import { setAds } from './ads';
+import { thrown, whyCallFailed, type CallFailure } from './call';
+import { setSharing } from './consent';
+import { adsAsked } from './install-facts';
+import type { ConsentKind } from './store';
+
+const online = fromPromise(
+  async () => (await getNetworkStateAsync()).isInternetReachable !== false,
+);
+
+type Answers = Record<ConsentKind, boolean>;
+
+async function answer({ traces, ads }: Answers) {
+  await setSharing(traces);
+  if (adsAsked) await setAds(ads);
+}
+
+const saving = fromPromise<void, Answers>(({ input }) => answer(input));
+// shortcut: after a new policy, a yes under the old one stays on the server with the traces it shared
+// (nothing new goes up: uploads need the current policy's yes). Decide whether a no withdraws it before
+// `POLICY_VERSION` first changes for real users.
+const declineBehind = () =>
+  void Promise.resolve()
+    .then(() => answer({ traces: false, ads: false }))
+    .catch((error: unknown) => console.warn('[consent] no not kept', error));
+
+export const askConsent = setup<
+  Answers & { error: CallFailure | null },
+  | { type: 'toggle'; kind: ConsentKind; on: boolean }
+  | { type: 'save' }
+  | { type: 'acceptAll' }
+  | { type: 'dismiss' },
+  {
+    online: typeof online;
+    saving: typeof saving;
+    whyCallFailed: typeof whyCallFailed;
+  }
+>({ actors: { online, saving, whyCallFailed } }).createMachine({
+  context: { traces: false, ads: false, error: null },
+  initial: 'checking',
+  states: {
+    checking: {
+      invoke: {
+        src: 'online',
+        onDone: [{ guard: ({ event }) => event.output, target: 'asking' }, { target: 'done' }],
+        onError: 'done',
+      },
+    },
+    asking: {
+      on: {
+        toggle: {
+          actions: assign(({ event }) =>
+            event.kind === 'traces' ? { traces: event.on } : { ads: event.on },
+          ),
+        },
+        save: { target: 'saving', actions: assign({ error: null }) },
+        acceptAll: {
+          target: 'saving',
+          actions: assign(() => ({ traces: true, ads: adsAsked, error: null })),
+        },
+        dismiss: [
+          { guard: ({ context }) => context.error !== null, target: 'done' },
+          { target: 'done', actions: declineBehind },
+        ],
+      },
+    },
+    saving: {
+      on: { dismiss: { target: 'done', actions: declineBehind } },
+      invoke: {
+        src: 'saving',
+        input: ({ context }) => ({ traces: context.traces, ads: context.ads }),
+        onDone: 'done',
+        onError: {
+          target: 'failing',
+          actions: ({ event }) => console.warn('[consent]', event.error),
+        },
+      },
+    },
+    failing: {
+      on: { dismiss: 'done' },
+      invoke: {
+        src: 'whyCallFailed',
+        input: thrown,
+        onDone: { target: 'asking', actions: assign({ error: ({ event }) => event.output }) },
+        onError: { target: 'asking', actions: assign({ error: 'failed' }) },
+      },
+    },
+    done: { type: 'final' },
+  },
+});

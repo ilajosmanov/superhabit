@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { Share, Text, View } from 'react-native';
 
 import { FAILURE_TEXT } from '@/account/call';
-import { openPrivacyPolicy, SHARING_FACTS } from '@/account/components/sharing-facts';
-import { me, sharingShown } from '@/account/me';
+import { ADS_CHOICE, openPrivacyPolicy, SHARING_FACTS } from '@/account/components/sharing-facts';
+import { adsAsked } from '@/account/install-facts';
+import { adsShown, me, sharingShown } from '@/account/me';
 import type { CloudVideos, Pro } from '@/account/store';
 import { Avatar } from '@/components/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -30,6 +31,7 @@ const DELETE_PAGE = `${SERVER_URL.replace(/^https?:\/\//, '')}/delete`;
 export function ProfileScreen({
   account,
   sharing: kept,
+  ads: keptAds,
   pro,
   videos,
   leave,
@@ -37,6 +39,7 @@ export function ProfileScreen({
 }: {
   account: Account;
   sharing: Sharing | null;
+  ads: boolean;
   pro: Pro | null;
   videos: CloudVideos;
   leave: { deleted: () => void; replace: (next: Account) => void };
@@ -46,6 +49,7 @@ export function ProfileScreen({
   const [state, send] = useMachine(me.provide({ actions: { deleted: leave.deleted } }));
   const { error, unsentNo } = state.context;
   const sharing = sharingShown(state, kept);
+  const ads = adsShown(state, keptAds);
   const { anonymous } = account;
   const removing = !anonymous && account.signedOut === true;
   const [theme, setTheme] = useState(themeChoice);
@@ -86,9 +90,17 @@ export function ProfileScreen({
               : 'The points of your reps stay on this phone.'
           }
           value={sharing}
-          onChange={(on) => send({ type: 'share', on })}
+          onChange={(on) => send({ type: 'share', kind: 'traces', on })}
           disabled={!state.matches('idle')}
         />
+        {adsAsked && (
+          <SwitchRow
+            {...ADS_CHOICE}
+            value={ads}
+            onChange={(on) => send({ type: 'share', kind: 'ads', on })}
+            disabled={!state.matches('idle')}
+          />
+        )}
         {state.matches('idle') && error && <Problem text={FAILURE_TEXT[error]} />}
       </View>
       {anonymous && account.id !== LOCAL_ID && (
@@ -147,9 +159,17 @@ export function ProfileScreen({
       </View>
       {state.matches('confirming') && (
         <ConfirmDialog
-          title="Train the coach?"
-          text={SHARING_FACTS.map(({ title, text }) => `${title}: ${text}`).join('\n\n')}
-          action="Count me in"
+          {...(state.context.change.kind === 'traces'
+            ? {
+                title: 'Train the coach?',
+                text: SHARING_FACTS.map(({ title, text }) => `${title}: ${text}`).join('\n\n'),
+                action: 'Count me in',
+              }
+            : {
+                title: `${ADS_CHOICE.label}?`,
+                text: `${ADS_CHOICE.note}\n\nTurn it off here at any time.`,
+                action: 'Turn on',
+              })}
           warn={false}
           onConfirm={() => send({ type: 'agree' })}
           onCancel={() => send({ type: 'cancel' })}

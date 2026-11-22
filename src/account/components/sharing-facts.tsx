@@ -23,6 +23,11 @@ export const SHARING_FACTS = [
   },
 ] as const satisfies readonly { icon: AndroidSymbol; title: string; text: string }[];
 
+export const ADS_CHOICE = {
+  label: 'Help us find people like you',
+  note: 'Tell Meta, which runs Facebook and Instagram, that you installed RepRepGo and if you subscribe, so we can see which ads work. No workouts, no body data.',
+};
+
 export const openPrivacyPolicy = () => void Linking.openURL(`${SERVER_URL}/privacy`);
 
 export function SharingFact({

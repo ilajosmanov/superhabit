@@ -7,6 +7,7 @@ export type Bindings = Env & {
   R2_ACCESS_KEY_ID: string;
   R2_SECRET_ACCESS_KEY: string;
   SENTRY_DSN?: string;
+  META_CAPI_TOKEN?: string;
 };
 
 export type Route = { Bindings: Bindings };

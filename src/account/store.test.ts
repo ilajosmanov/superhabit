@@ -4,6 +4,7 @@ import { createActor } from 'xstate';
 
 import {
   accountSnapshot,
+  ADS_POLICY_VERSION,
   forgetAccount,
   keepAccount,
   keepGrant,
@@ -178,10 +179,15 @@ it('shows the screens each change to the account, the sharing answer and paid by
 
   keepSharing({ traces: true, policyVersion: 'p1' });
   expect(kept()?.sharing).toEqual({ traces: true, policyVersion: 'p1' });
-  keepWithdrawal('p1');
+  keepWithdrawal('traces', 'p1');
   expect(kept()?.sharing?.traces).toBe(false);
-  keepGrant('p2');
+  keepGrant('traces', 'p2');
   expect(kept()?.sharing).toEqual({ traces: true, policyVersion: 'p2' });
+  expect(kept()?.ads).toBe(false);
+  keepGrant('ads', ADS_POLICY_VERSION);
+  expect(kept()).toMatchObject({ ads: true, sharing: { traces: true } });
+  keepWithdrawal('ads', ADS_POLICY_VERSION);
+  expect(kept()?.ads).toBe(false);
 
   expect(kept()?.paid).toBe(false);
   keepPro({

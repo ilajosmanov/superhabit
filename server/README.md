@@ -16,7 +16,8 @@ lint holds those layers.
 | `src/account/`  | `/me`, account deletion, the anonymous-to-Google merge |
 | `src/sync/`     | the phones' outbox rows in, pulls out (Pro only)       |
 | `src/pro/`      | whether someone is Pro, asked of RevenueCat            |
-| `src/consents/` | consents to share traces and video                     |
+| `src/consents/` | consents to share traces and video, and to ads         |
+| `src/ads/`      | the install event an ads consent sends to Meta         |
 | `src/traces/`   | shared traces into R2, their deletion and sweep        |
 | `src/videos/`   | Pro video backups: signed R2 links, 30 days after Pro  |
 | `src/leagues/`  | points, boards of 30, the weekly close                 |
@@ -64,6 +65,14 @@ drops or checks at most 50 accounts in total, deleted accounts first, one failin
 removes the rows and tells other phones first, then deletes the files; the account's keeper goes last, so a failed
 R2 delete is retried by the next run. `env.staging` inherits no bindings or vars, so it restates each.
 
+An `ads` consent carries the phone's install facts (install id, Play install referrer, install time, app and
+Android version, model, locale, time zone, screen). The Worker sends Meta's Conversions API one
+`MobileAppInstall` event for it (`META_DATASET_ID`, `META_CAPI_TOKEN`), keyed `install-<id>` so Meta keeps one,
+and skips installs over 7 days old, which Meta refuses. Staging adds `META_TEST_EVENT_CODE`, so its events land in
+Events Manager's Test events. A Meta failure goes to Sentry and the consent is still kept. Purchases reach Meta
+through RevenueCat's Meta integration: the store app sets RevenueCat's `$fbAnonId` to the install id while the
+consent is in force.
+
 ## Run in dev
 
 From `server/`, with the repo-root `.env` (see the root README for its keys):
@@ -93,7 +102,8 @@ bash -ac '. ../.env && vp run deploy'                          # production (upl
   staging first.
 - Secrets, per Worker (`vp exec wrangler secret put <name>`): `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_SECRET`,
   `REVENUECAT_SECRET_KEY`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (an R2 API token with Object Read &
-  Write on that Worker's videos bucket), and `SENTRY_DSN` on production only.
+  Write on that Worker's videos bucket), `META_CAPI_TOKEN` (the Conversions API token of the dataset in
+  `META_DATASET_ID`; without it no install is sent), and `SENTRY_DSN` on production only.
 - Buckets: `reprepgo-videos` and `reprepgo-staging-videos` (`vp exec wrangler r2 bucket create <name>
   --location enam`) next to the trace buckets.
 - After changing Better Auth's plugins: `vp exec auth generate --config <file> --output src/db/auth-schema.ts`.

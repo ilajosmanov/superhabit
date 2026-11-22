@@ -39,7 +39,9 @@ export function PrivacyPage() {
             <p>
               RepRepGo counts your exercise reps using your phone’s camera. This policy explains
               what information we collect, why we collect it, and the choices you have. We do not
-              sell your information and we do not use it for advertising.
+              sell your information. Only if you agree, we tell Meta that you installed RepRepGo and
+              when you subscribe, to see which of our ads work; never your workouts or anything
+              about your body.
             </p>
 
             <section>
@@ -65,11 +67,12 @@ export function PrivacyPage() {
                 email address, profile photo and a number that identifies your Google account.
               </p>
               <p>
-                <strong>Anonymous accounts.</strong> If you share movement data without signing in,
-                we create an anonymous account for your phone: a random number, with no name, email
-                or photo. From then on it holds what the app syncs (your activity, below) and the
-                movement data you agreed to share. If you later sign in with Google, everything in
-                it moves to your Google account and the anonymous account is deleted.
+                <strong>Anonymous accounts.</strong> If you share movement data, or agree to the ads
+                measurement below, without signing in, we create an anonymous account for your
+                phone: a random number, with no name, email or photo. From then on it holds what the
+                app syncs (your activity, below) and the movement data you agreed to share. If you
+                later sign in with Google, everything in it moves to your Google account and the
+                anonymous account is deleted.
               </p>
               <p>
                 <strong>Your sign-ins.</strong> Each time you sign in, we record when it happened,
@@ -87,8 +90,8 @@ export function PrivacyPage() {
                 place each week, and whether you chose to show your name to others.
               </p>
               <p>
-                <strong>Your choices.</strong> Whether you agreed to share movement data, when, and
-                under which version of this policy.
+                <strong>Your choices.</strong> Whether you agreed to share movement data and to the
+                ads measurement below, when, and under which version of this policy.
               </p>
               <p>
                 <strong>Movement data, only if you agree.</strong> While you exercise, the app
@@ -97,6 +100,21 @@ export function PrivacyPage() {
                 positions, not pictures. Along with them we receive the exercise, what the app
                 counted, the lighting level, your phone’s model and Android or iOS version, and
                 basic details of the camera used.
+              </p>
+              <p>
+                <strong>Ads measurement, only if you agree.</strong> This is off unless you turn on
+                “Help us find people like you” after a workout or in your profile, on Android. When
+                you turn it on, we tell Meta, which runs Facebook and Instagram, that RepRepGo was
+                installed: the random install number below, the install details Google Play gives
+                the app (which ad or link, if any, led to the install, and when), your IP address,
+                your phone’s model, Android version, language, time zone and screen size, and the
+                app version. While it is on, RevenueCat (below) also tells Meta, with the same
+                install number, when you start a free trial or subscribe to Pro, and when you renew
+                or cancel. Meta uses this to show us which of our ads lead to installs and
+                subscriptions, and to show our ads to people like you, under its own privacy policy
+                (facebook.com/privacy/policy). Meta never receives your workouts, movement data,
+                videos or anything about your body, and we do not receive anything from Meta about
+                you.
               </p>
               <p>
                 <strong>Videos you back up, on Pro.</strong> Backing up videos is off unless you
@@ -140,8 +158,9 @@ export function PrivacyPage() {
               <p>
                 <strong>A random install number.</strong> The first time you open the app, it makes
                 up a random number for this install. It is not your name, email or Google account,
-                and nothing links it to them. It stays the same if you sign in or sign out. When you
-                delete your data in the app, the app makes up a new one.
+                and nothing links it to them. Meta receives it only if you agree to ads measurement.
+                It stays the same if you sign in or sign out. When you delete your data in the app,
+                the app makes up a new one.
               </p>
               <p>
                 <strong>Five moments.</strong> With that number, the app tells us when you open it
@@ -206,6 +225,10 @@ export function PrivacyPage() {
                   problems.
                 </li>
                 <li>
+                  If you agreed, to see which of our ads on Facebook and Instagram lead to installs
+                  and subscriptions.
+                </li>
+                <li>
                   If you joined the waitlist on our website, to email you once when the app is out
                   for your phone.
                 </li>
@@ -222,9 +245,10 @@ export function PrivacyPage() {
                   leagues: we need this information to provide the app you signed up for.
                 </li>
                 <li>
-                  <strong>Your consent.</strong> Movement data is shared only if you agree, and you
-                  can take that back at any time. The same goes for the waitlist: you join it
-                  yourself, and you can ask us to remove you.
+                  <strong>Your consent.</strong> Movement data is shared, and Meta hears about your
+                  install and subscription, only if you agree, and you can take that back at any
+                  time. The same goes for the waitlist: you join it yourself, and you can ask us to
+                  remove you.
                 </li>
                 <li>
                   <strong>Our legitimate interests.</strong> Sign-in records that keep accounts
@@ -245,11 +269,13 @@ export function PrivacyPage() {
               <p>
                 <strong>Companies that help us run the app.</strong> Google provides sign-in, and
                 Google Play takes payments for Pro. RevenueCat keeps track of who has Pro: it
-                receives your account's id and your Pro purchases from Google Play. A hosting
-                provider runs our servers and stores our data in data centres in North America.
-                Sentry receives our crash and error reports and how the app is used, and keeps them
-                in the United States; it is set not to keep your IP address. So your information may
-                be kept outside your own country.
+                receives your account's id and your Pro purchases from Google Play, and, if you
+                agreed to ads measurement, passes your trial and subscription to Meta with your
+                install number. Meta receives what is described under ads measurement, only if you
+                agree. A hosting provider runs our servers and stores our data in data centres in
+                North America. Sentry receives our crash and error reports and how the app is used,
+                and keeps them in the United States; it is set not to keep your IP address. So your
+                information may be kept outside your own country.
               </p>
               <p>
                 <strong>Outside Europe.</strong> When these companies keep your information outside
@@ -269,7 +295,8 @@ export function PrivacyPage() {
                 kept until you delete them or your account; turning backup off keeps the ones
                 already backed up. If Pro ends, we keep them 30 days and then delete them. Crash and
                 error reports are deleted after at most 90 days, and how the app is used after 30
-                days. Waitlist emails are deleted once we have sent the one email.
+                days. Waitlist emails are deleted once we have sent the one email. Meta keeps what
+                it received for ads measurement under its own privacy policy.
               </p>
             </section>
 
@@ -280,6 +307,11 @@ export function PrivacyPage() {
                 off “Train the coach”. Your phone stops sharing straight away. The movement data you
                 already shared is deleted from our servers as soon as your phone is next connected
                 to the internet.
+              </p>
+              <p>
+                <strong>Stop ads measurement.</strong> Turn off “Help us find people like you” in
+                your profile. From then on, neither we nor RevenueCat tell Meta anything more about
+                you. What Meta already received stays with Meta under its own privacy policy.
               </p>
               <p>
                 <strong>Stop backing up videos.</strong> Turn off “Back up videos” in your profile.
@@ -302,8 +334,8 @@ export function PrivacyPage() {
               <p>
                 You can ask us for a copy of the information we hold about you, in a form you can
                 take elsewhere. You can ask us to correct it, to delete it, or to stop or limit a
-                use you object to. You can take back your consent to share movement data at any
-                time; that does not affect what was done before.
+                use you object to. You can take back your consent to share movement data or to ads
+                measurement at any time; that does not affect what was done before.
               </p>
               <p>
                 To use any of these rights, write to{' '}

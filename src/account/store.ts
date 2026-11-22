@@ -140,9 +140,25 @@ const cloudVideosNow = (): CloudVideos => ({
   takes: cloudVideoRows(),
 });
 
+export const ADS_POLICY_VERSION = '2026-11-22';
+
+export type ConsentKind = 'traces' | 'ads';
+
+const ADS = 'ads';
+const savedAds = z.object({ granted: z.boolean(), policyVersion: z.string() });
+
+export function adsGiven(): boolean {
+  const row = setting(ADS);
+  const answer = row ? savedAds.parse(row.value) : null;
+  return answer?.granted === true && answer.policyVersion === ADS_POLICY_VERSION;
+}
+
+export const forgetAds = (tx: Transaction) => writeSetting(tx, ADS, null);
+
 export const accountSnapshot = live<{
   account: Account | null;
   sharing: Sharing | null;
+  ads: boolean;
   paid: boolean;
   pro: Pro | null;
   videos: CloudVideos;
@@ -152,6 +168,7 @@ export const accountSnapshot = live<{
   return {
     account: account(),
     sharing: sharing(),
+    ads: adsGiven(),
     paid: details !== null,
     pro: details,
     videos: cloudVideosNow(),
@@ -221,34 +238,43 @@ export const forgetAccount = () =>
     clear(null);
   });
 
-const queuedWithdrawal = and(eq(outbox.entity, 'consent'), eq(outbox.entityId, 'traces'));
+const queuedWithdrawal = (kind: ConsentKind) =>
+  and(eq(outbox.entity, 'consent'), eq(outbox.entityId, kind));
 
 export function keepSharing(answer: Sharing) {
   transact((tx) => writeSharing(tx, answer));
 }
 
-export function keepGrant(policyVersion: string) {
+function writeAnswer(tx: Transaction, kind: ConsentKind, granted: boolean, policyVersion: string) {
+  if (kind === 'traces') writeSharing(tx, { traces: granted, policyVersion });
+  else writeSetting(tx, ADS, { granted, policyVersion });
+}
+
+export function keepGrant(kind: ConsentKind, policyVersion: string) {
   transact((tx) => {
-    writeSharing(tx, { traces: true, policyVersion });
-    tx.delete(outbox).where(queuedWithdrawal).run();
+    writeAnswer(tx, kind, true, policyVersion);
+    tx.delete(outbox).where(queuedWithdrawal(kind)).run();
   });
 }
 
-const withdrawal = (tx: Transaction, policyVersion: string) =>
-  enqueue(tx, { entity: 'consent', entityId: 'traces', op: 'withdraw', data: { policyVersion } });
+const withdrawal = (tx: Transaction, kind: ConsentKind, policyVersion: string) =>
+  enqueue(tx, { entity: 'consent', entityId: kind, op: 'withdraw', data: { policyVersion } });
 
-export function keepWithdrawal(policyVersion: string) {
+export function keepWithdrawal(kind: ConsentKind, policyVersion: string) {
   transact((tx) => {
-    writeSharing(tx, { traces: false, policyVersion });
-    withdrawal(tx, policyVersion);
+    writeAnswer(tx, kind, false, policyVersion);
+    withdrawal(tx, kind, policyVersion);
   });
 }
 
-export const queueWithdrawal = (policyVersion: string) =>
-  transact((tx) => withdrawal(tx, policyVersion));
+export const keepDecline = (kind: ConsentKind, policyVersion: string) =>
+  transact((tx) => writeAnswer(tx, kind, false, policyVersion));
 
-export const withdrawalQueued = () =>
-  db().select({ id: outbox.id }).from(outbox).where(queuedWithdrawal).get() !== undefined;
+export const queueWithdrawal = (kind: ConsentKind, policyVersion: string) =>
+  transact((tx) => withdrawal(tx, kind, policyVersion));
 
-export const dropWithdrawal = () =>
-  transact((tx) => tx.delete(outbox).where(queuedWithdrawal).run());
+export const withdrawalQueued = (kind: ConsentKind) =>
+  db().select({ id: outbox.id }).from(outbox).where(queuedWithdrawal(kind)).get() !== undefined;
+
+export const dropWithdrawal = (kind: ConsentKind) =>
+  transact((tx) => tx.delete(outbox).where(queuedWithdrawal(kind)).run());

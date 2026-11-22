@@ -3,7 +3,8 @@ import { readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createActor, waitFor } from 'xstate';
 
-import { asksAfterSave, consent, setSharing, sharingNow } from './consent';
+import { askConsent } from './ask-consent';
+import { asksAfterSave, setSharing, sharingNow } from './consent';
 import { SessionGone } from './server';
 import { shareTraces } from './share-traces';
 import { withdrawalQueued } from './store';
@@ -29,6 +30,7 @@ const fake = vi.hoisted(() => ({
 vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('./auth-client', () => ({ authClient: { getCookie: fake.cookie, $fetch: fake.fetch } }));
 vi.mock('./anonymous', () => ({ becomeAnonymous: fake.anonymous }));
+vi.mock('./install-facts', () => ({ adsAsked: false }));
 vi.mock('expo-network', () => ({
   getNetworkStateAsync: async () => ({ isInternetReachable: true }),
 }));
@@ -102,7 +104,7 @@ beforeEach(async () => {
 });
 
 async function asked() {
-  const actor = createActor(consent).start();
+  const actor = createActor(askConsent).start();
   await waitFor(actor, (s) => s.matches('asking'));
   return actor;
 }
@@ -270,9 +272,9 @@ describe('the traces recorded before the question', () => {
     expect(files('pending')).toEqual([]);
   });
 
-  it('Not now keeps them on this phone for good, and tells nobody', async () => {
+  it('a saved no keeps them on this phone for good, and tells nobody', async () => {
     const actor = await asked();
-    actor.send({ type: 'notNow' });
+    actor.send({ type: 'save' });
     await waitFor(actor, (s) => s.status === 'done');
     expect(files('private')).toEqual(['p1.sht', 'u1.sht', 'u2.sht']);
     expect(files('unasked')).toEqual([]);
@@ -284,7 +286,7 @@ describe('the traces recorded before the question', () => {
     expect(files('private')).toEqual(['p1.sht', 'u1.sht', 'u2.sht']);
   });
 
-  it.each(['notNow', 'dismiss'] as const)(
+  it.each(['save', 'dismiss'] as const)(
     'a %s whose move fails still keeps the no, so a later yes never shares what was declined',
     async (type) => {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -319,18 +321,19 @@ describe('the traces recorded before the question', () => {
     expect(asksAfterSave()).toBe(false);
   });
 
-  it('a Not now on the next sheet wins over a Share still on its way: the server withdraws it, nothing is shared', async () => {
+  it('a no saved on the next sheet wins over a yes still on its way: the server withdraws it, nothing is shared', async () => {
     let answer = () => {};
     fake.fetch.mockImplementationOnce(
       () =>
         new Promise((resolve) => (answer = () => resolve({ data: { consents: [] }, error: null }))),
     );
     const first = await asked();
-    first.send({ type: 'agree' });
+    first.send({ type: 'toggle', kind: 'traces', on: true });
+    first.send({ type: 'save' });
     first.send({ type: 'dismiss' });
     await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
     const next = await asked();
-    next.send({ type: 'notNow' });
+    next.send({ type: 'save' });
     answer();
     await waitFor(next, (s) => s.status === 'done');
     expect(sharing()).toEqual({ traces: false, policyVersion: POLICY_VERSION });
@@ -351,12 +354,12 @@ describe('the traces recorded before the question', () => {
     answer();
     await Promise.all([first, second]);
     expect(sharingNow()).toBe(true);
-    expect(withdrawalQueued()).toBe(false);
+    expect(withdrawalQueued('traces')).toBe(false);
     expect(files('pending')).toEqual(['u1.sht', 'u2.sht']);
     expect(files('private')).toEqual(['p1.sht']);
   });
 
-  it('Not now waits for a trace still being written, so it lands private too, out of a later yes', async () => {
+  it('a saved no waits for a trace still being written, so it lands private too, out of a later yes', async () => {
     let land = () => {};
     const writing = inAccountFolder(
       () =>
@@ -368,7 +371,7 @@ describe('the traces recorded before the question', () => {
         }),
     );
     const actor = await asked();
-    actor.send({ type: 'notNow' });
+    actor.send({ type: 'save' });
     await new Promise((resolve) => setTimeout(resolve, 10));
     land();
     await writing;
@@ -385,7 +388,7 @@ describe('the traces recorded before the question', () => {
     await vi.waitFor(() => expect(sharingNow()).toBe(true));
     const sharingOff = setSharing(false);
     expect(sharingNow()).toBe(false);
-    expect(withdrawalQueued()).toBe(true);
+    expect(withdrawalQueued('traces')).toBe(true);
     land();
     await Promise.all([writing, sharingOn, sharingOff]);
     expect(sharing()).toEqual({ traces: false, policyVersion: POLICY_VERSION });

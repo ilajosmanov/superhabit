@@ -33,6 +33,7 @@ vi.mock('expo-file-system', () => ({
 vi.mock('expo-network', () => ({
   getNetworkStateAsync: async () => ({ isInternetReachable: fake.reachable() }),
 }));
+vi.mock('./install-facts', () => ({ installFacts: async () => ({}) }));
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 
 function server(consents: { kind: string; policyVersion: string }[] = []) {
@@ -62,20 +63,20 @@ describe('the profile page', () => {
     server();
     const actor = createActor(me).start();
     expect(shown(actor)).toBe(true);
-    actor.send({ type: 'share', on: false });
+    actor.send({ type: 'share', kind: 'traces', on: false });
     await waitFor(actor, (s) => s.matches('idle'));
     expect(sent().at(-1)?.[1]).toMatchObject({ method: 'PUT', body: { granted: false } });
     expect(consentsGiven()).toEqual([]);
     expect(db().select().from(outbox).all()).toEqual([]);
 
-    actor.send({ type: 'share', on: true });
+    actor.send({ type: 'share', kind: 'traces', on: true });
     actor.send({ type: 'cancel' });
     expect(actor.getSnapshot().value).toBe('idle');
     expect(shown(actor)).toBe(false);
     expect(sent()).toHaveLength(1);
 
     fake.fetch.mockResolvedValue({ data: null, error: { status: 500, message: 'down' } });
-    actor.send({ type: 'share', on: true });
+    actor.send({ type: 'share', kind: 'traces', on: true });
     actor.send({ type: 'agree' });
     const after = await waitFor(actor, (s) => s.matches('idle'));
     expect(after.context.error).toBe('failed');
@@ -87,7 +88,7 @@ describe('the profile page', () => {
     let answerShare: (answer: unknown) => void = () => {};
     fake.fetch.mockImplementation(() => new Promise((resolve) => (answerShare = resolve)));
     const actor = createActor(me).start();
-    actor.send({ type: 'share', on: true });
+    actor.send({ type: 'share', kind: 'traces', on: true });
     actor.send({ type: 'agree' });
     expect(shown(actor)).toBe(true);
     expect(consentsGiven()).toEqual([]);
@@ -105,7 +106,7 @@ describe('the profile page', () => {
     answer(true);
     fake.fetch.mockRejectedValue(new Error('fetch failed: Unable to resolve host'));
     const actor = createActor(me).start();
-    actor.send({ type: 'share', on: false });
+    actor.send({ type: 'share', kind: 'traces', on: false });
     const after = await waitFor(actor, (s) => s.matches('idle'));
     expect(after.context.error).toBeNull();
     expect(shown(actor)).toBe(false);
@@ -115,7 +116,7 @@ describe('the profile page', () => {
     ]);
 
     server();
-    actor.send({ type: 'share', on: true });
+    actor.send({ type: 'share', kind: 'traces', on: true });
     actor.send({ type: 'agree' });
     await waitFor(actor, (s) => s.matches('idle'));
     expect(consentsGiven()).toEqual([`traces@${POLICY_VERSION}`]);
@@ -275,7 +276,7 @@ describe('the profile page', () => {
     actor.send({ type: 'askDelete' });
     expect(actor.getSnapshot().context.unsentNo).toBe(false);
     actor.send({ type: 'cancel' });
-    actor.send({ type: 'share', on: false });
+    actor.send({ type: 'share', kind: 'traces', on: false });
     await waitFor(actor, (s) => s.matches('idle'));
     actor.send({ type: 'askDelete' });
     expect(actor.getSnapshot().context.unsentNo).toBe(true);
@@ -287,7 +288,7 @@ describe('the profile page', () => {
     );
     server();
     const actor = createActor(me).start();
-    actor.send({ type: 'share', on: true });
+    actor.send({ type: 'share', kind: 'traces', on: true });
     actor.send({ type: 'agree' });
     await waitFor(actor, (s) => s.matches('idle') && s.context.error === 'signedOut');
     expect(sent()).toEqual([]);
@@ -298,7 +299,7 @@ describe('the profile page', () => {
     database().transaction((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
     fake.fetch.mockResolvedValue({ data: null, error: { status: 401, message: 'Unauthorized' } });
     const actor = createActor(me).start();
-    actor.send({ type: 'share', on: true });
+    actor.send({ type: 'share', kind: 'traces', on: true });
     actor.send({ type: 'agree' });
     await waitFor(actor, (s) => s.matches('idle') && s.context.error === 'signedOut');
     expect(shown(actor)).toBe(false);

@@ -1,14 +1,19 @@
 import { assign, fromPromise, setup, type SnapshotFrom } from 'xstate';
 
 import { call, thrown, whyCallFailed, type CallFailure } from './call';
+import { setAds } from './ads';
 import { setSharing, shares } from './consent';
 import { SessionGone } from './server';
 import { askSession, signOut } from './session';
-import { withdrawalQueued } from './store';
+import { withdrawalQueued, type ConsentKind } from './store';
 import { account, LOCAL_ID } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
 
-const sharing = fromPromise<void, boolean>(({ input }) => setSharing(input));
+type Change = { kind: ConsentKind; on: boolean };
+
+const sharing = fromPromise<void, Change>(({ input }) =>
+  input.kind === 'traces' ? setSharing(input.on) : setAds(input.on),
+);
 
 const removes = () => {
   const kept = account();
@@ -32,12 +37,12 @@ const deleting = fromPromise<'deleted' | 'notYours', boolean>(async ({ input: re
 
 export const me = setup<
   {
-    sharing: boolean;
+    change: Change;
     error: CallFailure | null;
     removing: boolean;
     unsentNo: boolean;
   },
-  | { type: 'share'; on: boolean }
+  | ({ type: 'share' } & Change)
   | { type: 'agree' }
   | { type: 'cancel' }
   | { type: 'askDelete' }
@@ -60,7 +65,12 @@ export const me = setup<
   },
 }).createMachine({
   id: 'me',
-  context: { sharing: false, error: null, removing: false, unsentNo: false },
+  context: {
+    change: { kind: 'traces', on: false },
+    error: null,
+    removing: false,
+    unsentNo: false,
+  },
   initial: 'idle',
   states: {
     idle: {
@@ -69,9 +79,18 @@ export const me = setup<
           {
             guard: ({ event }) => event.on,
             target: 'confirming',
-            actions: assign({ error: null }),
+            actions: assign({
+              change: ({ event }) => ({ kind: event.kind, on: true }),
+              error: null,
+            }),
           },
-          { target: 'sharing', actions: assign({ sharing: false, error: null }) },
+          {
+            target: 'sharing',
+            actions: assign({
+              change: ({ event }) => ({ kind: event.kind, on: false }),
+              error: null,
+            }),
+          },
         ],
         askDelete: 'deleting',
         askSignOut: 'signingOut',
@@ -79,14 +98,14 @@ export const me = setup<
     },
     confirming: {
       on: {
-        agree: { target: 'sharing', actions: assign({ sharing: true }) },
+        agree: 'sharing',
         cancel: 'idle',
       },
     },
     sharing: {
       invoke: {
         src: 'sharing',
-        input: ({ context }) => context.sharing,
+        input: ({ context }) => context.change,
         onDone: 'idle',
         onError: {
           target: 'sharingFailed',
@@ -124,7 +143,7 @@ export const me = setup<
       },
     },
     deleting: {
-      entry: ['forget', assign({ removing: removes, unsentNo: () => withdrawalQueued() })],
+      entry: ['forget', assign({ removing: removes, unsentNo: () => withdrawalQueued('traces') })],
       exit: 'forget',
       initial: 'asking',
       states: {
@@ -162,4 +181,9 @@ export const me = setup<
 });
 
 export const sharingShown = (state: SnapshotFrom<typeof me>, kept: Sharing | null) =>
-  state.matches('sharing') ? state.context.sharing : shares(kept);
+  state.matches('sharing') && state.context.change.kind === 'traces'
+    ? state.context.change.on
+    : shares(kept);
+
+export const adsShown = (state: SnapshotFrom<typeof me>, kept: boolean) =>
+  state.matches('sharing') && state.context.change.kind === 'ads' ? state.context.change.on : kept;

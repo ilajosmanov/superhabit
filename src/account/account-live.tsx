@@ -9,6 +9,7 @@ import type { Sharing } from '@/storage/consent';
 const Shared = createContext<{
   account: Account;
   sharing: Sharing | null;
+  ads: boolean;
   paid: boolean;
   pro: Pro | null;
   videos: CloudVideos;
@@ -31,6 +32,7 @@ export function AccountProvider({
   const value = {
     account: kept.account,
     sharing: kept.sharing,
+    ads: kept.ads,
     paid: kept.paid,
     pro: kept.pro,
     videos: kept.videos,

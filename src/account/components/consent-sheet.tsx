@@ -1,21 +1,31 @@
 import { useActorRef, useSelector } from '@xstate/react';
 import { Text, View } from 'react-native';
 
-import { openPrivacyPolicy, SHARING_FACTS, SharingFact } from '@/account/components/sharing-facts';
+import {
+  ADS_CHOICE,
+  openPrivacyPolicy,
+  SHARING_FACTS,
+  SharingFact,
+} from '@/account/components/sharing-facts';
 import { FAILURE_TEXT } from '@/account/call';
-import { consent } from '@/account/consent';
+import { askConsent } from '@/account/ask-consent';
+import { adsAsked } from '@/account/install-facts';
 import { Icon } from '@/components/icon';
+import { PrimaryButton } from '@/components/primary-button';
 import { Sheet } from '@/components/sheet';
+import { SwitchRow } from '@/components/switch-row';
 import { TextButton } from '@/components/text-button';
 import { TonalButton } from '@/components/tonal-button';
 import { useColors } from '@/components/colors';
 
 export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => void }) {
   const colors = useColors();
-  const actor = useActorRef(consent, undefined, { complete: onClose });
+  const actor = useActorRef(askConsent, undefined, { complete: onClose });
   const checking = useSelector(actor, (s) => s.matches('checking'));
   const saving = useSelector(actor, (s) => s.matches('saving') || s.matches('failing'));
   const error = useSelector(actor, (s) => s.context.error);
+  const traces = useSelector(actor, (s) => s.context.traces);
+  const ads = useSelector(actor, (s) => s.context.ads);
   return (
     <Sheet
       open={!checking}
@@ -31,47 +41,57 @@ export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => v
               />
               <Text className="flex-1 font-sans text-sm text-chalk">
                 {error === 'offline'
-                  ? 'Sharing needs the internet. Your points stay on this phone, unshared, until you choose.'
+                  ? 'Saving your choices needs the internet. Nothing leaves this phone until you choose.'
                   : FAILURE_TEXT[error]}
               </Text>
             </View>
           )}
-          <View className="flex-row gap-3">
-            <View className="flex-1">
-              <TonalButton
-                wide
-                label="Not now"
-                disabled={saving}
-                onPress={() => actor.send({ type: 'notNow' })}
-              />
-            </View>
-            <View className="flex-1">
-              <TonalButton
-                wide
-                label={saving ? 'Sharing…' : 'Share'}
-                disabled={saving}
-                onPress={() => actor.send({ type: 'agree' })}
-              />
-            </View>
+          <View className="gap-2">
+            <PrimaryButton
+              label={saving ? 'Saving…' : adsAsked ? 'Turn on both' : 'Turn it on'}
+              disabled={saving}
+              onPress={() => actor.send({ type: 'acceptAll' })}
+            />
+            <TonalButton
+              wide
+              label="Save choices"
+              disabled={saving}
+              onPress={() => actor.send({ type: 'save' })}
+            />
           </View>
         </View>
       }
     >
       <View className="gap-2.5">
-        <Text className="font-label text-xs tracking-widest text-mark">ONE QUESTION</Text>
+        <Text className="font-label text-xs tracking-widest text-mark">OPTIONAL EXTRAS</Text>
         <Text
           accessibilityRole="header"
           className="font-sans text-3xl font-light leading-tight tracking-tight text-chalk"
         >
-          Train the coach with us
+          {adsAsked ? 'Two ways to help' : 'Train the coach with us'}
         </Text>
         <Text className="font-sans text-base leading-normal text-soft">
           {reps > 0 ? `Your ${reps} ${reps === 1 ? 'rep was' : 'reps were'}` : 'Your workout was'}{' '}
-          counted from the points the camera tracks on your body. Share them to improve the counter?
-          Never video.
+          counted from the points the camera tracks on your body. Each choice stays off unless you
+          turn it on.
         </Text>
       </View>
-      <View className="gap-6">
+      {adsAsked && (
+        <SwitchRow
+          {...ADS_CHOICE}
+          value={ads}
+          onChange={(on) => actor.send({ type: 'toggle', kind: 'ads', on })}
+          disabled={saving}
+        />
+      )}
+      <View className={adsAsked ? 'gap-6 border-t border-line pt-6' : 'gap-6'}>
+        <SwitchRow
+          label="Train the coach"
+          note="Share the points the camera tracks on your body to improve the counter. Never video."
+          value={traces}
+          onChange={(on) => actor.send({ type: 'toggle', kind: 'traces', on })}
+          disabled={saving}
+        />
         {SHARING_FACTS.map((fact, i) => (
           <SharingFact key={fact.title} {...fact} color={i === 0 ? colors.mark : undefined} />
         ))}

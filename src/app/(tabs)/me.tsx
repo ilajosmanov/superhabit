@@ -6,11 +6,12 @@ import { useAccount } from '@/account/account-live';
 import { Later } from '@/components/later';
 
 function Me() {
-  const { account, sharing, pro, videos } = useAccount();
+  const { account, sharing, ads, pro, videos } = useAccount();
   return (
     <ProfileScreen
       account={account}
       sharing={sharing}
+      ads={ads}
       pro={pro}
       videos={videos}
       leave={useLeave()}

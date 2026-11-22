@@ -10,9 +10,10 @@ import Purchases, {
 } from 'react-native-purchases';
 import { createActor, fromCallback, fromPromise } from 'xstate';
 
-import { isPaid, keepPro, pro, sessionNow, type Plan, type Pro } from './store';
+import { adsGiven, isPaid, keepPro, pro, sessionNow, type Plan, type Pro } from './store';
 import { account, LOCAL_ID } from '@/storage/account';
 import { live } from '@/storage/changes';
+import { installId } from '@/storage/install';
 import { oneAtATime } from '@/lib/one-at-a-time';
 
 const extra = Constants.expoConfig?.extra;
@@ -87,6 +88,8 @@ async function configure() {
   if (!purchasesOn) throw new Error('Purchases need the store app');
   if (!(await Purchases.isConfigured())) Purchases.configure({ apiKey });
 }
+
+const metaAnonId = () => (adsGiven() ? installId() : null);
 
 async function syncIdentity(id: string): Promise<CustomerInfo> {
   const wasPaid = isPaid();
@@ -192,6 +195,10 @@ const keptUntil = live<string | null>((was, { tables }) =>
   tables.includes('settings') ? (pro()?.until ?? null) : was,
 );
 
+const keptMetaAnonId = live<string | null>((was, { tables }) =>
+  tables.includes('settings') ? metaAnonId() : was,
+);
+
 const SETTLE_MS = 60_000;
 const LONGEST_MS = 2 ** 31 - 1;
 const RENEWAL_WAIT_MS = 10 * 60_000;
@@ -221,6 +228,8 @@ export const keepPurchases = fromCallback(() => {
       const started = update();
       const info = await syncIdentity(id);
       if (stopped || account()?.id !== id) return;
+      const anonId = metaAnonId();
+      if (anonId) void Purchases.setFBAnonymousID(anonId).catch(fail);
       void offeringPackages().then(() => {
         if (!stopped && applied) apply(applied.info, applied);
       }, fail);
@@ -239,6 +248,19 @@ export const keepPurchases = fromCallback(() => {
   const foreground = AppState.addEventListener('change', (state) => {
     if (state === 'active') follow(account()?.id);
   });
+  let told: string | null | undefined;
+  const ads = createActor(keptMetaAnonId);
+  ads.subscribe(({ context }) => {
+    if (context.value === told) return;
+    const was = told;
+    told = context.value;
+    if (context.value === null && !was) return;
+    void identityTurn(async () => {
+      if (!stopped && sdkAccount !== undefined && sdkAccount === account()?.id)
+        await Purchases.setFBAnonymousID(metaAnonId());
+    }).catch(fail);
+  });
+  ads.start();
 
   let ends: ReturnType<typeof setTimeout> | undefined;
   let armed: string | null = null;
@@ -274,6 +296,7 @@ export const keepPurchases = fromCallback(() => {
     clearTimeout(ends);
     foreground.remove();
     period.stop();
+    ads.stop();
     watcher.stop();
     if (listening) Purchases.removeCustomerInfoUpdateListener(hear);
   };

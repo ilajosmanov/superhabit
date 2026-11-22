@@ -18,6 +18,7 @@ export const env = {
   REVENUECAT_SECRET_KEY: 'sk_test',
   R2_ACCESS_KEY_ID: 'test-key-id',
   R2_SECRET_ACCESS_KEY: 'test-secret',
+  META_CAPI_TOKEN: 'meta-token',
 };
 
 for (const folder of readdirSync(`${server}migrations`).sort()) {
@@ -26,6 +27,9 @@ for (const folder of readdirSync(`${server}migrations`).sort()) {
   await env.DB.batch(statements.map((s) => env.DB.prepare(s)));
 }
 afterAll(() => proxy.dispose());
+const later: Promise<unknown>[] = [];
+proxy.ctx.waitUntil = (promise) => void later.push(promise);
+export const settled = () => Promise.all(later.splice(0));
 
 const keys = await crypto.subtle.generateKey(
   {
@@ -52,10 +56,22 @@ export const revenuecat: {
   asked: [],
   customers: new Map(),
 };
+export const meta: { sent: { url: string; body: unknown }[]; answered: Promise<void> } = {
+  sent: [],
+  answered: Promise.resolve(),
+};
 const ENTITLEMENTS =
   /^https:\/\/api\.revenuecat\.com\/v2\/projects\/proj0a686f8f\/customers\/([^/]+)\/active_entitlements$/;
 vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
   if (urlOf(input) === 'https://www.googleapis.com/oauth2/v3/certs') return Response.json(certs);
+  if (urlOf(input).startsWith('https://graph.facebook.com/')) {
+    meta.sent.push({
+      url: urlOf(input),
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : null,
+    });
+    await meta.answered;
+    return Response.json({ events_received: 1 });
+  }
   const customer = ENTITLEMENTS.exec(urlOf(input))?.[1];
   if (customer && new Headers(init?.headers).get('authorization') === 'Bearer sk_test') {
     const id = decodeURIComponent(customer);

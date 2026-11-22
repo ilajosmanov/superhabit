@@ -74,6 +74,7 @@ const store = vi.hoisted(() => {
     receipt: noReceipt(),
     receiptOwner: '',
     customers: new Map<string, Info>(),
+    metaAnonIds: new Map<string, string | null>(),
     extra: { production: false, revenueCat: 'test_public_sdk_key' },
     user: '$RCAnonymousID:phone',
     configured: false,
@@ -88,6 +89,7 @@ const store = vi.hoisted(() => {
     getOfferings: vi.fn(),
     purchasePackage: vi.fn(),
     restorePurchases: vi.fn(),
+    setFBAnonymousID: vi.fn(),
   };
 });
 
@@ -115,6 +117,7 @@ vi.mock('react-native-purchases', () => ({
     getOfferings: store.getOfferings,
     purchasePackage: store.purchasePackage,
     restorePurchases: store.restorePurchases,
+    setFBAnonymousID: store.setFBAnonymousID,
     addCustomerInfoUpdateListener: (listener: (info: unknown) => void) =>
       store.listeners.add(listener),
     removeCustomerInfoUpdateListener: (listener: (info: unknown) => void) =>
@@ -185,6 +188,10 @@ beforeEach(async () => {
   store.extra.production = false;
   store.extra.revenueCat = 'test_public_sdk_key';
   store.customers.clear();
+  store.metaAnonIds.clear();
+  store.setFBAnonymousID.mockImplementation(async (id: string | null) => {
+    store.metaAnonIds.set(store.user, id);
+  });
   store.receipt = null;
   store.receiptOwner = '';
   store.user = '$RCAnonymousID:phone';

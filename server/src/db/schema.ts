@@ -16,7 +16,7 @@ export const consents = sqliteTable(
   {
     id: text('id').notNull(),
     userId: text('user_id').notNull(),
-    kind: text('kind', { enum: ['traces', 'video'] }).notNull(),
+    kind: text('kind', { enum: ['traces', 'video', 'ads'] }).notNull(),
     policyVersion: text('policy_version').notNull(),
     grantedAt: integer('granted_at').notNull(),
     withdrawnAt: integer('withdrawn_at'),

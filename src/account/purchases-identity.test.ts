@@ -17,15 +17,19 @@ import {
 } from '@/account/__fixtures__/purchases';
 import {
   accountSnapshot,
+  ADS_POLICY_VERSION,
   isPaid,
   keepAccount,
+  keepGrant,
   keepPro,
   keepSignIn,
   markSignedOut,
   pro,
+  keepWithdrawal,
   replaceAccount,
 } from './store';
 import { LOCAL } from '@/storage/account';
+import { keepInstallId } from '@/storage/install';
 
 describe('RevenueCat identity and listener updates', () => {
   it.each([
@@ -60,6 +64,22 @@ describe('RevenueCat identity and listener updates', () => {
       expect(coldPaid()).toBe(true);
     },
   );
+
+  it("this phone's yes puts its install id on the RevenueCat customer for Meta, through an account switch, and its no clears it; without a yes, another phone's id is left alone", async () => {
+    keepInstallId(() => 'install-1');
+    store.metaAnonIds.set('ann', 'install-2');
+    keepAccount({ id: 'ann', name: 'Ann', image: null });
+    startPurchases();
+    await vi.waitFor(() => expect(store.user).toBe('ann'));
+    await settled();
+    expect(store.metaAnonIds.get('ann')).toBe('install-2');
+    keepGrant('ads', ADS_POLICY_VERSION);
+    await vi.waitFor(() => expect(store.metaAnonIds.get('ann')).toBe('install-1'));
+    keepAccount({ id: 'bob', name: 'Bob', image: null });
+    await vi.waitFor(() => expect(store.metaAnonIds.get('bob')).toBe('install-1'));
+    keepWithdrawal('ads', ADS_POLICY_VERSION);
+    await vi.waitFor(() => expect(store.metaAnonIds.get('bob')).toBeNull());
+  });
 
   it('Ann keeps Pro while signed out, and replacing her account with Bob does not transfer it', async () => {
     keepAccount({ id: 'ann', name: 'Ann', image: null });

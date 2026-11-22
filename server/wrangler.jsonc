@@ -10,6 +10,7 @@
     "REVENUECAT_PROJECT_ID": "proj0a686f8f",
     "R2_ENDPOINT": "https://c307092d261c2c28a7118229e8df7a7a.r2.cloudflarestorage.com",
     "VIDEOS_BUCKET_NAME": "reprepgo-videos",
+    "META_DATASET_ID": "980700628054210",
   },
   "ratelimits": [
     { "name": "AUTH_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
@@ -42,6 +43,8 @@
         "REVENUECAT_PROJECT_ID": "proj0a686f8f",
         "R2_ENDPOINT": "https://c307092d261c2c28a7118229e8df7a7a.r2.cloudflarestorage.com",
         "VIDEOS_BUCKET_NAME": "reprepgo-staging-videos",
+        "META_DATASET_ID": "980700628054210",
+        "META_TEST_EVENT_CODE": "TEST53093",
       },
       "ratelimits": [
         { "name": "AUTH_LIMIT", "namespace_id": "2001", "simple": { "limit": 30, "period": 60 } },

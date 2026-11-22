@@ -1,16 +1,16 @@
-import { getNetworkStateAsync } from 'expo-network';
-import { assign, fromPromise, setup } from 'xstate';
-
 import { becomeAnonymous } from './anonymous';
-import { call, thrown, whyCallFailed, type CallFailure } from './call';
+import { call } from './call';
+import type { installFacts } from './install-facts';
 import { SessionGone } from './server';
 import {
+  ADS_POLICY_VERSION,
   dropWithdrawal,
   keepGrant,
   keepSharing,
   keepWithdrawal,
   queueWithdrawal,
   withdrawalQueued,
+  type ConsentKind,
 } from './store';
 import { report } from '@/components/usage';
 import { account, inAccountFolder, LOCAL_ID } from '@/storage/account';
@@ -34,33 +34,39 @@ async function givenBefore() {
   return data.consents.some((c) => c.kind === 'traces' && c.policyVersion === POLICY_VERSION);
 }
 
-const tell = (granted: boolean) =>
+const VERSION: Record<ConsentKind, string> = { traces: POLICY_VERSION, ads: ADS_POLICY_VERSION };
+
+export const tell = (
+  kind: ConsentKind,
+  granted: boolean,
+  install?: Awaited<ReturnType<typeof installFacts>>,
+) =>
   call('/consent', {
     method: 'PUT',
-    body: { kind: 'traces', policyVersion: POLICY_VERSION, granted },
+    body: { kind, policyVersion: VERSION[kind], granted, ...(install && { install }) },
   });
 
 const inTurn = oneAtATime();
 
-let decisions = 0;
+const decisions: Record<ConsentKind, number> = { traces: 0, ads: 0 };
 
-function inOrder(job: (newer: () => boolean) => Promise<void>) {
-  const mine = ++decisions;
-  return inTurn(() => job(() => decisions !== mine));
+export function inOrder(kind: ConsentKind, job: (newer: () => boolean) => Promise<void>) {
+  const mine = ++decisions[kind];
+  return inTurn(() => job(() => decisions[kind] !== mine));
 }
 
 const settle = () => inAccountFolder(() => settleUnasked(answerNow()));
 
 const grant = () =>
-  inOrder(async (newer) => {
+  inOrder('traces', async (newer) => {
     await becomeAnonymous();
     if (account()?.signedOut) throw new SessionGone();
     if (answerNow() === false) await settle();
     const owner = account()?.id;
-    await tell(true);
+    await tell('traces', true);
     if (account()?.id !== owner) return;
-    if (newer()) return queueWithdrawal(POLICY_VERSION);
-    keepGrant(POLICY_VERSION);
+    if (newer()) return queueWithdrawal('traces', POLICY_VERSION);
+    keepGrant('traces', POLICY_VERSION);
     report({ name: 'consent_answered', granted: true });
     await settle().catch((error: unknown) =>
       console.warn('[consent] shared traces not moved yet', error),
@@ -68,9 +74,9 @@ const grant = () =>
   });
 
 function decline() {
-  keepWithdrawal(POLICY_VERSION);
+  keepWithdrawal('traces', POLICY_VERSION);
   report({ name: 'consent_answered', granted: false });
-  return inOrder(async () => {
+  return inOrder('traces', async () => {
     await settle().catch((error: unknown) =>
       console.warn('[consent] declined traces not moved yet', error),
     );
@@ -80,100 +86,28 @@ function decline() {
 
 export const setSharing = (granted: boolean) => (granted ? grant() : decline());
 
-async function withdraw() {
-  const kept = account();
-  const owner = kept?.id;
-  if (!withdrawalQueued() || owner === LOCAL_ID || kept?.signedOut) return;
-  await tell(false);
-  if (account()?.id === owner) dropWithdrawal();
+export async function withdraw() {
+  const owner = account()?.id;
+  if (owner === LOCAL_ID) return;
+  for (const kind of ['traces', 'ads'] as const) {
+    const kept = account();
+    if (kept?.id !== owner || kept?.signedOut) return;
+    if (!withdrawalQueued(kind)) continue;
+    await tell(kind, false);
+    if (account()?.id !== owner) return;
+    dropWithdrawal(kind);
+  }
 }
 
 export const hearAnswer = () =>
   inTurn(async () => {
     const owner = account()?.id;
     const given = await givenBefore();
-    if (account()?.id !== owner || withdrawalQueued()) return;
+    if (account()?.id !== owner || withdrawalQueued('traces')) return;
     if (given && !sharingNow()) {
-      keepGrant(POLICY_VERSION);
+      keepGrant('traces', POLICY_VERSION);
       await settle();
     } else if (!given && sharingNow()) keep(false);
   });
 
 export const tellWithdrawal = () => inTurn(withdraw);
-
-const online = fromPromise(
-  async () => (await getNetworkStateAsync()).isInternetReachable !== false,
-);
-const saving = fromPromise(() => grant());
-// shortcut: after a new policy, a yes under the old one stays on the server with the traces it shared
-// (nothing new goes up: uploads need the current policy's yes). Decide whether Not now withdraws it before
-// `POLICY_VERSION` first changes for real users.
-const notNow = fromPromise(() => decline());
-const declineBehind = () =>
-  void Promise.resolve()
-    .then(decline)
-    .catch((error: unknown) => console.warn('[consent] Not now not kept', error));
-
-export const consent = setup<
-  { error: CallFailure | null },
-  { type: 'agree' } | { type: 'notNow' } | { type: 'dismiss' },
-  {
-    online: typeof online;
-    saving: typeof saving;
-    notNow: typeof notNow;
-    whyCallFailed: typeof whyCallFailed;
-  }
->({ actors: { online, saving, notNow, whyCallFailed } }).createMachine({
-  context: { error: null },
-  initial: 'checking',
-  states: {
-    checking: {
-      invoke: {
-        src: 'online',
-        onDone: [{ guard: ({ event }) => event.output, target: 'asking' }, { target: 'done' }],
-        onError: 'done',
-      },
-    },
-    asking: {
-      on: {
-        agree: { target: 'saving', actions: assign({ error: null }) },
-        notNow: 'declining',
-        dismiss: [
-          { guard: ({ context }) => context.error !== null, target: 'done' },
-          { target: 'done', actions: declineBehind },
-        ],
-      },
-    },
-    saving: {
-      on: { dismiss: { target: 'done', actions: declineBehind } },
-      invoke: {
-        src: 'saving',
-        onDone: 'done',
-        onError: {
-          target: 'failing',
-          actions: ({ event }) => console.warn('[consent]', event.error),
-        },
-      },
-    },
-    failing: {
-      on: { dismiss: 'done' },
-      invoke: {
-        src: 'whyCallFailed',
-        input: thrown,
-        onDone: { target: 'asking', actions: assign({ error: ({ event }) => event.output }) },
-        onError: { target: 'asking', actions: assign({ error: 'failed' }) },
-      },
-    },
-    declining: {
-      invoke: {
-        src: 'notNow',
-        onDone: 'done',
-        onError: {
-          target: 'done',
-          actions: ({ event }) => console.warn('[consent] Not now not kept', event.error),
-        },
-      },
-    },
-    done: { type: 'final' },
-  },
-});
