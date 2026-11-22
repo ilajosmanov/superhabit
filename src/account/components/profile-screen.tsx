@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react-native';
 import { useMachine } from '@xstate/react';
 import { useState } from 'react';
 import { Share, Text, View } from 'react-native';
@@ -54,9 +55,11 @@ export function ProfileScreen({
           <View className="flex-row items-center gap-4">
             <Avatar name={account.name} image={account.image} />
             <View className="flex-1 gap-1">
-              <Text numberOfLines={1} className="font-sans text-2xl font-light text-chalk">
-                {account.name}
-              </Text>
+              <Sentry.Mask>
+                <Text numberOfLines={1} className="font-sans text-2xl font-light text-chalk">
+                  {account.name}
+                </Text>
+              </Sentry.Mask>
               <Text className="font-label text-xs tracking-widest text-muted">
                 {account.signedOut ? 'SIGNED OUT' : 'SIGNED IN WITH GOOGLE'}
               </Text>

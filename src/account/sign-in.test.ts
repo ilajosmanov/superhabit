@@ -10,6 +10,7 @@ import { challenges, outbox, runs, streakEvents, syncCursors } from '@/storage/s
 import { db as database } from '@/storage/database';
 import { clearDatabase } from '@/storage/clear';
 import { POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
+import { installId, keepInstallId } from '@/storage/install';
 
 const fake = vi.hoisted(() => ({
   google: {
@@ -183,7 +184,8 @@ describe('signing in', () => {
       expect(account()).toMatchObject({ id: 'bob', signedOut: true });
     });
 
-    it('Sign in hands the new account over; replacing then removes their data and hands none of it on', async () => {
+    it('Sign in hands the new account over; replacing then removes their data and hands none of it on, but keeps the install id', async () => {
+      keepInstallId(() => 'install-1');
       const handed: Account[] = [];
       const actor = createActor(
         signIn.provide({
@@ -200,6 +202,7 @@ describe('signing in', () => {
       expect(db().select().from(runs).all()).toEqual([]);
       expect(db().select().from(outbox).all()).toEqual([]);
       expect(sharing()).toBeNull();
+      expect(installId()).toBe('install-1');
     });
   });
 

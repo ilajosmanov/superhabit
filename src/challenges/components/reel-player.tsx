@@ -1,6 +1,7 @@
+import * as Sentry from '@sentry/react-native';
 import { useActorRef, useSelector } from '@xstate/react';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Easing, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useState } from 'react';
@@ -64,7 +65,7 @@ export function Screens({
   fit: 'contain' | 'cover';
 }) {
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Sentry.Mask style={StyleSheet.absoluteFill} pointerEvents="none">
       {players.map((player, i) => (
         <VideoView
           key={i}
@@ -75,6 +76,6 @@ export function Screens({
           surfaceType="textureView"
         />
       ))}
-    </View>
+    </Sentry.Mask>
   );
 }

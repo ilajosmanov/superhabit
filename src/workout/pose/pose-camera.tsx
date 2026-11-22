@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react-native';
 import {
   Canvas,
   PaintStyle,
@@ -9,7 +10,7 @@ import {
   type SkPoint,
 } from '@shopify/react-native-skia';
 import type { RefObject } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import {
   Camera,
@@ -148,7 +149,7 @@ export function PoseCamera({
   });
 
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <Sentry.Mask style={StyleSheet.absoluteFill}>
       <Camera
         key={Platform.OS === 'ios' ? camera : undefined}
         ref={cameraRef}
@@ -172,6 +173,6 @@ export function PoseCamera({
           <Picture picture={picture} />
         </Canvas>
       )}
-    </View>
+    </Sentry.Mask>
   );
 }
