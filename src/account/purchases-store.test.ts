@@ -192,7 +192,7 @@ describe('store purchases and paywall results', () => {
           finish = resolve;
         }),
     );
-    const closed = createActor(paywall).start();
+    const closed = createActor(paywall, { input: { from: 'profile' } }).start();
     actors.push(closed);
     await vi.waitFor(() => expect(store.getOfferings).toHaveBeenCalledTimes(1));
     closed.stop();

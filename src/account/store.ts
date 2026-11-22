@@ -15,6 +15,7 @@ import { live, transact } from '@/storage/changes';
 import { clearDatabase } from '@/storage/clear';
 import { sharing, writeSharing, type Sharing } from '@/storage/consent';
 import { db, type Transaction } from '@/storage/database';
+import { installId, writeInstallId } from '@/storage/install';
 import { enqueue } from '@/storage/outbox';
 import { outbox, settings } from '@/storage/schema';
 
@@ -109,17 +110,16 @@ export function markSignedOut() {
   transact((tx) => writeAccount(tx, { ...kept, signedOut: true }));
 }
 
-function clear() {
+function clear(install: string | null) {
   transact((tx) => {
     clearDatabase(tx);
     writeAccount(tx, LOCAL);
+    if (install) writeInstallId(tx, install);
   });
 }
 
-const clearToLocal = () => inAccountFolder(async () => clear());
-
 export async function replaceAccount(next: Account) {
-  await clearToLocal();
+  await inAccountFolder(async () => clear(installId()));
   await keepSignIn(next);
 }
 
@@ -133,7 +133,7 @@ export const forgetAccount = () =>
       // ever seen in logs. The database still goes: kept, a deleted account's data would sync up again.
       console.warn('[account] could not delete the files', error);
     }
-    clear();
+    clear(null);
   });
 
 const queuedWithdrawal = and(eq(outbox.entity, 'consent'), eq(outbox.entityId, 'traces'));

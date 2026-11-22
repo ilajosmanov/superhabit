@@ -56,8 +56,9 @@ export function PrivacyPage() {
               <h2>Information we collect</h2>
               <p>
                 You can use RepRepGo without signing in. Until you sign in with Google or choose to
-                share movement data, your workouts stay on your phone and nothing about you reaches
-                us apart from crash and error reports and any feedback you choose to send.
+                share movement data, your workouts are kept only on your phone. What reaches us
+                before then is how the app is used (described below), crash and error reports, and
+                any feedback you choose to send.
               </p>
               <p>
                 <strong>Your account.</strong> When you sign in with Google, we receive your name,
@@ -100,10 +101,12 @@ export function PrivacyPage() {
               <p>
                 <strong>Crash and error reports.</strong> When the app or our server runs into an
                 error, we receive a report of where in our code it happened, your phone’s model,
-                Android or iOS version and app version, and a random number that identifies this
-                install of the app. Reports are not linked to your account and never include
-                movement data, videos or your workouts. If you send feedback from the app’s error
-                screen, we receive what you write with the report.
+                Android or iOS version and app version, and the random number that identifies this
+                install of the app. A report from the app also comes with a picture of the screen
+                and a recording of the moments before the error, covered as described below. Reports
+                are not linked to your account and never include movement data, videos or camera
+                images. If you send feedback from the app’s error screen, we receive what you write
+                with the report.
               </p>
               <p>
                 <strong>Feedback you choose to send.</strong> From Profile, the challenge list or
@@ -117,6 +120,42 @@ export function PrivacyPage() {
                 email address, only to email you once when the iPhone app is out. Then we delete it.
                 To be removed sooner, write to{' '}
                 <a href="mailto:ceo@superfeedback.ai">ceo@superfeedback.ai</a>.
+              </p>
+            </section>
+
+            <section>
+              <h2>How the app is used</h2>
+              <p>
+                To understand how RepRepGo is used and to fix problems, the app tells us how you use
+                it, whether or not you sign in. Sentry, a company that helps us run the app,
+                receives this for us.
+              </p>
+              <p>
+                <strong>A random install number.</strong> The first time you open the app, it makes
+                up a random number for this install. It is not your name, email or Google account,
+                and nothing links it to them. It stays the same if you sign in or sign out. When you
+                delete your data in the app, the app makes up a new one.
+              </p>
+              <p>
+                <strong>Five moments.</strong> With that number, the app tells us when you open it
+                for the first time, start a workout, and finish a workout, with how many minutes it
+                took and how many sets you did. It also tells us whether you agreed to share
+                movement data when the app asked, and when you see the offer for Pro.
+              </p>
+              <p>
+                <strong>Screens and time.</strong> Which screens of the app you visit, and how long
+                the app is open each time you use it.
+              </p>
+              <p>
+                <strong>Screen recordings, only around an error.</strong> When the app runs into an
+                error, we receive a recording of the screen from the moments before it, as you saw
+                it and where you tapped. The camera, videos, your name and photo, and the names and
+                photos of other people are always covered. Nothing is recorded during a live
+                workout, while the camera is on.
+              </p>
+              <p>
+                None of this includes movement data, videos or camera images, and none of it is
+                linked to your account. It is deleted after 30 days.
               </p>
             </section>
 
@@ -152,7 +191,10 @@ export function PrivacyPage() {
                   To make rep counting more accurate, using movement data from people who agreed to
                   share it.
                 </li>
-                <li>To find and fix crashes and errors.</li>
+                <li>
+                  To understand how the app is used, and to find and fix crashes, errors and other
+                  problems.
+                </li>
                 <li>
                   If you joined the waitlist on our website, to email you once when the app is out
                   for your phone.
@@ -176,8 +218,8 @@ export function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Our legitimate interests.</strong> Sign-in records that keep accounts
-                  safe, crash and error reports that let us fix the app, and reading the feedback
-                  you send.
+                  safe, crash and error reports that let us fix the app, knowing how the app is used
+                  so we can understand it and fix problems, and reading the feedback you send.
                 </li>
               </ul>
             </section>
@@ -195,9 +237,9 @@ export function PrivacyPage() {
                 Google Play takes payments for Pro. RevenueCat keeps track of who has Pro: it
                 receives your account's id and your Pro purchases from Google Play. A hosting
                 provider runs our servers and stores our data in data centres in North America.
-                Sentry receives our crash and error reports and keeps them in the United States; it
-                is set not to keep your IP address. So your information may be kept outside your own
-                country.
+                Sentry receives our crash and error reports and how the app is used, and keeps them
+                in the United States; it is set not to keep your IP address. So your information may
+                be kept outside your own country.
               </p>
               <p>
                 <strong>Outside Europe.</strong> When these companies keep your information outside
@@ -214,8 +256,8 @@ export function PrivacyPage() {
                 We keep your information for as long as you have an account. An anonymous account is
                 deleted, with everything in it, once the app hasn’t used it for a year. Movement
                 data is kept until you stop sharing or delete your account. Crash and error reports
-                are deleted after at most 90 days. Waitlist emails are deleted once we have sent the
-                one email.
+                are deleted after at most 90 days, and how the app is used after 30 days. Waitlist
+                emails are deleted once we have sent the one email.
               </p>
             </section>
 
@@ -267,8 +309,9 @@ export function PrivacyPage() {
                 data you shared, is deleted within 24 hours. We keep only a note that an account was
                 deleted and when, so that the deletion can be completed. Backups kept by our hosting
                 provider may hold deleted information for up to 30 more days before it is removed
-                for good. Crash and error reports are not linked to your account, so they are not
-                part of this; they are deleted after at most 90 days.
+                for good. Crash and error reports and how the app is used are not linked to your
+                account, so they are not part of this: reports are deleted after at most 90 days,
+                and how the app is used after 30 days.
               </p>
             </section>
 

@@ -9,6 +9,7 @@ import { paywall } from '@/account/paywall';
 import type { PurchaseProblem } from '@/account/purchases';
 import { SERVER_URL } from '@/account/server';
 import { useColors } from '@/components/colors';
+import type { PaywallFrom } from '@/components/usage';
 import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
 import { Sheet, type SheetHandle } from '@/components/sheet';
@@ -16,8 +17,6 @@ import { TextButton } from '@/components/text-button';
 
 import { period, PlanCharge, PlanRadios } from './paywall-plans';
 import { ProSceneView, type ProScene } from './pro-scenes';
-
-export type PaywallFrom = 'builder' | 'freezes' | 'profile' | 'switch';
 
 const STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
 const STORE_NAME = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
@@ -84,9 +83,13 @@ export function PaywallScreen({
   const google = !account.anonymous && !account.signedOut;
   const sheet = useRef<SheetHandle>(null);
   const switching = from === 'switch';
-  const actor = useActorRef(paywall, undefined, {
-    complete: () => void (sheet.current?.hide() ?? Promise.resolve()).then(onDone),
-  });
+  const actor = useActorRef(
+    paywall,
+    { input: { from } },
+    {
+      complete: () => void (sheet.current?.hide() ?? Promise.resolve()).then(onDone),
+    },
+  );
   const snapshot = useSelector(actor, (s) => s);
   const { plans, picked, problem } = snapshot.context;
   const plan = plans?.find(({ id }) => id === picked);

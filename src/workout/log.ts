@@ -1,5 +1,6 @@
 import { fromCallback } from 'xstate';
 
+import { report } from '@/components/usage';
 import { discardWorkout, logSet, saveWorkout, workoutStart, type LogTarget } from './store';
 import type { StepResult } from '@/workout/plan/results';
 
@@ -9,6 +10,7 @@ export type LogInput = { workoutId: string; target: LogTarget; start: Date };
 export const workoutLog = fromCallback<LogEvent, LogInput>(
   ({ input: { workoutId, target, start }, receive, sendBack }) => {
     const workout = workoutStart(workoutId, target, start);
+    report({ name: 'workout_started', challenge: target.runId !== null });
     let unwritten: StepResult[] = [];
     let doneAsked = false;
     let counted = false;
