@@ -15,20 +15,35 @@ vi.mock('expo-sqlite', () => ({
 vi.mock('react-native', () => ({ AppState: { addEventListener: () => ({ remove: () => {} }) } }));
 const stages = vi.hoisted(() => ({
   startOver: vi.fn(async () => {}),
-  syncRound: vi.fn(async (): Promise<{ refusedIn: string | null }> => ({ refusedIn: null })),
+  syncRound: vi.fn(
+    async (pull: boolean): Promise<{ refusedIn: string | null; pulled: boolean }> => ({
+      refusedIn: null,
+      pulled: pull,
+    }),
+  ),
   askStoreAgain: vi.fn(async () => {}),
   shareTraces: vi.fn(async () => {}),
+  freeUpSpace: vi.fn(),
 }));
 vi.mock('@/account/sync', () => ({ syncRound: stages.syncRound }));
 vi.mock('@/account/purchases', () => ({ askStoreAgain: stages.askStoreAgain }));
 vi.mock('@/account/share-traces', () => ({ shareTraces: stages.shareTraces }));
 vi.mock('@/account/consent', () => ({ sharingNow: () => false }));
-vi.mock('@/account/store', () => ({ isPaid: () => fake.paid }));
+vi.mock('@/account/store', () => ({
+  isPaid: () => fake.paid,
+  videoBackup: () => ({ on: fake.backupOn, mobileData: false }),
+}));
+vi.mock('@/account/video-backup', () => ({
+  hearVideosDeleteOn: async () => {},
+  backUpVideo: async () => false,
+  backedUp: () => () => false,
+}));
 vi.mock('./start-over', () => ({ startOver: stages.startOver }));
-vi.mock('@/workout/store', () => ({ setIsSynced: () => true }));
+vi.mock('@/storage/set-files', () => ({ roomToFilm: () => fake.room }));
+vi.mock('@/workout/store', () => ({ setIsSynced: () => true, freeUpSpace: stages.freeUpSpace }));
 const fake = vi.hoisted(() => {
   const kept: Account = { id: 'ann', name: 'Ann', image: null, signedOut: false };
-  return { kept, paid: false };
+  return { kept, paid: false, room: true, backupOn: false };
 });
 vi.mock('@/storage/account', () => ({ account: () => fake.kept }));
 
@@ -44,13 +59,14 @@ function start(...outcomes: ('ok' | 'offline' | 'held' | 'heldOffline')[]) {
         listen: fromCallback(({ sendBack }) => {
           tell = (pull) => sendBack({ type: 'kick', pull });
         }),
-        round: fromPromise<void, boolean>(async ({ input }) => {
+        round: fromPromise<boolean, boolean>(async ({ input }) => {
           rounds.push(input);
           const outcome = outcomes.shift() ?? 'ok';
           if (outcome === 'offline') throw new TypeError('Network request failed');
           if (outcome === 'held' || outcome === 'heldOffline')
             await new Promise<void>((resolve) => held.push(resolve));
           if (outcome === 'heldOffline') throw new TypeError('Network request failed');
+          return false;
         }),
       },
     }),
@@ -106,6 +122,50 @@ describe('keeping the account synced', () => {
     expect(rounds).toEqual([true, false, true]);
   });
 
+  it('backs up beside the sync rounds: a long upload holds no round back, and the next video follows at once', async () => {
+    const clock = new SimulatedClock();
+    const rounds: boolean[] = [];
+    const uploads: ((more: boolean) => void)[] = [];
+    let tell = (_pull: boolean) => {};
+    createActor(
+      keepSynced.provide({
+        actors: {
+          listen: fromCallback(({ sendBack }) => {
+            tell = (pull) => sendBack({ type: 'kick', pull });
+          }),
+          round: fromPromise<boolean, boolean>(async ({ input }) => {
+            rounds.push(input);
+            return false;
+          }),
+          upload: fromPromise<boolean>(() => new Promise((resolve) => uploads.push(resolve))),
+        },
+      }),
+      { clock },
+    ).start();
+    await settle();
+    expect(rounds).toEqual([true]);
+    expect(uploads).toHaveLength(1);
+
+    tell(false);
+    clock.increment(1_000);
+    await settle();
+    expect(rounds).toEqual([true, false]);
+    expect(uploads).toHaveLength(1);
+
+    uploads[0]?.(true);
+    await settle();
+    expect(uploads).toHaveLength(2);
+    uploads[1]?.(true);
+    await settle();
+    expect(uploads).toHaveLength(3);
+    uploads[2]?.(false);
+    await settle();
+    clock.increment(10 * 60_000);
+    await settle();
+    expect(uploads).toHaveLength(3);
+    expect(rounds).toHaveLength(2);
+  });
+
   it('a change made during a round that fails is tried again in a second, not after the backoff', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { rounds, held, wait, kick } = start('heldOffline');
@@ -123,7 +183,10 @@ describe('keeping the account synced', () => {
     const actor = createActor(
       keepSynced.provide({
         actors: {
-          round: fromPromise<void, boolean>(async ({ input }) => void rounds.push(input)),
+          round: fromPromise<boolean, boolean>(async ({ input }) => {
+            rounds.push(input);
+            return false;
+          }),
         },
       }),
       { clock },
@@ -145,7 +208,7 @@ describe('keeping the account synced', () => {
   });
 
   it('a pull the server refuses as not Pro asks the store again, and the round still shares traces', async () => {
-    stages.syncRound.mockResolvedValueOnce({ refusedIn: 'ann:1' });
+    stages.syncRound.mockResolvedValueOnce({ refusedIn: 'ann:1', pulled: false });
     const actor = createActor(
       keepSynced.provide({ actors: { listen: fromCallback(() => {}) } }),
     ).start();
@@ -156,14 +219,14 @@ describe('keeping the account synced', () => {
 
   it('a refusal heard after the rounds stopped (startup went to Retry) asks nothing', async () => {
     stages.askStoreAgain.mockClear();
-    let answer = (_result: { refusedIn: string | null }) => {};
+    let answer = (_result: { refusedIn: string | null; pulled: boolean }) => {};
     stages.syncRound.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
     const actor = createActor(
       keepSynced.provide({ actors: { listen: fromCallback(() => {}) } }),
     ).start();
     await vi.waitFor(() => expect(stages.syncRound).toHaveBeenCalled());
     actor.stop();
-    answer({ refusedIn: 'ann:1' });
+    answer({ refusedIn: 'ann:1', pulled: false });
     await settle();
     expect(stages.askStoreAgain).not.toHaveBeenCalled();
   });
@@ -180,5 +243,125 @@ describe('keeping the account synced', () => {
     await settle();
     expect(stages.syncRound).not.toHaveBeenCalled();
     expect(stages.shareTraces).not.toHaveBeenCalled();
+  });
+
+  it('frees space only after a round that pulled, when the cloud list is current', async () => {
+    let tell = (_pull: boolean) => {};
+    const clock = new SimulatedClock();
+    createActor(
+      keepSynced.provide({
+        actors: {
+          listen: fromCallback(({ sendBack }) => {
+            tell = (pull) => sendBack({ type: 'kick', pull });
+          }),
+          upload: fromPromise<boolean>(async () => false),
+        },
+      }),
+      { clock },
+    ).start();
+    await vi.waitFor(() => expect(stages.freeUpSpace).toHaveBeenCalledTimes(1));
+    tell(false);
+    clock.increment(1_000);
+    await vi.waitFor(() => expect(stages.syncRound).toHaveBeenCalledTimes(2));
+    await settle();
+    expect(stages.freeUpSpace).toHaveBeenCalledTimes(1);
+
+    stages.syncRound.mockResolvedValueOnce({ refusedIn: 'ann:1', pulled: false });
+    tell(true);
+    clock.increment(1_000);
+    await vi.waitFor(() => expect(stages.syncRound).toHaveBeenCalledTimes(3));
+    await settle();
+    expect(stages.freeUpSpace).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed upload waits, slower each time, and a sync round tries it again at once', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const clock = new SimulatedClock();
+    let tell = (_pull: boolean) => {};
+    let uploads = 0;
+    createActor(
+      keepSynced.provide({
+        actors: {
+          listen: fromCallback(({ sendBack }) => {
+            tell = (pull) => sendBack({ type: 'kick', pull });
+          }),
+          round: fromPromise<boolean, boolean>(async () => false),
+          upload: fromPromise<boolean>(async () => {
+            uploads += 1;
+            throw new TypeError('Network request failed');
+          }),
+        },
+      }),
+      { clock },
+    ).start();
+    await settle();
+    expect(uploads).toBe(1);
+    clock.increment(4_999);
+    await settle();
+    expect(uploads).toBe(1);
+    clock.increment(1);
+    await settle();
+    expect(uploads).toBe(2);
+    clock.increment(8_000);
+    await settle();
+    expect(uploads).toBe(2);
+    tell(false);
+    clock.increment(1_000);
+    await settle();
+    expect(uploads).toBe(3);
+  });
+
+  it('low on space after a round that only sent, pulls at once so it can free backed-up copies', async () => {
+    fake.paid = true;
+    fake.backupOn = true;
+    const clock = new SimulatedClock();
+    let tell = (_pull: boolean) => {};
+    createActor(
+      keepSynced.provide({
+        actors: {
+          listen: fromCallback(({ sendBack }) => {
+            tell = (pull) => sendBack({ type: 'kick', pull });
+          }),
+          upload: fromPromise<boolean>(async () => false),
+        },
+      }),
+      { clock },
+    ).start();
+    await vi.waitFor(() => expect(stages.freeUpSpace).toHaveBeenCalledTimes(1));
+    fake.room = false;
+    tell(false);
+    clock.increment(1_000);
+    await vi.waitFor(() => expect(stages.syncRound).toHaveBeenCalledTimes(2));
+    await settle();
+    clock.increment(1_000);
+    await vi.waitFor(() => expect(stages.syncRound).toHaveBeenLastCalledWith(true));
+    await vi.waitFor(() => expect(stages.freeUpSpace).toHaveBeenCalledTimes(2));
+    Object.assign(fake, { room: true, paid: false, backupOn: false });
+  });
+
+  it('low on space with nothing backed up, a round that only sent pulls nothing more', async () => {
+    const clock = new SimulatedClock();
+    let tell = (_pull: boolean) => {};
+    createActor(
+      keepSynced.provide({
+        actors: {
+          listen: fromCallback(({ sendBack }) => {
+            tell = (pull) => sendBack({ type: 'kick', pull });
+          }),
+          upload: fromPromise<boolean>(async () => false),
+        },
+      }),
+      { clock },
+    ).start();
+    await vi.waitFor(() => expect(stages.syncRound).toHaveBeenCalledTimes(1));
+    fake.room = false;
+    tell(false);
+    clock.increment(1_000);
+    await vi.waitFor(() => expect(stages.syncRound).toHaveBeenCalledTimes(2));
+    await settle();
+    clock.increment(1_000);
+    await settle();
+    expect(stages.syncRound).toHaveBeenCalledTimes(2);
+    fake.room = true;
   });
 });

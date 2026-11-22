@@ -15,6 +15,8 @@ import { syncRoutes } from './sync/routes';
 import { accountsAtBudget } from './sync/store';
 import { traceRoutes } from './traces/routes';
 import { accountsAtQuota, allSharedBytes, sweepTraces } from './traces/store';
+import { videoRoutes } from './videos/routes';
+import { sweepVideos } from './videos/store';
 
 const app = new Hono<Route>()
   .get('/health', async (c) => {
@@ -28,6 +30,7 @@ const app = new Hono<Route>()
   .route('/', consentRoutes)
   .route('/', syncRoutes)
   .route('/', traceRoutes)
+  .route('/', videoRoutes)
   .route('/', leagueRoutes)
   .onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
@@ -76,6 +79,7 @@ const scheduled = async (
   const runs = await Promise.allSettled([
     leagues(),
     deleteExpiredAnonymous(db, due),
+    sweepVideos(env, db),
     watchStorage(env, db),
     ...daily,
   ]);

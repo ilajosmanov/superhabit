@@ -147,7 +147,15 @@ export const changes = sqliteTable(
     seq: integer('seq').primaryKey({ autoIncrement: true }),
     userId: text('user_id').notNull(),
     entity: text('entity', {
-      enum: ['challenge', 'challenge_version', 'run', 'workout', 'streak_event'],
+      enum: [
+        'challenge',
+        'challenge_version',
+        'run',
+        'workout',
+        'streak_event',
+        'video',
+        'video_backup',
+      ],
     }).notNull(),
     entityId: text('entity_id').notNull(),
   },
@@ -177,6 +185,37 @@ export const traces = sqliteTable(
     uploadedAt: integer('uploaded_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.setId] })],
+);
+
+export const videos = sqliteTable(
+  'videos',
+  {
+    userId: text('user_id').notNull(),
+    setId: text('set_id').notNull(),
+    take: integer('take').notNull(),
+    type: text('type', { enum: ['mp4', 'mov'] }).notNull(),
+    key: text('key').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.setId, t.take] }), index('videos_key').on(t.key)],
+);
+
+export const videoBackups = sqliteTable(
+  'video_backups',
+  {
+    userId: text('user_id').notNull(),
+    backingUp: integer('backing_up', { mode: 'boolean' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId] })],
+);
+
+export const videoKeepers = sqliteTable(
+  'video_keepers',
+  {
+    userId: text('user_id').notNull(),
+    checkedAt: integer('checked_at').notNull(),
+    proEndedAt: integer('pro_ended_at'),
+  },
+  (t) => [primaryKey({ columns: [t.userId] })],
 );
 
 export const leagueWeeks = sqliteTable(

@@ -38,7 +38,8 @@ const videoFolder = () => new Directory(accountFolder(), 'videos');
 const LOW_SPACE = 1024 ** 3;
 export const roomToFilm = () => Paths.availableDiskSpace >= LOW_SPACE;
 export const traceTemp = (setId: string, folder: Directory) => new File(folder, `${setId}.sht.tmp`);
-const VIDEO_TYPE = process.env.EXPO_OS === 'ios' ? 'mov' : 'mp4';
+export type VideoType = 'mp4' | 'mov';
+const VIDEO_TYPE: VideoType = process.env.EXPO_OS === 'ios' ? 'mov' : 'mp4';
 const videoPath = (setId: string, take: number) =>
   new File(videoFolder(), `${setId}-${take}.${VIDEO_TYPE}`);
 
@@ -89,11 +90,20 @@ export function freshSharedSticker(now = Date.now()) {
   return new File(folder, `reprepgo-${now}.png`);
 }
 
+export function freshSharedVideo(type: VideoType, now = Date.now()) {
+  const folder = sharedFolder();
+  folder.create({ intermediates: true, idempotent: true });
+  return new File(folder, `reprepgo-${now}.${type}`);
+}
+
 export function sweepSharedClips(now = Date.now()) {
   const folder = sharedFolder();
   if (!folder.exists) return;
   for (const old of folder.list())
-    if (old instanceof File && Number(/(\d+)\.(?:mp4|png)$/.exec(old.name)?.[1]) < now - SHARED_FOR)
+    if (
+      old instanceof File &&
+      Number(/(\d+)\.(?:mp4|mov|png)$/.exec(old.name)?.[1]) < now - SHARED_FOR
+    )
       remove(old);
 }
 
@@ -112,11 +122,16 @@ export function removeVideo(file: File) {
   if (remove(file)) videosChanged();
 }
 
-export function removeVideos(files: readonly File[]) {
-  if (files.filter(remove).length > 0) videosChanged();
+export function removeVideos(files: readonly File[], enough = () => false) {
+  let removed = false;
+  for (const file of files) {
+    if (enough()) break;
+    removed = remove(file) || removed;
+  }
+  if (removed) videosChanged();
 }
 
-const VIDEO_NAME = /^(.*)-(\d+)\.(?:mp4|mov)$/;
+const VIDEO_NAME = /^(.*)-(\d+)\.(mp4|mov)$/;
 
 export function takeOf(uri: string) {
   const match = VIDEO_NAME.exec(uri.slice(uri.lastIndexOf('/') + 1));
@@ -130,7 +145,14 @@ export function listVideos() {
     return directory.list().flatMap(({ name }) => {
       const match = VIDEO_NAME.exec(name);
       return match
-        ? [{ setId: match[1], take: Number(match[2]), file: new File(directory, name) }]
+        ? [
+            {
+              setId: match[1],
+              take: Number(match[2]),
+              type: match[3] === 'mov' ? ('mov' as const) : ('mp4' as const),
+              file: new File(directory, name),
+            },
+          ]
         : [];
     });
   } catch (error) {
@@ -139,11 +161,11 @@ export function listVideos() {
   }
 }
 
+export const finishedVideos = () => listVideos().filter(({ setId }) => !writingVideos.has(setId));
+
 export function videoIndex(): ReadonlyMap<string, readonly string[]> {
   const videos = new Map<string, string[]>();
-  const found = listVideos()
-    .filter(({ setId }) => !writingVideos.has(setId))
-    .sort((a, b) => a.take - b.take);
+  const found = finishedVideos().sort((a, b) => a.take - b.take);
   for (const { setId, file } of found) {
     const takes = videos.get(setId) ?? [];
     takes.push(file.uri);

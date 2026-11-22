@@ -1,4 +1,4 @@
-import { expoClient } from '@better-auth/expo/client';
+import { expoClient, getCookie } from '@better-auth/expo/client';
 import { createAuthClient } from 'better-auth/client';
 import { anonymousClient } from 'better-auth/client/plugins';
 import * as Linking from 'expo-linking';
@@ -8,6 +8,7 @@ import { oneAtATime } from '@/lib/one-at-a-time';
 import { SERVER_URL } from './server';
 
 const SCHEME = 'reprepgo';
+const STORAGE_PREFIX = 'reprepgo';
 
 export const appOrigin = () => Linking.createURL('', { scheme: SCHEME });
 
@@ -19,7 +20,7 @@ export const authClient = createAuthClient({
   plugins: [
     expoClient({
       scheme: SCHEME,
-      storagePrefix: 'reprepgo',
+      storagePrefix: STORAGE_PREFIX,
       storage: SecureStore,
       disableCache: true,
     }),
@@ -28,3 +29,7 @@ export const authClient = createAuthClient({
 });
 
 export const cookieTurn = oneAtATime();
+
+// shortcut: reads the expo client's cookie by its internal key name, because its getCookie is async and a
+// video source needs headers at once; use an exported sync reader if Better Auth adds one, and recheck on upgrades.
+export const cookieNow = () => getCookie(SecureStore.getItem(`${STORAGE_PREFIX}_cookie`));

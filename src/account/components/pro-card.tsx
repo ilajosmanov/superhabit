@@ -37,7 +37,7 @@ export function ProCard({ pro }: { pro: Pro | null }) {
   const { tag, line, note }: { tag?: string; line: string; note?: string } = pro
     ? words(pro, today)
     : {
-        line: 'Sync across phones, every challenge you build, and streak freezes.',
+        line: 'Sync challenges, workouts and videos across phones, every challenge you build, and streak freezes.',
         note: 'Yearly or monthly.',
       };
   const manage = pro?.manage;

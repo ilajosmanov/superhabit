@@ -30,7 +30,7 @@ export function forgetSharing(tx: Transaction) {
   tx.delete(settings).where(eq(settings.key, KEY)).run();
 }
 
-export const POLICY_VERSION = '2026-11-19';
+export const POLICY_VERSION = '2026-11-22';
 
 export const answerOf = (answer: Sharing | null) =>
   answer?.policyVersion === POLICY_VERSION ? answer.traces : null;

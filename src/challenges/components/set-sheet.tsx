@@ -6,6 +6,7 @@ import { RepChart } from './rep-chart';
 import { isHold } from '@/challenges/hold';
 import { setDetail } from '@/challenges/set-detail';
 import { useColors } from '@/components/colors';
+import { Icon } from '@/components/icon';
 import { Sheet } from '@/components/sheet';
 import { TonalButton } from '@/components/tonal-button';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
@@ -22,6 +23,7 @@ export function SetSheet({
   kicker,
   kept,
   onPlay,
+  noVideo,
   onDismiss,
 }: {
   exercise: ExerciseId;
@@ -29,6 +31,7 @@ export function SetSheet({
   kicker: string;
   kept: Parameters<typeof setDetail>[0];
   onPlay?: () => void;
+  noVideo?: string;
   onDismiss: () => void;
 }) {
   const colors = useColors();
@@ -60,7 +63,16 @@ export function SetSheet({
       open
       onDismiss={onDismiss}
       footer={
-        onPlay && <TonalButton wide icon="play_arrow" label="Play this set" onPress={onPlay} />
+        onPlay ? (
+          <TonalButton wide icon="play_arrow" label="Play this set" onPress={onPlay} />
+        ) : (
+          noVideo && (
+            <View className="flex-row items-center justify-center gap-2 py-3">
+              <Icon name="videocam_off" size={16} color={colors.muted} />
+              <Text className="font-label text-xs tracking-widest text-muted">{noVideo}</Text>
+            </View>
+          )
+        )
       }
     >
       <View className="gap-2">

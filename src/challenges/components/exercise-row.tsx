@@ -44,7 +44,7 @@ export function ExerciseRow({
             <Text className="font-sans text-lg tracking-tight text-chalk">{name}</Text>
             <View style={row.line}>
               {icon && <Icon name={icon} size={14} color={colors.muted} />}
-              <Text className="font-label text-xs tracking-wide text-muted">{line}</Text>
+              <Text className="shrink font-label text-xs tracking-wide text-muted">{line}</Text>
             </View>
           </View>
           <ExerciseStack exercises={exercises} />

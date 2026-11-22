@@ -202,3 +202,27 @@ it('wraps a failed take even when its native start promise never resolves', asyn
     warn.mockRestore();
   }
 });
+
+it('keeps no take when the phone refuses it for space before it ever started', async () => {
+  let refuse = () => {};
+  const video: VideoOutput = {
+    createRecorder: async () => ({
+      recordedDuration: 0,
+      startRecording: (_onFinished, onError) =>
+        new Promise<void>(() => {
+          refuse = () => onError(new Error('ERROR_INSUFFICIENT_STORAGE'));
+        }),
+      stopRecording: async () => {},
+    }),
+  };
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const { actor, camera, messages } = filming(video);
+  camera?.send({ type: 'roll', setId: 'full' });
+  await tick();
+  refuse();
+  await tick();
+
+  expect(messages).toEqual([{ type: 'taken', uri: `${dir}/full-0.mp4`, ok: false }]);
+  actor.stop();
+  warn.mockRestore();
+});

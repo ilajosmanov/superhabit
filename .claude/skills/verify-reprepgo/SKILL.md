@@ -56,7 +56,8 @@ Each proof goes in `$OUT` named `<feature-id>-<step>`: a `ui` dump and screensho
 - Drive the real user path: taps and deep links a user can reach, never a dev menu, test hook or direct DB write.
 - Show the action and its result, not only the final screen; a saved row proves a save, a snackbar does not.
 - The dev app syncs to staging. A proof of sync names the staging row it found.
-- What the agent cannot do (counting reps in front of the camera, store purchases) is reported as not verified, with the reason. Never substitute another path and call it verified.
+- What the agent cannot do (counting reps in front of the camera) is reported as not verified, with the reason. Never substitute another path and call it verified.
+- Buying Pro on the dev app is allowed (owner, 2026-11-22): the dev build uses RevenueCat's Test Store (`test_` key), so Paywall → Subscribe, yearly or monthly, charges no real money. Never buy on the store app `app.reprepgo`.
 
 ## Cleanup
 

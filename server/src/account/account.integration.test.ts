@@ -4,7 +4,7 @@ import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { describe, expect, it } from 'vite-plus/test';
 
 import * as schema from '../db/schema';
-import { create, done, freeze, join, push } from '../__fixtures__/outbox';
+import { backUp, create, done, freeze, join, push } from '../__fixtures__/outbox';
 import { trace } from '../__fixtures__/trace';
 import {
   anonymously,
@@ -50,8 +50,12 @@ describe('account', () => {
       join('r1', 'c1'),
       done('w1', 'r1', ['s1']),
       freeze('2026-11-10'),
+      backUp(true),
     ]);
     await call('/traces/s1', { method: 'PUT', headers: { cookie: phone }, body: trace('s1') });
+    await call('/videos/s1/0.mp4/upload?size=8', { method: 'POST', headers: { cookie: phone } });
+    await env.VIDEOS.put(`videos/${deleted}/s1-0.mp4`, new Uint8Array(8));
+    await call('/videos/s1/0.mp4', { method: 'PUT', headers: { cookie: phone } });
     await call('/sync?after=0', { headers: { cookie: phone } });
     await call('/leaderboard/visibility', {
       method: 'PUT',
@@ -76,6 +80,7 @@ describe('account', () => {
     expect((await rowsOf(deleted)).consents).toBe(1);
     await midnightCron();
     expect(await rowsOf(deleted)).toEqual(Object.fromEntries(accountTables.map((t) => [t, 0])));
+    expect(await env.VIDEOS.head(`videos/${deleted}/s1-0.mp4`)).toBeNull();
     expect(await me(annPhone)).toMatchObject({
       consents: [{ kind: 'video', policyVersion: '2026-02-01', grantedAt: expect.any(Number) }],
     });

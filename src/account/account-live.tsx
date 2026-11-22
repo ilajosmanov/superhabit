@@ -2,7 +2,7 @@ import { useActorRef, useSelector } from '@xstate/react';
 import { createContext, use, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { accountSnapshot, type Pro } from './store';
+import { accountSnapshot, type CloudVideos, type Pro } from './store';
 import type { Account } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
 
@@ -11,6 +11,7 @@ const Shared = createContext<{
   sharing: Sharing | null;
   paid: boolean;
   pro: Pro | null;
+  videos: CloudVideos;
 } | null>(null);
 const SharedId = createContext<string | null>(null);
 
@@ -27,7 +28,13 @@ export function AccountProvider({
   if (error && kept) throw new Error(error);
   if (error) return <View className="flex-1" onLayout={() => onError(error)} />;
   if (!kept?.account) return null;
-  const value = { account: kept.account, sharing: kept.sharing, paid: kept.paid, pro: kept.pro };
+  const value = {
+    account: kept.account,
+    sharing: kept.sharing,
+    paid: kept.paid,
+    pro: kept.pro,
+    videos: kept.videos,
+  };
   return (
     <Shared value={value}>
       <SharedId value={kept.account.id}>{children}</SharedId>

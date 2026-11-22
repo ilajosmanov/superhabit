@@ -2,7 +2,7 @@ import { raw } from 'hono/html';
 
 export const DOCTYPE = raw('<!doctype html>');
 
-export const PRIVACY_POLICY_VERSION = '2026-11-19';
+export const PRIVACY_POLICY_VERSION = '2026-11-22';
 
 export const PRIVACY_PAGE_POLICY = [
   "default-src 'none'",
@@ -98,6 +98,13 @@ export function PrivacyPage() {
                 basic details of the camera used.
               </p>
               <p>
+                <strong>Videos you back up, on Pro.</strong> Backing up videos is off unless you
+                turn on “Back up videos” in your profile, and you can turn it off at any time. While
+                it is on, the app sends each workout video to our storage, so you can watch it on
+                your other phones and so the app can free space on this one. Only you can play them
+                in the app. We never use backed-up videos to train the coach or for anything else.
+              </p>
+              <p>
                 <strong>Crash and error reports.</strong> When the app or our server runs into an
                 error, we receive a report of where in our code it happened, your phone’s model,
                 Android or iOS version and app version, and a random number that identifies this
@@ -123,9 +130,11 @@ export function PrivacyPage() {
             <section>
               <h2>What stays on your phone</h2>
               <p>
-                Videos of your workouts are never sent to us. They are stored only on your phone.
-                The app removes each video after 30 days, and all of them are removed if you delete
-                your account in the app or uninstall the app.
+                Videos of your workouts are stored on your phone, and are never sent to us unless
+                you choose to back them up on Pro. The app removes each video from your phone after
+                30 days, and all of them are removed if you delete your account in the app or
+                uninstall the app. A backed-up video can leave your phone sooner, when space runs
+                low, and stays in your backup.
               </p>
               <p>
                 <strong>Sharing a video yourself.</strong> You can choose to share a set’s video,
@@ -166,8 +175,8 @@ export function PrivacyPage() {
               <ul>
                 <li>
                   <strong>Our agreement with you.</strong> Your account, your workouts, challenges
-                  and streak, saving them and bringing them back, and the weekly leagues: we need
-                  this information to provide the app you signed up for.
+                  and streak, saving them and bringing them back, videos you back up, and the weekly
+                  leagues: we need this information to provide the app you signed up for.
                 </li>
                 <li>
                   <strong>Your consent.</strong> Movement data is shared only if you agree, and you
@@ -213,9 +222,11 @@ export function PrivacyPage() {
               <p>
                 We keep your information for as long as you have an account. An anonymous account is
                 deleted, with everything in it, once the app hasn’t used it for a year. Movement
-                data is kept until you stop sharing or delete your account. Crash and error reports
-                are deleted after at most 90 days. Waitlist emails are deleted once we have sent the
-                one email.
+                data is kept until you stop sharing or delete your account. Backed-up videos are
+                kept until you delete them or your account; turning backup off keeps the ones
+                already backed up. If Pro ends, we keep them 30 days and then delete them. Crash and
+                error reports are deleted after at most 90 days. Waitlist emails are deleted once we
+                have sent the one email.
               </p>
             </section>
 
@@ -226,6 +237,10 @@ export function PrivacyPage() {
                 off “Train the coach”. Your phone stops sharing straight away. The movement data you
                 already shared is deleted from our servers as soon as your phone is next connected
                 to the internet.
+              </p>
+              <p>
+                <strong>Stop backing up videos.</strong> Turn off “Back up videos” in your profile.
+                To delete the videos already backed up, choose “Delete backed-up videos” there.
               </p>
               <p>
                 <strong>Hide your name in the league.</strong> Turn off “Show my name” on the League
@@ -264,11 +279,12 @@ export function PrivacyPage() {
               <p>
                 You are signed out on every phone straight away, and your sign-in details are
                 deleted immediately. Everything else linked to your account, including any movement
-                data you shared, is deleted within 24 hours. We keep only a note that an account was
-                deleted and when, so that the deletion can be completed. Backups kept by our hosting
-                provider may hold deleted information for up to 30 more days before it is removed
-                for good. Crash and error reports are not linked to your account, so they are not
-                part of this; they are deleted after at most 90 days.
+                data you shared and any videos you backed up, is deleted within 24 hours. We keep
+                only a note that an account was deleted and when, so that the deletion can be
+                completed. Backups kept by our hosting provider may hold deleted information for up
+                to 30 more days before it is removed for good. Crash and error reports are not
+                linked to your account, so they are not part of this; they are deleted after at most
+                90 days.
               </p>
             </section>
 

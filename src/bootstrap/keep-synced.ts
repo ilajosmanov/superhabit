@@ -1,25 +1,28 @@
 import { addNetworkStateListener } from 'expo-network';
 import { addDatabaseChangeListener } from 'expo-sqlite';
 import { AppState } from 'react-native';
-import { assign, fromCallback, fromPromise, setup } from 'xstate';
+import { assign, fromCallback, fromPromise, raise, setup } from 'xstate';
 
 import { sharingNow } from '@/account/consent';
 import { askStoreAgain } from '@/account/purchases';
-import { isPaid } from '@/account/store';
+import { isPaid, videoBackup } from '@/account/store';
 import { shareTraces } from '@/account/share-traces';
 import { syncRound } from '@/account/sync';
+import { backedUp, backUpVideo, hearVideosDeleteOn } from '@/account/video-backup';
 import { startOver } from './start-over';
 import { account } from '@/storage/account';
-import { setIsSynced } from '@/workout/store';
+import { roomToFilm } from '@/storage/set-files';
+import { freeUpSpace, setIsSynced } from '@/workout/store';
 
 const FIRST_RETRY_MS = 5_000;
 const LAST_RETRY_MS = 5 * 60_000;
 
-type Kick = { type: 'kick'; pull: boolean };
+type Kick = { type: 'kick'; pull: boolean } | { type: 'synced' };
 
 const who = () => {
   const kept = account();
-  return `${kept?.id}:${kept?.signedOut}:${sharingNow()}:${isPaid()}`;
+  const backup = videoBackup();
+  return `${kept?.id}:${kept?.signedOut}:${sharingNow()}:${isPaid()}:${backup.on}:${backup.mobileData}`;
 };
 
 const listen = fromCallback(({ sendBack }) => {
@@ -43,17 +46,25 @@ const listen = fromCallback(({ sendBack }) => {
   };
 });
 
-const round = fromPromise<void, boolean>(async ({ input: pull, signal }) => {
+const round = fromPromise<boolean, boolean>(async ({ input: pull, signal }) => {
   await startOver();
-  if (signal.aborted) return;
-  const { refusedIn } = await syncRound(pull);
+  if (signal.aborted) return false;
+  const { refusedIn, pulled } = await syncRound(pull);
   if (refusedIn && !signal.aborted)
     void askStoreAgain(refusedIn).catch((error: unknown) =>
       console.warn('[sync] Pro not asked again', error),
     );
-  if (signal.aborted) return;
+  if (signal.aborted) return false;
+  if (pulled) freeUpSpace(backedUp());
   await shareTraces(setIsSynced);
+  if (signal.aborted) return false;
+  if (pull) await hearVideosDeleteOn();
+  return !pull && !roomToFilm() && isPaid() && videoBackup().on;
 });
+
+const upload = fromPromise<boolean>(({ signal }) => backUpVideo(setIsSynced, signal));
+
+const backoff = (wait: number) => Math.min(Math.max(wait * 2, FIRST_RETRY_MS), LAST_RETRY_MS);
 
 export const keepSynced = setup<
   {
@@ -61,63 +72,118 @@ export const keepSynced = setup<
     pulling: boolean;
     again: boolean;
     wait: number;
+    uploadAgain: boolean;
+    uploadWait: number;
   },
   Kick,
-  { listen: typeof listen; round: typeof round },
+  { listen: typeof listen; round: typeof round; upload: typeof upload },
   {},
   { want: undefined; failed: undefined },
   {},
-  'retry'
+  'retry' | 'uploadRetry'
 >({
-  actors: { listen, round },
+  actors: { listen, round, upload },
   actions: {
-    want: assign({ pull: ({ context, event }) => context.pull || event.pull }),
+    want: assign({
+      pull: ({ context, event }) => context.pull || (event.type === 'kick' && event.pull),
+    }),
     failed: assign(({ context }) => ({
       pull: context.pull || context.pulling,
-      wait: Math.min(Math.max(context.wait * 2, FIRST_RETRY_MS), LAST_RETRY_MS),
+      wait: backoff(context.wait),
     })),
   },
-  delays: { retry: ({ context }) => context.wait },
+  delays: {
+    retry: ({ context }) => context.wait,
+    uploadRetry: ({ context }) => context.uploadWait,
+  },
 }).createMachine({
-  context: { pull: true, pulling: false, again: false, wait: 0 },
+  context: { pull: true, pulling: false, again: false, wait: 0, uploadAgain: false, uploadWait: 0 },
   invoke: { src: 'listen' },
-  initial: 'running',
+  type: 'parallel',
   states: {
-    idle: { on: { kick: { target: 'soon', actions: 'want' } } },
-    soon: {
-      after: { 1_000: 'running' },
-      on: { kick: { target: 'soon', reenter: true, actions: 'want' } },
-    },
-    running: {
-      entry: assign(({ context }) => ({ pulling: context.pull, pull: false, again: false })),
-      invoke: {
-        src: 'round',
-        input: ({ context }) => context.pulling,
-        onDone: [
-          { guard: ({ context }) => context.again, target: 'soon', actions: assign({ wait: 0 }) },
-          { target: 'idle', actions: assign({ wait: 0 }) },
-        ],
-        onError: [
-          {
-            guard: ({ context }) => context.again,
-            target: 'soon',
-            actions: ['failed', ({ event }) => console.warn('[sync] round failed', event.error)],
-          },
-          {
-            target: 'backingOff',
-            actions: [
-              'failed',
-              ({ context, event }) =>
-                console.warn('[sync] trying again in', context.wait, 'ms', event.error),
+    sync: {
+      initial: 'running',
+      states: {
+        idle: { on: { kick: { target: 'soon', actions: 'want' } } },
+        soon: {
+          after: { 1_000: 'running' },
+          on: { kick: { target: 'soon', reenter: true, actions: 'want' } },
+        },
+        running: {
+          entry: assign(({ context }) => ({ pulling: context.pull, pull: false, again: false })),
+          invoke: {
+            src: 'round',
+            input: ({ context }) => context.pulling,
+            onDone: [
+              {
+                guard: ({ context, event }) => context.again || event.output,
+                target: 'soon',
+                actions: [
+                  assign({ wait: 0, pull: ({ context, event }) => context.pull || event.output }),
+                  raise({ type: 'synced' }),
+                ],
+              },
+              { target: 'idle', actions: [assign({ wait: 0 }), raise({ type: 'synced' })] },
+            ],
+            onError: [
+              {
+                guard: ({ context }) => context.again,
+                target: 'soon',
+                actions: [
+                  'failed',
+                  ({ event }) => console.warn('[sync] round failed', event.error),
+                ],
+              },
+              {
+                target: 'backingOff',
+                actions: [
+                  'failed',
+                  ({ context, event }) =>
+                    console.warn('[sync] trying again in', context.wait, 'ms', event.error),
+                ],
+              },
             ],
           },
-        ],
+          on: { kick: { actions: [assign({ again: true }), 'want'] } },
+        },
+        backingOff: {
+          after: { retry: 'running' },
+          on: { kick: { target: 'soon', actions: 'want' } },
+        },
       },
-      on: { kick: { actions: [assign({ again: true }), 'want'] } },
     },
-    backingOff: {
-      after: { retry: 'running' },
-      on: { kick: { target: 'soon', actions: 'want' } },
+    backup: {
+      initial: 'idle',
+      states: {
+        idle: { on: { synced: 'uploading' } },
+        uploading: {
+          entry: assign({ uploadAgain: false }),
+          invoke: {
+            src: 'upload',
+            onDone: [
+              {
+                guard: ({ context, event }) => context.uploadAgain || event.output,
+                target: 'uploading',
+                reenter: true,
+                actions: assign({ uploadWait: 0 }),
+              },
+              { target: 'idle', actions: assign({ uploadWait: 0 }) },
+            ],
+            onError: {
+              target: 'resting',
+              actions: [
+                assign({ uploadWait: ({ context }) => backoff(context.uploadWait) }),
+                ({ event }) => console.warn('[backup] upload failed', event.error),
+              ],
+            },
+          },
+          on: { synced: { actions: assign({ uploadAgain: true }) } },
+        },
+        resting: {
+          after: { uploadRetry: 'uploading' },
+          on: { synced: 'uploading' },
+        },
+      },
     },
   },
 });

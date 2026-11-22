@@ -16,7 +16,7 @@ import { clearDatabase } from '@/storage/clear';
 import { sharing, writeSharing, type Sharing } from '@/storage/consent';
 import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
-import { outbox, settings } from '@/storage/schema';
+import { cloudVideos, outbox, settings } from '@/storage/schema';
 
 const PAID = 'paid';
 
@@ -45,32 +45,116 @@ const savedPro = z.object({
   manage: z.string().nullable(),
 });
 
+export type VideoBackup = { on: boolean; mobileData: boolean };
+
+const BACKUP = 'videoBackup';
+const DELETE_ON = 'videosDeleteOn';
+const STALE_CACHE = 'videoCacheStale';
+const savedBackup = z.object({ on: z.boolean(), mobileData: z.boolean() });
+
+const setting = (key: string) => db().select().from(settings).where(eq(settings.key, key)).get();
+
+function writeSetting(tx: Transaction, key: string, value: object | number | null) {
+  if (value === null) tx.delete(settings).where(eq(settings.key, key)).run();
+  else
+    tx.insert(settings)
+      .values({ key, value })
+      .onConflictDoUpdate({ target: settings.key, set: { value } })
+      .run();
+}
+
+const keepSetting = (key: string, value: object | number | null) =>
+  transact((tx) => writeSetting(tx, key, value));
+
 export function pro(): Pro | null {
-  const row = db().select().from(settings).where(eq(settings.key, PAID)).get();
+  const row = setting(PAID);
   return row ? savedPro.parse(row.value) : null;
 }
 
 export function keepPro(next: Pro | null): void {
-  if (JSON.stringify(pro()) === JSON.stringify(next)) return;
+  if (JSON.stringify(pro()) !== JSON.stringify(next)) keepSetting(PAID, next);
+}
+
+export function videoBackup(): VideoBackup {
+  const row = setting(BACKUP);
+  return row ? savedBackup.parse(row.value) : { on: false, mobileData: false };
+}
+
+export function keepVideoBackup(next: VideoBackup) {
+  const was = videoBackup();
   transact((tx) => {
-    if (next)
-      tx.insert(settings)
-        .values({ key: PAID, value: next })
-        .onConflictDoUpdate({ target: settings.key, set: { value: next } })
-        .run();
-    else tx.delete(settings).where(eq(settings.key, PAID)).run();
+    writeSetting(tx, BACKUP, next);
+    if (next.on !== was.on)
+      enqueue(tx, { entity: 'video_backup', entityId: 'mine', op: 'set', data: { on: next.on } });
   });
 }
+
+export const writePulledBackup = (tx: Transaction, on: boolean) =>
+  writeSetting(tx, BACKUP, { ...videoBackup(), on });
+
+export function videosDeleteOn(): number | null {
+  const row = setting(DELETE_ON);
+  return row ? z.number().parse(row.value) : null;
+}
+
+export const keepVideosDeleteOn = (at: number | null) => keepSetting(DELETE_ON, at);
+
+export type CloudTake = typeof cloudVideos.$inferSelect;
+
+export const cloudVideoRows = (): CloudTake[] => db().select().from(cloudVideos).all();
+
+export const keepCloudVideo = (row: typeof cloudVideos.$inferInsert) =>
+  transact((tx) => tx.insert(cloudVideos).values(row).onConflictDoNothing().run());
+
+export const writeVideoCacheStale = (tx: Transaction) => writeSetting(tx, STALE_CACHE, 1);
+
+function writeNoCloudVideos(tx: Transaction) {
+  tx.delete(cloudVideos).run();
+  writeSetting(tx, DELETE_ON, null);
+  writeVideoCacheStale(tx);
+}
+
+export const forgetCloudVideos = () => transact(writeNoCloudVideos);
+
+export function forgetVideoBackup(tx: Transaction) {
+  writeNoCloudVideos(tx);
+  writeSetting(tx, BACKUP, null);
+}
+
+export const videoCacheStale = () => setting(STALE_CACHE) !== undefined;
+
+export const keepVideoCacheFresh = () => keepSetting(STALE_CACHE, null);
+
+export type CloudVideos = {
+  backup: VideoBackup;
+  deleteOn: number | null;
+  takes: readonly CloudTake[];
+};
+
+export const takeKey = (setId: string, take: number) => `${setId}:${take}`;
+
+const cloudVideosNow = (): CloudVideos => ({
+  backup: videoBackup(),
+  deleteOn: videosDeleteOn(),
+  takes: cloudVideoRows(),
+});
 
 export const accountSnapshot = live<{
   account: Account | null;
   sharing: Sharing | null;
   paid: boolean;
   pro: Pro | null;
+  videos: CloudVideos;
 }>((was, { tables }) => {
-  if (was && !tables.includes('settings')) return was;
+  if (was && !tables.includes('settings') && !tables.includes('cloudVideos')) return was;
   const details = pro();
-  return { account: account(), sharing: sharing(), paid: details !== null, pro: details };
+  return {
+    account: account(),
+    sharing: sharing(),
+    paid: details !== null,
+    pro: details,
+    videos: cloudVideosNow(),
+  };
 });
 
 export function keepAccount(next: Account) {
@@ -113,6 +197,7 @@ function clear() {
   transact((tx) => {
     clearDatabase(tx);
     writeAccount(tx, LOCAL);
+    writeVideoCacheStale(tx);
   });
 }
 

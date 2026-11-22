@@ -8,6 +8,8 @@
     "BETTER_AUTH_URL": "https://reprepgo.app",
     "GOOGLE_CLIENT_ID": "408762936395-b66qcgf9a751gcv04p1jiorrier10amd.apps.googleusercontent.com",
     "REVENUECAT_PROJECT_ID": "proj0a686f8f",
+    "R2_ENDPOINT": "https://c307092d261c2c28a7118229e8df7a7a.r2.cloudflarestorage.com",
+    "VIDEOS_BUCKET_NAME": "reprepgo-videos",
   },
   "ratelimits": [
     { "name": "AUTH_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
@@ -28,13 +30,18 @@
       "database_id": "f860f868-cf0c-4ebf-8eba-7c1569c09d2c",
     },
   ],
-  "r2_buckets": [{ "binding": "TRACES", "bucket_name": "reprepgo-traces" }],
+  "r2_buckets": [
+    { "binding": "TRACES", "bucket_name": "reprepgo-traces" },
+    { "binding": "VIDEOS", "bucket_name": "reprepgo-videos" },
+  ],
   "env": {
     "staging": {
       "vars": {
         "BETTER_AUTH_URL": "https://staging.reprepgo.app",
         "GOOGLE_CLIENT_ID": "408762936395-b66qcgf9a751gcv04p1jiorrier10amd.apps.googleusercontent.com",
         "REVENUECAT_PROJECT_ID": "proj0a686f8f",
+        "R2_ENDPOINT": "https://c307092d261c2c28a7118229e8df7a7a.r2.cloudflarestorage.com",
+        "VIDEOS_BUCKET_NAME": "reprepgo-staging-videos",
       },
       "ratelimits": [
         { "name": "AUTH_LIMIT", "namespace_id": "2001", "simple": { "limit": 30, "period": 60 } },
@@ -58,7 +65,10 @@
           "database_id": "0a7ded1c-0739-45b1-bacc-e73f7b073617",
         },
       ],
-      "r2_buckets": [{ "binding": "TRACES", "bucket_name": "reprepgo-staging-traces" }],
+      "r2_buckets": [
+        { "binding": "TRACES", "bucket_name": "reprepgo-staging-traces" },
+        { "binding": "VIDEOS", "bucket_name": "reprepgo-staging-videos" },
+      ],
     },
   },
 }

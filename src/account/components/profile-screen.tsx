@@ -5,12 +5,13 @@ import { Share, Text, View } from 'react-native';
 import { FAILURE_TEXT } from '@/account/call';
 import { openPrivacyPolicy, SHARING_FACTS } from '@/account/components/sharing-facts';
 import { me, sharingShown } from '@/account/me';
-import type { Pro } from '@/account/store';
+import type { CloudVideos, Pro } from '@/account/store';
 import { Avatar } from '@/components/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ProCard, STORE } from './pro-card';
 import { ProfileFeedback } from './profile-feedback';
 import { SignInCard } from './sign-in-card';
+import { VideoBackupCard } from './video-backup-card';
 import { SERVER_URL } from '@/account/server';
 import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
@@ -29,12 +30,14 @@ export function ProfileScreen({
   account,
   sharing: kept,
   pro,
+  videos,
   leave,
   onTheme,
 }: {
   account: Account;
   sharing: Sharing | null;
   pro: Pro | null;
+  videos: CloudVideos;
   leave: { deleted: () => void; replace: (next: Account) => void };
   onTheme: (choice: ThemeChoice) => void;
 }) {
@@ -66,13 +69,18 @@ export function ProfileScreen({
         </View>
       )}
       <ProCard pro={pro} />
+      <VideoBackupCard
+        paid={pro !== null}
+        signedIn={account.id !== LOCAL_ID && account.signedOut !== true}
+        videos={videos}
+      />
       <View className="gap-3 border-t border-line pt-4">
         <SwitchRow
           label="Train the coach"
           note={
             sharing
               ? 'The points of your reps help it see form better.'
-              : 'Your videos stay on this phone.'
+              : 'The points of your reps stay on this phone.'
           }
           value={sharing}
           onChange={(on) => send({ type: 'share', on })}
@@ -173,7 +181,7 @@ export function ProfileScreen({
             account.id === LOCAL_ID
               ? "Your workouts, challenges and videos go from this phone. It can't be undone."
               : state.context.removing
-                ? "Your workouts, challenges and videos go from this phone. Your account stays: on Pro, signing in brings back what's synced. Videos and anything not synced yet are gone for good."
+                ? "Your workouts, challenges and videos go from this phone. Your account stays: on Pro, signing in brings back what's synced and backed up. Anything else is gone for good."
                 : "Your workouts, challenges and videos go from this phone, and everything we hold about you goes from our server. It can't be undone.",
             !state.context.removing &&
               pro &&

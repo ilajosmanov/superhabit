@@ -5,11 +5,19 @@ import { transact } from '@/storage/changes';
 import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
 import { outbox, sets, workouts } from '@/storage/schema';
-import { deleteTraces, deleteVideos, listVideos, removeVideos } from '@/storage/set-files';
+import {
+  deleteTraces,
+  deleteVideos,
+  finishedVideos,
+  listVideos,
+  removeVideos,
+  roomToFilm,
+} from '@/storage/set-files';
 import { discardTraceWrites } from '@/workout/capture/recorder-file';
 import { discardVideoWrites } from '@/workout/capture/camcorder';
 import { addDays, today, type Day } from '@/lib/day';
 import { readAttempts, type StepResult } from '@/workout/plan/results';
+import { VIDEO_DAYS } from '@/workout/video-days';
 
 export type LogTarget = { runId: string | null; versionId: string | null };
 
@@ -184,25 +192,41 @@ export const setIsSynced = (setId: string): boolean =>
     )
     .get() !== undefined;
 
-const RECORDING_DAYS = 30;
-
 // shortcut: selects every old set each day and lists the videos folder; keep a pruned-up-to day if it slows.
-export function deleteOldVideos(day: Day) {
-  const old = db()
-    .select({ id: sets.id })
-    .from(sets)
-    .innerJoin(workouts, eq(workouts.id, sets.workoutId))
-    .where(and(eq(workouts.status, 'done'), lt(workouts.day, addDays(day, -RECORDING_DAYS))))
-    .all();
-  deleteVideos(old.map((row) => row.id));
+export function deleteOldVideos(day: Day, awaitsUpload: Uploaded) {
+  const old = new Set(
+    db()
+      .select({ id: sets.id })
+      .from(sets)
+      .innerJoin(workouts, eq(workouts.id, sets.workoutId))
+      .where(and(eq(workouts.status, 'done'), lt(workouts.day, addDays(day, -VIDEO_DAYS))))
+      .all()
+      .map((row) => row.id),
+  );
   const ids = setIds();
-  const before = Date.now() - RECORDING_DAYS * 24 * 60 * 60_000;
+  const before = Date.now() - VIDEO_DAYS * 24 * 60 * 60_000;
   removeVideos(
     listVideos()
       .filter(
-        ({ setId, file }) => !ids.has(setId) && (file.info().modificationTime ?? before) < before,
+        ({ setId, take, file }) =>
+          (old.has(setId) && !awaitsUpload(setId, take)) ||
+          (!ids.has(setId) && (file.info().modificationTime ?? before) < before),
       )
       .map(({ file }) => file),
+  );
+}
+
+type Uploaded = (setId: string, take: number) => boolean;
+
+export function freeUpSpace(backedUp: Uploaded) {
+  if (roomToFilm()) return;
+  const copies = finishedVideos()
+    .filter(({ setId, take }) => backedUp(setId, take))
+    .map(({ file }) => ({ file, at: file.info().modificationTime ?? 0 }))
+    .sort((a, b) => a.at - b.at);
+  removeVideos(
+    copies.map(({ file }) => file),
+    roomToFilm,
   );
 }
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { startOver } from './start-over';
+import { cloudVideoRows, keepCloudVideo, keepVideoBackup, videoBackup } from '@/account/store';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
 import { account, writeAccount } from '@/storage/account';
@@ -123,5 +124,13 @@ describe('an anonymous user the server no longer has', () => {
 
     await startOver();
     expect(outbox()).toHaveLength(7);
+  });
+
+  it('drops what it knew of its cloud videos, which the server deleted with it', async () => {
+    keepVideoBackup({ on: true, mobileData: true });
+    keepCloudVideo({ setId: 's1', take: 0, type: 'mp4' });
+    await startOver();
+    expect(cloudVideoRows()).toEqual([]);
+    expect(videoBackup()).toEqual({ on: false, mobileData: false });
   });
 });

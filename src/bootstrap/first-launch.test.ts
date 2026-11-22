@@ -11,6 +11,10 @@ const server = vi.hoisted(() => ({
     throw new TypeError('Network request failed');
   }),
 }));
+vi.mock('expo-video', () => ({
+  setVideoCacheSizeAsync: async () => {},
+  clearVideoCacheAsync: async () => {},
+}));
 vi.mock('expo-constants', () => ({ default: {} }));
 vi.mock('@/account/auth-client', () => ({
   authClient: { $fetch: server.call, getSession: server.call, getCookie: async () => '' },

@@ -129,6 +129,16 @@ export const settings = sqliteTable(
   (t) => [primaryKey({ columns: [t.key] })],
 );
 
+export const cloudVideos = sqliteTable(
+  'cloud_videos',
+  {
+    setId: text('set_id').notNull(),
+    take: integer('take').notNull(),
+    type: text('type', { enum: ['mp4', 'mov'] }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.setId, t.take] })],
+);
+
 export const outbox = sqliteTable('outbox', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   entity: text('entity').notNull(),

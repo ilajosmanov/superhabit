@@ -4,6 +4,13 @@ import { createActor } from 'xstate';
 import { makeSticker } from './share-card';
 import { shareClip } from './shared-clip';
 
+vi.mock('@/account/cloud-video', () => ({
+  NoRoom: class extends Error {},
+  isCloud: (uri: string) => uri.startsWith('https://cloud/'),
+  shareableCopy: vi.fn(async (uri: string) =>
+    uri.startsWith('https://cloud/') ? 'file:///cache/shared/reprepgo-2.mp4' : uri,
+  ),
+}));
 vi.mock('./share-card', () => ({
   makeSticker: vi.fn(async () => STICKER),
 }));
@@ -26,6 +33,7 @@ vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibilityWithOptions: vi.fn() },
 }));
 const { shareAsync } = await import('expo-sharing');
+const { shareableCopy, NoRoom } = await import('@/account/cloud-video');
 const { isInstalled, shareToReel, shareToStory } = await import('reprepgo-instagram-share');
 
 const TAKE = 'file:///documents/local/videos/set-1-0.mov';
@@ -63,6 +71,30 @@ describe('sharing a take', () => {
     await settle();
     expect(actor.getSnapshot().context.problem).toEqual({ kind: 'gone', path: swept });
     expect(shareToStory).not.toHaveBeenCalled();
+  });
+});
+
+describe('sharing a take from the cloud', () => {
+  it('sends a downloaded copy, and says when the download fails or the phone is full', async () => {
+    const cloud = 'https://cloud/videos/set-1/0.mp4';
+    const actor = createActor(shareClip).start();
+    actor.send({ ...share('more'), path: cloud });
+    await settle();
+    expect(shareAsync).toHaveBeenLastCalledWith(
+      'file:///cache/shared/reprepgo-2.mp4',
+      expect.objectContaining({ mimeType: 'video/mp4' }),
+    );
+
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(shareableCopy).mockRejectedValueOnce(new Error('UnableToDownload 404'));
+    actor.send({ ...share('more'), path: cloud });
+    await settle();
+    expect(actor.getSnapshot().context.problem).toEqual({ kind: 'download', path: cloud });
+
+    vi.mocked(shareableCopy).mockRejectedValueOnce(new NoRoom('ENOSPC'));
+    actor.send({ ...share('more'), path: cloud });
+    await settle();
+    expect(actor.getSnapshot().context.problem).toEqual({ kind: 'space', path: cloud });
   });
 });
 

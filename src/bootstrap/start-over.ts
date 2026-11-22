@@ -1,4 +1,5 @@
 import { adopt } from '@/account/adopt';
+import { forgetVideoBackup } from '@/account/store';
 import { syncTurn } from '@/account/sync';
 import { queueAllLibrary } from '@/challenges/library';
 import { account, LOCAL } from '@/storage/account';
@@ -12,6 +13,7 @@ function queueAgain() {
   transact((tx) => {
     tx.delete(outbox).run();
     forgetSharing(tx);
+    forgetVideoBackup(tx);
     queueAllLibrary(tx);
     queueAllWorkouts(tx);
     queueAllStreakEvents(tx);
