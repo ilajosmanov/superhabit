@@ -11,6 +11,7 @@ import { dayReel, setIndex, type Clip, type Spot } from '@/challenges/reel';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { useToday } from '@/components/today';
+import { useAccount } from '@/account/account-live';
 import { ExerciseFigure } from '@/components/illustrations';
 import { EXERCISES } from '@/exercises/registry';
 import { clockAt } from '@/lib/day';
@@ -52,6 +53,8 @@ export function WatchDay({
     noVideo?: string;
   } | null>(null);
   const today = useToday();
+  const { videos: cloud } = useAccount();
+  const inCloud = new Set(cloud.takes.map((take) => take.setId));
   const clips = dayReel(steps, kept, videos);
   const frameOf = ({ planStep, exercise }: LoggedSet) =>
     steps[planStep]?.exercise === exercise ? setIndex(steps, planStep) : -1;
@@ -71,7 +74,14 @@ export function WatchDay({
               : () => setWatching({ clips, start: { clip, part: 0 }, sets: sets.length });
           const ids = keptAt.get(i) ?? [];
           const first = kept.find((k) => k.id === ids[0]);
-          const noVideo = play || !first ? undefined : noVideoWords(first.startedAt, today);
+          const noVideo =
+            play || !first
+              ? undefined
+              : noVideoWords(
+                  first.startedAt,
+                  today,
+                  ids.some((id) => inCloud.has(id)),
+                );
           const open = () => {
             const rows = setDetails(ids);
             const first = rows.at(0);

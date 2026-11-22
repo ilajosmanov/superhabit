@@ -8,7 +8,7 @@ import { askStoreAgain } from '@/account/purchases';
 import { isPaid, videoBackup } from '@/account/store';
 import { shareTraces } from '@/account/share-traces';
 import { syncRound } from '@/account/sync';
-import { backedUp, backUpVideo, hearVideosDeleteOn } from '@/account/video-backup';
+import { backedUp, backingUp, backUpVideo, hearVideosDeleteOn } from '@/account/video-backup';
 import { startOver } from './start-over';
 import { account } from '@/storage/account';
 import { roomToFilm } from '@/storage/set-files';
@@ -177,7 +177,10 @@ export const keepSynced = setup<
               ],
             },
           },
-          on: { synced: { actions: assign({ uploadAgain: true }) } },
+          on: {
+            synced: { actions: assign({ uploadAgain: true }) },
+            kick: { guard: () => !backingUp(), target: 'idle' },
+          },
         },
         resting: {
           after: { uploadRetry: 'uploading' },

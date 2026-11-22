@@ -1,5 +1,6 @@
 import { and, eq, inArray, lt, notExists, sql } from 'drizzle-orm';
 import Constants from 'expo-constants';
+import type { File } from 'expo-file-system';
 
 import { transact } from '@/storage/changes';
 import { db, type Transaction } from '@/storage/database';
@@ -193,7 +194,10 @@ export const setIsSynced = (setId: string): boolean =>
     .get() !== undefined;
 
 // shortcut: selects every old set each day and lists the videos folder; keep a pruned-up-to day if it slows.
-export function deleteOldVideos(day: Day, awaitsUpload: Uploaded) {
+export function deleteOldVideos(
+  day: Day,
+  keeps: (setId: string, take: number, file: File) => boolean,
+) {
   const old = new Set(
     db()
       .select({ id: sets.id })
@@ -209,7 +213,7 @@ export function deleteOldVideos(day: Day, awaitsUpload: Uploaded) {
     listVideos()
       .filter(
         ({ setId, take, file }) =>
-          (old.has(setId) && !awaitsUpload(setId, take)) ||
+          (old.has(setId) && !keeps(setId, take, file)) ||
           (!ids.has(setId) && (file.info().modificationTime ?? before) < before),
       )
       .map(({ file }) => file),

@@ -1,4 +1,4 @@
-import { Directory, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -16,7 +16,7 @@ import {
 } from './store';
 import { syncTurn } from './sync';
 import {
-  awaitsUpload,
+  keepsOldVideo,
   backedUp,
   backups,
   backUpVideo,
@@ -259,7 +259,21 @@ describe('backing up videos', () => {
     expect(await backUpVideo(isSynced)).toBe(true);
     await backUpVideo(isSynced);
     expect(inCloud()).toEqual(['b2:0']);
-    expect(awaitsUpload()('b1', 0)).toBe(true);
+  });
+
+  it('never sends an empty take, skips one the server refuses as unreadable, and uploads the next one', async () => {
+    film('e1-0.mp4', 9, 0);
+    film('e2-0.mp4', 5);
+    film('e3-0.mp4', 1);
+    for (const id of ['e1', 'e2', 'e3']) synced.add(id);
+    fake.answers.set('POST /videos/e2/0.mp4/upload?size=10', { status: 400 });
+    linkFor('e3', 0);
+    const isSynced = (setId: string) => synced.has(setId);
+
+    expect(await backUpVideo(isSynced)).toBe(true);
+    await backUpVideo(isSynced);
+    expect(fake.calls.filter((call) => call.includes('/e1/'))).toEqual([]);
+    expect(inCloud()).toEqual(['e3:0']);
   });
 
   it('skips a take whose upload the server cannot find at confirm, and uploads the next one', async () => {
@@ -292,7 +306,7 @@ describe('backing up videos', () => {
     expect(fake.listeners.size).toBe(0);
   });
 
-  it('stops an upload on mobile data when mobile data is turned off during it', async () => {
+  it('finishes an upload on mobile data when mobile data is turned off during it', async () => {
     film('s1-0.mp4', 1);
     synced.add('s1');
     linkFor('s1', 0);
@@ -306,8 +320,8 @@ describe('backing up videos', () => {
       return { status: 200, body: '' };
     });
 
-    await expect(backUpVideo((setId) => synced.has(setId))).rejects.toThrow('cancelled');
-    expect(inCloud()).toEqual([]);
+    await backUpVideo((setId) => synced.has(setId));
+    expect(inCloud()).toEqual(['s1:0']);
   });
 
   it('waits on any connection but Wi-Fi when mobile data is off, a VPN over mobile data too', async () => {
@@ -348,13 +362,19 @@ describe('backing up videos', () => {
     expect(inCloud()).toEqual([]);
   });
 
-  it('signed out, a take still waits for upload, so the 30 days never delete it before it is backed up', () => {
-    database().transaction((tx) => writeAccount(tx, { ...ANN, signedOut: true }));
-    expect(awaitsUpload()('s1', 0)).toBe(true);
+  it('keeps a take past 30 days while it waits for upload, and a backed-up one while signed out', () => {
+    film('s1-0.mp4', 40);
+    film('s2-0.mp4', 40);
+    film('s3-0.mp4', 40, 0);
+    const keeps = (setId: string) =>
+      keepsOldVideo()(setId, 0, new File(new Directory(videos()), `${setId}-0.mp4`));
+    expect([keeps('s1'), keeps('s3')]).toEqual([true, false]);
     keepCloudVideo({ setId: 's1', take: 0, type: 'mp4' });
-    expect(awaitsUpload()('s1', 0)).toBe(false);
+    expect(keeps('s1')).toBe(false);
+    database().transaction((tx) => writeAccount(tx, { ...ANN, signedOut: true }));
+    expect([keeps('s1'), keeps('s2'), keeps('s3')]).toEqual([true, true, false]);
     keepPro(null);
-    expect(awaitsUpload()('s2', 0)).toBe(false);
+    expect([keeps('s1'), keeps('s2')]).toEqual([true, false]);
   });
 
   it('trusts the cloud list to free space only while signed in with Pro, when sync keeps it current', () => {

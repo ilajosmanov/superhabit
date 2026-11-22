@@ -179,6 +179,36 @@ export function CameraScene({ width, off = false }: { width: number; off?: boole
   );
 }
 
+export function MissingVideoScene({ height }: { height: number }) {
+  const colors = useColors();
+  return (
+    <Svg width={(height * 150) / 192} height={height} viewBox="0 0 150 192" pointerEvents="none">
+      <Rect
+        x={30}
+        y={16}
+        width={90}
+        height={160}
+        rx={14}
+        fill="none"
+        stroke={colors.faint}
+        strokeWidth={2}
+        strokeDasharray="6 8"
+      />
+      <Path d="M42 160H108" stroke={colors.line} strokeWidth={2} strokeLinecap="round" />
+      <Path
+        d={still(SCENE_SQUAT)}
+        transform="translate(13.8 71.6) scale(3.4)"
+        fill="none"
+        stroke={colors.faint}
+        strokeWidth={0.55}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path d="M22 168 128 24" stroke={colors.warn} strokeWidth={2} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 export function DroppedBarScene({ width }: { width: number }) {
   const colors = useColors();
   const still = useReducedMotion();

@@ -23,7 +23,7 @@ vi.mock('@/storage/set-files', () => ({
 }));
 vi.mock('@/account/adopt', () => ({ finishAdopting: () => {} }));
 vi.mock('@/account/store', () => ({}));
-vi.mock('@/account/video-backup', () => ({ awaitsUpload: () => () => false }));
+vi.mock('@/account/video-backup', () => ({ keepsOldVideo: () => () => false }));
 vi.mock('@/account/video-cache', () => ({ readyVideoCache: async () => {} }));
 vi.mock('@/account/session', async () => {
   const { fromPromise: promise } = await import('xstate');

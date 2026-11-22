@@ -8,7 +8,7 @@ import { finishAdopting } from '@/account/adopt';
 import { checkSession, endSession } from '@/account/session';
 import { forgetAccount, keepAccount, replaceAccount } from '@/account/store';
 import { restored } from '@/account/sync';
-import { awaitsUpload } from '@/account/video-backup';
+import { keepsOldVideo } from '@/account/video-backup';
 import { readyVideoCache } from '@/account/video-cache';
 import { seed } from '@/challenges/library';
 import { account, LOCAL, type Account } from '@/storage/account';
@@ -88,7 +88,7 @@ export const startup = setup<
         console.warn('[streak] could not keep freezes', error);
       }
       try {
-        deleteOldVideos(context.today, awaitsUpload());
+        deleteOldVideos(context.today, keepsOldVideo());
       } catch (error) {
         console.warn('[videos] could not delete old videos', error);
       }

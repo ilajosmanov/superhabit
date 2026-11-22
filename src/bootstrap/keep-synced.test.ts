@@ -37,6 +37,7 @@ vi.mock('@/account/video-backup', () => ({
   hearVideosDeleteOn: async () => {},
   backUpVideo: async () => false,
   backedUp: () => () => false,
+  backingUp: () => fake.paid && fake.backupOn,
 }));
 vi.mock('./start-over', () => ({ startOver: stages.startOver }));
 vi.mock('@/storage/set-files', () => ({ roomToFilm: () => fake.room }));
@@ -123,6 +124,8 @@ describe('keeping the account synced', () => {
   });
 
   it('backs up beside the sync rounds: a long upload holds no round back, and the next video follows at once', async () => {
+    fake.paid = true;
+    fake.backupOn = true;
     const clock = new SimulatedClock();
     const rounds: boolean[] = [];
     const uploads: ((more: boolean) => void)[] = [];
@@ -164,6 +167,42 @@ describe('keeping the account synced', () => {
     await settle();
     expect(uploads).toHaveLength(3);
     expect(rounds).toHaveLength(2);
+    fake.paid = false;
+    fake.backupOn = false;
+  });
+
+  it('turning backup off stops the upload under way; any other change lets it finish', async () => {
+    fake.paid = true;
+    fake.backupOn = true;
+    const signals: AbortSignal[] = [];
+    let tell = (_pull: boolean) => {};
+    createActor(
+      keepSynced.provide({
+        actors: {
+          listen: fromCallback(({ sendBack }) => {
+            tell = (pull) => sendBack({ type: 'kick', pull });
+          }),
+          round: fromPromise<boolean, boolean>(async () => false),
+          upload: fromPromise<boolean>(
+            ({ signal }) =>
+              new Promise(() => {
+                signals.push(signal);
+              }),
+          ),
+        },
+      }),
+      { clock: new SimulatedClock() },
+    ).start();
+    await settle();
+    tell(true);
+    await settle();
+    expect(signals.map((signal) => signal.aborted)).toEqual([false]);
+
+    fake.backupOn = false;
+    tell(true);
+    await settle();
+    expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+    fake.paid = false;
   });
 
   it('a change made during a round that fails is tried again in a second, not after the backoff', async () => {

@@ -1,9 +1,8 @@
-import { CircularProgressIndicator, Host } from '@expo/ui/jetpack-compose';
 import { useActorRef, useSelector } from '@xstate/react';
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, FadeIn, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Easing, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useState } from 'react';
 
@@ -12,8 +11,6 @@ import { openReel, reelPlayback } from '@/challenges/reel-playback';
 import { playSource } from '@/account/cloud-video';
 
 export const OVER_VIDEO = 'rgba(13,14,11,0.7)';
-const ON_VIDEO = 'rgba(255,255,255,0.85)';
-const SPINNER_AFTER_MS = 300;
 const REPORT_S = 0.1;
 
 export function useReel(clips: readonly Clip[], start: Spot) {
@@ -67,21 +64,6 @@ export function useReel(clips: readonly Clip[], start: Spot) {
   };
 }
 
-export function Loading() {
-  return (
-    <Animated.View
-      entering={FadeIn.delay(SPINNER_AFTER_MS)}
-      pointerEvents="none"
-      style={[StyleSheet.absoluteFill, styles.center]}
-      accessibilityLabel="Loading the video"
-    >
-      <Host matchContents>
-        <CircularProgressIndicator color={ON_VIDEO} />
-      </Host>
-    </Animated.View>
-  );
-}
-
 export function Screens({
   players,
   front,
@@ -106,7 +88,3 @@ export function Screens({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  center: { alignItems: 'center', justifyContent: 'center' },
-});

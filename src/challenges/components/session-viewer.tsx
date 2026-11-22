@@ -16,10 +16,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useRef, useState } from 'react';
 
-import { Loading, Screens, useReel } from './reel-player';
+import { Screens, useReel } from './reel-player';
+import { VideoLoading } from './video-loading';
 import { ShareMenu } from './share-menu';
 import { useStreak } from '@/streak/streak-live';
 import { IconButton } from '@/components/icon-button';
+import { MissingVideoScene } from '@/components/illustrations';
 import { haptic } from '@/components/haptics';
 import { EXERCISES } from '@/exercises/registry';
 import { Night } from '@/components/colors';
@@ -199,7 +201,16 @@ export function SessionViewer({
                 <View pointerEvents="none" className="overflow-hidden rounded-2xl" style={frame}>
                   <Screens players={players} front={front} fit="contain" />
                 </View>
-                {(loading || shape === null) && <Loading />}
+                {unavailable ? (
+                  <View
+                    pointerEvents="none"
+                    className="absolute inset-0 items-center justify-center"
+                  >
+                    <MissingVideoScene height={Math.min(200, area.height / 2)} />
+                  </View>
+                ) : (
+                  (loading || shape === null) && <VideoLoading />
+                )}
               </Pressable>
               <View className="gap-3 px-5">
                 {notice && (

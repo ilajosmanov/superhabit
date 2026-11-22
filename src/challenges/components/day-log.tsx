@@ -10,6 +10,7 @@ import { mss } from '@/lib/duration';
 import { SadFigure } from '@/components/illustrations';
 import { useColors } from '@/components/colors';
 import { useToday } from '@/components/today';
+import { useAccount } from '@/account/account-live';
 import { clockAt } from '@/lib/day';
 
 export function DayLog({
@@ -25,6 +26,8 @@ export function DayLog({
 }) {
   const colors = useColors();
   const today = useToday();
+  const { videos: cloud } = useAccount();
+  const inCloud = new Set(cloud.takes.map((take) => take.setId));
   const [watching, setWatching] = useState<{ clips: Clip[]; sets: number } | null>(null);
   const [pick] = useState(Math.random);
   const words = typeof empty === 'string' ? empty : empty[Math.floor(pick * empty.length)];
@@ -46,7 +49,15 @@ export function DayLog({
           return clips.length > 0 ? (
             <Row key={row.workoutId} row={row} onPress={play} />
           ) : (
-            <Row key={row.workoutId} row={row} noVideo={noVideoWords(row.startedAt, today)} />
+            <Row
+              key={row.workoutId}
+              row={row}
+              noVideo={noVideoWords(
+                row.startedAt,
+                today,
+                row.sets.some((set) => inCloud.has(set.id)),
+              )}
+            />
           );
         })}
       </View>

@@ -25,16 +25,18 @@ const owner = () => {
 
 const inCloud = () => new Set(cloudVideoRows().map((row) => takeKey(row.setId, row.take)));
 
-const backingUp = () => owner() !== null && isPaid() && videoBackup().on;
+export const backingUp = () => owner() !== null && isPaid() && videoBackup().on;
 
 const refused = new Set<string>();
+const MAX_UPLOAD_BYTES = 300 * 1024 ** 2;
+const uploadable = (file: File) => file.size > 0 && file.size <= MAX_UPLOAD_BYTES;
 
 function waiting(synced: (setId: string) => boolean) {
   const cloud = inCloud();
   return finishedVideos()
     .filter((video) => {
       const key = takeKey(video.setId, video.take);
-      return synced(video.setId) && !cloud.has(key) && !refused.has(key);
+      return synced(video.setId) && !cloud.has(key) && !refused.has(key) && uploadable(video.file);
     })
     .map((video) => ({ ...video, at: video.file.info().modificationTime ?? 0 }))
     .sort((a, b) => a.at - b.at);
@@ -49,15 +51,16 @@ async function networkAllows(mobileData: boolean) {
 }
 
 async function upload(file: File, url: string, signal?: AbortSignal) {
-  if (signal?.aborted || !(await networkAllows(videoBackup().mobileData))) return false;
+  const { mobileData } = videoBackup();
+  if (signal?.aborted || !(await networkAllows(mobileData))) return false;
   const task = file.createUploadTask(url, { httpMethod: 'PUT', signal });
   const network = addNetworkStateListener(({ type }) => {
-    if (!videoBackup().mobileData && !unmetered(type)) task.cancel();
+    if (!mobileData && !unmetered(type)) task.cancel();
   });
   try {
     const { status, body } = await task.uploadAsync();
     if (status < 200 || status >= 300) throw new Error(`video upload: ${status} ${body}`);
-    return true;
+    return !signal?.aborted;
   } finally {
     network.remove();
   }
@@ -84,8 +87,8 @@ export async function backUpVideo(
     return call<{ url: string }>(`${path}/upload?size=${next.file.size}`, {
       method: 'POST',
     }).catch((error: unknown) => {
-      if (refusedFor(error, 409, 413)) refused.add(key);
-      if (refusedFor(error, 402, 403, 409, 413)) return null;
+      if (refusedFor(error, 400, 409, 413)) refused.add(key);
+      if (refusedFor(error, 400, 402, 403, 409, 413)) return null;
       throw error;
     });
   });
@@ -96,8 +99,8 @@ export async function backUpVideo(
     const kept = await call(path, { method: 'PUT' }).then(
       () => true,
       (error: unknown) => {
-        if (refusedFor(error, 409, 413)) refused.add(key);
-        if (refusedFor(error, 402, 403, 409, 413)) return false;
+        if (refusedFor(error, 400, 409, 413)) refused.add(key);
+        if (refusedFor(error, 400, 402, 403, 409, 413)) return false;
         throw error;
       },
     );
@@ -123,10 +126,12 @@ export async function hearVideosDeleteOn() {
   });
 }
 
-export function awaitsUpload() {
+export function keepsOldVideo() {
   const waits = isPaid() && videoBackup().on;
+  const signedOut = account()?.signedOut === true;
   const cloud = inCloud();
-  return (setId: string, take: number) => waits && !cloud.has(takeKey(setId, take));
+  return (setId: string, take: number, file: File) =>
+    cloud.has(takeKey(setId, take)) ? signedOut : waits && uploadable(file);
 }
 
 export function backedUp() {
