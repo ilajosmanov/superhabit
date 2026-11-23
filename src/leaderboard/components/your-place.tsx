@@ -87,12 +87,12 @@ function Rules({ league, endsAt }: { league: League; endsAt: number }) {
   const below = BELOW[league];
   const rules = [
     ['ONE WEEK', `Seven days. This one closes ${closesAt(endsAt)}.`],
-    ['YOUR BOARD', `Up to 30 people, all in ${capitalise(league)}.`],
+    ['YOUR BOARD', `Up to 15 people, all in ${capitalise(league)}.`],
     [
       'MOVING',
       [
         above
-          ? `The top third with points, 5 at most, move up to ${capitalise(above)}.`
+          ? `The top third with points, 5 at most, move up to ${capitalise(above)}; the leader always does if they scored.`
           : 'Gold is the top league.',
         below
           ? `The bottom third, 5 at most, drop to ${capitalise(below)}.`

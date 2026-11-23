@@ -9,6 +9,8 @@ import {
   isNotNull,
   isNull,
   lt,
+  min,
+  ne,
   notInArray,
 } from 'drizzle-orm';
 
@@ -36,7 +38,7 @@ import { addDays, RATES, STREAK_BONUS, STREAK_CAP, weekPoints } from './points';
 export type League = (typeof leagueWeeks.$inferSelect)['league'];
 type Move = NonNullable<(typeof leagueWeeks.$inferSelect)['move']>;
 const LEAGUES: League[] = ['bronze', 'silver', 'gold'];
-const COHORT = 30;
+const COHORT = 15;
 const MOVE = 5;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -50,7 +52,7 @@ const zoneOf = (n: number) => Math.min(MOVE, Math.floor(n / 3));
 
 function moveOf(i: number, n: number, points: number, league: League): Move {
   const k = zoneOf(n);
-  if (i < k && points > 0 && league !== 'gold') return 'up';
+  if ((i < k || i === 0) && points > 0 && league !== 'gold') return 'up';
   if (i >= n - k && league !== 'bronze') return 'down';
   return 'stay';
 }
@@ -96,8 +98,8 @@ async function pointsOf(db: Db, { week, league, cohort }: Board, members: string
           lt(sets.endedAt, from + WEEK_MS),
         ),
       ),
-    // shortcut: every member's whole history on each board read (~30 people); bound it by the runs that
-    // overlap the week once histories reach years, which needs the rest-day lookback spelled out first.
+    // shortcut: every member's whole history on each board read (~15 people, up to three boards); bound it by the
+    // runs that overlap the week once histories reach years, which needs the rest-day lookback spelled out first.
     db
       .select({
         userId: workouts.userId,
@@ -212,7 +214,7 @@ const closed = (db: Db, week: string) =>
   db.select().from(leagueCloses).where(eq(leagueCloses.week, week));
 
 // shortcut: counts and inserts aren't one transaction, so people placed at the same moment can push a board
-// past 30. Harmless at our size; place with one INSERT … SELECT if boards fill up.
+// past 15. Harmless at our size; place with one INSERT … SELECT if boards fill up.
 async function place(db: Db, week: string, people: { userId: string; league: League }[]) {
   if (people.length === 0) return;
   const boards = await db
@@ -339,6 +341,54 @@ function shortName(name: string) {
   return words.length > 1 ? `${words[0]} ${words.at(-1)?.[0]}.` : words[0];
 }
 
+const membersOf = (db: Db, { week, league, cohort }: Board) =>
+  db
+    .select({
+      userId: leagueWeeks.userId,
+      name: user.name,
+      image: user.image,
+      visible: leaderboardChoices.visible,
+    })
+    .from(leagueWeeks)
+    .innerJoin(user, eq(user.id, leagueWeeks.userId))
+    .leftJoin(leaderboardChoices, eq(leaderboardChoices.userId, leagueWeeks.userId))
+    .where(
+      and(
+        eq(leagueWeeks.week, week),
+        eq(leagueWeeks.league, league),
+        eq(leagueWeeks.cohort, cohort),
+      ),
+    );
+
+async function rowsOf(
+  db: Db,
+  group: Board,
+  members: Awaited<ReturnType<typeof membersOf>>,
+  userId: string,
+) {
+  const points = await pointsOf(
+    db,
+    group,
+    members.map((m) => m.userId),
+  );
+  return members
+    .map((m) => ({ ...m, points: points.get(m.userId) ?? 0 }))
+    .sort((a, b) => b.points - a.points || a.userId.localeCompare(b.userId))
+    .map((m, i, ranked) => {
+      const you = m.userId === userId;
+      const seen = you || m.visible === true;
+      return {
+        rank: i + 1,
+        you,
+        name: seen ? shortName(m.name) : null,
+        image: seen ? m.image : null,
+        points: m.points,
+        league: group.league,
+        move: moveOf(i, ranked.length, m.points, group.league),
+      };
+    });
+}
+
 export async function board(db: Db, userId: string, now: number) {
   const week = weekOf(now);
   const yours = () =>
@@ -360,59 +410,43 @@ export async function board(db: Db, userId: string, now: number) {
     [mine] = await yours();
   }
   const lastWeek = addDays(week, -7);
-  const [members, [choice], [last]] = await db.batch([
-    db
-      .select({
-        userId: leagueWeeks.userId,
-        name: user.name,
-        image: user.image,
-        visible: leaderboardChoices.visible,
-      })
-      .from(leagueWeeks)
-      .innerJoin(user, eq(user.id, leagueWeeks.userId))
-      .leftJoin(leaderboardChoices, eq(leaderboardChoices.userId, leagueWeeks.userId))
-      .where(
-        and(
-          eq(leagueWeeks.week, week),
-          eq(leagueWeeks.league, mine.league),
-          eq(leagueWeeks.cohort, mine.cohort),
-        ),
-      ),
+  const [members, [choice], [last], firsts] = await db.batch([
+    membersOf(db, mine),
     visibility(db, userId),
     db
       .select()
       .from(leagueWeeks)
       .where(and(eq(leagueWeeks.userId, userId), eq(leagueWeeks.week, lastWeek))),
+    // shortcut: other leagues show their first group; show the one holding that league's top scorer once a
+    // league has more than one group.
+    db
+      .select({ league: leagueWeeks.league, cohort: min(leagueWeeks.cohort) })
+      .from(leagueWeeks)
+      .where(and(eq(leagueWeeks.week, week), ne(leagueWeeks.league, mine.league)))
+      .groupBy(leagueWeeks.league),
   ]);
-  const points = await pointsOf(
-    db,
-    mine,
-    members.map((m) => m.userId),
-  );
-  const ranked = members
-    .map((m) => ({ ...m, points: points.get(m.userId) ?? 0 }))
-    .sort((a, b) => b.points - a.points || a.userId.localeCompare(b.userId));
-  const moves = ranked.map((m, i) => moveOf(i, ranked.length, m.points, mine.league));
-  const rows = ranked.map((m, i) => {
-    const you = m.userId === userId;
-    const seen = you || m.visible === true;
-    return {
-      rank: i + 1,
-      you,
-      name: seen ? shortName(m.name) : null,
-      image: seen ? m.image : null,
-      points: m.points,
-    };
-  });
+  const [rows, groups] = await Promise.all([
+    rowsOf(db, mine, members, userId),
+    Promise.all(
+      firsts.map(async ({ league, cohort }) => {
+        const group = { week, league, cohort: cohort ?? 0 };
+        const all = await rowsOf(db, group, await membersOf(db, group), userId);
+        return { league, size: all.length, rows: all.slice(0, 10) };
+      }),
+    ),
+  ]);
   return {
     week,
     endsAt: startOf(week) + WEEK_MS,
     league: mine.league,
-    up: moves.filter((move) => move === 'up').length,
-    down: moves.filter((move) => move === 'down').length,
-    zone: zoneOf(ranked.length),
+    // shortcut: up/down only for app builds that predate per-row moves; they read the row after the last
+    // mover, so up stays below the group size. Drop both once those builds are gone.
+    up: Math.min(rows.length - 1, rows.filter((row) => row.move === 'up').length),
+    down: rows.filter((row) => row.move === 'down').length,
+    zone: zoneOf(rows.length),
     visible: choice?.visible ?? null,
     rows,
+    others: groups.filter((group) => group.size > 0),
     last:
       last && last.rank !== null
         ? { week: last.week, league: last.league, rank: last.rank, points: last.points ?? 0 }

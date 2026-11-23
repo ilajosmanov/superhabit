@@ -261,10 +261,9 @@ export function PrivacyPage() {
             <section>
               <h2>Who can see your information</h2>
               <p>
-                <strong>Other people in your league.</strong> Each week you are placed on a board
-                with up to 30 people. They can see your points. They see your first name, the first
-                letter of your last name and your photo only if you turn on “Show my name”.
-                Otherwise you appear without a name.
+                <strong>Other people in the leagues.</strong> They can see your points. They see
+                your first name, the first letter of your last name and your photo only if you turn
+                on “Show my name”. Otherwise you appear without a name.
               </p>
               <p>
                 <strong>Companies that help us run the app.</strong> Google provides sign-in, and

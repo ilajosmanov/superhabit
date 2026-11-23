@@ -12,6 +12,9 @@ export const dark = {
   mark: '#f2b544',
   ink: '#0d0e0b',
   warn: '#ff6a55',
+  gold: '#ddb33c',
+  silver: '#b4b6b0',
+  bronze: '#c07a55',
 } as const;
 
 export type Colors = Record<keyof typeof dark, string>;
@@ -30,6 +33,9 @@ export const light: Colors = {
   mark: '#8a5700',
   ink: '#0d0e0b',
   warn: '#b3261e',
+  gold: '#c29a22',
+  silver: '#94968f',
+  bronze: '#a55f3c',
 };
 
 export const lit = {

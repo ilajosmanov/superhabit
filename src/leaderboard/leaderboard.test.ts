@@ -7,11 +7,14 @@ import {
   endsIn,
   lastWeekWords,
   leaderboard,
+  shownRows,
   standing,
   unseenClose,
   weekDay,
   type Board,
+  type Row,
 } from './leaderboard';
+import { BOARDS, rowsOf, zoneOf } from './__fixtures__/boards';
 import { migrateDatabase } from '@/storage/__fixtures__/database';
 
 const fake = vi.hoisted(() => ({ fetch: vi.fn(), reachable: vi.fn(() => true) }));
@@ -36,14 +39,21 @@ const board = (visible: boolean | null, last: Board['last'] = null): Board => ({
   week: '2026-11-09',
   endsAt: Date.parse('2026-11-16T00:00:00Z'),
   league: 'bronze',
-  up: 1,
-  down: 0,
   visible,
   rows: [
-    { rank: 1, you: false, name: null, image: null, points: 40 },
-    { rank: 2, you: true, name: 'Illia O.', image: null, points: 12 },
-    { rank: 3, you: false, name: 'Ann L.', image: null, points: 3 },
+    { rank: 1, you: false, name: null, image: null, points: 40, league: 'bronze', move: 'up' },
+    {
+      rank: 2,
+      you: true,
+      name: 'Illia O.',
+      image: null,
+      points: 12,
+      league: 'bronze',
+      move: 'stay',
+    },
+    { rank: 3, you: false, name: 'Ann L.', image: null, points: 3, league: 'bronze', move: 'stay' },
   ],
+  others: [],
   zone: 1,
   last,
   rates: [{ exercise: 'squat', per: 'rep', points: 1 }],
@@ -273,22 +283,16 @@ describe('the league tab', () => {
 });
 
 describe('what the league tab says', () => {
-  const ranked = (league: Board['league'], points: number[], you: number, zone = 3): Board => {
-    return {
-      ...board(true),
+  const ranked = (league: Board['league'], points: number[], you: number): Board => ({
+    ...board(true),
+    league,
+    zone: zoneOf(points.length),
+    rows: rowsOf(
       league,
-      zone,
-      up: league === 'gold' ? 0 : points.slice(0, zone).filter((p) => p > 0).length,
-      down: league === 'bronze' ? 0 : zone,
-      rows: points.map((p, i) => ({
-        rank: i + 1,
-        you: i + 1 === you,
-        name: null,
-        image: null,
-        points: p,
-      })),
-    };
-  };
+      points.map((p) => [null, p]),
+      you - 1,
+    ),
+  });
   const nine = [90, 80, 70, 60, 50, 40, 30, 20, 10];
 
   it('says the one gap worth acting on, in points', () => {
@@ -314,20 +318,39 @@ describe('what the league tab says', () => {
     );
   });
 
+  it('never runs past the end of a board of one or two', () => {
+    expect(standing(ranked('bronze', [50], 1))).toBe("You'd move up to Silver.");
+    expect(standing(ranked('silver', [50, 40], 1))).toBe(
+      "You'd move up to Gold. 2nd is 10 points behind you.",
+    );
+    expect(standing(ranked('bronze', [50, 40], 2))).toBe('11 points from moving up to Silver.');
+    expect(standing(ranked('gold', [50], 1))).toBe('You lead Gold, the top league.');
+    expect(standing(ranked('gold', [50, 40], 2))).toBe('Safe in Gold.');
+  });
+
+  it('reads the boards the screen previews', () => {
+    expect(standing(BOARDS.today)).toBe("You'd move up to Gold.");
+    expect(standing(BOARDS['sixth-silver'])).toBe('91 points from moving up to Gold.');
+    expect(standing(BOARDS['thirteenth-silver'])).toBe(
+      "You'd drop to Bronze. 201 points gets you clear.",
+    );
+    expect(standing(BOARDS['last-gold'])).toBe("You'd drop to Silver. 316 points gets you clear.");
+    expect(standing(BOARDS['fourth-bronze'])).toBe(
+      "You'd move up to Silver. 5th is 100 points behind you.",
+    );
+  });
+
   it('says one point is enough while a place that moves up has none', () => {
-    expect(standing(ranked('bronze', [50, 20, 0, 0, 0, 0], 5, 2))).toBe(
+    expect(standing(ranked('bronze', [50, 20, 0, 0, 0, 0], 5))).toBe(
       '21 points from moving up to Silver.',
     );
-    expect(standing(ranked('bronze', [50, 0, 0, 0, 0, 0], 4, 2))).toBe(
+    expect(standing(ranked('bronze', [50, 0, 0, 0, 0, 0], 4))).toBe(
       '1 point from moving up to Silver.',
-    );
-    expect(standing(ranked('bronze', [50, 40], 2, 0))).toBe(
-      'Moving up starts once your board has three people.',
     );
   });
 
   it('before anyone scores, says how points come, or that a new week started', () => {
-    const quiet = ranked('bronze', [0, 0, 0], 1, 1);
+    const quiet = ranked('bronze', [0, 0, 0], 1);
     expect(standing(quiet)).toBe('Every rep and second the camera counts scores points.');
     expect(
       standing({
@@ -336,12 +359,28 @@ describe('what the league tab says', () => {
       }),
     ).toBe('A new week. Everyone on your board starts at 0.');
     const lastWeek = { week: '2026-11-02', league: 'silver' as const, rank: 4, points: 30 };
-    expect(standing({ ...ranked('silver', [0, 0, 0], 3, 1), last: lastWeek })).toBe(
+    expect(standing({ ...ranked('silver', [0, 0, 0], 3), last: lastWeek })).toBe(
       "You'd drop to Bronze. 1 point gets you clear.",
     );
-    expect(standing({ ...ranked('silver', [0, 0, 0], 2, 1), last: lastWeek })).toBe(
+    expect(standing({ ...ranked('silver', [0, 0, 0], 2), last: lastWeek })).toBe(
       'A new week. Everyone on your board starts at 0.',
     );
+  });
+
+  it('shows your board with how many more and your neighbours, and only the top 10 of another league', () => {
+    const shown = (rows: Row[]) =>
+      shownRows(rows).map((item) => (typeof item === 'number' ? `${item} more` : item.rank));
+    const top7 = [1, 2, 3, 4, 5, 6, 7];
+    expect(shown(BOARDS['thirteenth-silver'].rows)).toEqual([...top7, '4 more', 12, 13, 14]);
+    expect(shown(BOARDS['last-gold'].rows)).toEqual([...top7, '5 more', 13, 14, 15]);
+    expect(
+      shown(BOARDS['last-gold'].rows.map((row) => ({ ...row, you: row.rank === 11 }))),
+    ).toEqual([...top7, '2 more', 10, 11, 12, '3 more']);
+    expect(shown(BOARDS['sixth-silver'].rows)).toEqual([...top7, 8, 9, 10, '4 more']);
+    const theirs = BOARDS['fourth-bronze'].rows.map((row) => ({ ...row, you: false }));
+    expect(shown(theirs)).toEqual([...top7, 8, 9, 10]);
+    expect(shown(BOARDS.start.rows)).toEqual([1, 2, 3, 4, 5]);
+    expect(shown(BOARDS['sixth-silver'].rows.slice(0, 10))).toEqual([...top7, 8, 9, 10]);
   });
 
   it('says where last week took you, and what the new board asks', () => {

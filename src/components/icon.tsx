@@ -1,5 +1,6 @@
 import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
 import light from 'expo-symbols/androidWeights/light';
+import { MaterialSymbols_400Regular_Filled } from '@expo-google-fonts/material-symbols/400Regular_Filled';
 
 import { useColors } from './colors';
 
@@ -59,7 +60,15 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   volume_off: 'speaker.slash',
   volume_up: 'speaker.wave.2',
   wifi_off: 'wifi.slash',
+  workspace_premium: 'rosette',
 };
+
+const FILLED = {
+  name: 'MaterialSymbols_400Regular_Filled',
+  font: MaterialSymbols_400Regular_Filled,
+};
+
+const SF_FILLED: Partial<Record<AndroidSymbol, SFSymbol>> = { workspace_premium: 'medal.fill' };
 
 export const sfSymbol = (name: AndroidSymbol): SFSymbol => SF[name] ?? 'circle';
 
@@ -67,17 +76,19 @@ export function Icon({
   name,
   size = 24,
   color: given,
+  filled = false,
 }: {
   name: AndroidSymbol;
   size?: number;
   color?: string;
+  filled?: boolean;
 }) {
   const colors = useColors();
   const color = given ?? colors.chalk;
   return (
     <SymbolView
-      name={{ android: name, ios: sfSymbol(name) }}
-      weight={{ ios: 'light', android: light }}
+      name={{ android: name, ios: filled ? (SF_FILLED[name] ?? sfSymbol(name)) : sfSymbol(name) }}
+      weight={{ ios: 'light', android: filled ? FILLED : light }}
       size={size}
       tintColor={color}
       importantForAccessibility="no-hide-descendants"

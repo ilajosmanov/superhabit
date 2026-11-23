@@ -101,9 +101,7 @@ export function LeagueScreen({
         <SwitchRow
           label="Show my name"
           note={
-            visible
-              ? 'Your league sees your name and photo.'
-              : 'Your league sees you as Hidden athlete.'
+            visible ? 'Everyone sees your name and photo.' : 'Everyone sees you as Hidden athlete.'
           }
           value={visible === true}
           onChange={(visible) => send({ type: 'show', visible })}
@@ -118,7 +116,7 @@ export function LeagueScreen({
       {asksVisibility(state) && (
         <ConfirmDialog
           title="Show your name?"
-          text="Your league sees your name and photo next to your points. Hidden, you still compete and see your place."
+          text="Everyone sees your name and photo next to your points. Hidden, you still compete and see your place."
           action="Show me"
           cancel="Stay hidden"
           warn={false}

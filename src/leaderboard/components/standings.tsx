@@ -1,49 +1,33 @@
 import * as Sentry from '@sentry/react-native';
-import type { AndroidSymbol } from 'expo-symbols';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Icon } from '@/components/icon';
-import { ABOVE, BELOW, type Board } from '@/leaderboard/leaderboard';
+import {
+  ABOVE,
+  BELOW,
+  LEAGUES,
+  shownRows,
+  type Board,
+  type League,
+  type Row,
+} from '@/leaderboard/leaderboard';
+import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
 
-type Row = Board['rows'][number];
+function spokenMove({ league, move }: Row) {
+  const to = move === 'up' ? ABOVE[league] : move === 'down' ? BELOW[league] : null;
+  return to ? `, ${move === 'up' ? 'moving up' : 'dropping'} to ${capitalise(to)}` : '';
+}
 
-type Part = { label: string; icon: AndroidSymbol; lit: boolean; rows: Row[] };
-
-function zones({ rows, league, up, down }: Board): Part[] {
-  const above = ABOVE[league];
-  const below = BELOW[league];
-  const stay: Part = {
-    label: `STAY IN ${league}`,
-    icon: 'remove',
-    lit: false,
-    rows: rows.slice(up, rows.length - down),
-  };
-  if (up === 0 && down === 0) return [{ ...stay, label: '' }];
-  return [
-    ...(above && up > 0
-      ? [
-          {
-            label: `MOVE UP TO ${above}`,
-            icon: 'arrow_upward',
-            lit: true,
-            rows: rows.slice(0, up),
-          } satisfies Part,
-        ]
-      : []),
-    stay,
-    ...(below && down > 0
-      ? [
-          {
-            label: `DROP TO ${below}`,
-            icon: 'arrow_downward',
-            lit: false,
-            rows: rows.slice(rows.length - down),
-          } satisfies Part,
-        ]
-      : []),
-  ];
+function Medal({ league, you }: { league: Row['league']; you: boolean }) {
+  const colors = useColors();
+  return (
+    <View style={styles.medal}>
+      <View style={[styles.cut, { backgroundColor: you ? colors.surface : colors.ground }]} />
+      <Icon name="workspace_premium" size={19} color={colors[league]} filled />
+    </View>
+  );
 }
 
 function Place({ row, top, hidden }: { row: Row; top: number; hidden: boolean }) {
@@ -53,19 +37,22 @@ function Place({ row, top, hidden }: { row: Row; top: number; hidden: boolean })
   return (
     <View
       accessible
-      accessibilityLabel={`${points > 0 ? `${rank}. ` : ''}${you ? (hidden ? 'You, hidden from others' : 'You') : (name ?? 'Hidden athlete')}, ${points} points`}
+      accessibilityLabel={`${points > 0 ? `${rank} in ` : ''}${capitalise(row.league)}. ${you ? (hidden ? 'You, hidden from others' : 'You') : (name ?? 'Hidden athlete')}, ${points} points${spokenMove(row)}`}
       className={`h-13 flex-row items-center gap-3.5 ${you ? '-mx-3 rounded-xl bg-surface px-3' : ''}`}
     >
       <Text className={`w-7 font-sans text-xl font-extralight ${you ? 'text-mark' : 'text-soft'}`}>
         {place}
       </Text>
-      {name ? (
-        <Avatar name={name} image={image} small lit={you} />
-      ) : (
-        <View className="size-8 items-center justify-center rounded-full border border-line">
-          <Icon name="visibility_off" size={16} color={colors.faint} />
-        </View>
-      )}
+      <View>
+        {name ? (
+          <Avatar name={name} image={image} small lit={you} />
+        ) : (
+          <View className="size-8 items-center justify-center rounded-full border border-line">
+            <Icon name="visibility_off" size={16} color={colors.faint} />
+          </View>
+        )}
+        <Medal league={row.league} you={you} />
+      </View>
       <View className="flex-1 gap-1.5">
         <View className="flex-row items-center gap-1.5">
           <Sentry.Mask style={{ flexShrink: 1 }}>
@@ -77,6 +64,13 @@ function Place({ row, top, hidden }: { row: Row; top: number; hidden: boolean })
             </Text>
           </Sentry.Mask>
           {you && hidden && <Icon name="visibility_off" size={14} color={colors.faint} />}
+          {row.move !== 'stay' && (
+            <Icon
+              name={row.move === 'up' ? 'arrow_upward' : 'arrow_downward'}
+              size={15}
+              color={you ? colors.chalk : colors.muted}
+            />
+          )}
         </View>
         {points > 0 && (
           <View
@@ -93,31 +87,63 @@ function Place({ row, top, hidden }: { row: Row; top: number; hidden: boolean })
   );
 }
 
+function More({ count, league }: { count: number; league: League }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${count} more in ${capitalise(league)}`}
+      style={styles.more}
+    >
+      <Text className="w-7 font-sans text-xl text-faint">⋮</Text>
+      <Text className="font-label text-xs tracking-widest text-muted">{count} MORE</Text>
+    </View>
+  );
+}
+
 export function Standings({ board, hidden }: { board: Board; hidden: boolean }) {
   const colors = useColors();
-  const top = board.rows[0]?.points ?? 0;
+  const groups = [...LEAGUES]
+    .reverse()
+    .flatMap((league) =>
+      league === board.league
+        ? [{ league, size: board.rows.length, rows: board.rows }]
+        : board.others.filter((other) => other.league === league),
+    );
+  const top = Math.max(0, ...groups.flatMap(({ rows }) => rows.map((row) => row.points)));
   return (
-    <View>
-      {zones(board).map(({ label, icon, lit, rows }) => (
-        <View key={icon} className="mb-4">
-          {label !== '' && (
-            <View className="h-11 flex-row items-center justify-between border-b border-line">
-              <Text
-                accessibilityRole="header"
-                className={`font-label text-xs tracking-widest ${lit ? 'text-chalk' : 'text-muted'}`}
-              >
-                {label.toUpperCase()}
-              </Text>
-              <Icon name={icon} size={18} color={lit ? colors.chalk : colors.muted} />
-            </View>
+    <View className="mb-4">
+      {groups.map(({ league, size, rows }, i) => (
+        <View key={league}>
+          <View
+            accessible
+            accessibilityLabel={`${capitalise(league)}, ${size} ${size === 1 ? 'person' : 'people'}`}
+            style={[styles.line, i > 0 && styles.between, { backgroundColor: colors.line }]}
+          />
+          {shownRows(rows).map((item, at) =>
+            typeof item === 'number' ? (
+              <More key={`more-${at}`} count={item} league={league} />
+            ) : (
+              <Place key={item.rank} row={item} top={top} hidden={hidden} />
+            ),
           )}
-          <View className={label !== '' ? 'pt-1' : 'border-t border-line pt-1'}>
-            {rows.map((row) => (
-              <Place key={row.rank} row={row} top={top} hidden={hidden} />
-            ))}
-          </View>
         </View>
       ))}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  line: { height: 1, marginBottom: 4 },
+  between: { marginTop: 16, marginBottom: 16 },
+  more: { height: 36, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  medal: {
+    position: 'absolute',
+    left: -6,
+    bottom: -7,
+    width: 20,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cut: { position: 'absolute', left: 3, top: 3, width: 14, height: 15, borderRadius: 9999 },
+});
