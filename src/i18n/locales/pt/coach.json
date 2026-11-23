@@ -1,0 +1,27 @@
+{
+  "deeper": "Mais fundo",
+  "go": "Já",
+  "workoutDone": "{{done}}. Treino concluído.",
+  "setDoneRest": "{{done}}, série feita. Descansa.",
+  "next": "{{done}}. A seguir, {{what}}.",
+  "setDoneNext": "{{done}}, série feita. A seguir, {{what}}. {{place}}.",
+  "withCue": "{{cue}}. {{text}}",
+  "outOfFrame": {
+    "head": "A tua cabeça está fora do enquadramento",
+    "hands": "As tuas mãos estão fora do enquadramento",
+    "hips": "As tuas ancas estão fora do enquadramento",
+    "feet": "Os teus pés estão fora do enquadramento"
+  },
+  "keepGoing_one": "{{count}}, continua",
+  "keepGoing_many": "{{count}}, continua",
+  "keepGoing_other": "{{count}}, continua",
+  "setDoneRestFor_one": "{{done}}, série feita. Descansa {{count}} segundo.",
+  "setDoneRestFor_many": "{{done}}, série feita. Descansa {{count}} segundos.",
+  "setDoneRestFor_other": "{{done}}, série feita. Descansa {{count}} segundos.",
+  "nextSeconds_one": "{{exercise}} {{count}} segundo",
+  "nextSeconds_many": "{{exercise}} {{count}} segundos",
+  "nextSeconds_other": "{{exercise}} {{count}} segundos",
+  "seconds_one": "{{count}} segundo",
+  "seconds_many": "{{count}} segundos",
+  "seconds_other": "{{count}} segundos"
+}

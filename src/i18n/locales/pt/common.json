@@ -1,0 +1,93 @@
+{
+  "tabs": {
+    "home": "Início",
+    "challenges": "Desafios",
+    "league": "Liga",
+    "profile": "Perfil"
+  },
+  "screens": {
+    "home": "Início",
+    "challenges": "Desafios",
+    "league": "Liga",
+    "leagueLabel": "LIGA",
+    "firstTrainIntro": "Faz uma série qualquer e o quadrado desse dia fica âmbar. Os dias seguidos são a tua sequência."
+  },
+  "actions": {
+    "cancel": "Cancelar",
+    "tryAgain": "Tentar de novo",
+    "retry": "Tentar de novo",
+    "retrying": "A tentar de novo…",
+    "send": "Enviar",
+    "notNow": "Agora não",
+    "close": "Fechar"
+  },
+  "toggle": {
+    "on": "Ligado",
+    "off": "Desligado"
+  },
+  "saveFailed": {
+    "title": "Não foi possível guardar",
+    "text": "O telemóvel pode estar sem espaço. Liberta algum e tenta de novo."
+  },
+  "feedback": {
+    "sent": "Obrigado, comentário enviado",
+    "couldNotSendAnswers": "Não foi possível enviar. As tuas respostas continuam aqui.",
+    "couldNotSendMessage": "Não foi possível enviar. O que escreveste continua aqui.",
+    "sendAgain": "Tentar enviar de novo",
+    "send": "Enviar comentário",
+    "anythingElse": "MAIS ALGUMA COISA",
+    "optional": "OPCIONAL",
+    "anythingElseLabel": "Mais alguma coisa? Opcional",
+    "yours": "O teu comentário"
+  },
+  "startup": {
+    "warmingUp": "A aquecer",
+    "couldNotOpen": "Não foi possível abrir os teus dados"
+  },
+  "crash": {
+    "title": "Deixámos cair a barra",
+    "text": "Algo falhou do nosso lado, não do teu. As tuas séries estão seguras neste telemóvel.",
+    "kicker": "ALGO FALHOU",
+    "question": "O que estavas a fazer?",
+    "lede": "Vai com o relatório de erro, para encontrarmos a falha.",
+    "placeholder": "Toquei em…",
+    "thanks": "Obrigado pelo teu comentário",
+    "send": "Enviar comentário",
+    "note": "Vão junto o relatório de erro, a versão da app e o modelo do telemóvel."
+  },
+  "pro": {
+    "onYearly": "Estás no plano anual",
+    "onPro": "Estás no Pro"
+  },
+  "failure": {
+    "offline": "Sem internet. Liga-te e tenta de novo.",
+    "failed": "Não foi possível chegar ao RepRepGo. Tenta de novo.",
+    "signedOut": "A tua sessão terminou. Inicia sessão de novo; o que ainda não foi enviado fica neste telemóvel."
+  },
+  "date": {
+    "weekdays": {
+      "0": "DOM",
+      "1": "SEG",
+      "2": "TER",
+      "3": "QUA",
+      "4": "QUI",
+      "5": "SEX",
+      "6": "SÁB"
+    },
+    "months": {
+      "0": "JAN",
+      "1": "FEV",
+      "2": "MAR",
+      "3": "ABR",
+      "4": "MAI",
+      "5": "JUN",
+      "6": "JUL",
+      "7": "AGO",
+      "8": "SET",
+      "9": "OUT",
+      "10": "NOV",
+      "11": "DEZ"
+    },
+    "label": "{{weekday}} {{date}} {{month}}"
+  }
+}

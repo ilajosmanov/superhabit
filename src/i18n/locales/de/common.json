@@ -1,0 +1,93 @@
+{
+  "tabs": {
+    "home": "Start",
+    "challenges": "Challenges",
+    "league": "Liga",
+    "profile": "Profil"
+  },
+  "screens": {
+    "home": "Start",
+    "challenges": "Challenges",
+    "league": "Liga",
+    "leagueLabel": "LIGA",
+    "firstTrainIntro": "Mach irgendeinen Satz, und das Feld des Tages wird bernsteinfarben. Tage in Folge sind deine Serie."
+  },
+  "actions": {
+    "cancel": "Abbrechen",
+    "tryAgain": "Erneut versuchen",
+    "retry": "Erneut versuchen",
+    "retrying": "Neuer Versuch…",
+    "send": "Senden",
+    "notNow": "Nicht jetzt",
+    "close": "Schließen"
+  },
+  "toggle": {
+    "on": "An",
+    "off": "Aus"
+  },
+  "saveFailed": {
+    "title": "Speichern fehlgeschlagen",
+    "text": "Vielleicht ist der Speicher voll. Gib etwas Platz frei und versuch es erneut."
+  },
+  "feedback": {
+    "sent": "Danke, Feedback gesendet",
+    "couldNotSendAnswers": "Senden fehlgeschlagen. Deine Antworten sind noch da.",
+    "couldNotSendMessage": "Senden fehlgeschlagen. Dein Text ist noch da.",
+    "sendAgain": "Erneut senden",
+    "send": "Feedback senden",
+    "anythingElse": "SONST NOCH WAS",
+    "optional": "OPTIONAL",
+    "anythingElseLabel": "Sonst noch was? Optional",
+    "yours": "Dein Feedback"
+  },
+  "startup": {
+    "warmingUp": "Aufwärmen",
+    "couldNotOpen": "Deine Daten ließen sich nicht öffnen"
+  },
+  "crash": {
+    "title": "Uns ist die Stange runtergefallen",
+    "text": "Bei uns ist etwas kaputtgegangen, nicht bei dir. Deine Sätze sind sicher auf diesem Handy.",
+    "kicker": "ETWAS IST KAPUTT",
+    "question": "Was hast du gerade gemacht?",
+    "lede": "Das geht mit dem Fehlerbericht mit, damit wir den Fehler finden.",
+    "placeholder": "Ich habe getippt auf…",
+    "thanks": "Danke für dein Feedback",
+    "send": "Feedback senden",
+    "note": "Fehlerbericht, App-Version und Handymodell gehen mit."
+  },
+  "pro": {
+    "onYearly": "Du hast das Jahresabo",
+    "onPro": "Du hast Pro"
+  },
+  "failure": {
+    "offline": "Kein Internet. Verbinde dich und versuch es erneut.",
+    "failed": "RepRepGo war nicht erreichbar. Versuch es erneut.",
+    "signedOut": "Du wurdest abgemeldet. Melde dich erneut an; was noch nicht gesendet ist, bleibt auf diesem Handy."
+  },
+  "date": {
+    "weekdays": {
+      "0": "SO",
+      "1": "MO",
+      "2": "DI",
+      "3": "MI",
+      "4": "DO",
+      "5": "FR",
+      "6": "SA"
+    },
+    "months": {
+      "0": "JAN",
+      "1": "FEB",
+      "2": "MÄR",
+      "3": "APR",
+      "4": "MAI",
+      "5": "JUN",
+      "6": "JUL",
+      "7": "AUG",
+      "8": "SEP",
+      "9": "OKT",
+      "10": "NOV",
+      "11": "DEZ"
+    },
+    "label": "{{weekday}} {{date}}. {{month}}"
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "tabs": {
+    "home": "Inicio",
+    "challenges": "Retos",
+    "league": "Liga",
+    "profile": "Perfil"
+  },
+  "screens": {
+    "home": "Inicio",
+    "challenges": "Retos",
+    "league": "Liga",
+    "leagueLabel": "LIGA",
+    "firstTrainIntro": "Haz cualquier serie y el cuadro de ese día se pone ámbar. Los días seguidos son tu racha."
+  },
+  "actions": {
+    "cancel": "Cancelar",
+    "tryAgain": "Reintentar",
+    "retry": "Reintentar",
+    "retrying": "Reintentando…",
+    "send": "Enviar",
+    "notNow": "Ahora no",
+    "close": "Cerrar"
+  },
+  "toggle": {
+    "on": "Sí",
+    "off": "No"
+  },
+  "saveFailed": {
+    "title": "No se pudo guardar",
+    "text": "Puede que el teléfono no tenga espacio. Libera algo e inténtalo de nuevo."
+  },
+  "feedback": {
+    "sent": "Gracias, comentario enviado",
+    "couldNotSendAnswers": "No se pudo enviar. Tus respuestas siguen aquí.",
+    "couldNotSendMessage": "No se pudo enviar. Lo que escribiste sigue aquí.",
+    "sendAgain": "Volver a enviar",
+    "send": "Enviar comentario",
+    "anythingElse": "ALGO MÁS",
+    "optional": "OPCIONAL",
+    "anythingElseLabel": "¿Algo más? Opcional",
+    "yours": "Tu comentario"
+  },
+  "startup": {
+    "warmingUp": "Calentando",
+    "couldNotOpen": "No se pudieron abrir tus datos"
+  },
+  "crash": {
+    "title": "Se nos cayó la barra",
+    "text": "Algo falló por nuestra parte, no por la tuya. Tus series están a salvo en este teléfono.",
+    "kicker": "ALGO FALLÓ",
+    "question": "¿Qué estabas haciendo?",
+    "lede": "Va con el informe de error, para que encontremos el fallo.",
+    "placeholder": "Toqué…",
+    "thanks": "Gracias por tu comentario",
+    "send": "Enviar comentario",
+    "note": "Se envían el informe de error, la versión de la app y el modelo del teléfono."
+  },
+  "pro": {
+    "onYearly": "Tienes el plan anual",
+    "onPro": "Tienes Pro"
+  },
+  "failure": {
+    "offline": "Sin internet. Conéctate e inténtalo de nuevo.",
+    "failed": "No se pudo conectar con RepRepGo. Inténtalo de nuevo.",
+    "signedOut": "Se ha cerrado tu sesión. Vuelve a iniciarla; lo que aún no se ha enviado sigue en este teléfono."
+  },
+  "date": {
+    "weekdays": {
+      "0": "DOM",
+      "1": "LUN",
+      "2": "MAR",
+      "3": "MIÉ",
+      "4": "JUE",
+      "5": "VIE",
+      "6": "SÁB"
+    },
+    "months": {
+      "0": "ENE",
+      "1": "FEB",
+      "2": "MAR",
+      "3": "ABR",
+      "4": "MAY",
+      "5": "JUN",
+      "6": "JUL",
+      "7": "AGO",
+      "8": "SEP",
+      "9": "OCT",
+      "10": "NOV",
+      "11": "DIC"
+    },
+    "label": "{{weekday}} {{date}} {{month}}"
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "endWorkout": "Terminar treino",
+  "continue": "Continuar",
+  "pause": "Pausa",
+  "pauseLabel": "Pausa. Primeiro pausa; depois retoma ou termina",
+  "voiceCoach": "Treinador por voz",
+  "next": "Seguinte",
+  "nextLabel": "Seguinte: {{exercise}}, {{goal}}",
+  "noSuchChallenge": "Esse desafio não existe.",
+  "goal": {
+    "asManyAsYouCan": "o máximo que conseguires",
+    "asLongAsYouCan": "o máximo de tempo que conseguires",
+    "max": "Máx",
+    "repsUnit": "reps",
+    "secondsUnit": "S",
+    "maxShort": "MÁX ",
+    "reps_one": "{{count}} repetição",
+    "reps_many": "{{count}} repetições",
+    "reps_other": "{{count}} repetições",
+    "seconds_one": "{{count}} segundo",
+    "seconds_many": "{{count}} segundos",
+    "seconds_other": "{{count}} segundos",
+    "repsShort_one": "{{count}} ",
+    "repsShort_many": "{{count}} ",
+    "repsShort_other": "{{count}} ",
+    "secondsShort_one": "{{count}}S ",
+    "secondsShort_many": "{{count}}S ",
+    "secondsShort_other": "{{count}}S "
+  },
+  "count": {
+    "ofTarget": "{{reps}} de {{target}} {{unit}}",
+    "unitReps": "repetições",
+    "unitSeconds": "segundos",
+    "ofTargetShort": "DE {{target}}",
+    "reps_one": "{{count}} repetição",
+    "reps_many": "{{count}} repetições",
+    "reps_other": "{{count}} repetições",
+    "seconds_one": "{{count}} segundo",
+    "seconds_many": "{{count}} segundos",
+    "seconds_other": "{{count}} segundos"
+  },
+  "betweenSets": {
+    "label": "{{exercise}}, série {{set}} de {{sets}} feita: {{amount}}",
+    "title": "{{exercise}} · SÉRIE {{set}} DE {{sets}} FEITA",
+    "next": "SEGUINTE · "
+  },
+  "set": {
+    "line": "{{label}}, série {{set}} de {{sets}}",
+    "lineShort": "{{label}} · {{set}} DE {{sets}}",
+    "header": "{{exercise}} · {{set}} DE {{sets}}"
+  },
+  "clock": {
+    "rec": "REC {{time}}",
+    "lowStorage": "POUCO ESPAÇO {{time}}",
+    "notRecording": "SEM GRAVAR",
+    "recording": "A gravar, {{time}}",
+    "lowStorageLabel": "Armazenamento quase cheio, a contar sem gravar, {{time}}"
+  },
+  "camera": {
+    "back": "Voltar",
+    "referee": "A câmara é o teu árbitro",
+    "off": "A câmara está desligada",
+    "factJoints": "Segue as tuas articulações e só conta repetições limpas.",
+    "factPhone": "As repetições são contadas aqui, neste telemóvel.",
+    "factMic": "Só a câmara. Nunca o microfone.",
+    "offText": "Sem ela nada é contado. O Android não volta a perguntar, por isso ativa-a nas Definições.",
+    "stepPermissions": "Permissões",
+    "stepCamera": "Câmara",
+    "stepWhileUsing": "Permitir só durante a utilização da app",
+    "allow": "Permitir câmara",
+    "openSettings": "Abrir definições",
+    "asksNext": "A seguir, o Android pergunta-te.",
+    "comeBack": "Volta aqui e a sessão começa."
+  },
+  "gauge": {
+    "label": "Medidor de profundidade, suficiente a {{depth}}.",
+    "lastRep": " A última repetição chegou a {{depth}}."
+  },
+  "live": {
+    "noRep": "Não conta",
+    "noRepShort": "NÃO CONTA · {{depth}}/{{target}}",
+    "keepCounting": "{{ready}} para continuar a contar",
+    "outOfFrame": "{{parts}} FORA DO ENQUADRAMENTO",
+    "endSet": "Terminar série",
+    "paused": "Em pausa",
+    "notCounting": "SEM CONTAR",
+    "endSetSeconds_one": "Terminar série · {{count}}s",
+    "endSetSeconds_many": "Terminar série · {{count}}s",
+    "endSetSeconds_other": "Terminar série · {{count}}s",
+    "endSetReps_one": "Terminar série · {{count}}",
+    "endSetReps_many": "Terminar série · {{count}}",
+    "endSetReps_other": "Terminar série · {{count}}"
+  },
+  "position": {
+    "switchCamera": "Trocar câmara",
+    "skeleton": "Esqueleto",
+    "label": "{{exercise}}, {{goal}}. {{ready}}",
+    "partIn": "{{part}}, no enquadramento",
+    "partOut": "{{part}}, fora do enquadramento",
+    "outSuffix": " · fora do enquadramento",
+    "head": "Cabeça e ombros",
+    "hands": "Mãos",
+    "hips": "Ancas",
+    "feet": "Pés"
+  },
+  "strip": {
+    "noRep": "{{depth}} não conta",
+    "label_one": "{{count}} tentativa, profundidade: {{depths}}",
+    "label_many": "{{count}} tentativas, profundidade: {{depths}}",
+    "label_other": "{{count}} tentativas, profundidade: {{depths}}"
+  },
+  "paused": {
+    "thisSet": "ESTA SÉRIE",
+    "cameraStopped": "A câmara parou.",
+    "trackingFailed": "O seguimento não consegue arrancar neste telemóvel. As tuas séries até agora ficam guardadas.",
+    "tryCamera": "Tentar a câmara outra vez",
+    "resume": "Retomar",
+    "restartSet": "Recomeçar série",
+    "restartTitle": "Recomeçar esta série?",
+    "restartText": "O que contaste nesta série é apagado.",
+    "restart": "Recomeçar"
+  },
+  "rest": {
+    "title": "Descanso",
+    "skip": "Saltar descanso",
+    "done": "{{amount}} {{exercise}} FEITO · DESCANSO",
+    "sameSpot": "mesmo sítio",
+    "movePhone": "depois muda o telemóvel de sítio",
+    "left_one": "Descanso, falta {{count}} segundo",
+    "left_many": "Descanso, faltam {{count}} segundos",
+    "left_other": "Descanso, faltam {{count}} segundos",
+    "heldShort_one": "{{count}}S",
+    "heldShort_many": "{{count}}S",
+    "heldShort_other": "{{count}}S"
+  },
+  "discard": {
+    "title": "Descartar este treino?",
+    "text": "O que contaste nele não fica guardado.",
+    "action": "Descartar"
+  },
+  "recover": {
+    "saveFailedTitle": "Não foi possível guardar",
+    "saveFailedText": "O telemóvel pode estar sem espaço. Descarta o treino ou tenta guardar outra vez.",
+    "title": "Guardar o teu último treino?",
+    "discardFailed": "Não foi possível descartar. O telemóvel pode estar sem espaço. Guarda-o ou tenta outra vez.",
+    "text": "Ficou por terminar. Guarda as séries que fizeste ou descarta-as.",
+    "save": "Guardar",
+    "discard": "Descartar",
+    "tryAgain": "Tentar outra vez"
+  },
+  "schedule": {
+    "oneSession": "UMA SESSÃO",
+    "everyDay": "TREINA TODOS OS DIAS",
+    "split": "{{workouts}} · {{rest}}",
+    "workouts_one": "{{count}} TREINO",
+    "workouts_many": "{{count}} TREINOS",
+    "workouts_other": "{{count}} TREINOS",
+    "restDays_one": "{{count}} DIA DE DESCANSO",
+    "restDays_many": "{{count}} DIAS DE DESCANSO",
+    "restDays_other": "{{count}} DIAS DE DESCANSO"
+  },
+  "goalLabel": {
+    "max": "MÁX",
+    "reps_one": "×{{count}}",
+    "reps_many": "×{{count}}",
+    "reps_other": "×{{count}}",
+    "seconds_one": "{{count}}S",
+    "seconds_many": "{{count}}S",
+    "seconds_other": "{{count}}S"
+  }
+}

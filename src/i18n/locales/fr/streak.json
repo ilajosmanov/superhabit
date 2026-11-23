@@ -1,0 +1,57 @@
+{
+  "status": {
+    "atRisk": "Fais une série aujourd’hui pour la garder.",
+    "done": "Aujourd’hui compte. À demain.",
+    "slipped": "Hier a filé. Une série aujourd’hui repart à zéro.",
+    "start": "Une série aujourd’hui lance ta série de jours.",
+    "rest": "Jour de repos. Ta série est protégée."
+  },
+  "restStart": "Jour de repos. Ta prochaine séance lance ta série de jours.",
+  "gridLabel": "Les 13 dernières semaines de ta série, une case par jour",
+  "done": "{{day}} · FAIT",
+  "key": {
+    "alive": "FAIT",
+    "rest": "REPOS",
+    "frozen": "GELÉ",
+    "missed": "MANQUÉ"
+  },
+  "bothHeld": "Les deux en réserve",
+  "dayStreak": "JOURS D’AFFILÉE",
+  "dayStreakBest": "JOURS D’AFFILÉE · RECORD {{best}}",
+  "freezes": "GELS",
+  "held": "{{held}} gel(s) sur {{hold}} en réserve",
+  "saveIt": "Sauve ta série un jour manqué.",
+  "proLabel": "Gels, Pro. {{hint}}",
+  "pro": "PRO",
+  "day": {
+    "today": "AUJOURD’HUI · {{day}}",
+    "rest": "{{day}} · REPOS",
+    "frozen": "{{day}} · GELÉ",
+    "missed": "{{day}} · MANQUÉ"
+  },
+  "nudge": {
+    "0": "Le canapé gagne aujourd’hui. Une série et il perd.",
+    "1": "Tes muscles s’ennuient. Offre-leur une série.",
+    "2": "Zéro répétition pour l’instant. Toute légende commence par une."
+  },
+  "empty": {
+    "rest": "Jour de repos. Vas-y doucement.",
+    "frozen": "Aucune série. Un gel a gardé ta série.",
+    "none": "Aucune série ce jour-là."
+  },
+  "earnFirst_one": "{{count}} jour d’affilée en rapporte un",
+  "earnFirst_many": "{{count}} jours d’affilée en rapportent un",
+  "earnFirst_other": "{{count}} jours d’affilée en rapportent un",
+  "earnMore_one": "Encore {{count}} jour en rapporte un",
+  "earnMore_many": "Encore {{count}} jours en rapportent un",
+  "earnMore_other": "Encore {{count}} jours en rapportent un",
+  "label_one": "{{count}} jour dans ta série",
+  "label_many": "{{count}} jours dans ta série",
+  "label_other": "{{count}} jours dans ta série",
+  "labelBest_one": "{{count}} jour dans ta série, record {{best}}",
+  "labelBest_many": "{{count}} jours dans ta série, record {{best}}",
+  "labelBest_other": "{{count}} jours dans ta série, record {{best}}",
+  "wouldHaveKept_one": "Un gel aurait sauvé ton {{count}} jour.",
+  "wouldHaveKept_many": "Un gel aurait sauvé tes {{count}} jours.",
+  "wouldHaveKept_other": "Un gel aurait sauvé tes {{count}} jours."
+}

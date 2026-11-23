@@ -1,0 +1,156 @@
+{
+  "endWorkout": "Training beenden",
+  "continue": "Weiter",
+  "pause": "Pause",
+  "pauseLabel": "Pause. Erst pausieren, dann fortsetzen oder beenden",
+  "voiceCoach": "Sprachcoach",
+  "next": "Als Nächstes",
+  "nextLabel": "Als Nächstes: {{exercise}}, {{goal}}",
+  "noSuchChallenge": "Diese Challenge gibt es nicht.",
+  "goal": {
+    "asManyAsYouCan": "so viele du schaffst",
+    "asLongAsYouCan": "so lange du schaffst",
+    "max": "Max",
+    "repsUnit": "Wdh.",
+    "secondsUnit": "S",
+    "maxShort": "MAX ",
+    "reps_one": "{{count}} Wiederholung",
+    "reps_other": "{{count}} Wiederholungen",
+    "seconds_one": "{{count}} Sekunde",
+    "seconds_other": "{{count}} Sekunden",
+    "repsShort_one": "{{count}} ",
+    "repsShort_other": "{{count}} ",
+    "secondsShort_one": "{{count}}S ",
+    "secondsShort_other": "{{count}}S "
+  },
+  "count": {
+    "ofTarget": "{{reps}} von {{target}} {{unit}}",
+    "unitReps": "Wiederholungen",
+    "unitSeconds": "Sekunden",
+    "ofTargetShort": "VON {{target}}",
+    "reps_one": "{{count}} Wiederholung",
+    "reps_other": "{{count}} Wiederholungen",
+    "seconds_one": "{{count}} Sekunde",
+    "seconds_other": "{{count}} Sekunden"
+  },
+  "betweenSets": {
+    "label": "{{exercise}}, Satz {{set}} von {{sets}} geschafft: {{amount}}",
+    "title": "{{exercise}} · SATZ {{set}} VON {{sets}} GESCHAFFT",
+    "next": "ALS NÄCHSTES · "
+  },
+  "set": {
+    "line": "{{label}}, Satz {{set}} von {{sets}}",
+    "lineShort": "{{label}} · {{set}} VON {{sets}}",
+    "header": "{{exercise}} · {{set}} VON {{sets}}"
+  },
+  "clock": {
+    "rec": "REC {{time}}",
+    "lowStorage": "WENIG SPEICHER {{time}}",
+    "notRecording": "KEINE AUFNAHME",
+    "recording": "Aufnahme, {{time}}",
+    "lowStorageLabel": "Speicher fast voll, zählt ohne Aufnahme, {{time}}"
+  },
+  "camera": {
+    "back": "Zurück",
+    "referee": "Die Kamera ist dein Schiedsrichter",
+    "off": "Die Kamera ist ausgeschaltet",
+    "factJoints": "Sie verfolgt deine Gelenke und zählt nur saubere Wiederholungen.",
+    "factPhone": "Gezählt wird hier, auf diesem Handy.",
+    "factMic": "Nur die Kamera. Niemals das Mikrofon.",
+    "offText": "Ohne sie wird nichts gezählt. Android fragt nicht noch einmal, also schalte sie in den Einstellungen ein.",
+    "stepPermissions": "Berechtigungen",
+    "stepCamera": "Kamera",
+    "stepWhileUsing": "Nur während der Nutzung der App zulassen",
+    "allow": "Kamera zulassen",
+    "openSettings": "Einstellungen öffnen",
+    "asksNext": "Als Nächstes fragt dich Android.",
+    "comeBack": "Komm hierher zurück, dann startet die Session."
+  },
+  "gauge": {
+    "label": "Tiefenanzeige, tief genug bei {{depth}}.",
+    "lastRep": " Die letzte Wiederholung erreichte {{depth}}."
+  },
+  "live": {
+    "noRep": "Zählt nicht",
+    "noRepShort": "ZÄHLT NICHT · {{depth}}/{{target}}",
+    "keepCounting": "{{ready}}, um weiterzuzählen",
+    "outOfFrame": "{{parts}} NICHT IM BILD",
+    "endSet": "Satz beenden",
+    "paused": "Pausiert",
+    "notCounting": "ZÄHLT NICHT",
+    "endSetSeconds_one": "Satz beenden · {{count}}s",
+    "endSetSeconds_other": "Satz beenden · {{count}}s",
+    "endSetReps_one": "Satz beenden · {{count}}",
+    "endSetReps_other": "Satz beenden · {{count}}"
+  },
+  "position": {
+    "switchCamera": "Kamera wechseln",
+    "skeleton": "Skelett",
+    "label": "{{exercise}}, {{goal}}. {{ready}}",
+    "partIn": "{{part}}, im Bild",
+    "partOut": "{{part}}, nicht im Bild",
+    "outSuffix": " · nicht im Bild",
+    "head": "Kopf und Schultern",
+    "hands": "Hände",
+    "hips": "Hüfte",
+    "feet": "Füße"
+  },
+  "strip": {
+    "noRep": "{{depth}} zählt nicht",
+    "label_one": "{{count}} Versuch, Tiefe: {{depths}}",
+    "label_other": "{{count}} Versuche, Tiefe: {{depths}}"
+  },
+  "paused": {
+    "thisSet": "DIESER SATZ",
+    "cameraStopped": "Die Kamera wurde gestoppt.",
+    "trackingFailed": "Das Tracking kann auf diesem Handy nicht starten. Deine bisherigen Sätze bleiben gespeichert.",
+    "tryCamera": "Kamera erneut versuchen",
+    "resume": "Fortsetzen",
+    "restartSet": "Satz neu starten",
+    "restartTitle": "Diesen Satz neu starten?",
+    "restartText": "Was du in diesem Satz gezählt hast, wird gelöscht.",
+    "restart": "Neu starten"
+  },
+  "rest": {
+    "title": "Pause",
+    "skip": "Pause überspringen",
+    "done": "{{amount}} {{exercise}} GESCHAFFT · PAUSE",
+    "sameSpot": "gleiche Stelle",
+    "movePhone": "dann das Handy umstellen",
+    "left_one": "Pause, noch {{count}} Sekunde",
+    "left_other": "Pause, noch {{count}} Sekunden",
+    "heldShort_one": "{{count}}S",
+    "heldShort_other": "{{count}}S"
+  },
+  "discard": {
+    "title": "Dieses Training verwerfen?",
+    "text": "Was du darin gezählt hast, wird nicht gespeichert.",
+    "action": "Verwerfen"
+  },
+  "recover": {
+    "saveFailedTitle": "Speichern fehlgeschlagen",
+    "saveFailedText": "Vielleicht ist der Speicher des Handys voll. Verwirf das Training oder versuche erneut zu speichern.",
+    "title": "Dein letztes Training speichern?",
+    "discardFailed": "Verwerfen fehlgeschlagen. Vielleicht ist der Speicher des Handys voll. Speichere es oder versuche es erneut.",
+    "text": "Es wurde vor dem Abschluss verlassen. Speichere deine Sätze oder verwirf sie.",
+    "save": "Speichern",
+    "discard": "Verwerfen",
+    "tryAgain": "Erneut versuchen"
+  },
+  "schedule": {
+    "oneSession": "EINE SESSION",
+    "everyDay": "JEDEN TAG TRAINIEREN",
+    "split": "{{workouts}} · {{rest}}",
+    "workouts_one": "{{count}} TRAINING",
+    "workouts_other": "{{count}} TRAININGS",
+    "restDays_one": "{{count}} RUHETAG",
+    "restDays_other": "{{count}} RUHETAGE"
+  },
+  "goalLabel": {
+    "max": "MAX",
+    "reps_one": "×{{count}}",
+    "reps_other": "×{{count}}",
+    "seconds_one": "{{count}}S",
+    "seconds_other": "{{count}}S"
+  }
+}

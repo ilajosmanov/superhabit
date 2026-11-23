@@ -1,0 +1,57 @@
+{
+  "status": {
+    "atRisk": "Faz uma série hoje para a manter.",
+    "done": "Hoje conta. Até amanhã.",
+    "slipped": "Ontem escapou. Uma série hoje recomeça.",
+    "start": "Uma série hoje começa a tua sequência.",
+    "rest": "Dia de descanso. A tua sequência está protegida."
+  },
+  "restStart": "Dia de descanso. O teu próximo treino começa a tua sequência.",
+  "gridLabel": "As últimas 13 semanas da tua sequência, um quadrado por dia",
+  "done": "{{day}} · FEITO",
+  "key": {
+    "alive": "FEITO",
+    "rest": "DESCANSO",
+    "frozen": "CONGELADO",
+    "missed": "FALHADO"
+  },
+  "bothHeld": "Tens as duas",
+  "dayStreak": "DIAS SEGUIDOS",
+  "dayStreakBest": "DIAS SEGUIDOS · RECORDE {{best}}",
+  "freezes": "CONGELAMENTOS",
+  "held": "{{held}} de {{hold}} congelamentos guardados",
+  "saveIt": "Salva a tua sequência num dia falhado.",
+  "proLabel": "Congelamentos, Pro. {{hint}}",
+  "pro": "PRO",
+  "day": {
+    "today": "HOJE · {{day}}",
+    "rest": "{{day}} · DESCANSO",
+    "frozen": "{{day}} · CONGELADO",
+    "missed": "{{day}} · FALHADO"
+  },
+  "nudge": {
+    "0": "Hoje o sofá está a ganhar. Uma série e perde.",
+    "1": "Os teus músculos estão aborrecidos. Dá-lhes uma série.",
+    "2": "Zero repetições até agora. Todas as lendas começam com uma."
+  },
+  "empty": {
+    "rest": "Dia de descanso. Vai com calma.",
+    "frozen": "Sem séries. Um congelamento manteve a tua sequência.",
+    "none": "Sem séries neste dia."
+  },
+  "earnFirst_one": "{{count}} dia seguido dá-te uma",
+  "earnFirst_many": "{{count}} dias seguidos dão-te uma",
+  "earnFirst_other": "{{count}} dias seguidos dão-te uma",
+  "earnMore_one": "Mais {{count}} dia dá-te uma",
+  "earnMore_many": "Mais {{count}} dias dão-te uma",
+  "earnMore_other": "Mais {{count}} dias dão-te uma",
+  "label_one": "{{count}} dia na tua sequência",
+  "label_many": "{{count}} dias na tua sequência",
+  "label_other": "{{count}} dias na tua sequência",
+  "labelBest_one": "{{count}} dia na tua sequência, recorde {{best}}",
+  "labelBest_many": "{{count}} dias na tua sequência, recorde {{best}}",
+  "labelBest_other": "{{count}} dias na tua sequência, recorde {{best}}",
+  "wouldHaveKept_one": "Um congelamento teria salvo o teu {{count}} dia.",
+  "wouldHaveKept_many": "Um congelamento teria salvo os teus {{count}} dias.",
+  "wouldHaveKept_other": "Um congelamento teria salvo os teus {{count}} dias."
+}

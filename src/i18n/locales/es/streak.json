@@ -1,0 +1,57 @@
+{
+  "status": {
+    "atRisk": "Haz cualquier serie hoy para mantenerla.",
+    "done": "Hoy cuenta. Hasta mañana.",
+    "slipped": "Ayer se escapó. Cualquier serie hoy la empieza de nuevo.",
+    "start": "Cualquier serie hoy empieza tu racha.",
+    "rest": "Día de descanso. Tu racha está protegida."
+  },
+  "restStart": "Día de descanso. Tu próximo entreno empieza tu racha.",
+  "gridLabel": "Las últimas 13 semanas de tu racha, un cuadro por día",
+  "done": "{{day}} · HECHO",
+  "key": {
+    "alive": "HECHO",
+    "rest": "DESCANSO",
+    "frozen": "CONGELADO",
+    "missed": "PERDIDO"
+  },
+  "bothHeld": "Tienes las dos",
+  "dayStreak": "DÍAS DE RACHA",
+  "dayStreakBest": "DÍAS DE RACHA · RÉCORD {{best}}",
+  "freezes": "CONGELACIONES",
+  "held": "{{held}} de {{hold}} congelaciones guardadas",
+  "saveIt": "Salva tu racha un día que falles.",
+  "proLabel": "Congelaciones, Pro. {{hint}}",
+  "pro": "PRO",
+  "day": {
+    "today": "HOY · {{day}}",
+    "rest": "{{day}} · DESCANSO",
+    "frozen": "{{day}} · CONGELADO",
+    "missed": "{{day}} · PERDIDO"
+  },
+  "nudge": {
+    "0": "Hoy gana el sofá. Una serie y pierde.",
+    "1": "Tus músculos se aburren. Dales una serie.",
+    "2": "Cero repeticiones por ahora. Toda leyenda empieza con una."
+  },
+  "empty": {
+    "rest": "Día de descanso. Tómatelo con calma.",
+    "frozen": "Sin series. Una congelación mantuvo tu racha.",
+    "none": "Sin series este día."
+  },
+  "earnFirst_one": "{{count}} día seguido te da una",
+  "earnFirst_many": "{{count}} días seguidos te dan una",
+  "earnFirst_other": "{{count}} días seguidos te dan una",
+  "earnMore_one": "{{count}} día más te da una",
+  "earnMore_many": "{{count}} días más te dan una",
+  "earnMore_other": "{{count}} días más te dan una",
+  "label_one": "{{count}} día en tu racha",
+  "label_many": "{{count}} días en tu racha",
+  "label_other": "{{count}} días en tu racha",
+  "labelBest_one": "{{count}} día en tu racha, récord {{best}}",
+  "labelBest_many": "{{count}} días en tu racha, récord {{best}}",
+  "labelBest_other": "{{count}} días en tu racha, récord {{best}}",
+  "wouldHaveKept_one": "Una congelación habría salvado tu {{count}} día.",
+  "wouldHaveKept_many": "Una congelación habría salvado tus {{count}} días.",
+  "wouldHaveKept_other": "Una congelación habría salvado tus {{count}} días."
+}
