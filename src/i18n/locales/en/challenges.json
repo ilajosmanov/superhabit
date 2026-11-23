@@ -669,5 +669,10 @@
     "label": "{{when}} · {{date}}",
     "days": "Days of this challenge",
     "value": "{{label}}, {{word}}"
+  },
+  "groups": {
+    "Training": "Training",
+    "Advanced challenges": "Advanced challenges",
+    "Daily goals": "Daily goals"
   }
 }

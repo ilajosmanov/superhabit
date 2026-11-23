@@ -12,6 +12,7 @@ import { saveFailed } from '@/components/save-failed';
 import { join } from '@/challenges/library';
 import { useLibrary } from '@/challenges/library-live';
 import { challengePage } from '@/challenges/library-view';
+import { suggestedAbout } from '@/i18n/suggested-words';
 import { doneToday, restingToday } from '@/challenges/run-view';
 import { IconButton } from '@/components/icon-button';
 import { sfSymbol } from '@/components/icon';
@@ -159,9 +160,11 @@ export default function ChallengeDetailScreen() {
           {page.guidance && (
             <View className="gap-2">
               <Text className="font-label text-xs tracking-widest text-muted">
-                {page.guidance.group.toUpperCase()}
+                {t(`groups.${page.guidance.group}`).toLocaleUpperCase()}
               </Text>
-              <Text className="font-sans text-base text-muted">{page.guidance.description}</Text>
+              <Text className="font-sans text-base text-muted">
+                {suggestedAbout(page.guidance.challenge.name, page.guidance.description)}
+              </Text>
             </View>
           )}
           <ChallengePreview challenge={challenge} />
