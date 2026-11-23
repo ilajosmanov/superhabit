@@ -19,5 +19,6 @@
   "nextSeconds_one": "{{exercise}} {{count}} Sekunde",
   "nextSeconds_other": "{{exercise}} {{count}} Sekunden",
   "seconds_one": "{{count}} Sekunde",
-  "seconds_other": "{{count}} Sekunden"
+  "seconds_other": "{{count}} Sekunden",
+  "noVoice": "Dieses Handy hat keine Stimme für diese Sprache, deshalb zeigt der Coach nur Untertitel."
 }

@@ -19,5 +19,6 @@
     "hands": "Your hands are out of frame",
     "hips": "Your hips are out of frame",
     "feet": "Your feet are out of frame"
-  }
+  },
+  "noVoice": "This phone has no voice for this language, so the coach shows captions only."
 }

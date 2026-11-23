@@ -13,6 +13,7 @@ import type { VideoOutput } from '@/workout/capture/camcorder';
 import { defineChallenge, MAX, reps, type Step } from '@/workout/plan/plan';
 
 export const speak = vi.fn();
+export const voices = vi.fn(async (): Promise<{ language: string }[]> => []);
 export const lockAsync = vi.fn(async () => {});
 export const PORTRAIT = 2;
 export const LANDSCAPE = 5;
@@ -94,7 +95,7 @@ export const modules = {
     Platform: { OS: 'android', Version: 37, constants: { Model: 'Pixel 9', Release: '17' } },
     AppState: { addEventListener: () => ({ remove: () => {} }) },
   },
-  'expo-speech': { speak, stop: vi.fn() },
+  'expo-speech': { speak, stop: vi.fn(), getAvailableVoicesAsync: voices },
   'expo-file-system': {
     Paths: {
       cache: { uri: 'cache' },

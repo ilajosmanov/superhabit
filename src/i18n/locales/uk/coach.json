@@ -27,5 +27,6 @@
   "seconds_one": "{{count}} секунда",
   "seconds_few": "{{count}} секунди",
   "seconds_many": "{{count}} секунд",
-  "seconds_other": "{{count}} секунди"
+  "seconds_other": "{{count}} секунди",
+  "noVoice": "На цьому телефоні немає голосу для цієї мови, тож тренер показує лише субтитри."
 }

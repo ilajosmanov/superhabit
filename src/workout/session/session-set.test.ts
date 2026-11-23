@@ -26,6 +26,7 @@ import {
   squatTest,
   takes,
   video,
+  voices,
 } from '@/workout/__fixtures__/session';
 import { migrateDatabase } from '@/storage/__fixtures__/database';
 
@@ -266,6 +267,23 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     squat();
     expect(spoken()).toEqual(['2']);
     actor.stop();
+  });
+
+  it('captions instead of speaking, and says so once, when the phone has no voice', async () => {
+    voices.mockResolvedValue([{ language: 'de-DE' }]);
+    const notice = 'This phone has no voice for this language, so the coach shows captions only.';
+    const first = createActor(workoutSession, { input: { ...LOG, challenge: squatTest } }).start();
+    await flush();
+    expect(sessionView(first.getSnapshot()).caption).toBe(notice);
+    squat();
+    expect(speak).not.toHaveBeenCalled();
+    expect(sessionView(first.getSnapshot()).caption).toBe('1');
+    first.stop();
+    const second = createActor(workoutSession, { input: { ...LOG, challenge: squatTest } }).start();
+    await flush();
+    expect(sessionView(second.getSnapshot()).caption).toBeNull();
+    second.stop();
+    voices.mockResolvedValue([]);
   });
 
   it('shows every part out of frame until the first detector frame', () => {

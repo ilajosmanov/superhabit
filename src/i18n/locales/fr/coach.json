@@ -23,5 +23,6 @@
   "nextSeconds_other": "{{exercise}} {{count}} secondes",
   "seconds_one": "{{count}} seconde",
   "seconds_many": "{{count}} secondes",
-  "seconds_other": "{{count}} secondes"
+  "seconds_other": "{{count}} secondes",
+  "noVoice": "Ce téléphone n’a pas de voix pour cette langue, donc le coach affiche seulement des sous-titres."
 }

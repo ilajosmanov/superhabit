@@ -49,6 +49,9 @@ export function cardText({ set, exercise, count, goal, hold, met, streak }: Card
   };
 }
 
+export const fittedSize = (size: number, wide: number, room: number) =>
+  wide > room && wide > 0 ? (size * room) / wide : size;
+
 type Brand = { icon: SkImage; sans: SkTypeface; mono: SkTypeface };
 let brand: Promise<Brand> | null = null;
 function loadBrand() {
@@ -71,14 +74,17 @@ async function drawCard(stats: CardStats, width: number): Promise<SkImage> {
   const pad = 6 * u;
   const inner = width - 2 * pad;
   const font = (face: SkTypeface, size: number) => Skia.Font(face, size);
-  const label = font(mono, 3.4 * u);
-  const nameSize = 8 * u;
-  const nameWide = font(sans, nameSize).measureText(text.name).width;
-  const name = font(sans, nameWide > inner ? (nameSize * inner) / nameWide : nameSize);
+  const fit = (face: SkTypeface, size: number, words: string, room: number) =>
+    font(face, fittedSize(size, font(face, size).measureText(words).width, room));
+  const label = fit(mono, 3.4 * u, text.label, inner);
+  const name = fit(sans, 8 * u, text.name, inner);
   const count = font(sans, 30 * u);
-  const unit = font(mono, 4 * u);
-  const foot = font(mono, 3.4 * u);
+  const countWide = count.measureText(text.count).width;
+  const unit = fit(mono, 4 * u, text.unit, inner - countWide - 2 * u);
   const brandName = font(sans, 3.6 * u);
+  const brandWide =
+    brandName.measureText(NAME).width + 1.5 * u + (4 * u * ICON_CROP.width) / ICON_CROP.height;
+  const foot = fit(mono, 3.4 * u, text.streak ?? '', inner - brandWide - 3 * u);
 
   const height = (f: SkFont) => {
     const { ascent, descent } = f.getMetrics();
