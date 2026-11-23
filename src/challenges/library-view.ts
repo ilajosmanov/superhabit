@@ -4,11 +4,11 @@ import { toEntry, type CatalogEntry } from './catalog';
 import { ONE_GO, oneGo } from './one-go';
 import { isHold } from './hold';
 import { counting, runCalendar, versionOf, type DayResult, type Version } from './progress';
+import { shownName } from './shown-name';
 import { doneToday, restingToday, type RunView } from './run-view';
-import { OURS, SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
+import { OURS, SUGGESTED_CHALLENGES } from './suggested';
 import { type ExerciseId } from '@/exercises/registry';
 import { exerciseName } from '@/workout/exercise-words';
-import { suggestedName } from '@/i18n/suggested-words';
 import { equal } from '@/lib/equal';
 import { capitalise } from '@/lib/text';
 import type * as schema from '@/storage/schema';
@@ -57,18 +57,22 @@ export type Joined = ActiveRun & {
 export type Unavailable = { challengeId: string; runId: string; name: string; challenge: null };
 export type Yours = ActiveRun | Unavailable;
 
-const SUGGESTED_VERSIONS = new Set(
-  [...SUGGESTED_CHALLENGES, ...SUGGESTED_HISTORY].map(({ versionId }) => versionId),
-);
-const shownName = ({ id, name }: { id: string; name: string }) =>
-  SUGGESTED_VERSIONS.has(id) ? suggestedName(name) : name;
+const rowName = (row: Library['versions'][number]) =>
+  shownName(row.name, readChallengePlan(row.plan, row.days, row.dailyTotal));
 
 export function readVersion(row: Library['versions'][number]): Readable | null {
   const kept = parsed.get(row);
   if (kept && kept.language === i18next.language) return kept.version;
   const plan = readChallengePlan(row.plan, row.days, row.dailyTotal);
   const { id, days, dailyTotal, restartOnMiss } = row;
-  const version = plan && { id, name: shownName(row), days, dailyTotal, restartOnMiss, ...plan };
+  const version = plan && {
+    id,
+    name: shownName(row.name, plan),
+    days,
+    dailyTotal,
+    restartOnMiss,
+    ...plan,
+  };
   parsed.set(row, { language: i18next.language, version });
   return version;
 }
@@ -135,7 +139,7 @@ function yours(
   const { challenge, found, version, versions, input } = at;
   if (challenge.retiredAt !== null) return null;
   if (!version) {
-    const name = found ? shownName(found.row) : '';
+    const name = found ? rowName(found.row) : '';
     return run.endedOn ? null : { challengeId: challenge.id, runId: run.id, name, challenge: null };
   }
   const { days, state } = runCalendar(
@@ -242,7 +246,7 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
   return {
     name: mine?.challenge
       ? mine.challenge.name
-      : (mine?.name ?? (published ? shownName(published) : '')),
+      : (mine?.name ?? (published ? rowName(published) : '')),
     challenge,
     current: current(library, row),
     guidance: SUGGESTED_CHALLENGES.find(({ versionId }) => versionId === challenge?.id),
@@ -339,7 +343,7 @@ export function dayLog(library: Library, day: Day, today: Day): LogRow[] {
     const number = calendar?.days.find((d) => d.day === day)?.number;
     return {
       ...base,
-      name: tried ? shownName(tried.row) : '',
+      name: tried ? rowName(tried.row) : '',
       free: false,
       runDay: number && tried?.version ? { number, of: tried.version.days } : null,
       steps: tried?.version ? expand(recordedSession(tried.version, sets, number ?? 0)) : null,

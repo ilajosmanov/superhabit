@@ -89,21 +89,26 @@ function canonical(value: unknown): string {
 const accept = (d: Draft, next: Draft): Draft =>
   canonical(d) === canonical(next) || validateChallenge(next).length !== 0 ? d : next;
 
-export function autoName(d: Draft): string {
+export function autoName(d: Pick<Draft, 'parts'>, lng?: string): string {
   const names = [
     ...new Set(
       d.parts.flatMap((p) => p.steps.flatMap((s) => (s.exercise === 'rest' ? [] : [s.exercise]))),
     ),
-  ].map((e, i) => (i === 0 ? capitalise(exerciseName(e)) : exerciseName(e)));
+  ].map((e, i) => (i === 0 ? capitalise(exerciseName(e, lng)) : exerciseName(e, lng)));
   if (names.length === 0) throw new Error('a challenge needs an exercise');
   if (names.length > 3)
     return t('challenges:autoName.many', {
       names: names.slice(0, 2).join(', '),
       count: names.length - 2,
+      lng,
     });
   return names.length === 1
     ? names[0]
-    : t('challenges:autoName.two', { names: names.slice(0, -1).join(', '), last: names.at(-1) });
+    : t('challenges:autoName.two', {
+        names: names.slice(0, -1).join(', '),
+        last: names.at(-1),
+        lng,
+      });
 }
 
 export const CIRCUIT_MAX = 6;
