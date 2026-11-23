@@ -1,0 +1,23 @@
+{
+  "keepGoing": "{{count}}, keep going",
+  "deeper": "Deeper",
+  "go": "Go",
+  "workoutDone": "{{done}}. Workout done.",
+  "setDoneRest": "{{done}}, set done. Rest.",
+  "setDoneRestFor_one": "{{done}}, set done. Rest {{count}} second.",
+  "setDoneRestFor_other": "{{done}}, set done. Rest {{count}} seconds.",
+  "next": "{{done}}. Next, {{what}}.",
+  "setDoneNext": "{{done}}, set done. Next, {{what}}. {{place}}.",
+  "nextReps": "{{count}} {{exercise}}",
+  "nextSeconds_one": "{{exercise}} {{count}} second",
+  "nextSeconds_other": "{{exercise}} {{count}} seconds",
+  "seconds_one": "{{count}} second",
+  "seconds_other": "{{count}} seconds",
+  "withCue": "{{cue}}. {{text}}",
+  "outOfFrame": {
+    "head": "Your head is out of frame",
+    "hands": "Your hands are out of frame",
+    "hips": "Your hips are out of frame",
+    "feet": "Your feet are out of frame"
+  }
+}

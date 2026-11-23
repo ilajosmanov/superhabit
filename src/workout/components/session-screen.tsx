@@ -10,6 +10,7 @@ import {
   useVideoOutput,
   type CameraRef,
 } from 'react-native-vision-camera';
+import { t } from 'i18next';
 
 import { BetweenSets } from './between-sets';
 import { CameraPermission } from './camera-permission';
@@ -95,7 +96,7 @@ type Props = {
 };
 
 export function SessionScreen({ challenge, ...props }: Props) {
-  if (!challenge) return <Centered text="No such challenge." />;
+  if (!challenge) return <Centered text={t('workout:noSuchChallenge')} />;
   return <Session challenge={challenge} {...props} />;
 }
 
@@ -215,9 +216,9 @@ function Session({
             )}
             {asking && (
               <ConfirmDialog
-                title="Discard this workout?"
-                text="What you counted in it isn't kept."
-                action="Discard"
+                title={t('workout:discard.title')}
+                text={t('workout:discard.text')}
+                action={t('workout:discard.action')}
                 onConfirm={() => {
                   setAsking(null);
                   session.send({ type: 'discard', onLeave: asking });

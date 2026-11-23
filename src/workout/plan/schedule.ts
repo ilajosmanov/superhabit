@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import type { Challenge, ScheduledDay } from './prescription';
 
 export const isRestDay = (plan: Pick<Challenge, 'schedule'>, day: number) =>
@@ -29,8 +30,12 @@ export function weeklySchedule(
 }
 
 export function scheduleLabel({ days, schedule }: Pick<Challenge, 'days' | 'schedule'>) {
-  if (!schedule) return days === 1 ? 'ONE SESSION' : 'TRAIN EVERY DAY';
+  if (!schedule)
+    return days === 1 ? t('workout:schedule.oneSession') : t('workout:schedule.everyDay');
   const training = schedule.filter((day) => day === 'training').length;
   const rest = days - training;
-  return `${training} ${training === 1 ? 'WORKOUT' : 'WORKOUTS'} · ${rest} REST ${rest === 1 ? 'DAY' : 'DAYS'}`;
+  return t('workout:schedule.split', {
+    workouts: t('workout:schedule.workouts', { count: training }),
+    rest: t('workout:schedule.restDays', { count: rest }),
+  });
 }

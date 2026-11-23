@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import type { Progress } from '@/exercises/registry';
 import type { Challenge, Goal, Session } from './prescription';
 import { goalSchema, partsSchema, sessionSchema, validate, validateChallenge } from './validation';
@@ -37,7 +38,9 @@ export const seconds = (n: number) => ({ type: 'seconds', n }) as const;
 export const MAX = { type: 'max' } as const;
 
 export const goalLabel = (goal: Goal) =>
-  goal.type === 'reps' ? `×${goal.n}` : goal.type === 'seconds' ? `${goal.n}S` : 'MAX';
+  goal.type === 'max'
+    ? t('workout:goalLabel.max')
+    : t(`workout:goalLabel.${goal.type}`, { count: goal.n });
 
 export const readGoal = (json: unknown): Goal | null => goalSchema.safeParse(json).data ?? null;
 

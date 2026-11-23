@@ -1,4 +1,5 @@
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { Icon } from '@/components/icon';
 import { ExerciseFigure } from '@/components/illustrations';
@@ -10,12 +11,7 @@ import { Chip } from './controls';
 import { GoalLine, spokenGoal } from './goal-line';
 import { Header, type PlatterProps } from './platter-header';
 
-export const PART_LABEL: Record<BodyPart, string> = {
-  head: 'Head and shoulders',
-  hands: 'Hands',
-  hips: 'Hips',
-  feet: 'Feet',
-};
+export const partLabel = (part: BodyPart) => t(`workout:position.${part}`);
 
 export function PositionCheck(props: PlatterProps) {
   const { view, landscape, onFlipCamera, onToggleSkeleton } = props;
@@ -23,10 +19,14 @@ export function PositionCheck(props: PlatterProps) {
   return (
     <>
       <Header {...props}>
-        <Chip icon="cameraswitch" label="Switch camera" onPress={onFlipCamera} />
+        <Chip
+          icon="cameraswitch"
+          label={t('workout:position.switchCamera')}
+          onPress={onFlipCamera}
+        />
         <Chip
           icon="accessibility_new"
-          label="Skeleton"
+          label={t('workout:position.skeleton')}
           checked={view.skeleton}
           onPress={onToggleSkeleton}
         />
@@ -34,7 +34,11 @@ export function PositionCheck(props: PlatterProps) {
       <View
         accessible
         accessibilityRole="header"
-        accessibilityLabel={`${capitalise(view.name)}, ${spokenGoal(view.goal, view.exercise)}. ${ready}`}
+        accessibilityLabel={t('workout:position.label', {
+          exercise: capitalise(view.name),
+          goal: spokenGoal(view.goal, view.exercise),
+          ready,
+        })}
         className="gap-1"
       >
         <View className="flex-row items-end gap-3">
@@ -55,7 +59,9 @@ export function PositionCheck(props: PlatterProps) {
             <View
               key={part}
               accessible
-              accessibilityLabel={`${PART_LABEL[part]}, ${out ? 'out of frame' : 'in frame'}`}
+              accessibilityLabel={t(out ? 'workout:position.partOut' : 'workout:position.partIn', {
+                part: partLabel(part),
+              })}
               className="flex-row items-center gap-2.5"
             >
               <Icon
@@ -64,8 +70,8 @@ export function PositionCheck(props: PlatterProps) {
                 color={out ? colors.warn : colors.accent}
               />
               <Text className={`font-sans text-base ${out ? 'text-warn' : 'text-chalk'}`}>
-                {PART_LABEL[part]}
-                {out && ' · out of frame'}
+                {partLabel(part)}
+                {out && t('workout:position.outSuffix')}
               </Text>
             </View>
           );

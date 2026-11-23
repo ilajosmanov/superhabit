@@ -1,6 +1,7 @@
 import { useSelector } from '@xstate/react';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { useSession } from './session-state';
 
@@ -40,7 +41,9 @@ export function PausedSet(props: PlatterProps) {
         {view.gauge && view.attempts.length > 0 && (
           <View className="items-end gap-1.5 pb-2">
             <RepStrip attempts={view.attempts} gauge={view.gauge} bar={9} />
-            <Text className="font-label text-xs tracking-widest text-muted">THIS SET</Text>
+            <Text className="font-label text-xs tracking-widest text-muted">
+              {t('workout:paused.thisSet')}
+            </Text>
           </View>
         )}
       </View>
@@ -53,8 +56,8 @@ export function PausedSet(props: PlatterProps) {
           />
           <Text className="flex-1 font-sans text-sm text-chalk">
             {view.broken === 'camera'
-              ? 'The camera stopped.'
-              : "Tracking can't start on this phone. Your sets so far are kept."}
+              ? t('workout:paused.cameraStopped')
+              : t('workout:paused.trackingFailed')}
           </Text>
         </View>
       )}
@@ -62,24 +65,26 @@ export function PausedSet(props: PlatterProps) {
         {view.broken !== 'tracking' && (
           <PrimaryButton
             onPress={onResume}
-            label={view.broken === 'camera' ? 'Try the camera again' : 'Resume'}
+            label={
+              view.broken === 'camera' ? t('workout:paused.tryCamera') : t('workout:paused.resume')
+            }
             className={landscape ? 'h-11' : 'h-13'}
           />
         )}
         {!view.broken && (
           <TextButton
             onPress={() => (view.started ? setAsking(true) : onRestart())}
-            label="Restart set"
+            label={t('workout:paused.restartSet')}
             wide
           />
         )}
-        <TextButton label="End workout" onPress={onEnd} wide />
+        <TextButton label={t('workout:endWorkout')} onPress={onEnd} wide />
       </View>
       {asking && (
         <ConfirmDialog
-          title="Restart this set?"
-          text="What you counted in this set is cleared."
-          action="Restart"
+          title={t('workout:paused.restartTitle')}
+          text={t('workout:paused.restartText')}
+          action={t('workout:paused.restart')}
           onConfirm={() => {
             setAsking(false);
             onRestart();

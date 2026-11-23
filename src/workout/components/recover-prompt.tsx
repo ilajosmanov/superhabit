@@ -1,5 +1,6 @@
 import { useActorRef, useSelector } from '@xstate/react';
 import type { ActorRefFrom } from 'xstate';
+import { t } from 'i18next';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { recovery } from '@/workout/recovery';
@@ -13,10 +14,10 @@ export function RecoverPrompt({ recovery: actor }: { recovery: ActorRefFrom<type
   if (state === 'saveFailed') {
     return (
       <ConfirmDialog
-        title="Couldn't save it"
-        text="The phone may be out of space. Discard the workout, or try saving again."
-        action="Discard"
-        cancel="Try again"
+        title={t('workout:recover.saveFailedTitle')}
+        text={t('workout:recover.saveFailedText')}
+        action={t('workout:recover.discard')}
+        cancel={t('workout:recover.tryAgain')}
         onConfirm={discard}
         onCancel={save}
         onDismiss={KEEP_ASKING}
@@ -26,15 +27,13 @@ export function RecoverPrompt({ recovery: actor }: { recovery: ActorRefFrom<type
   if (state !== 'asking' && state !== 'discardFailed') return null;
   return (
     <ConfirmDialog
-      title="Save your last workout?"
+      title={t('workout:recover.title')}
       text={
-        state === 'discardFailed'
-          ? "Couldn't discard it. The phone may be out of space. Save it, or try again."
-          : 'It was left before Done. Save the sets you did, or discard them.'
+        state === 'discardFailed' ? t('workout:recover.discardFailed') : t('workout:recover.text')
       }
-      action="Save"
+      action={t('workout:recover.save')}
       warn={false}
-      cancel="Discard"
+      cancel={t('workout:recover.discard')}
       onConfirm={save}
       onCancel={discard}
       onDismiss={KEEP_ASKING}

@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AndroidSymbol } from 'expo-symbols';
+import { t } from 'i18next';
 
 import { useSession } from './session-state';
 import { elapsedSeconds } from '@/workout/session/session-view';
@@ -42,7 +43,7 @@ export function MuteButton({ muted, onPress }: { muted: boolean; onPress: () => 
   return (
     <IconButton
       icon={muted ? 'volume_off' : 'volume_up'}
-      label="Voice coach"
+      label={t('workout:voiceCoach')}
       checked={!muted}
       size={20}
       fill={GLASS_FILL}
@@ -87,20 +88,20 @@ export function Clock({
   const elapsedS = useSelector(useSession(), elapsedSeconds);
   const time = mss(elapsedS);
   const text = recording
-    ? `REC ${time}`
+    ? t('workout:clock.rec', { time })
     : lowSpace
-      ? `LOW STORAGE ${time}`
+      ? t('workout:clock.lowStorage', { time })
       : waiting
-        ? 'NOT RECORDING'
+        ? t('workout:clock.notRecording')
         : time;
   return (
     <View
       accessible
       accessibilityLabel={
         recording
-          ? `Recording, ${time}`
+          ? t('workout:clock.recording', { time })
           : lowSpace
-            ? `Storage nearly full, counting without filming, ${time}`
+            ? t('workout:clock.lowStorageLabel', { time })
             : text
       }
       className={`h-8 flex-row items-center gap-2 rounded-full px-3 ${GLASS}`}
@@ -153,13 +154,17 @@ export function SecondaryButton({
 
 export function SetLine({ at, sets, label }: { at: number; sets: number; label: string }) {
   return (
-    <View accessible accessibilityLabel={`${label}, set ${at + 1} of ${sets}`} className="gap-2">
+    <View
+      accessible
+      accessibilityLabel={t('workout:set.line', { label, set: at + 1, sets })}
+      className="gap-2"
+    >
       <Text
         numberOfLines={1}
         maxFontSizeMultiplier={1.3}
         className="font-label text-xs font-medium tracking-widest text-muted"
       >
-        {label.toUpperCase()} · {at + 1} OF {sets}
+        {t('workout:set.lineShort', { label: label.toUpperCase(), set: at + 1, sets })}
       </Text>
       <View className="flex-row gap-1">
         {Array.from({ length: sets }, (_, i) => (

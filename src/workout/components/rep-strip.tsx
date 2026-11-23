@@ -1,4 +1,5 @@
 import Svg, { Path, Rect } from 'react-native-svg';
+import { t } from 'i18next';
 
 import { dark as colors } from '@/theme';
 import type { Attempt } from '@/workout/plan/results';
@@ -26,7 +27,9 @@ export function RepStrip({
   const width = bars.length * step;
   const line = H - depthAt(gauge.down, gauge) * H;
   const said = bars
-    .map(({ counted, depth }) => `${depthText(depth)}${counted ? '' : ' no-rep'}`)
+    .map(({ counted, depth }) =>
+      counted ? depthText(depth) : t('workout:strip.noRep', { depth: depthText(depth) }),
+    )
     .join(', ');
   return (
     <Svg
@@ -36,7 +39,7 @@ export function RepStrip({
       preserveAspectRatio="none"
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`${bars.length} attempts, depth: ${said}`}
+      accessibilityLabel={t('workout:strip.label', { count: bars.length, depths: said })}
     >
       {bars.map(({ counted, depth }, i) => {
         const h = Math.max(2, depthAt(depth, gauge) * H);

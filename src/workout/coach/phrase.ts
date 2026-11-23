@@ -1,3 +1,5 @@
+import { t } from 'i18next';
+
 import {
   EXERCISES,
   type BodyPart,
@@ -16,21 +18,23 @@ export function repPhrase(
   cues?: readonly string[],
 ): string | null {
   if (next.reps > prev.reps)
-    return next.reps % ENCOURAGE_EVERY === 0 ? `${next.reps}, keep going` : String(next.reps);
-  if (next.noReps > prev.noReps) return cues?.[0] ?? 'Deeper';
+    return next.reps % ENCOURAGE_EVERY === 0
+      ? t('coach:keepGoing', { count: next.reps })
+      : String(next.reps);
+  if (next.noReps > prev.noReps) return cues?.[0] ?? t('coach:deeper');
   return null;
 }
 
 type Next = { rest: number | null } | { what: string; place: string | null };
 
 export function setPhrase(done: string, next: Next | null): string {
-  if (!next) return `${done}. Workout done.`;
+  if (!next) return t('coach:workoutDone', { done });
   if ('rest' in next)
     return next.rest === null
-      ? `${done}, set done. Rest.`
-      : `${done}, set done. Rest ${next.rest} seconds.`;
-  if (next.place === null) return `${done}. Next, ${next.what}.`;
-  return `${done}, set done. Next, ${next.what}. ${next.place}.`;
+      ? t('coach:setDoneRest', { done })
+      : t('coach:setDoneRestFor', { done, count: next.rest });
+  if (next.place === null) return t('coach:next', { done, what: next.what });
+  return t('coach:setDoneNext', { done, what: next.what, place: next.place });
 }
 
 type Upcoming = { name: string | null; goal: Goal; place: string | null };
@@ -45,22 +49,22 @@ export function endPhrase(amount: string, next: Upcoming | null, cue: string | n
         : {
             what:
               next.goal.type === 'reps'
-                ? `${next.goal.n} ${next.name}`
+                ? t('coach:nextReps', { count: next.goal.n, exercise: next.name })
                 : next.goal.type === 'seconds'
-                  ? `${next.name} ${next.goal.n} seconds`
+                  ? t('coach:nextSeconds', { count: next.goal.n, exercise: next.name })
                   : next.name,
             place: next.place,
           },
   );
-  return cue ? `${cue}. ${text}` : text;
+  return cue ? t('coach:withCue', { cue, text }) : text;
 }
 
 export const startPhrase = (prev: Phase, next: Phase) =>
-  prev === 'waiting' && next !== 'waiting' ? 'Go' : null;
+  prev === 'waiting' && next !== 'waiting' ? t('coach:go') : null;
 
 export function framePhrase(missing: readonly BodyPart[]): string | null {
   const [part] = missing;
-  return part ? `Your ${part} ${part === 'head' ? 'is' : 'are'} out of frame` : null;
+  return part ? t(`coach:outOfFrame.${part}`) : null;
 }
 
 export function completedSetPhrase(
@@ -71,9 +75,7 @@ export function completedSetPhrase(
   const exercise = EXERCISES[step.exercise];
   const heldS = Math.floor(tally.heldMs / 1000);
   const amount =
-    exercise.kind === 'hold'
-      ? `${heldS} ${heldS === 1 ? 'second' : 'seconds'}`
-      : String(tally.reps);
+    exercise.kind === 'hold' ? t('coach:seconds', { count: heldS }) : String(tally.reps);
   const upcoming = next
     ? {
         name: next.exercise === 'rest' ? null : EXERCISES[next.exercise].name,

@@ -1,6 +1,7 @@
 import { useSelector } from '@xstate/react';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { useSession } from './session-state';
 
@@ -35,7 +36,8 @@ export function RestView({
   const { restS, restLeftS, nextExercise, nextGoal } = view;
   if (!nextExercise || !nextGoal) return null;
   const timed = restS !== null && restLeftS !== null;
-  const amount = view.unit === 'seconds' ? `${heldS}S` : view.reps;
+  const amount =
+    view.unit === 'seconds' ? t('workout:rest.heldShort', { count: heldS }) : view.reps;
   const barWidth = area.width - 56;
   const ring = Math.min(area.width, 340, area.height - 48);
   const size = landscape
@@ -56,13 +58,15 @@ export function RestView({
       <Frame landscape={landscape}>
         <View className="flex-1">
           <View className="flex-row items-center gap-2 self-start">
-            <CloseButton onPress={onEnd} label="End workout" />
+            <CloseButton onPress={onEnd} label={t('workout:endWorkout')} />
             <Clock recording={false} waiting={false} />
           </View>
           <View
             accessible
             accessibilityRole="timer"
-            accessibilityLabel={timed ? `Rest, ${restLeftS} seconds left` : 'Rest'}
+            accessibilityLabel={
+              timed ? t('workout:rest.left', { count: restLeftS }) : t('workout:rest.title')
+            }
             className={`flex-1 justify-center gap-3.5 ${landscape ? 'px-7' : 'items-center'}`}
             onLayout={(e) => setArea(e.nativeEvent.layout)}
           >
@@ -72,7 +76,7 @@ export function RestView({
                 numberOfLines={1}
                 className="shrink font-label text-sm font-medium tracking-widest text-soft"
               >
-                {amount} {view.name.toUpperCase()} DONE · REST
+                {t('workout:rest.done', { amount, exercise: view.name.toUpperCase() })}
               </Text>
             </View>
             {area.width > 0 &&
@@ -81,7 +85,7 @@ export function RestView({
                   maxFontSizeMultiplier={1}
                   className="font-sans text-9xl font-extralight leading-numeral tracking-tighter text-chalk"
                 >
-                  Rest
+                  {t('workout:rest.title')}
                 </Text>
               ) : landscape ? (
                 <>
@@ -99,7 +103,7 @@ export function RestView({
           <View className="flex-row items-center gap-3">
             <ExerciseFigure exercise={nextExercise} size={48} weight={1.8} />
             <View className="flex-1">
-              <SetLine at={view.set} sets={view.sets} label="Next" />
+              <SetLine at={view.set} sets={view.sets} label={t('workout:next')} />
             </View>
           </View>
           <Text
@@ -110,12 +114,20 @@ export function RestView({
           </Text>
           <Text maxFontSizeMultiplier={1.3} className="font-sans text-xl font-light text-soft">
             {spokenGoal(nextGoal, nextExercise)} ·{' '}
-            {view.samePlacement ? 'same spot' : 'then move the phone'}
+            {view.samePlacement ? t('workout:rest.sameSpot') : t('workout:rest.movePhone')}
           </Text>
           {timed ? (
-            <SecondaryButton onPress={onContinue} label="Skip rest" className="mt-auto h-12" />
+            <SecondaryButton
+              onPress={onContinue}
+              label={t('workout:rest.skip')}
+              className="mt-auto h-12"
+            />
           ) : (
-            <PrimaryButton onPress={onContinue} label="Continue" className="mt-auto h-15" />
+            <PrimaryButton
+              onPress={onContinue}
+              label={t('workout:continue')}
+              className="mt-auto h-15"
+            />
           )}
         </View>
       </Frame>

@@ -1,4 +1,5 @@
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { ExerciseFigure } from '@/components/illustrations';
 import { capitalise } from '@/lib/text';
@@ -20,8 +21,8 @@ export function Countdown({
 }) {
   const { exercise, goal, countdown } = view;
   const name = capitalise(view.name);
-  const label = `Next: ${name}, ${spokenGoal(goal, exercise)}`;
-  const line = <SetLine at={view.set - 1} sets={view.sets} label="Next" />;
+  const label = t('workout:nextLabel', { exercise: name, goal: spokenGoal(goal, exercise) });
+  const line = <SetLine at={view.set - 1} sets={view.sets} label={t('workout:next')} />;
   return (
     <>
       <View className={`absolute inset-0 ${landscape ? 'bg-ground/90' : 'bg-ground/50'}`} />
@@ -29,7 +30,7 @@ export function Countdown({
       <Frame landscape={landscape}>
         <View className="flex-1">
           <View className="flex-row items-center gap-2 self-start">
-            <CloseButton onPress={onPause} label="Pause" />
+            <CloseButton onPress={onPause} label={t('workout:pause')} />
             <Clock recording={view.recording} waiting={false} lowSpace={view.lowSpace} />
           </View>
           <Text

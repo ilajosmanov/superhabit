@@ -1,0 +1,148 @@
+{
+  "endWorkout": "End workout",
+  "continue": "Continue",
+  "pause": "Pause",
+  "pauseLabel": "Pause. Pauses first; then resume or end",
+  "voiceCoach": "Voice coach",
+  "next": "Next",
+  "nextLabel": "Next: {{exercise}}, {{goal}}",
+  "noSuchChallenge": "No such challenge.",
+  "goal": {
+    "reps_one": "{{count}} rep",
+    "reps_other": "{{count}} reps",
+    "seconds_one": "{{count}} second",
+    "seconds_other": "{{count}} seconds",
+    "asManyAsYouCan": "as many as you can",
+    "asLongAsYouCan": "as long as you can",
+    "max": "Max",
+    "repsUnit": "reps",
+    "secondsUnit": "S",
+    "repsShort": "{{count}} ",
+    "secondsShort": "{{count}}S ",
+    "maxShort": "MAX "
+  },
+  "count": {
+    "ofTarget": "{{reps}} of {{target}} {{unit}}",
+    "reps_one": "{{count}} rep",
+    "reps_other": "{{count}} reps",
+    "seconds_one": "{{count}} second",
+    "seconds_other": "{{count}} seconds",
+    "unitReps": "reps",
+    "unitSeconds": "seconds",
+    "ofTargetShort": "OF {{target}}"
+  },
+  "betweenSets": {
+    "label": "{{exercise}}, set {{set}} of {{sets}} done: {{amount}}",
+    "title": "{{exercise}} · SET {{set}} OF {{sets}} DONE",
+    "next": "NEXT · "
+  },
+  "set": {
+    "line": "{{label}}, set {{set}} of {{sets}}",
+    "lineShort": "{{label}} · {{set}} OF {{sets}}",
+    "header": "{{exercise}} · {{set}} OF {{sets}}"
+  },
+  "clock": {
+    "rec": "REC {{time}}",
+    "lowStorage": "LOW STORAGE {{time}}",
+    "notRecording": "NOT RECORDING",
+    "recording": "Recording, {{time}}",
+    "lowStorageLabel": "Storage nearly full, counting without filming, {{time}}"
+  },
+  "camera": {
+    "back": "Back",
+    "referee": "The camera is your referee",
+    "off": "The camera is turned off",
+    "factJoints": "It follows your joints and counts only clean reps.",
+    "factPhone": "Reps are counted here, on this phone.",
+    "factMic": "Camera only. Never the microphone.",
+    "offText": "Nothing gets counted without it. Android won't ask again, so turn it on in Settings.",
+    "stepPermissions": "Permissions",
+    "stepCamera": "Camera",
+    "stepWhileUsing": "Allow only while using the app",
+    "allow": "Allow camera",
+    "openSettings": "Open settings",
+    "asksNext": "Android asks you next.",
+    "comeBack": "Come back here and the session starts."
+  },
+  "gauge": {
+    "label": "Depth gauge, deep enough at {{depth}}.",
+    "lastRep": " Last rep reached {{depth}}."
+  },
+  "live": {
+    "noRep": "No rep",
+    "noRepShort": "NO-REP · {{depth}}/{{target}}",
+    "keepCounting": "{{ready}} to keep counting",
+    "outOfFrame": "{{parts}} OUT OF FRAME",
+    "endSet": "End set",
+    "endSetSeconds": "End set · {{count}}s",
+    "endSetReps": "End set · {{count}}",
+    "paused": "Paused",
+    "notCounting": "NOT COUNTING"
+  },
+  "position": {
+    "switchCamera": "Switch camera",
+    "skeleton": "Skeleton",
+    "label": "{{exercise}}, {{goal}}. {{ready}}",
+    "partIn": "{{part}}, in frame",
+    "partOut": "{{part}}, out of frame",
+    "outSuffix": " · out of frame",
+    "head": "Head and shoulders",
+    "hands": "Hands",
+    "hips": "Hips",
+    "feet": "Feet"
+  },
+  "strip": {
+    "label": "{{count}} attempts, depth: {{depths}}",
+    "noRep": "{{depth}} no-rep"
+  },
+  "paused": {
+    "thisSet": "THIS SET",
+    "cameraStopped": "The camera stopped.",
+    "trackingFailed": "Tracking can't start on this phone. Your sets so far are kept.",
+    "tryCamera": "Try the camera again",
+    "resume": "Resume",
+    "restartSet": "Restart set",
+    "restartTitle": "Restart this set?",
+    "restartText": "What you counted in this set is cleared.",
+    "restart": "Restart"
+  },
+  "rest": {
+    "title": "Rest",
+    "left_one": "Rest, {{count}} second left",
+    "left_other": "Rest, {{count}} seconds left",
+    "skip": "Skip rest",
+    "heldShort": "{{count}}S",
+    "done": "{{amount}} {{exercise}} DONE · REST",
+    "sameSpot": "same spot",
+    "movePhone": "then move the phone"
+  },
+  "discard": {
+    "title": "Discard this workout?",
+    "text": "What you counted in it isn't kept.",
+    "action": "Discard"
+  },
+  "recover": {
+    "saveFailedTitle": "Couldn't save it",
+    "saveFailedText": "The phone may be out of space. Discard the workout, or try saving again.",
+    "title": "Save your last workout?",
+    "discardFailed": "Couldn't discard it. The phone may be out of space. Save it, or try again.",
+    "text": "It was left before Done. Save the sets you did, or discard them.",
+    "save": "Save",
+    "discard": "Discard",
+    "tryAgain": "Try again"
+  },
+  "schedule": {
+    "oneSession": "ONE SESSION",
+    "everyDay": "TRAIN EVERY DAY",
+    "workouts_one": "{{count}} WORKOUT",
+    "workouts_other": "{{count}} WORKOUTS",
+    "restDays_one": "{{count}} REST DAY",
+    "restDays_other": "{{count}} REST DAYS",
+    "split": "{{workouts}} · {{rest}}"
+  },
+  "goalLabel": {
+    "reps": "×{{count}}",
+    "seconds": "{{count}}S",
+    "max": "MAX"
+  }
+}

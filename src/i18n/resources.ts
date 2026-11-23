@@ -1,12 +1,14 @@
 import challenges from './locales/en/challenges.json';
+import coach from './locales/en/coach.json';
 import common from './locales/en/common.json';
+import workout from './locales/en/workout.json';
 
 export const LANGUAGES = ['en'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-const en = { common, challenges };
+const en = { common, challenges, workout, coach };
 
-export const NAMESPACES = ['common', 'challenges'] as const;
+export const NAMESPACES = ['common', 'challenges', 'workout', 'coach'] as const;
 
 export const resources: Record<Language, typeof en> = { en };
 

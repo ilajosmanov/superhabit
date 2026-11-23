@@ -1,5 +1,6 @@
 import { useSelector } from '@xstate/react';
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { useSession } from './session-state';
 
@@ -28,7 +29,7 @@ export function BetweenSets({
   if (!next) return null;
   const amount = unit === 'seconds' ? heldS : view.reps;
   const target = unit === 'seconds' ? view.goalS : view.target;
-  const close = <CloseButton onPress={onEnd} label="End workout" />;
+  const close = <CloseButton onPress={onEnd} label={t('workout:endWorkout')} />;
   const clock = <Clock recording={view.recording} waiting={false} lowSpace={view.lowSpace} />;
   return (
     <>
@@ -49,13 +50,22 @@ export function BetweenSets({
           )}
           <View
             accessible
-            accessibilityLabel={`${view.name}, set ${view.set} of ${view.sets} done: ${amount} ${unit}`}
+            accessibilityLabel={t('workout:betweenSets.label', {
+              exercise: view.name,
+              set: view.set,
+              sets: view.sets,
+              amount: t(`workout:count.${unit}`, { count: amount }),
+            })}
             className="gap-2.5 pt-3"
           >
             <View className="flex-row items-center gap-2">
               <Icon name="check" size={16} color={colors.accent} />
               <Text className="font-label text-xs font-medium tracking-widest text-soft">
-                {view.name.toUpperCase()} · SET {view.set} OF {view.sets} DONE
+                {t('workout:betweenSets.title', {
+                  exercise: view.name.toUpperCase(),
+                  set: view.set,
+                  sets: view.sets,
+                })}
               </Text>
             </View>
             <View importantForAccessibility="no-hide-descendants">
@@ -70,17 +80,17 @@ export function BetweenSets({
         >
           <View className="gap-1.5">
             <Text className="font-label text-xs font-medium tracking-widest text-muted">
-              NEXT ·{' '}
+              {t('workout:betweenSets.next')}
               {view.nextGoal?.type === 'reps'
-                ? `${view.nextGoal.n} `
+                ? t('workout:goal.repsShort', { count: view.nextGoal.n })
                 : view.nextGoal?.type === 'seconds'
-                  ? `${view.nextGoal.n}S `
-                  : 'MAX '}
+                  ? t('workout:goal.secondsShort', { count: view.nextGoal.n })
+                  : t('workout:goal.maxShort')}
               {next.name.toUpperCase()}
             </Text>
             {!view.samePlacement && <PhoneSetup exercise={next} />}
           </View>
-          <PrimaryButton onPress={onContinue} label="Continue" />
+          <PrimaryButton onPress={onContinue} label={t('workout:continue')} />
           {!view.samePlacement && (
             <Text className="text-center font-sans text-sm text-muted">{next.hint}</Text>
           )}

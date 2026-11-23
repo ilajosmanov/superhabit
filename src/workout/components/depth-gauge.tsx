@@ -5,6 +5,7 @@ import Animated, {
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
+import { t } from 'i18next';
 
 import { dark as colors } from '@/theme';
 
@@ -53,8 +54,8 @@ export function DepthGauge({
   });
   const tick = pct(depthAt(gauge.down, gauge));
   const summary =
-    `Depth gauge, deep enough at ${depthText(gauge.down)}.` +
-    (lastDepth === null ? '' : ` Last rep reached ${depthText(lastDepth)}.`);
+    t('workout:gauge.label', { depth: depthText(gauge.down) }) +
+    (lastDepth === null ? '' : t('workout:gauge.lastRep', { depth: depthText(lastDepth) }));
 
   return (
     <View accessible accessibilityLabel={summary} className="w-13 items-end gap-2">
