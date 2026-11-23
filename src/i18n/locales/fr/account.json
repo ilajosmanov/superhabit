@@ -220,6 +220,9 @@
       "light": "Clair",
       "dark": "Sombre"
     },
+    "language": "Langue",
+    "languagePhone": "Langue du téléphone",
+    "languageLabel": "Langue : {{language}}. Modifier",
     "privacy": "Politique de confidentialité",
     "signOut": "Se déconnecter",
     "deleteData": "Supprimer mes données",

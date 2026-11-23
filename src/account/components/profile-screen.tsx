@@ -12,6 +12,7 @@ import type { CloudVideos, Pro } from '@/account/store';
 import { Avatar } from '@/components/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ProCard, store } from './pro-card';
+import { LanguageRow } from './language-row';
 import { ProfileFeedback } from './profile-feedback';
 import { SignInCard } from './sign-in-card';
 import { VideoBackupCard } from './video-backup-card';
@@ -25,6 +26,7 @@ import { LOCAL_ID, type Account } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
 import { THEME_CHOICES, themeChoice, type ThemeChoice } from '@/storage/theme-choice';
 import { useColors } from '@/components/colors';
+import type { Language } from '@/i18n/resources';
 
 const DELETE_PAGE = `${SERVER_URL.replace(/^https?:\/\//, '')}/delete`;
 
@@ -36,6 +38,8 @@ export function ProfileScreen({
   videos,
   leave,
   onTheme,
+  language,
+  onLanguage,
 }: {
   account: Account;
   sharing: Sharing | null;
@@ -44,6 +48,8 @@ export function ProfileScreen({
   videos: CloudVideos;
   leave: { deleted: () => void; replace: (next: Account) => void };
   onTheme: (choice: ThemeChoice) => void;
+  language: Language | null;
+  onLanguage: (choice: Language | null) => void;
 }) {
   const colors = useColors();
   const [state, send] = useMachine(me.provide({ actions: { deleted: leave.deleted } }));
@@ -136,6 +142,7 @@ export function ProfileScreen({
           }}
         />
       </View>
+      <LanguageRow chosen={language} onChoose={onLanguage} />
       <View className="items-start border-t border-line pt-2">
         <ProfileFeedback />
         <TextButton

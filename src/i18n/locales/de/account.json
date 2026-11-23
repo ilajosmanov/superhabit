@@ -213,6 +213,9 @@
       "light": "Hell",
       "dark": "Dunkel"
     },
+    "language": "Sprache",
+    "languagePhone": "Sprache des Handys",
+    "languageLabel": "Sprache: {{language}}. Ändern",
     "privacy": "Datenschutzerklärung",
     "signOut": "Abmelden",
     "deleteData": "Meine Daten löschen",

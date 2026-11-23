@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "RepRepGo usa la cámara para contar tus repeticiones y revisar tu técnica.",
+    "NSPhotoLibraryAddUsageDescription": "RepRepGo guarda en tus fotos las series que compartes."
+  }
+}

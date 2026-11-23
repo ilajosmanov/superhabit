@@ -28,7 +28,7 @@ export const language = (): Language => pickLanguage(LANGUAGES, i18next.language
 export const chosenLanguage = (): Language | null =>
   LANGUAGES.find((choice) => choice === languageChoice()) ?? null;
 
-export function chooseLanguage(choice: Language | null) {
+export async function chooseLanguage(choice: Language | null) {
   keepLanguageChoice(choice);
-  void i18next.changeLanguage(wanted());
+  await i18next.changeLanguage(wanted());
 }

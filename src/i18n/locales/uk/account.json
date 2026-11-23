@@ -227,6 +227,9 @@
       "light": "Світла",
       "dark": "Темна"
     },
+    "language": "Мова",
+    "languagePhone": "Мова телефона",
+    "languageLabel": "Мова: {{language}}. Змінити",
     "privacy": "Політика конфіденційності",
     "signOut": "Вийти",
     "deleteData": "Видалити мої дані",

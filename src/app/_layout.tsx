@@ -44,7 +44,7 @@ export default Sentry.wrap(RootLayout);
 function RootLayout() {
   const colors = useColors();
   const [state, send] = useMachine(startup);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const recovery = state.children.recovery;
   const pushed = pushedHeader(colors);
   return (
@@ -66,6 +66,7 @@ function RootLayout() {
                       <VideosProvider>
                         <DrizzleStudio />
                         <Stack
+                          key={i18n.language}
                           screenOptions={{
                             headerShown: false,
                             contentStyle: { backgroundColor: colors.ground },

@@ -113,6 +113,15 @@
           }
         }
       ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": ["en", "es", "pt", "de", "fr", "uk"],
+            "android": ["en", "es", "pt", "de", "fr", "uk"]
+          }
+        }
+      ],
       "expo-sqlite",
       [
         "expo-secure-store",
@@ -153,6 +162,13 @@
         "projectId": "a6015c0c-7058-4747-9e95-59a6bbc0693b"
       }
     },
-    "owner": "ilajosmanov"
+    "owner": "ilajosmanov",
+    "locales": {
+      "es": "./languages/es.json",
+      "pt": "./languages/pt.json",
+      "de": "./languages/de.json",
+      "fr": "./languages/fr.json",
+      "uk": "./languages/uk.json"
+    }
   }
 }
