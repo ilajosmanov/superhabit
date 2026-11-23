@@ -19,21 +19,36 @@ export const today = (now = new Date()): Day =>
 export const addDays = (day: Day, n: number) => dayAt(dayNumber(day) + n);
 export const daysBetween = (from: Day, to: Day) => dayNumber(to) - dayNumber(from);
 
-const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+export type DayNames = {
+  weekdays: readonly string[];
+  months: readonly string[];
+  label: (parts: { weekday: string; date: number; month: string }) => string;
+  locale?: string;
+};
+
+const ENGLISH: DayNames = {
+  weekdays: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'],
+  months: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
+  label: ({ weekday, date, month }) => `${weekday} ${date} ${month}`,
+};
+let names = ENGLISH;
+
+export function nameDays(next: DayNames | null) {
+  names = next ?? ENGLISH;
+}
+
+export const dateLocale = () => names.locale;
+
 export function dateParts(day: Day) {
   const date = new Date(dayNumber(day) * DAY_MS);
   return {
-    weekday: WEEKDAYS[date.getUTCDay()],
+    weekday: names.weekdays[date.getUTCDay()],
     date: date.getUTCDate(),
-    month: MONTHS[date.getUTCMonth()],
+    month: names.months[date.getUTCMonth()],
   };
 }
 
-export function dayLabel(day: Day) {
-  const { weekday, date, month } = dateParts(day);
-  return `${weekday} ${date} ${month}`;
-}
+export const dayLabel = (day: Day) => names.label(dateParts(day));
 
 export const nextMidnight = (now = new Date()) =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);

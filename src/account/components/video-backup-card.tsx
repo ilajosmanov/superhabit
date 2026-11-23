@@ -9,9 +9,10 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { useColors } from '@/components/colors';
 import { SwitchRow } from '@/components/switch-row';
 import { TextButton } from '@/components/text-button';
+import { dateLocale } from '@/lib/day';
 
 const dateWords = (at: number) =>
-  new Date(at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+  new Date(at).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 
 export function VideoBackupCard({
   paid,

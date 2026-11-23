@@ -6,12 +6,16 @@ import type { Pro } from '@/account/store';
 import { Tag } from '@/components/tag';
 import { TonalButton } from '@/components/tonal-button';
 import { useToday } from '@/components/today';
-import { daysBetween, today as dayOf } from '@/lib/day';
+import { dateLocale, daysBetween, today as dayOf } from '@/lib/day';
 
 export const store = () => t(`account:store.${Platform.OS === 'ios' ? 'ios' : 'android'}`);
 
 const dateWords = (iso: string) =>
-  new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+  new Date(iso).toLocaleDateString(dateLocale(), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 
 function words({ plan, trial, until, renews }: Pro, today: string) {
   if (!until) return { tag: t('account:proCard.pro'), line: t('account:proCard.onPro') };

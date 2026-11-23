@@ -5,6 +5,7 @@ import { t } from 'i18next';
 
 import { call, Refused, thrown, whyCallFailed, type CallFailure } from '@/account/call';
 import { resultSeen, seeResult } from './store';
+import { dateLocale } from '@/lib/day';
 
 const league = z.enum(['bronze', 'silver', 'gold']);
 export type League = z.infer<typeof league>;
@@ -341,8 +342,14 @@ export function endsIn(endsAt: number, now: number) {
 
 export const weekLetters = (endsAt: number) =>
   Array.from({ length: 7 }, (_, i) =>
-    new Date(endsAt - (7 - i) * DAY + DAY / 2).toLocaleDateString([], { weekday: 'narrow' }),
+    new Date(endsAt - (7 - i) * DAY + DAY / 2).toLocaleDateString(dateLocale(), {
+      weekday: 'narrow',
+    }),
   );
 
 export const closesAt = (endsAt: number) =>
-  new Date(endsAt).toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+  new Date(endsAt).toLocaleString(dateLocale(), {
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
