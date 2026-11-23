@@ -9,22 +9,24 @@ import { capitalise } from '@/lib/text';
 const league = z.enum(['bronze', 'silver', 'gold']);
 export type League = z.infer<typeof league>;
 
+const row = z.object({
+  rank: z.number(),
+  you: z.boolean(),
+  name: z.string().nullable(),
+  image: z.string().nullable(),
+  points: z.number(),
+  league,
+  move: z.enum(['up', 'stay', 'down']),
+});
+export type Row = z.infer<typeof row>;
+
 const boardSchema = z.object({
   week: z.string(),
   endsAt: z.number(),
   league,
-  up: z.number(),
-  down: z.number(),
   visible: z.boolean().nullable(),
-  rows: z.array(
-    z.object({
-      rank: z.number(),
-      you: z.boolean(),
-      name: z.string().nullable(),
-      image: z.string().nullable(),
-      points: z.number(),
-    }),
-  ),
+  rows: z.array(row),
+  others: z.array(z.object({ league, size: z.number(), rows: z.array(row) })),
   zone: z.number(),
   last: z.object({ week: z.string(), league, rank: z.number(), points: z.number() }).nullable(),
   rates: z.array(z.object({ exercise: z.string(), per: z.string(), points: z.number() })),
@@ -235,13 +237,13 @@ export const unseenClose = ({ last }: Board, seen: string | null) =>
 export const scored = ({ rows }: Board) => rows.some((row) => row.points > 0);
 
 export function standing(board: Board) {
-  const { rows, league, up, down, zone, last } = board;
+  const { rows, league, zone, last } = board;
   const above = ABOVE[league];
   const below = BELOW[league];
   const you = rows.find((row) => row.you);
   const n = rows.length;
-  if (you && below && you.rank > n - down) {
-    return `You'd drop to ${capitalise(below)}. ${points(rows[n - down - 1].points - you.points + 1)} gets you clear.`;
+  if (you?.move === 'down' && below) {
+    return `You'd drop to ${capitalise(below)}. ${points(rows[n - zone - 1].points - you.points + 1)} gets you clear.`;
   }
   if (!you || !scored(board)) {
     return last
@@ -249,20 +251,39 @@ export function standing(board: Board) {
       : 'Every rep and second the camera counts scores points.';
   }
   const { rank, points: mine } = you;
-  if (above && rank <= up) {
-    return `You'd move up to ${capitalise(above)}. ${behind(up + 1, mine - rows[up].points)}`;
+  if (above && you.move === 'up') {
+    const next = rows.findLastIndex((row) => row.move === 'up') + 1;
+    const moving = `You'd move up to ${capitalise(above)}.`;
+    return rows[next] ? `${moving} ${behind(next + 1, mine - rows[next].points)}` : moving;
   }
   if (above) {
-    if (zone === 0) return 'Moving up starts once your board has three people.';
-    const line = rank <= zone ? 0 : rows[zone - 1].points;
+    const movers = Math.max(zone, 1);
+    const line = rank <= movers ? 0 : rows[movers - 1].points;
     return `${points(Math.max(1, line - mine + 1))} from moving up to ${capitalise(above)}.`;
   }
   if (rank === 1) {
     const second = rows[1];
     return `You lead Gold, the top league.${second ? ` ${behind(2, mine - second.points)}` : ''}`;
   }
-  const lead = down > 0 ? mine - rows[n - down].points : 0;
+  const lead = zone > 0 ? mine - rows[n - zone].points : 0;
   return lead > 0 ? `Safe in Gold. The drop line is ${points(lead)} below you.` : 'Safe in Gold.';
+}
+
+const SHOWN = 10;
+
+export function shownRows(rows: Row[]): (Row | number)[] {
+  const you = rows.findIndex((row) => row.you);
+  const size = rows.length;
+  if (you < 0 || size <= SHOWN) return rows.slice(0, SHOWN);
+  if (you < SHOWN) return [...rows.slice(0, SHOWN), size - SHOWN];
+  const from = Math.min(you - 1, size - 3);
+  const after = size - from - 3;
+  return [
+    ...rows.slice(0, 7),
+    from - 7,
+    ...rows.slice(from, from + 3),
+    ...(after > 0 ? [after] : []),
+  ];
 }
 
 export const bonusOf = ({ perDay, days: cap }: Board['bonus'], days: number) =>

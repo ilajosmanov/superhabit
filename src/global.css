@@ -22,6 +22,9 @@
   --color-mark: #f2b544; /* amber as text, an icon or a focus ring: darker on paper */
   --color-ink: #0d0e0b; /* the label on amber, in either theme */
   --color-warn: #ff6a55; /* no-reps, missed days */
+  --color-gold: #ddb33c;
+  --color-silver: #b4b6b0;
+  --color-bronze: #c07a55;
 
   /* The small caps labels ("DUE TODAY", "OF 21"), every `font-label`: Geist Mono, set in Geist on iOS below. */
   --font-label: 'Geist Mono';
@@ -44,6 +47,9 @@
     --color-mark: #8a5700;
     --color-ink: #0d0e0b;
     --color-warn: #b3261e;
+    --color-gold: #c29a22;
+    --color-silver: #94968f;
+    --color-bronze: #a55f3c;
   }
 }
 
