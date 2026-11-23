@@ -1,14 +1,15 @@
 import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import Animated, { type CSSAnimationProperties } from 'react-native-reanimated';
+import { t } from 'i18next';
 
 import type { Plan } from '@/account/store';
 import { useColors } from '@/components/colors';
 import { haptic } from '@/components/haptics';
-import { capitalise } from '@/lib/text';
 
 import { Radio } from './radio';
 
-export const period = (plan: Plan) => (plan.id === 'yearly' ? 'a year' : 'a month');
+const period = (plan: Plan) => t(`account:plans.period.${plan.id}`);
+const planName = (id: Plan['id']) => t(`account:plans.name.${id}`);
 
 const IDS: readonly Plan['id'][] = ['yearly', 'monthly'];
 
@@ -51,13 +52,22 @@ export function PlanRadios({
 }) {
   const colors = useColors();
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel="Plan" className="gap-2">
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={t('account:plans.label')}
+      className="gap-2"
+    >
       {IDS.map((id) => plans?.find((plan) => plan.id === id) ?? id).map((plan) => {
         if (typeof plan === 'string')
           return (
             <View
               key={plan}
-              accessibilityLabel={`${capitalise(plan)}, ${loading ? 'price loading' : 'price unavailable'}`}
+              accessibilityLabel={t(
+                loading ? 'account:plans.loading' : 'account:plans.unavailable',
+                {
+                  plan: planName(plan),
+                },
+              )}
               accessibilityState={{ disabled: true, busy: loading }}
               className="overflow-hidden rounded-2xl"
               style={{
@@ -70,7 +80,7 @@ export function PlanRadios({
                 <Radio selected={plan === picked} />
                 <View className="flex-1 gap-1">
                   <Text className="font-sans text-lg tracking-tight text-chalk">
-                    {capitalise(plan)}
+                    {planName(plan)}
                   </Text>
                   <Pending width={plan === 'yearly' ? 132 : 64} height={16} loading={loading} />
                 </View>
@@ -80,8 +90,12 @@ export function PlanRadios({
           );
         const on = plan.id === picked;
         const sub = [
-          plan.id === 'yearly' && plan.perMonth && `${plan.perMonth}/MO`,
-          plan.trialDays ? `${plan.trialDays} DAYS FREE` : 'NO TRIAL',
+          plan.id === 'yearly' &&
+            plan.perMonth &&
+            t('account:plans.perMonth', { price: plan.perMonth }),
+          plan.trialDays
+            ? t('account:plans.daysFree', { count: plan.trialDays })
+            : t('account:plans.noTrial'),
         ]
           .filter(Boolean)
           .join(' · ');
@@ -97,7 +111,12 @@ export function PlanRadios({
           >
             <Pressable
               accessibilityRole="radio"
-              accessibilityLabel={`${capitalise(plan.id)}, ${plan.price} ${period(plan)}, ${sub.toLowerCase()}`}
+              accessibilityLabel={t('account:plans.radio', {
+                plan: planName(plan.id),
+                price: plan.price,
+                period: period(plan),
+                sub: sub.toLocaleLowerCase(),
+              })}
               accessibilityState={{ checked: on, disabled }}
               disabled={disabled}
               android_ripple={{ color: colors.line }}
@@ -110,7 +129,7 @@ export function PlanRadios({
               <Radio selected={on} />
               <View className="flex-1 gap-1">
                 <Text className="font-sans text-lg tracking-tight text-chalk">
-                  {capitalise(plan.id)}
+                  {planName(plan.id)}
                 </Text>
                 <Animated.Text
                   className="font-label text-xs tracking-widest text-muted"
@@ -134,23 +153,20 @@ export function PlanCharge({ plan, loading }: { plan: Plan | null; loading: bool
   if (plan && !plan.trialDays)
     return (
       <Animated.Text className="font-sans text-sm text-soft" style={ARRIVE}>
-        {plan.price} today, then each {plan.id === 'yearly' ? 'year' : 'month'} until you cancel.
+        {t(`account:plans.charge.${plan.id}`, { price: plan.price })}
       </Animated.Text>
     );
   const steps = plan?.trialDays
     ? [
-        { when: 'TODAY', what: 'Everything in Pro, nothing to pay' },
+        { when: t('account:plans.today'), what: t('account:plans.todayWhat') },
         {
-          when: `DAY ${plan.trialDays}`,
-          what:
-            plan.id === 'yearly'
-              ? `${plan.price} for the year, then every year until you cancel`
-              : `${plan.price} for the month, then every month until you cancel`,
+          when: t('account:plans.day', { day: plan.trialDays }),
+          what: t(`account:plans.then.${plan.id}`, { price: plan.price }),
         },
       ]
     : null;
   return (
-    <View accessibilityLabel={steps ? 'How the free days run' : undefined}>
+    <View accessibilityLabel={steps ? t('account:plans.howFree') : undefined}>
       {[0, 1].map((i) => {
         const step = steps?.[i];
         return (

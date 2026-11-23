@@ -1,13 +1,14 @@
 import { useActorRef, useSelector } from '@xstate/react';
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import {
-  ADS_CHOICE,
+  adsChoice,
   openPrivacyPolicy,
-  SHARING_FACTS,
+  sharingFacts,
   SharingFact,
 } from '@/account/components/sharing-facts';
-import { FAILURE_TEXT } from '@/account/call';
+import { failureText } from '@/account/call';
 import { askConsent } from '@/account/ask-consent';
 import { adsAsked } from '@/account/install-facts';
 import { Icon } from '@/components/icon';
@@ -40,21 +41,25 @@ export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => v
                 color={colors.warn}
               />
               <Text className="flex-1 font-sans text-sm text-chalk">
-                {error === 'offline'
-                  ? 'Saving your choices needs the internet. Nothing leaves this phone until you choose.'
-                  : FAILURE_TEXT[error]}
+                {error === 'offline' ? t('account:consent.offline') : failureText(error)}
               </Text>
             </View>
           )}
           <View className="gap-2">
             <PrimaryButton
-              label={saving ? 'Saving…' : adsAsked ? 'Turn on both' : 'Turn it on'}
+              label={
+                saving
+                  ? t('account:consent.saving')
+                  : adsAsked
+                    ? t('account:consent.both')
+                    : t('account:consent.one')
+              }
               disabled={saving}
               onPress={() => actor.send({ type: 'acceptAll' })}
             />
             <TonalButton
               wide
-              label="Save choices"
+              label={t('account:consent.save')}
               disabled={saving}
               onPress={() => actor.send({ type: 'save' })}
             />
@@ -63,22 +68,22 @@ export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => v
       }
     >
       <View className="gap-2.5">
-        <Text className="font-label text-xs tracking-widest text-mark">OPTIONAL EXTRAS</Text>
+        <Text className="font-label text-xs tracking-widest text-mark">
+          {t('account:consent.kicker')}
+        </Text>
         <Text
           accessibilityRole="header"
           className="font-sans text-3xl font-light leading-tight tracking-tight text-chalk"
         >
-          {adsAsked ? 'Two ways to help' : 'Train the coach with us'}
+          {adsAsked ? t('account:consent.titleBoth') : t('account:consent.titleOne')}
         </Text>
         <Text className="font-sans text-base leading-normal text-soft">
-          {reps > 0 ? `Your ${reps} ${reps === 1 ? 'rep was' : 'reps were'}` : 'Your workout was'}{' '}
-          counted from the points the camera tracks on your body. Each choice stays off unless you
-          turn it on.
+          {reps > 0 ? t('account:consent.lede', { count: reps }) : t('account:consent.ledeWorkout')}
         </Text>
       </View>
       {adsAsked && (
         <SwitchRow
-          {...ADS_CHOICE}
+          {...adsChoice()}
           value={ads}
           onChange={(on) => actor.send({ type: 'toggle', kind: 'ads', on })}
           disabled={saving}
@@ -86,18 +91,22 @@ export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => v
       )}
       <View className={adsAsked ? 'gap-6 border-t border-line pt-6' : 'gap-6'}>
         <SwitchRow
-          label="Train the coach"
-          note="Share the points the camera tracks on your body to improve the counter. Never video."
+          label={t('account:consent.train')}
+          note={t('account:consent.trainNote')}
           value={traces}
           onChange={(on) => actor.send({ type: 'toggle', kind: 'traces', on })}
           disabled={saving}
         />
-        {SHARING_FACTS.map((fact, i) => (
+        {sharingFacts().map((fact, i) => (
           <SharingFact key={fact.title} {...fact} color={i === 0 ? colors.mark : undefined} />
         ))}
       </View>
       <View className="items-start">
-        <TextButton label="Privacy policy" icon="policy" onPress={openPrivacyPolicy} />
+        <TextButton
+          label={t('account:consent.privacy')}
+          icon="policy"
+          onPress={openPrivacyPolicy}
+        />
       </View>
     </Sheet>
   );

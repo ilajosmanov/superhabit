@@ -2,6 +2,7 @@ import { useActorRef, useSelector } from '@xstate/react';
 import type { AndroidSymbol } from 'expo-symbols';
 import { useRef } from 'react';
 import { Linking, Platform, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { useAccount } from '@/account/account-live';
 import { openPrivacyPolicy } from '@/account/components/sharing-facts';
@@ -15,60 +16,54 @@ import { PrimaryButton } from '@/components/primary-button';
 import { Sheet, type SheetHandle } from '@/components/sheet';
 import { TextButton } from '@/components/text-button';
 
-import { period, PlanCharge, PlanRadios } from './paywall-plans';
+import { PlanCharge, PlanRadios } from './paywall-plans';
 import { ProSceneView, type ProScene } from './pro-scenes';
 
-const STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
-const STORE_NAME = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
+const PLATFORM = Platform.OS === 'ios' ? 'ios' : 'android';
+const store = () => t(`account:store.${PLATFORM}`);
 
 type Perk = { icon: AndroidSymbol; title: string };
-const SYNC: Perk = { icon: 'cloud_sync', title: 'Sync across phones' };
-const BUILD: Perk = { icon: 'all_inclusive', title: 'Every challenge you build' };
-const FREEZE: Perk = { icon: 'ac_unit', title: 'Streak freezes' };
-const SYNC_CAPTION =
-  'Your challenges, workouts and videos on any phone you sign in on. Free keeps them on this phone.';
-const SYNC_SIGNED_OUT =
-  'Sign in with Google, and your challenges, workouts and videos are on any phone.';
-const OPENED: Record<
-  Exclude<PaywallFrom, 'switch'>,
-  { title: string; scene: ProScene; caption: string; also: Perk[] }
-> = {
-  builder: {
-    title: 'Build as many as you like',
-    scene: 'build',
-    caption: 'Circuits, ladders and parts, as many as you like. Free keeps two at a time.',
-    also: [SYNC, FREEZE],
-  },
-  freezes: {
-    title: 'Keep your streak through a missed day',
-    scene: 'freeze',
-    caption:
-      'Your streak earns freezes as it grows. A missed day uses one, and the streak runs on.',
-    also: [SYNC, BUILD],
-  },
-  profile: {
-    title: 'More for the days you train',
+const perks = () =>
+  ({
+    sync: { icon: 'cloud_sync', title: t('account:paywall.sync') },
+    build: { icon: 'all_inclusive', title: t('account:paywall.build') },
+    freeze: { icon: 'ac_unit', title: t('account:paywall.freeze') },
+  }) satisfies Record<string, Perk>;
+function opened(from: Exclude<PaywallFrom, 'switch'>): {
+  title: string;
+  scene: ProScene;
+  caption: string;
+  also: Perk[];
+} {
+  const { sync, build, freeze } = perks();
+  if (from === 'builder')
+    return {
+      title: t('account:paywall.builderTitle'),
+      scene: 'build',
+      caption: t('account:paywall.builderCaption'),
+      also: [sync, freeze],
+    };
+  if (from === 'freezes')
+    return {
+      title: t('account:paywall.freezesTitle'),
+      scene: 'freeze',
+      caption: t('account:paywall.freezesCaption'),
+      also: [sync, build],
+    };
+  return {
+    title: t('account:paywall.profileTitle'),
     scene: 'sync',
-    caption: SYNC_CAPTION,
-    also: [BUILD, FREEZE],
-  },
-};
-const SWITCH = {
-  title: 'Switch to yearly',
-  icon: 'event_repeat',
-  name: 'Yearly replaces monthly',
-  text: 'Now, and what is left of this month is added to the year.',
-} as const;
+    caption: t('account:paywall.syncCaption'),
+    also: [build, freeze],
+  };
+}
+const SWITCH_ICON = 'event_repeat';
 
-const PROBLEM: Record<PurchaseProblem, string> = {
-  offline: `You're offline. Prices come from ${STORE} once you're back.`,
-  store: `${STORE} didn't answer. Try again in a moment.`,
-  declined: "The payment didn't go through. Nothing was charged.",
-  pending: 'Your payment is still going through. Pro switches on when it does.',
-  unconfirmed: "Your payment went through, but Pro hasn't switched on yet. Tap Restore.",
-  unavailable: `Pro needs the ${STORE_NAME} app.`,
-  'nothing to restore': `There's no Pro on this ${STORE_NAME} account to restore.`,
-};
+const problemText = (problem: PurchaseProblem) =>
+  t(`account:paywall.problem.${problem === 'nothing to restore' ? 'nothingToRestore' : problem}`, {
+    store: store(),
+    storeName: t(`account:storeName.${PLATFORM}`),
+  });
 
 export function PaywallScreen({
   from,
@@ -98,7 +93,7 @@ export function PaywallScreen({
   const restoring = snapshot.matches('restoring');
   const loading = snapshot.matches('loading');
   const retry = !plans && problem !== 'unavailable' && snapshot.can({ type: 'RETRY' });
-  const opened = switching ? null : OPENED[from];
+  const shown = from === 'switch' ? null : opened(from);
   return (
     <Sheet
       ref={sheet}
@@ -107,21 +102,24 @@ export function PaywallScreen({
       footer={
         <View className="gap-1.5">
           {retry ? (
-            <PrimaryButton label="Try again" onPress={() => actor.send({ type: 'RETRY' })} />
+            <PrimaryButton
+              label={t('account:paywall.tryAgain')}
+              onPress={() => actor.send({ type: 'RETRY' })}
+            />
           ) : (
             <PrimaryButton
               label={
                 buying
-                  ? `Waiting for ${STORE}…`
+                  ? t('account:paywall.waiting', { store: store() })
                   : switching
                     ? plan
-                      ? `Switch for ${plan.price} ${period(plan)}`
-                      : 'Switch'
+                      ? t(`account:paywall.switchFor.${plan.id}`, { price: plan.price })
+                      : t('account:paywall.switch')
                     : !plan
-                      ? 'Subscribe'
+                      ? t('account:paywall.subscribe')
                       : plan.trialDays
-                        ? `Start ${plan.trialDays} days free`
-                        : `Subscribe for ${plan.price} ${period(plan)}`
+                        ? t('account:paywall.startFree', { count: plan.trialDays })
+                        : t(`account:paywall.subscribeFor.${plan.id}`, { price: plan.price })
               }
               disabled={!snapshot.can({ type: 'BUY' })}
               onPress={() => actor.send({ type: 'BUY' })}
@@ -132,52 +130,66 @@ export function PaywallScreen({
             className={`mt-1 min-h-10 text-center align-middle font-sans text-sm ${problem ? 'text-chalk' : 'text-muted'}`}
           >
             {problem
-              ? PROBLEM[problem]
+              ? problemText(problem)
               : plan?.trialDays
-                ? `Free for ${plan.trialDays} days, then ${plan.price} ${period(plan)}. Cancel any time in ${STORE}.`
-                : `Cancel any time in ${STORE}, in two taps.`}
+                ? t(`account:paywall.freeThen.${plan.id}`, {
+                    count: plan.trialDays,
+                    price: plan.price,
+                    store: store(),
+                  })
+                : t('account:paywall.cancelAnyTime', { store: store() })}
           </Text>
           <View className="flex-row justify-center gap-1">
             {!switching && (
               <TextButton
-                label={restoring ? 'Restoring…' : 'Restore'}
+                label={restoring ? t('account:paywall.restoring') : t('account:paywall.restore')}
                 color={colors.soft}
                 disabled={problem === 'unavailable' || !snapshot.can({ type: 'RESTORE' })}
                 onPress={() => actor.send({ type: 'RESTORE' })}
               />
             )}
             <TextButton
-              label="Terms"
+              label={t('account:paywall.terms')}
               color={colors.soft}
               onPress={() => void Linking.openURL(`${SERVER_URL}/terms`)}
             />
-            <TextButton label="Privacy" color={colors.soft} onPress={openPrivacyPolicy} />
+            <TextButton
+              label={t('account:paywall.privacy')}
+              color={colors.soft}
+              onPress={openPrivacyPolicy}
+            />
           </View>
         </View>
       }
     >
       <View className="gap-2.5">
-        <Text className="font-label text-xs tracking-widest text-mark">REPREPGO PRO</Text>
+        <Text className="font-label text-xs tracking-widest text-mark">
+          {t('account:paywall.kicker')}
+        </Text>
         <Text
           accessibilityRole="header"
           maxFontSizeMultiplier={1.3}
           className="font-sans text-3xl font-light leading-tight tracking-tight text-chalk"
         >
-          {opened?.title ?? SWITCH.title}
+          {shown?.title ?? t('account:paywall.switchTitle')}
         </Text>
       </View>
-      {opened ? (
+      {shown ? (
         <>
           <View className="gap-2.5">
-            <ProSceneView scene={opened.scene} />
+            <ProSceneView scene={shown.scene} />
             <Text className="font-sans text-sm text-muted">
-              {opened.scene === 'sync' && !google ? SYNC_SIGNED_OUT : opened.caption}
+              {shown.scene === 'sync' && !google
+                ? t('account:paywall.syncSignedOut')
+                : shown.caption}
             </Text>
           </View>
           <View className="gap-2">
-            <Text className="font-label text-xs tracking-widest text-muted">ALSO IN PRO</Text>
+            <Text className="font-label text-xs tracking-widest text-muted">
+              {t('account:paywall.also')}
+            </Text>
             <View className="flex-row flex-wrap gap-2">
-              {opened.also.map(({ icon, title }) => (
+              {shown.also.map(({ icon, title }) => (
                 <View
                   key={title}
                   className="h-8 flex-row items-center gap-1.5 rounded-lg border border-line pr-3 pl-2"
@@ -200,11 +212,15 @@ export function PaywallScreen({
         <>
           <View className="flex-row items-start gap-4">
             <View className="size-11 items-center justify-center rounded-xl border border-line">
-              <Icon name={SWITCH.icon} size={22} />
+              <Icon name={SWITCH_ICON} size={22} />
             </View>
             <View className="shrink gap-1 pt-0.5">
-              <Text className="font-sans text-base text-chalk">{SWITCH.name}</Text>
-              <Text className="font-sans text-sm text-muted">{SWITCH.text}</Text>
+              <Text className="font-sans text-base text-chalk">
+                {t('account:paywall.switchName')}
+              </Text>
+              <Text className="font-sans text-sm text-muted">
+                {t('account:paywall.switchText')}
+              </Text>
             </View>
           </View>
           <PlanCharge plan={plan ?? null} loading={loading} />

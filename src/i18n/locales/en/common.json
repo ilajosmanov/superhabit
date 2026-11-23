@@ -58,5 +58,10 @@
   "pro": {
     "onYearly": "You're on yearly",
     "onPro": "You're on Pro"
+  },
+  "failure": {
+    "offline": "No internet. Connect and try again.",
+    "failed": "Couldn't reach RepRepGo. Try again.",
+    "signedOut": "You've been signed out. Sign in again; what isn't sent yet stays on this phone."
   }
 }

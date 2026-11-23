@@ -1,5 +1,6 @@
 import { getNetworkStateAsync } from 'expo-network';
 import { fromPromise } from 'xstate';
+import { t } from 'i18next';
 
 import { authClient } from './auth-client';
 import { SERVER_URL, SessionGone } from './server';
@@ -39,8 +40,4 @@ export const whyCallFailed = fromPromise<CallFailure, unknown>(async ({ input: e
 export const thrown = ({ event }: { event: { type: string } }) =>
   'error' in event ? event.error : null;
 
-export const FAILURE_TEXT: Record<CallFailure, string> = {
-  offline: 'No internet. Connect and try again.',
-  failed: "Couldn't reach RepRepGo. Try again.",
-  signedOut: "You've been signed out. Sign in again; what isn't sent yet stays on this phone.",
-};
+export const failureText = (failure: CallFailure) => t(`failure.${failure}`);

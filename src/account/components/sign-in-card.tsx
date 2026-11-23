@@ -1,6 +1,7 @@
 import { useMachine } from '@xstate/react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { t } from 'i18next';
 
 import { signIn } from '@/account/sign-in';
 import type { Account } from '@/storage/account';
@@ -26,27 +27,23 @@ export function SignInCard({
   return (
     <View className="gap-4 rounded-3xl border border-line p-5">
       <Text className="font-sans text-base leading-normal text-chalk">
-        {signedOut
-          ? 'Signed out. Everything stays on this phone; sign in to sync it again.'
-          : 'Your progress lives on this phone. Sign in with Google to join the League; on Pro, it follows you to any phone.'}
+        {signedOut ? t('account:signIn.signedOut') : t('account:signIn.pitch')}
       </Text>
       {error && (
         <View accessibilityLiveRegion="polite" className="flex-row items-center gap-2">
           <Icon name={error === 'offline' ? 'wifi_off' : 'error'} size={20} color={colors.warn} />
           <Text className="flex-1 font-sans text-sm text-chalk">
-            {error === 'offline'
-              ? 'No internet. Signing in needs it.'
-              : "Couldn't sign in. Try again."}
+            {error === 'offline' ? t('account:signIn.offline') : t('account:signIn.failed')}
           </Text>
         </View>
       )}
       <GoogleButton busy={busy} onPress={() => send({ type: 'press' })} />
       {state.matches('asking') && asking && (
         <ConfirmDialog
-          title={`Sign in as ${asking.next.name}?`}
-          text={`${asking.replacing}'s workouts and challenges will be removed from this phone. What isn't synced yet is lost; the rest comes back to them on Pro.`}
-          action="Sign in"
-          cancel="Keep them"
+          title={t('account:signIn.asTitle', { name: asking.next.name })}
+          text={t('account:signIn.asText', { name: asking.replacing })}
+          action={t('account:signIn.signIn')}
+          cancel={t('account:signIn.keep')}
           onConfirm={() => send({ type: 'replace' })}
           onCancel={() => send({ type: 'keepTheirs' })}
         />
@@ -63,7 +60,7 @@ function GoogleButton({ busy, onPress }: { busy: boolean; onPress: () => void })
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Continue with Google"
+        accessibilityLabel={t('account:signIn.google')}
         accessibilityState={{ busy, disabled: busy }}
         disabled={busy}
         onPress={onPress}
@@ -73,7 +70,7 @@ function GoogleButton({ busy, onPress }: { busy: boolean; onPress: () => void })
       >
         {busy ? <ActivityIndicator size="small" color="#E3E3E3" /> : <GoogleMark />}
         <Text style={{ fontFamily: 'Roboto', fontWeight: '500', fontSize: 17, color: '#E3E3E3' }}>
-          {busy ? 'Signing in…' : 'Continue with Google'}
+          {busy ? t('account:signIn.signingIn') : t('account:signIn.google')}
         </Text>
       </Pressable>
     </View>

@@ -2,7 +2,7 @@ import { useMachine } from '@xstate/react';
 import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
-import { FAILURE_TEXT } from '@/account/call';
+import { failureText } from '@/account/call';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
@@ -25,10 +25,8 @@ import {
 } from '@/leaderboard/leaderboard';
 import { useColors } from '@/components/colors';
 
-const PROBLEM: Record<Problem, string> = {
-  ...FAILURE_TEXT,
-  closing: 'The new week is starting. Try again in a minute.',
-};
+const problemText = (problem: Problem) =>
+  problem === 'closing' ? 'The new week is starting. Try again in a minute.' : failureText(problem);
 
 export function LeagueScreen({
   tab,
@@ -52,7 +50,7 @@ export function LeagueScreen({
     return (
       <Screen label="LEAGUE" title="League">
         <View className="items-start gap-2">
-          <Text className="font-sans text-base text-soft">{PROBLEM[problem]}</Text>
+          <Text className="font-sans text-base text-soft">{problemText(problem)}</Text>
           <TextButton label="Try again" icon="refresh" onPress={() => send({ type: 'retry' })} />
         </View>
       </Screen>
@@ -90,7 +88,7 @@ export function LeagueScreen({
           <View className="flex-row items-center gap-2">
             <Icon name="cloud_off" size={18} color={colors.warn} />
             <Text className="flex-1 font-sans text-sm text-chalk">
-              {PROBLEM[problem]} This board may be out of date.
+              {problemText(problem)} This board may be out of date.
             </Text>
           </View>
         </View>
@@ -109,7 +107,7 @@ export function LeagueScreen({
         />
         {saveFailed && (
           <Text accessibilityLiveRegion="polite" className="font-sans text-sm text-chalk">
-            {saveFailed === 'failed' ? "Couldn't save. Try again." : FAILURE_TEXT[saveFailed]}
+            {saveFailed === 'failed' ? "Couldn't save. Try again." : failureText(saveFailed)}
           </Text>
         )}
       </View>
