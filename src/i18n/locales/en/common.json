@@ -18,7 +18,8 @@
     "retry": "Retry",
     "retrying": "Trying again…",
     "send": "Send",
-    "notNow": "Not now"
+    "notNow": "Not now",
+    "close": "Close"
   },
   "toggle": {
     "on": "On",

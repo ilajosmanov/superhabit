@@ -1,6 +1,7 @@
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import {
   autoName,
@@ -88,7 +89,7 @@ export function ChallengeBuilder() {
                 <View className="flex-row items-center gap-3 px-1 py-2">
                   <Icon name="screen_rotation" size={20} color={colors.soft} />
                   <Text className="font-sans text-sm text-soft">
-                    Then {SETUP[placement].place.toLowerCase()}
+                    {t('challenges:builder.then', { place: SETUP[placement].place.toLowerCase() })}
                   </Text>
                 </View>
               )}
@@ -107,7 +108,7 @@ export function ChallengeBuilder() {
 
       <View className="gap-2">
         <TonalButton
-          label="Part"
+          label={t('challenges:builder.part')}
           icon="add"
           wide
           disabled={locked}
@@ -115,14 +116,15 @@ export function ChallengeBuilder() {
         />
         {fixed ? (
           <Text className="text-center font-sans text-sm text-muted">
-            One of ours: its exercises stay as they are. Change the numbers to make it harder or
-            easier.
+            {t('challenges:builder.fixed')}
           </Text>
         ) : (
           taken !== null && (
             <Text className="text-center font-sans text-sm text-muted">
-              Free: {FREE_COMPLEX_CHALLENGES} complex challenges at a time · {taken} used
-              {locked && '. Archive one to add exercises, parts or a ladder.'}
+              {t(locked ? 'challenges:builder.freeLocked' : 'challenges:builder.free', {
+                free: FREE_COMPLEX_CHALLENGES,
+                taken,
+              })}
             </Text>
           )
         )}
@@ -131,11 +133,11 @@ export function ChallengeBuilder() {
       <BuilderDays draft={draft} from={from} restLocked={restLocked} onChange={setDraft} />
 
       <SwitchRow
-        label="Start over if I miss a day"
+        label={t('challenges:builder.restart')}
         note={
           draft.restartOnMiss
-            ? 'A day below your goal sends you back to day 1.'
-            : 'A missed day stays empty; the run goes on.'
+            ? t('challenges:builder.restartOn')
+            : t('challenges:builder.restartOff')
         }
         value={draft.restartOnMiss}
         onChange={(on) => setDraft((d) => setRestartOnMiss(d, on))}
@@ -143,10 +145,10 @@ export function ChallengeBuilder() {
 
       {asking && (
         <ConfirmDialog
-          title="Discard your changes?"
-          text="What you changed here isn't kept."
-          action="Discard"
-          cancel="Keep editing"
+          title={t('challenges:builder.discardTitle')}
+          text={t('challenges:builder.discardText')}
+          action={t('challenges:builder.discard')}
+          cancel={t('challenges:builder.keepEditing')}
           onConfirm={() => {
             setLeaving(true);
             setAsking(null);

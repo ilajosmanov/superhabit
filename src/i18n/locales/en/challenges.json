@@ -438,5 +438,211 @@
     },
     "scheduleNote": "Filled days are workouts. Outlined days are rest.",
     "joinedLabel": "{{name}}, day {{day}} of {{days}}, {{status}}"
+  },
+  "session": {
+    "max": "Max",
+    "roundOf": "ROUND {{round}} OF {{rounds}}",
+    "sec": "SEC",
+    "reps": "REPS",
+    "amountSeconds": "{{amount}} seconds",
+    "amountReps": "{{amount}} reps",
+    "withNote": "{{what}}, {{note}}",
+    "asLong": "as long as you can",
+    "asMany": "as many as you can",
+    "seconds_one": "{{count}} second",
+    "seconds_other": "{{count}} seconds",
+    "reps_one": "{{count}} rep",
+    "reps_other": "{{count}} reps",
+    "aRound": "{{what}} a round",
+    "doneSeconds_one": "{{count}} second done",
+    "doneSeconds_other": "{{count}} seconds done",
+    "doneReps_one": "{{count}} rep done",
+    "doneReps_other": "{{count}} reps done",
+    "upNext": "up next",
+    "timedHold": "TIMED HOLD",
+    "cleanReps": "CLEAN REPS"
+  },
+  "days": {
+    "needOne": "At least one day has to train.",
+    "need_one": "This plan needs {{count}} training day.",
+    "need_other": "This plan needs {{count}} training days.",
+    "days": "DAYS",
+    "daysName": "Days",
+    "ends": "ENDS {{day}}",
+    "restDays": "REST DAYS",
+    "split": "{{training}} TRAINING · {{rest}} REST",
+    "restOn": "Rest on {{weekday}}",
+    "dayRest": "{{day}}, day {{n}}, rest",
+    "dayTraining": "{{day}}, day {{n}}, training",
+    "rest": "REST",
+    "locked": "Rest days can't be added to a challenge you're running every day. Create a new one to rest on some days.",
+    "hint": "Tap a date to rest that day, or a weekday to rest on it every week.",
+    "letter": {
+      "0": "M",
+      "1": "T",
+      "2": "W",
+      "3": "T",
+      "4": "F",
+      "5": "S",
+      "6": "S"
+    },
+    "weekday": {
+      "0": "Mondays",
+      "1": "Tuesdays",
+      "2": "Wednesdays",
+      "3": "Thursdays",
+      "4": "Fridays",
+      "5": "Saturdays",
+      "6": "Sundays"
+    }
+  },
+  "feedback": {
+    "looks": {
+      "Bad": "Lost me",
+      "Okay": "Mostly",
+      "Good": "Spot on"
+    },
+    "kicker": "QUICK CHECK-IN",
+    "title": "How well did the camera see you?",
+    "placeholder": "What happened? What could be better?",
+    "open": "Share workout feedback",
+    "note": "The challenge, its exercises, your app version and phone model go with it.",
+    "lookLabel": "{{look}}: how well it tracked you",
+    "countRight": "DID IT COUNT RIGHT?",
+    "answers": {
+      "Right": "Right",
+      "Missed reps": "Missed reps",
+      "Extra reps": "Extra reps",
+      "Time too short": "Time too short",
+      "Time too long": "Time too long",
+      "Not sure": "Not sure"
+    }
+  },
+  "ribbon": {
+    "stays": "PHONE STAYS",
+    "movesOnce": "PHONE MOVES ONCE",
+    "moves": "PHONE MOVES {{count}}×",
+    "title": "THE DAY, SET BY SET",
+    "label_one": "The day: {{count}} set, {{phone}}",
+    "label_other": "The day: {{count}} sets, {{phone}}",
+    "sets_one": "{{count}} SET · {{phone}}",
+    "sets_other": "{{count}} SETS · {{phone}}",
+    "days_one": "{{count}} DAY",
+    "days_other": "{{count}} DAYS",
+    "spoken": {
+      "stays": "phone stays",
+      "movesOnce": "phone moves once",
+      "moves": "phone moves {{count}}×"
+    }
+  },
+  "add": {
+    "stays": {
+      "sideways": "PHONE STAYS SIDEWAYS",
+      "upright": "PHONE STAYS UPRIGHT"
+    },
+    "moves": {
+      "sideways": "PHONE MOVES SIDEWAYS",
+      "upright": "PHONE MOVES UPRIGHT"
+    },
+    "theRest": "the rest",
+    "swapFor": "Swap {{name}} for",
+    "keepsNumber": "KEEPS ITS NUMBER WHEN THE UNIT MATCHES",
+    "newPart": "A new part",
+    "after": "Add after {{name}}",
+    "atStart": "Add at the start",
+    "everyRung": "PART {{number}} · EVERY RUNG",
+    "everyRound": "PART {{number}} · EVERY ROUND",
+    "restSeconds": "REST · SECONDS",
+    "split": "New part from here",
+    "splitNote": "{{name}} and after become part {{number}}"
+  },
+  "builder": {
+    "then": "Then {{place}}",
+    "part": "Part",
+    "fixed": "One of ours: its exercises stay as they are. Change the numbers to make it harder or easier.",
+    "free": "Free: {{free}} complex challenges at a time · {{taken}} used",
+    "freeLocked": "Free: {{free}} complex challenges at a time · {{taken}} used. Archive one to add exercises, parts or a ladder.",
+    "restart": "Start over if I miss a day",
+    "restartOn": "A day below your goal sends you back to day 1.",
+    "restartOff": "A missed day stays empty; the run goes on.",
+    "discardTitle": "Discard your changes?",
+    "discardText": "What you changed here isn't kept.",
+    "discard": "Discard",
+    "keepEditing": "Keep editing"
+  },
+  "viewer": {
+    "problem": {
+      "gone": "THIS VIDEO IS NO LONGER ON YOUR PHONE",
+      "make": "COULDN'T MAKE THE CARD · TRY AGAIN",
+      "download": "COULDN'T GET THIS VIDEO · CHECK YOUR CONNECTION",
+      "space": "NOT ENOUGH SPACE ON YOUR PHONE TO SHARE IT"
+    },
+    "cloudLost": "COULDN'T LOAD THESE VIDEOS · CHECK YOUR CONNECTION",
+    "gone": "THESE VIDEOS ARE NO LONGER ON YOUR PHONE",
+    "skipped": "SKIPPED A VIDEO THAT WOULDN'T LOAD · CHECK YOUR CONNECTION",
+    "set": "SET {{set}} OF {{sets}}",
+    "setRound": "SET {{set}} OF {{sets}} · ROUND {{round}}",
+    "send": "Send this set",
+    "sets": "Sets of this session",
+    "filmed": "set {{n}} of {{total}} filmed",
+    "hint": "Tap the right side for the next set, the left for the one before"
+  },
+  "watch": {
+    "round": " · ROUND {{round}}",
+    "tries_one": "{{count}} TRY",
+    "tries_other": "{{count}} TRIES",
+    "kicker": "SET {{n}}{{round}} · {{when}}",
+    "seconds": "{{count}} S",
+    "reps_one": "{{count}} REP",
+    "reps_other": "{{count}} REPS",
+    "label": "Set {{n}}, {{name}}, {{amount}}",
+    "labelRound": "Set {{n}}, {{name}}, round {{round}}, {{amount}}",
+    "spokenSeconds_one": "{{count}} second",
+    "spokenSeconds_other": "{{count}} seconds",
+    "spokenReps_one": "{{count}} rep",
+    "spokenReps_other": "{{count}} reps",
+    "hintHold": "Shows time held and breaks",
+    "hintReps": "Shows each rep",
+    "set": "SET {{n}}",
+    "amount": "{{amount}}{{round}}",
+    "play": "Play set {{n}}"
+  },
+  "done": {
+    "seconds": "SECONDS",
+    "held": "HELD",
+    "clean": "CLEAN",
+    "reps": "REPS",
+    "dayOf": "DAY {{day}} OF {{days}}",
+    "oneGo": "ONE GO",
+    "done": "Done",
+    "playing": "Set {{set}} of {{sets}} · {{name}}",
+    "time": "TIME",
+    "breaks": "BREAKS",
+    "noReps": "NO-REPS"
+  },
+  "log": {
+    "oneGo": "{{time}} · ONE GO",
+    "dayOf": "{{time}} · DAY {{day}} OF {{days}}",
+    "noVideo": "{{when}} · {{noVideo}}",
+    "held": "HELD",
+    "reps": "REPS",
+    "spokenHeld": "held",
+    "spokenReps": "reps",
+    "label": "{{name}}, {{note}}, {{amount}} {{unit}}",
+    "plays": "Plays its sets"
+  },
+  "joined": {
+    "status": "DAY {{day}} OF {{days}} · {{status}}",
+    "restDay": "Rest day",
+    "restNote": "No workout is due for this challenge. Your next training day continues the plan.",
+    "today": "TODAY",
+    "day": "DAY {{day}}",
+    "everyTry": "{{when}} · EVERY TRY",
+    "countingTry": "{{when}} · THE TRY THAT COUNTS"
+  },
+  "strip": {
+    "label": "{{when}} · {{date}}",
+    "days": "Days of this challenge",
+    "value": "{{label}}, {{word}}"
   }
 }

@@ -1,4 +1,5 @@
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { setRest, type At, type Draft } from '@/challenges/builder';
 import { Segments } from '@/components/segments';
@@ -21,13 +22,20 @@ export function RestPage({
   return (
     <>
       <View className="gap-1">
-        <Text className="font-sans text-[22px] tracking-tight text-chalk">Rest</Text>
+        <Text className="font-sans text-[22px] tracking-tight text-chalk">
+          {t('challenges:part.rest')}
+        </Text>
         <Text className={mono}>
-          PART {at.part + 1} · EVERY {draft.parts[at.part]?.ladder ? 'RUNG' : 'ROUND'}
+          {t(
+            draft.parts[at.part]?.ladder ? 'challenges:add.everyRung' : 'challenges:add.everyRound',
+            {
+              number: at.part + 1,
+            },
+          )}
         </Text>
       </View>
       <View className="gap-2">
-        <Text className={mono}>SECONDS</Text>
+        <Text className={mono}>{t('challenges:part.seconds')}</Text>
         <Segments
           choices={RESTS}
           value={secs}

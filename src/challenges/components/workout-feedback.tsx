@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import {
   countAnswers,
   pickAccuracy,
   REACTIONS,
   workoutFeedback,
+  type Answer,
   type Reaction,
 } from '@/challenges/workout-feedback';
 import { Chip, ChipRow } from '@/components/chip';
@@ -15,17 +17,7 @@ import { IconButton } from '@/components/icon-button';
 import { TrackedFigure, type Fit } from '@/components/illustrations';
 import { haptic } from '@/components/haptics';
 
-const LOOKS: Record<Reaction, { label: string; fit: Fit }> = {
-  Bad: { label: 'Lost me', fit: 'lost' },
-  Okay: { label: 'Mostly', fit: 'close' },
-  Good: { label: 'Spot on', fit: 'on' },
-};
-
-const WORDS = {
-  kicker: 'QUICK CHECK-IN',
-  title: 'How well did the camera see you?',
-  placeholder: 'What happened? What could be better?',
-};
+const FIT: Record<Reaction, Fit> = { Bad: 'lost', Okay: 'close', Good: 'on' };
 
 export function WorkoutFeedback({
   initiallyOpen,
@@ -41,13 +33,13 @@ export function WorkoutFeedback({
   const colors = useColors();
   const [open, setOpen] = useState(initiallyOpen);
   const [reaction, setReaction] = useState<Reaction | null>(null);
-  const [accuracy, setAccuracy] = useState<string[]>([]);
+  const [accuracy, setAccuracy] = useState<Answer[]>([]);
   const answers = countAnswers(reps, holds);
   return (
     <>
       <IconButton
         icon="chat_bubble"
-        label="Share workout feedback"
+        label={t('challenges:feedback.open')}
         fill={colors.surface}
         diameter={60}
         onPress={() => setOpen(true)}
@@ -55,9 +47,13 @@ export function WorkoutFeedback({
       <FeedbackSheet
         open={open}
         onClose={() => setOpen(false)}
-        words={WORDS}
+        words={{
+          kicker: t('challenges:feedback.kicker'),
+          title: t('challenges:feedback.title'),
+          placeholder: t('challenges:feedback.placeholder'),
+        }}
         optional
-        note="The challenge, its exercises, your app version and phone model go with it."
+        note={t('challenges:feedback.note')}
         draft={(comment) => workoutFeedback({ reaction, accuracy, comment, details })}
         onSent={() => {
           setReaction(null);
@@ -75,7 +71,9 @@ export function WorkoutFeedback({
               >
                 <Pressable
                   accessibilityRole="radio"
-                  accessibilityLabel={`${LOOKS[choice].label}: how well it tracked you`}
+                  accessibilityLabel={t('challenges:feedback.lookLabel', {
+                    look: t(`challenges:feedback.looks.${choice}`),
+                  })}
                   accessibilityState={{ checked: on }}
                   android_ripple={{ color: colors.line }}
                   onPress={() => {
@@ -84,12 +82,12 @@ export function WorkoutFeedback({
                   }}
                   className="h-34 items-center justify-between pt-4 pb-3.5 ios:active:opacity-70"
                 >
-                  <TrackedFigure fit={LOOKS[choice].fit} />
+                  <TrackedFigure fit={FIT[choice]} />
                   <Text
                     className="font-sans text-base font-medium tracking-tight"
                     style={{ color: on || reaction === null ? colors.chalk : colors.muted }}
                   >
-                    {LOOKS[choice].label}
+                    {t(`challenges:feedback.looks.${choice}`)}
                   </Text>
                 </Pressable>
               </View>
@@ -100,13 +98,13 @@ export function WorkoutFeedback({
         {reaction && (
           <View className="gap-3">
             <Text className="font-label text-xs tracking-widest text-muted">
-              DID IT COUNT RIGHT?
+              {t('challenges:feedback.countRight')}
             </Text>
             <ChipRow>
               {answers.map((answer) => (
                 <Chip
                   key={answer}
-                  label={answer}
+                  label={t(`challenges:feedback.answers.${answer}`)}
                   selected={accuracy.includes(answer)}
                   onPress={() => {
                     haptic('select');

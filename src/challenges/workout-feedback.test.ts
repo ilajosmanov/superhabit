@@ -1,10 +1,16 @@
 import { expect, it } from 'vite-plus/test';
 
-import { countAnswers, pickAccuracy, workoutFeedback, type Reaction } from './workout-feedback';
+import {
+  countAnswers,
+  pickAccuracy,
+  workoutFeedback,
+  type Answer,
+  type Reaction,
+} from './workout-feedback';
 
 it('combines count problems in chip order but keeps Right and Not sure on their own', () => {
   const answers = countAnswers(true, true);
-  const pick = (picked: string[], answer: string) => pickAccuracy(answers, picked, answer);
+  const pick = (picked: Answer[], answer: Answer) => pickAccuracy(answers, picked, answer);
   const both = pick(pick(['Right'], 'Time too short'), 'Missed reps');
   expect(both).toEqual(['Missed reps', 'Time too short']);
   expect(pick(both, 'Not sure')).toEqual(['Not sure']);

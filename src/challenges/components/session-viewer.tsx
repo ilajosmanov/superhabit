@@ -15,6 +15,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useRef, useState } from 'react';
+import { t } from 'i18next';
 
 import { Screens, useReel } from './reel-player';
 import { VideoLoading } from './video-loading';
@@ -33,20 +34,15 @@ import { shareClip, type ShareProblem } from '@/challenges/shared-clip';
 import { shareRows } from '@/challenges/share-targets';
 import { setShare } from '@/workout/plan/results';
 
-const PROBLEMS: Record<ShareProblem, string> = {
-  gone: 'THIS VIDEO IS NO LONGER ON YOUR PHONE',
-  make: "COULDN'T MAKE THE CARD · TRY AGAIN",
-  download: "COULDN'T GET THIS VIDEO · CHECK YOUR CONNECTION",
-  space: 'NOT ENOUGH SPACE ON YOUR PHONE TO SHARE IT',
-};
+const problemNotice = (problem: ShareProblem) => t(`challenges:viewer.problem.${problem}`);
 
 const reelNotice = (unavailable: boolean, lostCloud: boolean) =>
   unavailable
     ? lostCloud
-      ? "COULDN'T LOAD THESE VIDEOS · CHECK YOUR CONNECTION"
-      : 'THESE VIDEOS ARE NO LONGER ON YOUR PHONE'
+      ? t('challenges:viewer.cloudLost')
+      : t('challenges:viewer.gone')
     : lostCloud
-      ? "SKIPPED A VIDEO THAT WOULDN'T LOAD · CHECK YOUR CONNECTION"
+      ? t('challenges:viewer.skipped')
       : null;
 
 export function SessionViewer({
@@ -120,8 +116,17 @@ export function SessionViewer({
   const hold = isHold(result.exercise);
   const got = hold ? result.heldMs / 1000 : result.reps;
   const rounds = clips.some((clip) => clip.result.round > 1);
-  const goal = result.goal.type === 'max' ? '' : `/${result.goal.n}${hold ? 'S' : ''}`;
-  const label = `SET ${set + 1} OF ${sets}${rounds ? ` · ROUND ${result.round}` : ''}`;
+  const goal =
+    result.goal.type === 'max'
+      ? ''
+      : t(hold ? 'challenges:card.ofGoalSeconds' : 'challenges:card.ofGoal', {
+          goal: result.goal.n,
+        });
+  const label = t(rounds ? 'challenges:viewer.setRound' : 'challenges:viewer.set', {
+    set: set + 1,
+    sets,
+    round: result.round,
+  });
   const met = setShare(result.goal, got) >= 1;
   const frame =
     shape === null
@@ -133,7 +138,7 @@ export function SessionViewer({
             height: Math.min(area.height, area.width / shape),
           };
   const problem = sharing.context.problem?.path === take ? sharing.context.problem.kind : null;
-  const notice = problem ? PROBLEMS[problem] : reelNotice(unavailable, lostCloud);
+  const notice = problem ? problemNotice(problem) : reelNotice(unavailable, lostCloud);
   const stats: CardStats = {
     set: label,
     exercise: name,
@@ -162,9 +167,14 @@ export function SessionViewer({
               style={[{ flex: 1, paddingTop: top + 8, paddingBottom: bottom + 20 }, content]}
             >
               <View className="flex-row justify-between px-4">
-                <IconButton icon="close" label="Close" fill={colors.surface} onPress={close} />
+                <IconButton
+                  icon="close"
+                  label={t('actions.close')}
+                  fill={colors.surface}
+                  onPress={close}
+                />
                 <ShareMenu
-                  label="Send this set"
+                  label={t('challenges:viewer.send')}
                   fill={colors.surface}
                   disabled={!sharing.matches('idle')}
                   rows={shareRows(length ?? 0, sharing.context.instagram)}
@@ -174,9 +184,11 @@ export function SessionViewer({
               </View>
               <Pressable
                 accessibilityRole="adjustable"
-                accessibilityLabel="Sets of this session"
-                accessibilityValue={{ text: `set ${spot.clip + 1} of ${clips.length} filmed` }}
-                accessibilityHint="Tap the right side for the next set, the left for the one before"
+                accessibilityLabel={t('challenges:viewer.sets')}
+                accessibilityValue={{
+                  text: t('challenges:viewer.filmed', { n: spot.clip + 1, total: clips.length }),
+                }}
+                accessibilityHint={t('challenges:viewer.hint')}
                 accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
                 onAccessibilityAction={({ nativeEvent }) => {
                   const by = nativeEvent.actionName === 'increment' ? 1 : -1;

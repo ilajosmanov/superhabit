@@ -1,4 +1,5 @@
 import { AccessibilityInfo, Pressable, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import {
   DAY_CHOICES,
@@ -20,9 +21,7 @@ import { trainingDays } from '@/workout/plan/schedule';
 import { AmountInput } from './amount-input';
 
 const mono = 'font-label text-xs tracking-widest text-muted';
-const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
-const NAMES = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
 
 export function BuilderDays({
   draft,
@@ -45,22 +44,24 @@ export function BuilderDays({
     haptic('reject');
     const least = minTrainingDays(draft);
     AccessibilityInfo.announceForAccessibility(
-      least === 1 ? 'At least one day has to train.' : `This plan needs ${least} training days.`,
+      least === 1 ? t('challenges:days.needOne') : t('challenges:days.need', { count: least }),
     );
   };
   return (
     <>
       <View className="gap-3">
         <View className="flex-row justify-between">
-          <Text className={mono}>DAYS</Text>
-          <Text className={mono}>ENDS {dayLabel(addDays(from, draft.days - 1))}</Text>
+          <Text className={mono}>{t('challenges:days.days')}</Text>
+          <Text className={mono}>
+            {t('challenges:days.ends', { day: dayLabel(addDays(from, draft.days - 1)) })}
+          </Text>
         </View>
         <AmountInput
           value={draft.days}
           range={{ min: 1, max: 30, step: 1 }}
           limit={MAX_DAYS}
-          labels={['DAYS']}
-          name="Days"
+          labels={[t('challenges:days.days')]}
+          name={t('challenges:days.daysName')}
           onChange={(days) => {
             if (days !== 'max') onChange((d) => setDays(d, days));
           }}
@@ -74,9 +75,9 @@ export function BuilderDays({
 
       <View className="gap-3">
         <View className="flex-row justify-between">
-          <Text className={mono}>REST DAYS</Text>
+          <Text className={mono}>{t('challenges:days.restDays')}</Text>
           <Text className={mono} style={{ color: colors.chalk }}>
-            {training} TRAINING · {draft.days - training} REST
+            {t('challenges:days.split', { training, rest: draft.days - training })}
           </Text>
         </View>
         {!restLocked && (
@@ -87,7 +88,9 @@ export function BuilderDays({
                 <Pressable
                   key={weekday}
                   accessibilityRole="switch"
-                  accessibilityLabel={`Rest on ${NAMES[weekday]}`}
+                  accessibilityLabel={t('challenges:days.restOn', {
+                    weekday: t(`challenges:days.weekday.${weekday}`),
+                  })}
                   accessibilityState={{ checked: on }}
                   hitSlop={{ top: 6, bottom: 6 }}
                   onPress={() => {
@@ -106,7 +109,7 @@ export function BuilderDays({
                     className="font-sans text-sm font-medium"
                     style={{ color: on ? colors.chalk : colors.soft }}
                   >
-                    {LETTERS[weekday]}
+                    {t(`challenges:days.letter.${weekday}`)}
                   </Text>
                 </Pressable>
               );
@@ -122,7 +125,10 @@ export function BuilderDays({
             const rest = inRun && draft.schedule?.[i] === 'rest';
             const first = i === 0;
             const named = first || (inRun && date === 1);
-            const label = `${dayLabel(day)}, day ${i + 1}, ${rest ? 'rest' : 'training'}`;
+            const label = t(rest ? 'challenges:days.dayRest' : 'challenges:days.dayTraining', {
+              day: dayLabel(day),
+              n: i + 1,
+            });
             return (
               <View key={k} className="aspect-square p-[3px]" style={{ width: `${100 / 7}%` }}>
                 {inRun ? (
@@ -156,7 +162,7 @@ export function BuilderDays({
                         className="font-label text-[9px] tracking-widest"
                         style={{ color: rest ? colors.faint : first ? colors.mark : colors.muted }}
                       >
-                        {rest ? 'REST' : month}
+                        {rest ? t('challenges:days.rest') : month}
                       </Text>
                     )}
                   </Pressable>
@@ -168,9 +174,7 @@ export function BuilderDays({
           })}
         </View>
         <Text className="font-sans text-sm text-muted">
-          {restLocked
-            ? "Rest days can't be added to a challenge you're running every day. Create a new one to rest on some days."
-            : 'Tap a date to rest that day, or a weekday to rest on it every week.'}
+          {restLocked ? t('challenges:days.locked') : t('challenges:days.hint')}
         </Text>
       </View>
     </>
