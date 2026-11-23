@@ -1,6 +1,7 @@
 import { Link, useRouter, type Href } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, View, type ScrollViewInstance, type ViewStyle } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { ExerciseRow } from './exercise-row';
 import { ActionChip, Chip, ChipDivider, ChipRow } from '@/components/chip';
@@ -12,45 +13,53 @@ import { haptic } from '@/components/haptics';
 import { filterCatalog, type CatalogEntry, type Kind } from '@/challenges/catalog';
 
 export function ChallengeCard({ entry, href }: { entry: CatalogEntry; href?: Href }) {
+  const { t } = useTranslation('challenges');
   const single = entry.steps.length === 1 ? entry.steps[0] : null;
-  const frequency = entry.days === 1 ? 'in one go' : entry.schedule ? 'on training days' : 'a day';
+  const frequency =
+    entry.days === 1
+      ? t('catalogCard.inOneGo')
+      : entry.schedule
+        ? t('catalogCard.onTrainingDays')
+        : t('catalogCard.aDay');
   const line = single
-    ? `${single.goal.toUpperCase()} ${frequency.toUpperCase()}`
-    : (entry.schedule ?? entry.note ?? `${entry.steps.length} STEPS`);
+    ? t('catalogCard.line', {
+        goal: single.goal.toUpperCase(),
+        frequency: frequency.toUpperCase(),
+      })
+    : (entry.schedule ?? entry.note ?? t('catalogCard.steps', { count: entry.steps.length }));
   const what = single
-    ? `${single.name} ${single.goal} ${frequency}`
+    ? t('catalogCard.what', { name: single.name, goal: single.goal, frequency })
     : entry.steps.map((step) => step.name).join(', ');
   return (
     <Link href={href ?? { pathname: '/challenge/[id]', params: { id: entry.id } }} asChild>
       <ExerciseRow
         accessibilityRole="link"
-        accessibilityLabel={`${entry.name}: ${what}, ${entry.days} ${entry.days === 1 ? 'day' : 'days'}${entry.schedule ? `, ${entry.schedule}` : ''}`}
+        accessibilityLabel={t(entry.schedule ? 'catalogCard.labelSchedule' : 'catalogCard.label', {
+          name: entry.name,
+          what,
+          count: entry.days,
+          schedule: entry.schedule,
+        })}
         name={entry.name}
         line={line}
         exercises={entry.steps.map((step) => step.exercise)}
         amount={entry.workload?.amount ?? entry.days}
-        unit={entry.workload?.unit ?? (entry.days === 1 ? 'DAY' : 'DAYS')}
+        unit={entry.workload?.unit ?? t('catalog.unitDays', { count: entry.days })}
       />
     </Link>
   );
 }
 
-const SUGGEST_WORDS = {
-  kicker: 'SUGGEST AN EXERCISE',
-  title: 'Missing an exercise?',
-  lede: 'Tell us what to build next, or anything else you’d like to see.',
-  placeholder: 'I’d love…',
-};
-
 function SuggestExercise() {
   const colors = useColors();
+  const { t } = useTranslation('challenges');
   const [open, setOpen] = useState(false);
   return (
     <>
       <View className="overflow-hidden rounded-2xl border border-dashed border-line">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Missing an exercise? Tell us what to build"
+          accessibilityLabel={t('suggest.label')}
           android_ripple={{ color: colors.line }}
           onPress={() => setOpen(true)}
           className="flex-row items-center gap-4 py-4 pl-4 pr-5 ios:active:opacity-70"
@@ -60,10 +69,10 @@ function SuggestExercise() {
           </View>
           <View className="flex-1 gap-1">
             <Text className="font-sans text-lg tracking-tight text-chalk">
-              Missing an exercise?
+              {t('suggest.title')}
             </Text>
             <Text className="font-label text-xs tracking-wide text-muted">
-              TELL US WHAT TO BUILD
+              {t('suggest.tellUs')}
             </Text>
           </View>
         </Pressable>
@@ -71,21 +80,18 @@ function SuggestExercise() {
       <FeedbackSheet
         open={open}
         onClose={() => setOpen(false)}
-        words={SUGGEST_WORDS}
-        note="Your app version and phone model go with it."
+        words={{
+          kicker: t('suggest.kicker'),
+          title: t('suggest.title'),
+          lede: t('suggest.lede'),
+          placeholder: t('suggest.placeholder'),
+        }}
+        note={t('suggest.note')}
         draft={(message) => ({ source: 'catalog', message })}
       />
     </>
   );
 }
-
-const LABELS: Record<Kind, string> = {
-  all: 'All',
-  Training: 'Training',
-  'Advanced challenges': 'Advanced',
-  'Daily goals': 'Daily goals',
-  yours: 'Made by you',
-};
 
 type Filter = ReturnType<typeof useCatalogFilter>;
 
@@ -122,6 +128,7 @@ export const FILTERS_STYLE = { marginHorizontal: -GUTTER, marginTop: -8 } as con
 export function CatalogFilters({ filter, style }: { filter: Filter; style?: ViewStyle }) {
   const colors = useColors();
   const router = useRouter();
+  const { t } = useTranslation('challenges');
   return (
     <View style={style}>
       <View
@@ -129,12 +136,16 @@ export function CatalogFilters({ filter, style }: { filter: Filter; style?: View
         style={{ paddingVertical: 8, backgroundColor: colors.ground }}
       >
         <ChipRow scroll inset={GUTTER}>
-          <ActionChip label="Create" icon="add" onPress={() => router.push('/create')} />
+          <ActionChip
+            label={t('filter.create')}
+            icon="add"
+            onPress={() => router.push('/create')}
+          />
           <ChipDivider />
           {filter.view.chips.map(({ kind, count }) => (
             <Chip
               key={kind}
-              label={LABELS[kind]}
+              label={t(`filter.${kind}`)}
               count={count}
               selected={filter.view.shown === kind}
               enabled={kind === 'all' || count > 0}

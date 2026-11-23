@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import type { ExerciseId } from '@/exercises/registry';
 import { mss } from '@/lib/duration';
 import { expand } from '@/workout/plan/plan';
@@ -22,14 +23,14 @@ export type TodayRow = {
 
 const goalWords = (goal: Goal) =>
   goal.type === 'reps'
-    ? `${goal.n} ${goal.n === 1 ? 'rep' : 'reps'}`
+    ? t('challenges:task.reps', { count: goal.n })
     : goal.type === 'seconds'
       ? goal.n < 60
-        ? `${goal.n} sec hold`
+        ? t('challenges:task.secHold', { count: goal.n })
         : goal.n % 60 === 0
-          ? `${goal.n / 60} min hold`
-          : `${mss(goal.n)} hold`
-      : 'Max';
+          ? t('challenges:task.minHold', { count: goal.n / 60 })
+          : t('challenges:task.clockHold', { time: mss(goal.n) })
+      : t('challenges:task.max');
 
 function taskOf(session: Session): string {
   const sets = expand(session).filter((step) => step.exercise !== 'rest');
@@ -38,10 +39,11 @@ function taskOf(session: Session): string {
   if (sets.length === 1) return goalWords(first.goal);
   const words = goalWords(first.goal);
   if (sets.every((step) => step.exercise === first.exercise && goalWords(step.goal) === words))
-    return `${sets.length} × ${words}`;
+    return t('challenges:task.times', { count: sets.length, what: words });
   const [block] = session;
-  if (session.length === 1 && block.rounds > 1) return `${block.rounds} rounds`;
-  return `${sets.length} sets`;
+  if (session.length === 1 && block.rounds > 1)
+    return t('challenges:task.rounds', { count: block.rounds });
+  return t('challenges:task.sets', { count: sets.length });
 }
 
 const PIECES = 20;

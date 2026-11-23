@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { t } from 'i18next';
 
 import { useColors } from '@/components/colors';
 import { IconButton } from '@/components/icon-button';
@@ -25,7 +26,7 @@ export function PageFooter({
         />
       )}
       <View className="flex-1">
-        <PrimaryButton label="Done" onPress={onDone} />
+        <PrimaryButton label={t('challenges:misc.done')} onPress={onDone} />
       </View>
     </View>
   );

@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import {
   canBuildUp,
@@ -33,7 +34,6 @@ const mono = 'font-label text-xs tracking-widest text-muted';
 const EACH = ['same', 'climbs'] as const;
 const DAYS = ['steady', 'buildup'] as const;
 const SHAPES = ['up', 'updown', 'down'] as const;
-const SHAPE_NAME = { up: 'Up', updown: 'Up-down', down: 'Down' } as const;
 
 export function RoundsPage({
   draft,
@@ -53,6 +53,7 @@ export function RoundsPage({
   kindLocked?: boolean;
 }) {
   const colors = useColors();
+  const { t } = useTranslation('challenges');
   const part = draft.parts[p];
   if (!part) return null;
   const ladder = part.ladder;
@@ -67,7 +68,8 @@ export function RoundsPage({
   const value = ladder ? ladder.top : part.rounds;
   const min = ladder ? 2 : 1;
   const gap = columns.length > 12 ? 1 : 4;
-  const unit = ladder ? 'RUNG' : rows.length > 1 ? 'ROUND' : 'SET';
+  const each = ladder ? 'rung' : rows.length > 1 ? 'round' : 'set';
+  const unit = t(`rounds.unit.${each}`);
   const defaults = defaultsOf(part);
   const once = !ladder && part.rounds === 1;
   const kind = ladder ? 'climbs' : 'same';
@@ -90,19 +92,21 @@ export function RoundsPage({
           <Icon name={ladder ? 'stairs' : 'repeat'} size={24} />
         </View>
         <View className="flex-1 gap-1">
-          <Text className="font-sans text-[22px] tracking-tight text-chalk">Part {p + 1}</Text>
+          <Text className="font-sans text-[22px] tracking-tight text-chalk">
+            {t('rounds.part', { number: p + 1 })}
+          </Text>
           <Text className={mono} style={placement === 'moves' ? { color: colors.mark } : undefined}>
-            PHONE {phoneWay(draft, p)}
+            {t('rounds.phone', { way: phoneWay(draft, p) })}
           </Text>
         </View>
       </View>
 
       <View className="gap-2">
-        <Text className={mono}>EACH {unit}</Text>
+        <Text className={mono}>{t('row.each', { each: unit })}</Text>
         <Segments
           choices={EACH}
           value={defaults.climbs ? 'climbs' : 'same'}
-          label={(k) => (k === 'climbs' ? 'Climbs' : 'Same')}
+          label={(k) => (k === 'climbs' ? t('row.climbs') : t('row.same'))}
           disabled={kindLocked ? EACH.filter((k) => k !== kind) : []}
           onChange={(k) => {
             if (k === 'climbs' && !ladder) onLadder(part);
@@ -116,12 +120,15 @@ export function RoundsPage({
           <Segments
             choices={SHAPES}
             value={ladder.shape}
-            label={(s) => SHAPE_NAME[s]}
+            label={(s) => t(`rounds.shape.${s}`)}
             onChange={(shape) => onChange((d) => setOrder(d, p, { ...ladder, shape }))}
           />
           <View
             accessible
-            accessibilityLabel={`${columns.length} rungs, ${SHAPE_NAME[ladder.shape].toLowerCase()}`}
+            accessibilityLabel={t('rounds.rungsLabel', {
+              count: columns.length,
+              shape: t(`rounds.shape.${ladder.shape}`).toLowerCase(),
+            })}
             className="h-32 flex-row items-end border-b border-line pb-1.5"
             style={{ gap }}
           >
@@ -143,11 +150,11 @@ export function RoundsPage({
 
       {(defaults.grows || canBuildUp(draft, p)) && (
         <View className="gap-2">
-          <Text className={mono}>OVER THE DAYS</Text>
+          <Text className={mono}>{t('row.overDays')}</Text>
           <Segments
             choices={DAYS}
             value={defaults.grows ? 'buildup' : 'steady'}
-            label={(k) => (k === 'buildup' ? 'Build up' : 'Steady')}
+            label={(k) => (k === 'buildup' ? t('row.buildUp') : t('row.steady'))}
             onChange={(k) => onChange((d) => setBuildUp(d, p, k === 'buildup'))}
           />
         </View>
@@ -155,11 +162,9 @@ export function RoundsPage({
 
       {(defaults.test || canPartTest(draft, p)) && !draft.dailyTotal && (
         <SwitchRow
-          label="Last day: as many as you can"
+          label={t('row.lastDayMax')}
           note={
-            defaults.test
-              ? `The last training day is a test for every exercise that ${ladder ? 'stays the same' : 'can take one'}.`
-              : 'The last day has a target like every other day.'
+            defaults.test ? t(ladder ? 'rounds.testOnLadder' : 'rounds.testOn') : t('row.testOff')
           }
           value={defaults.test === true}
           onChange={(on) => onChange((d) => setPartTest(d, p, on))}
@@ -172,13 +177,15 @@ export function RoundsPage({
           const cells = table?.[r];
           const label = [
             goal.type === 'max'
-              ? `MAX EVERY ${unit}`
+              ? t('rounds.maxEvery', { unit })
               : goal.climb !== undefined
-                ? `${goal.n}${goal.last !== undefined ? ` → ${goal.last}` : ''} +${goal.climb} A RUNG`
+                ? goal.last !== undefined
+                  ? t('rounds.climbFromTo', { from: goal.n, to: goal.last, climb: goal.climb })
+                  : t('rounds.climbFrom', { from: goal.n, climb: goal.climb })
                 : goal.last !== undefined
-                  ? `${goal.n} → ${goal.last} BY THE END`
-                  : `${goal.n} EVERY ${unit}`,
-            differs(draft, at) ? 'EXCEPTION' : null,
+                  ? t('rounds.growsTo', { from: goal.n, to: goal.last })
+                  : t('rounds.every', { n: goal.n, unit }),
+            differs(draft, at) ? t('rounds.exception') : null,
           ]
             .filter(Boolean)
             .join(' · ');
@@ -187,7 +194,10 @@ export function RoundsPage({
             <Pressable
               key={at.step}
               accessibilityRole="button"
-              accessibilityLabel={`${name}: ${cells ? cells.join(', ') : label.toLowerCase()}. Edit`}
+              accessibilityLabel={t('rounds.rowLabel', {
+                name,
+                what: cells ? cells.join(', ') : label.toLowerCase(),
+              })}
               onPress={() => onRow(at)}
               className="gap-2 border-b border-line py-3"
             >
@@ -211,7 +221,7 @@ export function RoundsPage({
                       className="flex-1 text-center font-label text-soft"
                       style={{ fontSize: 11, lineHeight: 14 }}
                     >
-                      {v === 'max' ? 'M' : v}
+                      {v === 'max' ? t('rounds.maxCell') : v}
                     </Text>
                   ))}
                 </View>
@@ -224,17 +234,17 @@ export function RoundsPage({
       <View className="gap-1">
         <View className="flex-row justify-between">
           <Text className={mono}>
-            {ladder?.shape === 'updown' ? 'RUNGS TO THE TOP' : `${unit}S`}
+            {ladder?.shape === 'updown' ? t('rounds.toTop') : t(`rounds.units.${each}`)}
           </Text>
           <Text className={mono} style={{ color: colors.chalk }}>
-            {ladder?.shape === 'updown' ? `${value} · ${columns.length} IN ALL` : value}
+            {ladder?.shape === 'updown'
+              ? t('rounds.inAll', { value, count: columns.length })
+              : value}
           </Text>
         </View>
         <AmountSlider
           key={ladder ? 'top' : 'rounds'}
-          name={
-            ladder?.shape === 'updown' ? 'Rungs to the top' : `${capitalise(unit.toLowerCase())}s`
-          }
+          name={ladder?.shape === 'updown' ? t('rounds.toTopName') : t(`rounds.unitsName.${each}`)}
           value={value}
           min={min}
           max={ROUNDS_MAX}
@@ -245,13 +255,17 @@ export function RoundsPage({
 
       <View className="gap-1">
         <View className="flex-row justify-between">
-          <Text className={mono}>REST BETWEEN {unit}S</Text>
+          <Text className={mono}>{t(`rounds.restBetween.${each}`)}</Text>
           <Text className={mono} style={once ? undefined : { color: colors.chalk }}>
-            {once ? `ONE ${unit}` : rest ? `${rest}s` : 'NONE'}
+            {once
+              ? t(`rounds.one.${each}`)
+              : rest
+                ? t('rounds.restSeconds', { count: rest })
+                : t('rounds.none')}
           </Text>
         </View>
         <AmountSlider
-          name={`Rest between ${unit.toLowerCase()}s, seconds`}
+          name={t(`rounds.restName.${each}`)}
           value={once ? 0 : rest}
           disabled={once}
           min={0}

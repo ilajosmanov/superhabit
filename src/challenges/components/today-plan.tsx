@@ -1,5 +1,7 @@
 import { Link, useRouter } from 'expo-router';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 
 import { ExerciseStack } from './exercise-stack';
 import { UnavailableCard } from './unavailable-card';
@@ -21,8 +23,10 @@ const useNight = () => {
   return hour >= 20 || hour < 5;
 };
 
-const listed = (names: readonly string[]) =>
-  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+const listed = (t: TFunction<'challenges'>, names: readonly string[]) =>
+  names.length < 2
+    ? names.join('')
+    : t('today.and', { names: names.slice(0, -1).join(', '), last: names.at(-1) });
 
 export function TodayList({ plan }: { plan: TodayPlan }) {
   return (
@@ -42,13 +46,24 @@ export function TodayList({ plan }: { plan: TodayPlan }) {
 
 function Count({ plan }: { plan: TodayPlan }) {
   const colors = useColors();
+  const { t } = useTranslation('challenges');
   const minutes = minutesToMidnight(new Date(useNow()));
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return (
     <View
       accessible
-      accessibilityLabel={`${plan.left} of ${plan.counted} left today, ${h > 0 ? `${h} ${h === 1 ? 'hour' : 'hours'} ` : ''}${m} ${m === 1 ? 'minute' : 'minutes'} to midnight`}
+      accessibilityLabel={t('today.countLabel', {
+        left: plan.left,
+        total: plan.counted,
+        time:
+          h > 0
+            ? t('today.timeHours', {
+                hours: t('today.hours', { count: h }),
+                minutes: t('today.minutes', { count: m }),
+              })
+            : t('today.minutes', { count: m }),
+      })}
       className="flex-row items-end justify-between gap-3"
     >
       <View className="flex-row items-baseline gap-3">
@@ -59,7 +74,7 @@ function Count({ plan }: { plan: TodayPlan }) {
           {plan.left}
         </Text>
         <Text className="font-label text-xs tracking-widest text-muted">
-          OF {plan.counted} LEFT TODAY
+          {t('today.ofLeft', { count: plan.counted })}
         </Text>
       </View>
       <View className="items-end gap-1 pb-3">
@@ -71,9 +86,13 @@ function Count({ plan }: { plan: TodayPlan }) {
             fontVariant: ['tabular-nums'],
           }}
         >
-          {h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`}
+          {h > 0
+            ? t('today.clockHours', { h, m: String(m).padStart(2, '0') })
+            : t('today.clockMinutes', { m })}
         </Text>
-        <Text className="font-label text-xs tracking-widest text-muted">TO MIDNIGHT</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">
+          {t('today.toMidnight')}
+        </Text>
       </View>
     </View>
   );
@@ -100,9 +119,14 @@ function Bars({ bars }: { bars: readonly number[] }) {
 
 function Row({ row }: { row: TodayRow }) {
   const colors = useColors();
+  const { t } = useTranslation('challenges');
   const open = row.state === 'due' || row.state === 'started';
   const line =
-    row.state === 'rest' ? 'Rest day' : row.state === 'done' ? 'Done today' : `${row.task} today`;
+    row.state === 'rest'
+      ? t('today.restDay')
+      : row.state === 'done'
+        ? t('today.doneToday')
+        : t('today.taskToday', { task: row.task });
   return (
     <Link
       href={{ pathname: '/challenge/[id]', params: { id: row.challengeId, run: row.runId } }}
@@ -110,7 +134,12 @@ function Row({ row }: { row: TodayRow }) {
     >
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={`${row.name}, ${line}, day ${row.day} of ${row.days}`}
+        accessibilityLabel={t('today.rowLabel', {
+          name: row.name,
+          line,
+          day: row.day,
+          days: row.days,
+        })}
         android_ripple={{ color: colors.line }}
         className="gap-4 overflow-hidden rounded-2xl border border-line px-4 py-4 ios:active:opacity-70"
         style={{ backgroundColor: open ? colors.surface : undefined }}
@@ -136,7 +165,7 @@ function Row({ row }: { row: TodayRow }) {
         </View>
         {open && row.bars.length > 0 && <Bars bars={row.bars} />}
         <Text className="font-label text-xs tracking-widest text-muted">
-          DAY {row.day} OF {row.days}
+          {t('today.dayOf', { day: row.day, days: row.days })}
         </Text>
       </Pressable>
     </Link>
@@ -145,6 +174,7 @@ function Row({ row }: { row: TodayRow }) {
 
 export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
   const { width } = useWindowDimensions();
+  const { t } = useTranslation('challenges');
   const night = useNight();
   const done = plan.rows.filter(({ state }) => state === 'done').map(({ name }) => name);
   const resting = plan.rows.filter(({ state }) => state === 'rest').map(({ name }) => name);
@@ -158,12 +188,12 @@ export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
           maxFontSizeMultiplier={1.3}
           className="font-sans text-5xl font-extralight leading-tight tracking-tighter text-chalk"
         >
-          {done.length > 0 ? 'All done today' : 'Rest day'}
+          {done.length > 0 ? t('today.allDone') : t('today.restDay')}
         </Text>
         <Text className="font-sans text-base leading-normal text-soft">
           {done.length > 0
-            ? `${listed(done)}. Nothing left until tomorrow.`
-            : `${listed(resting)} ${resting.length === 1 ? 'rests' : 'rest'} today.`}
+            ? t('today.nothingLeft', { names: listed(t, done) })
+            : t('today.rests', { count: resting.length, names: listed(t, resting) })}
         </Text>
         {intro && <Text className="font-sans text-base leading-normal text-soft">{intro}</Text>}
       </View>
@@ -172,21 +202,26 @@ export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
           accessible
           accessibilityLabel={
             tomorrow.sets > 0
-              ? `Tomorrow: ${tomorrow.exercises.map((id) => EXERCISES[id].name).join(', ')}, ${tomorrow.sets} ${tomorrow.sets === 1 ? 'set' : 'sets'}`
-              : 'Tomorrow: rest day'
+              ? t('today.tomorrowLabel', {
+                  exercises: tomorrow.exercises.map((id) => EXERCISES[id].name).join(', '),
+                  sets: t('today.sets', { count: tomorrow.sets }),
+                })
+              : t('today.tomorrowRest')
           }
           className="h-16 flex-row items-center gap-4 border-y border-line"
         >
-          <Text className="flex-1 font-label text-xs tracking-widest text-muted">TOMORROW</Text>
+          <Text className="flex-1 font-label text-xs tracking-widest text-muted">
+            {t('today.tomorrow')}
+          </Text>
           {tomorrow.sets > 0 ? (
             <>
               <ExerciseStack exercises={tomorrow.exercises} />
               <Text className="font-sans text-base text-soft">
-                {tomorrow.sets} {tomorrow.sets === 1 ? 'set' : 'sets'}
+                {t('today.sets', { count: tomorrow.sets })}
               </Text>
             </>
           ) : (
-            <Text className="font-sans text-base text-soft">Rest day</Text>
+            <Text className="font-sans text-base text-soft">{t('today.restDay')}</Text>
           )}
         </View>
       )}
@@ -197,6 +232,7 @@ export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
 export function NothingPlanned() {
   const router = useRouter();
   const colors = useColors();
+  const { t } = useTranslation('challenges');
   const { width } = useWindowDimensions();
   const night = useNight();
   return (
@@ -208,15 +244,14 @@ export function NothingPlanned() {
           maxFontSizeMultiplier={1.3}
           className="font-sans text-5xl font-extralight leading-tight tracking-tighter text-chalk"
         >
-          Nothing planned
+          {t('today.nothingPlanned')}
         </Text>
         <Text className="font-sans text-base leading-normal text-soft">
-          Join a challenge and each of its days shows up here: what&apos;s left, and the time to do
-          it.
+          {t('today.nothingPlannedText')}
         </Text>
         <TextButton
           start
-          label="Find a challenge"
+          label={t('today.find')}
           trailing="arrow_forward"
           color={colors.accent}
           onPress={() => router.navigate('/challenges')}

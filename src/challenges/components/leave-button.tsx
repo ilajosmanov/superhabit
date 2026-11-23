@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { t } from 'i18next';
 
 import { leave } from '@/challenges/library';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -19,7 +20,7 @@ export function LeaveButton({ runId }: { runId: string }) {
     <>
       <IconButton
         icon="delete"
-        label="Leave challenge"
+        label={t('challenges:misc.leaveChallenge')}
         color={colors.warn}
         fill={colors.line}
         diameter={60}
@@ -27,9 +28,9 @@ export function LeaveButton({ runId }: { runId: string }) {
       />
       {asking && (
         <ConfirmDialog
-          title="Leave this challenge?"
-          text="Joining again starts from day 1. The days you did stay."
-          action="Leave"
+          title={t('challenges:misc.leaveTitle')}
+          text={t('challenges:misc.leaveText')}
+          action={t('challenges:misc.leave')}
           onConfirm={onLeave}
           onCancel={() => setAsking(false)}
         />

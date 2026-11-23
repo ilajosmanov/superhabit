@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { useColors } from '@/components/colors';
 import type { Challenge } from '@/workout/plan/plan';
@@ -18,7 +19,12 @@ export function SchedulePreview({ challenge }: { challenge: Challenge }) {
     <View
       className="gap-3"
       accessible
-      accessibilityLabel={`${scheduleLabel(challenge)}. ${challenge.schedule.map((day, i) => `Day ${i + 1}: ${day}`).join('. ')}`}
+      accessibilityLabel={[
+        scheduleLabel(challenge),
+        ...challenge.schedule.map((day, i) =>
+          t('challenges:misc.scheduleDay', { n: i + 1, kind: t(`challenges:misc.dayKind.${day}`) }),
+        ),
+      ].join('. ')}
     >
       {heading}
       <View className="flex-row flex-wrap gap-1.5">
@@ -34,9 +40,7 @@ export function SchedulePreview({ challenge }: { challenge: Challenge }) {
           />
         ))}
       </View>
-      <Text className="font-sans text-sm text-muted">
-        Filled days are workouts. Outlined days are rest.
-      </Text>
+      <Text className="font-sans text-sm text-muted">{t('challenges:misc.scheduleNote')}</Text>
     </View>
   );
 }

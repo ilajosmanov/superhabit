@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { Sheet } from '@/components/sheet';
 import { IconButton } from '@/components/icon-button';
@@ -50,7 +51,7 @@ export function StepsButton({ entry }: { entry: CatalogEntry }) {
     <>
       <IconButton
         icon="info"
-        label={`All steps of ${entry.name}`}
+        label={t('challenges:misc.allSteps', { name: entry.name })}
         size={20}
         color={colors.muted}
         onPress={() => setOpen(true)}
@@ -61,7 +62,9 @@ export function StepsButton({ entry }: { entry: CatalogEntry }) {
         <View className="gap-2">
           <Text className="font-label text-xs tracking-widest text-muted">
             {entry.schedule ??
-              (entry.days === 1 ? 'ONE SESSION' : `EVERY DAY · ${entry.days} DAYS`)}
+              (entry.days === 1
+                ? t('challenges:misc.oneSession')
+                : t('challenges:misc.everyDayFor', { count: entry.days }))}
           </Text>
           <Text
             accessibilityRole="header"

@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { planView, restLabel } from './plan-view';
 import { SUGGESTED_CHALLENGES, SUGGESTED_GROUPS } from './suggested';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
@@ -29,7 +30,7 @@ export function toEntry(id: string, challenge: Challenge): CatalogEntry {
   const preview = planView(challenge);
   for (const [i, block] of session.entries()) {
     let row = 0;
-    if (block.rounds > 1) note.push(`${block.rounds} ROUNDS`);
+    if (block.rounds > 1) note.push(t('challenges:catalog.rounds', { count: block.rounds }));
     for (const { exercise, goal } of block.steps) {
       if (exercise === 'rest') {
         note.push(restLabel(goal));
@@ -37,7 +38,11 @@ export function toEntry(id: string, challenge: Challenge): CatalogEntry {
       }
       const authored = preview.parts[i].rows[row++].preview;
       const label = authored
-        ? `${goal.type === 'reps' ? '×' : ''}${authored.amount}${goal.type === 'seconds' ? 'S' : ''}`
+        ? goal.type === 'reps'
+          ? t('challenges:catalog.amountReps', { amount: authored.amount })
+          : goal.type === 'seconds'
+            ? t('challenges:catalog.amountSeconds', { amount: authored.amount })
+            : authored.amount
         : goalLabel(goal);
       steps.push({
         exercise,
@@ -48,13 +53,16 @@ export function toEntry(id: string, challenge: Challenge): CatalogEntry {
   }
   const sets = days === 1 ? expand(session).filter((step) => step.exercise !== 'rest') : [];
   const repsOnly = sets.every((step) => step.goal.type === 'reps');
+  const amount = repsOnly
+    ? sets.reduce((sum, step) => sum + (step.goal.type === 'reps' ? step.goal.n : 0), 0)
+    : sets.length;
   const workload =
     sets.length > 0
       ? {
-          amount: repsOnly
-            ? sets.reduce((sum, step) => sum + (step.goal.type === 'reps' ? step.goal.n : 0), 0)
-            : sets.length,
-          unit: repsOnly ? 'REPS' : sets.length === 1 ? 'SET' : 'SETS',
+          amount,
+          unit: repsOnly
+            ? t('challenges:catalog.unitReps', { count: amount })
+            : t('challenges:catalog.unitSets', { count: amount }),
         }
       : undefined;
   const entry = {

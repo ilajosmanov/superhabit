@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { isHold } from './hold';
 import { ONE_GO } from './one-go';
 import { SUGGESTED_CHALLENGES } from './suggested';
@@ -94,8 +95,14 @@ export function autoName(d: Draft): string {
     ),
   ].map((e, i) => (i === 0 ? capitalise(EXERCISES[e].name) : EXERCISES[e].name));
   if (names.length === 0) throw new Error('a challenge needs an exercise');
-  if (names.length > 3) return `${names.slice(0, 2).join(', ')} & ${names.length - 2} more`;
-  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} & ${names.at(-1)}`;
+  if (names.length > 3)
+    return t('challenges:autoName.many', {
+      names: names.slice(0, 2).join(', '),
+      count: names.length - 2,
+    });
+  return names.length === 1
+    ? names[0]
+    : t('challenges:autoName.two', { names: names.slice(0, -1).join(', '), last: names.at(-1) });
 }
 
 export const CIRCUIT_MAX = 6;

@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { countsToLimit } from './builder';
 import { toEntry, type CatalogEntry } from './catalog';
 import { ONE_GO, oneGo } from './one-go';
@@ -207,7 +208,10 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
       ? (going.at(-1) ?? null)
       : (going.find((entry) => entry.runId === runId) ?? null);
   const challenge = mine ? mine.challenge : current(library, row);
-  const length = challenge?.days === 1 ? 'ONE GO' : `${challenge?.days} DAYS · DAY 1 IS TODAY`;
+  const length =
+    challenge?.days === 1
+      ? t('challenges:status.oneGo')
+      : t('challenges:status.days', { count: challenge?.days ?? 0 });
   const archived = row.retiredAt !== null;
   let joined: Joined | null = null;
   if (mine?.challenge) {
@@ -237,7 +241,11 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
     archivable: row.owner !== OURS && !archived,
     editable: row.owner !== OURS && !archived && challenge !== null,
     suggested: row.owner === OURS,
-    status: archived ? 'ARCHIVED' : `${row.owner === OURS ? 'SUGGESTED · ' : ''}${length}`,
+    status: archived
+      ? t('challenges:status.archived')
+      : row.owner === OURS
+        ? t('challenges:status.suggested', { length })
+        : length,
   };
 }
 

@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { firstTrainingDay } from '@/workout/plan/schedule';
 import { isHold } from './hold';
 import { rungs } from '@/workout/plan/resolve';
@@ -5,7 +6,10 @@ import { EXERCISES, type ExerciseId, type Placement } from '@/exercises/registry
 
 import { expand, sessionOn, type Challenge, type Goal, type Session } from '@/workout/plan/plan';
 
-export const restLabel = (goal: Goal) => (goal.type === 'seconds' ? `${goal.n}S REST` : 'REST');
+export const restLabel = (goal: Goal) =>
+  goal.type === 'seconds'
+    ? t('challenges:plan.restFor', { count: goal.n })
+    : t('challenges:plan.rest');
 
 export type TrackedSets = ReturnType<typeof trackedSets>;
 
@@ -16,10 +20,10 @@ export function trackedSets(challenge: Challenge) {
   const holds = sets.filter((set) => isHold(set.exercise)).length;
   const tracking =
     holds === sets.length
-      ? 'The camera times your hold. Stay in position to keep the clock running.'
+      ? t('challenges:plan.trackHold')
       : holds > 0
-        ? 'The camera counts full-range reps and times your holds.'
-        : 'The camera counts. Only full-range reps score.';
+        ? t('challenges:plan.trackMixed')
+        : t('challenges:plan.trackReps');
   return { sets, tracking };
 }
 
@@ -31,20 +35,22 @@ export type PlanRow = {
 };
 
 export function numeralLabels(row: PlanRow, got: number, days: number, scheduled = false) {
-  const unit = isHold(row.exercise) ? 'SECONDS' : 'CLEAN REPS';
+  const unit = isHold(row.exercise) ? t('challenges:plan.seconds') : t('challenges:plan.cleanReps');
   if (got === 0)
     return [
       unit,
       row.preview?.note ??
         (row.preview
-          ? 'BUILD UP'
+          ? t('challenges:plan.buildUp')
           : scheduled
-            ? 'TRAINING DAYS'
+            ? t('challenges:plan.trainingDays')
             : days > 1
-              ? 'EVERY DAY'
-              : 'IN ONE GO'),
+              ? t('challenges:plan.everyDay')
+              : t('challenges:plan.inOneGo')),
     ];
-  return row.goal.type === 'max' ? [unit, 'YOUR MAX'] : [`OF ${row.goal.n}`, unit];
+  return row.goal.type === 'max'
+    ? [unit, t('challenges:plan.yourMax')]
+    : [t('challenges:plan.ofGoal', { count: row.goal.n }), unit];
 }
 
 export type PlanView = ReturnType<typeof planView>;
@@ -67,8 +73,9 @@ export function planView(challenge: Challenge, day?: number) {
             : null;
         if (span || test)
           row.preview = {
-            amount: span ?? (row.goal.type === 'max' ? 'Max' : String(row.goal.n)),
-            ...(test && { note: 'LAST DAY: MAX' }),
+            amount:
+              span ?? (row.goal.type === 'max' ? t('challenges:plan.max') : String(row.goal.n)),
+            ...(test && { note: t('challenges:plan.lastDayMax') }),
           };
       });
     }
@@ -84,16 +91,16 @@ export function planViewOf(session: Session) {
         if (step.exercise !== 'rest') return [];
         const where =
           s < block.steps.length - 1
-            ? 'BETWEEN EXERCISES'
+            ? t('challenges:plan.betweenExercises')
             : block.rounds > 1
-              ? 'BETWEEN ROUNDS'
-              : 'AFTER';
-        return [`${restLabel(step.goal)} ${where}`];
+              ? t('challenges:plan.betweenRounds')
+              : t('challenges:plan.after');
+        return [t('challenges:plan.restWhere', { rest: restLabel(step.goal), where })];
       }),
     );
     const label = [
-      ...(session.length > 1 ? [`PART ${i + 1}`] : []),
-      ...(block.rounds > 1 ? [`${block.rounds} ROUNDS`] : []),
+      ...(session.length > 1 ? [t('challenges:plan.part', { number: i + 1 })] : []),
+      ...(block.rounds > 1 ? [t('challenges:catalog.rounds', { count: block.rounds })] : []),
       ...rests,
     ].join(' · ');
     const rows = block.steps.flatMap((step): PlanRow[] => {
@@ -101,7 +108,10 @@ export function planViewOf(session: Session) {
       const exercise = EXERCISES[step.exercise];
       let move: string | undefined;
       if (exercise.placement !== placement) {
-        move = placement === null ? exercise.place : `Then ${lowerFirst(exercise.place)}`;
+        move =
+          placement === null
+            ? exercise.place
+            : t('challenges:plan.then', { place: lowerFirst(exercise.place) });
         placement = exercise.placement;
       }
       return [{ exercise: step.exercise, goal: step.goal, ...(move && { move }) }];

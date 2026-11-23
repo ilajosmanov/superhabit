@@ -8,6 +8,7 @@ import {
 import geist from '@assets/fonts/Geist.ttf';
 import geistMono from '@assets/fonts/GeistMono.ttf';
 import splashIcon from '@assets/images/splash-icon.png';
+import { t } from 'i18next';
 
 import { capitalise } from '@/lib/text';
 import { freshSharedSticker } from '@/storage/set-files';
@@ -37,8 +38,13 @@ export function cardText({ set, exercise, count, goal, hold, met, streak }: Card
     label: set,
     name: capitalise(exercise),
     count: String(count),
-    unit: goal !== undefined ? `/${goal}${hold ? 'S' : ''}` : hold ? 'SEC' : 'REPS',
-    streak: streak > 0 ? `${streak} DAY STREAK` : null,
+    unit:
+      goal !== undefined
+        ? t(hold ? 'challenges:card.ofGoalSeconds' : 'challenges:card.ofGoal', { goal })
+        : hold
+          ? t('challenges:card.sec')
+          : t('challenges:card.reps'),
+    streak: streak > 0 ? t('challenges:card.streak', { count: streak }) : null,
     lit: met,
   };
 }

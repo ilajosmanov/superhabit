@@ -1,6 +1,7 @@
 import { useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
+import { t } from 'i18next';
 
 import { SwipeRow } from './swipe-row';
 import { IconButton } from '@/components/icon-button';
@@ -20,7 +21,9 @@ export function HowItCounts({ exercises }: { exercises: readonly ExerciseId[] })
   ));
   return (
     <View className="gap-3">
-      <Text className="font-label text-xs tracking-widest text-muted">HOW IT COUNTS</Text>
+      <Text className="font-label text-xs tracking-widest text-muted">
+        {t('challenges:misc.howItCounts')}
+      </Text>
       {one ? cards : <SwipeRow itemWidth={CARD}>{cards}</SwipeRow>}
     </View>
   );
@@ -41,7 +44,7 @@ function Card({ exercise, width }: { exercise: ExerciseId; width: number }) {
         {moves(exercise) && (
           <IconButton
             icon={playing ? 'pause' : 'play_arrow'}
-            label={`Show a ${name} rep`}
+            label={t('challenges:misc.showRep', { exercise: name })}
             checked={playing}
             size={20}
             color={colors.muted}
@@ -52,7 +55,10 @@ function Card({ exercise, width }: { exercise: ExerciseId; width: number }) {
       </View>
       <View
         accessible
-        accessibilityLabel={`How ${name} count: ${steps.join('. ')}`}
+        accessibilityLabel={t('challenges:misc.howLabel', {
+          exercise: name,
+          steps: steps.join('. '),
+        })}
         className="gap-3 px-1"
       >
         <Text className="font-sans text-lg tracking-tight text-chalk">{capitalise(name)}</Text>

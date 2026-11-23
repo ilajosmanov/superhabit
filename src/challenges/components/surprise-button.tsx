@@ -5,6 +5,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { t } from 'i18next';
 
 import { IconButton } from '@/components/icon-button';
 import { DieFigure } from '@/components/illustrations';
@@ -16,7 +17,7 @@ export function SurpriseButton({ onPress, edge }: { onPress: () => void; edge?: 
   const rolling = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get()}deg` }] }));
   return (
     <IconButton
-      label="Do a random set"
+      label={t('challenges:misc.randomButton')}
       onPress={() => {
         turn.set(
           withTiming(turn.get() + 360, {
