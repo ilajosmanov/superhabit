@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
+import { t } from 'i18next';
 
 import { Icon } from '@/components/icon';
 import { haptic } from '@/components/haptics';
@@ -11,14 +12,6 @@ import { EARN_EVERY, HOLD, type DayKind, type Streak } from '@/streak/streak';
 import { useColors } from '@/components/colors';
 import type { Colors } from '@/theme';
 import { addDays, dateParts, type Day } from '@/lib/day';
-
-const STATUS: Record<Streak['status'], string> = {
-  atRisk: 'Do any set today to keep it.',
-  done: 'Today counts. See you tomorrow.',
-  slipped: 'Yesterday slipped. Any set today starts again.',
-  start: 'Any set today starts your streak.',
-  rest: 'Rest day. Your streak is protected.',
-};
 
 const cellLooks = (colors: Colors): Record<DayKind, ViewStyle> => ({
   alive: { backgroundColor: colors.accent },
@@ -83,9 +76,12 @@ function Grid({
         <View
           accessible
           accessibilityRole="adjustable"
-          accessibilityLabel="Last 13 weeks of your streak, a square per day"
+          accessibilityLabel={t('streak:gridLabel')}
           accessibilityValue={{
-            text: `${dayWords(picked, kind(picked), today)}${kind(picked) === 'alive' ? ' · DONE' : ''}`,
+            text:
+              kind(picked) === 'alive'
+                ? t('streak:done', { day: dayWords(picked, kind(picked), today) })
+                : dayWords(picked, kind(picked), today),
           }}
           accessibilityActions={[
             { name: 'increment' },
@@ -128,19 +124,14 @@ function Grid({
         </View>
       </GestureDetector>
       <View aria-hidden className="mt-1 flex-row gap-4">
-        {(
-          [
-            ['DONE', 'alive'],
-            ['REST', 'rest'],
-            ['FROZEN', 'frozen'],
-            ['MISSED', 'missed'],
-          ] as const
-        )
-          .filter(([label]) => freezes || label !== 'FROZEN')
-          .map(([label, cell]) => (
-            <View key={label} className="flex-row items-center gap-1.5">
+        {(['alive', 'rest', 'frozen', 'missed'] as const)
+          .filter((cell) => freezes || cell !== 'frozen')
+          .map((cell) => (
+            <View key={cell} className="flex-row items-center gap-1.5">
               <View style={[grid.key, look[cell]]} />
-              <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
+              <Text className="font-label text-xs tracking-widest text-muted">
+                {t(`streak:key.${cell}`)}
+              </Text>
             </View>
           ))}
       </View>
@@ -163,16 +154,19 @@ export function StreakPanel({
   const { current, best, trained, freezes, held, toNext, lost, status, kind } = streak;
   const hint =
     toNext === null
-      ? 'Both held'
+      ? t('streak:bothHeld')
       : !trained
-        ? `${EARN_EVERY} days in a row earns one`
-        : `${toNext} more ${toNext === 1 ? 'day' : 'days'} earns one`;
+        ? t('streak:earnFirst', { count: EARN_EVERY })
+        : t('streak:earnMore', { count: toNext });
   return (
     <View className="gap-6">
       <View className="gap-2">
         <View
           accessible
-          accessibilityLabel={`${current} ${current === 1 ? 'day' : 'days'} in your streak${best > current ? `, best ${best}` : ''}`}
+          accessibilityLabel={t(best > current ? 'streak:labelBest' : 'streak:label', {
+            count: current,
+            best,
+          })}
           className="flex-row items-baseline gap-3"
         >
           <Text
@@ -184,16 +178,15 @@ export function StreakPanel({
             {current}
           </Text>
           <Text className="font-label text-xs tracking-widest text-muted">
-            DAY STREAK
-            {best > current ? ` · BEST ${best}` : ''}
+            {best > current ? t('streak:dayStreakBest', { best }) : t('streak:dayStreak')}
           </Text>
         </View>
         <View className="mt-2 flex-row items-center gap-2.5">
           {status === 'atRisk' && <View className="size-1.5 rounded-full bg-accent" />}
           <Text className="shrink font-sans text-base text-soft">
             {status === 'rest' && current === 0
-              ? 'Rest day. Your next workout starts your streak.'
-              : STATUS[status]}
+              ? t('streak:restStart')
+              : t(`streak:status.${status}`)}
           </Text>
         </View>
       </View>
@@ -202,13 +195,15 @@ export function StreakPanel({
 
       {freezes ? (
         <View className="h-14 flex-row items-center justify-between border-t border-line">
-          <Text className="font-label text-xs tracking-widest text-muted">FREEZES</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">
+            {t('streak:freezes')}
+          </Text>
           <View className="flex-row items-center gap-3">
             <Text className="font-sans text-sm text-muted">{hint}</Text>
             <View
               accessible
               accessibilityRole="image"
-              accessibilityLabel={`${held} of ${HOLD} freezes held`}
+              accessibilityLabel={t('streak:held', { held, hold: HOLD })}
               className="flex-row gap-1"
             >
               {Array.from({ length: HOLD }, (_, i) => (
@@ -232,22 +227,21 @@ export function StreakPanel({
 function FreeFreezes({ lost }: { lost: number }) {
   const colors = useColors();
   const router = useRouter();
-  const hint =
-    lost > 0
-      ? `A freeze would have kept your ${lost} ${lost === 1 ? 'day' : 'days'}.`
-      : 'Save your streak on a missed day.';
+  const hint = lost > 0 ? t('streak:wouldHaveKept', { count: lost }) : t('streak:saveIt');
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Freezes, Pro. ${hint}`}
+      accessibilityLabel={t('streak:proLabel', { hint })}
       android_ripple={{ color: colors.line }}
       onPress={() => router.push({ pathname: '/pro', params: { from: 'freezes' } })}
       className="min-h-16 flex-row items-center justify-between gap-3 border-t border-line ios:active:opacity-70"
     >
       <View className="shrink gap-1">
         <View className="flex-row items-center gap-2">
-          <Text className="font-label text-xs tracking-widest text-muted">FREEZES</Text>
-          <Tag label="PRO" />
+          <Text className="font-label text-xs tracking-widest text-muted">
+            {t('streak:freezes')}
+          </Text>
+          <Tag label={t('streak:pro')} />
         </View>
         <Text className="font-sans text-sm text-muted">{hint}</Text>
       </View>

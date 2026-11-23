@@ -34,9 +34,9 @@ function problems(language: string, english: Strings, strings: Strings): string[
       .map(base),
   );
   const forms = (key: string) =>
-    new Intl.PluralRules(language, { type: key.endsWith('_ordinal') ? 'ordinal' : 'cardinal' })
-      .resolvedOptions()
-      .pluralCategories;
+    new Intl.PluralRules(language, {
+      type: key.endsWith('_ordinal') ? 'ordinal' : 'cardinal',
+    }).resolvedOptions().pluralCategories;
 
   for (const key of englishBases) if (!bases.has(key)) found.push(`missing ${key}`);
   for (const key of bases) if (!englishBases.has(key)) found.push(`extra ${key}`);

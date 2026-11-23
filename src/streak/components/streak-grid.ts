@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { addDays, dayLabel, type Day } from '@/lib/day';
 import type { DayKind } from '@/streak/streak';
 
@@ -10,15 +11,10 @@ export function weeks(today: Day): Day[][] {
 }
 
 export function dayWords(day: Day, kind: DayKind, today: Day) {
-  const suffix =
-    kind === 'rest'
-      ? ' · REST DAY'
-      : kind === 'frozen'
-        ? ' · FROZEN'
-        : kind === 'missed'
-          ? ' · MISSED'
-          : '';
-  return `${day === today ? 'TODAY · ' : ''}${dayLabel(day)}${suffix}`;
+  const named = day === today ? t('streak:day.today', { day: dayLabel(day) }) : dayLabel(day);
+  return kind === 'rest' || kind === 'frozen' || kind === 'missed'
+    ? t(`streak:day.${kind}`, { day: named })
+    : named;
 }
 
 export const GAP = 3;
@@ -31,14 +27,10 @@ export function dayAt(today: Day, x: number, y: number, width: number, height: n
   return x >= 0 && y >= 0 && day !== undefined && day <= today ? day : null;
 }
 
-const NUDGES = [
-  'The couch is winning today. One set and it loses.',
-  'Your muscles are bored. Give them one set.',
-  'Zero reps so far. Every legend starts with one.',
-];
+const nudges = () => [t('streak:nudge.0'), t('streak:nudge.1'), t('streak:nudge.2')];
 
 export function emptyDayWords(day: Day, kind: DayKind, today: Day): string | readonly string[] {
-  if (kind === 'rest') return 'Rest day. Take it easy.';
-  if (day === today) return NUDGES;
-  return kind === 'frozen' ? 'No sets. A freeze kept your streak going.' : 'No sets on this day.';
+  if (kind === 'rest') return t('streak:empty.rest');
+  if (day === today) return nudges();
+  return kind === 'frozen' ? t('streak:empty.frozen') : t('streak:empty.none');
 }
