@@ -232,7 +232,7 @@ describe('leagues', () => {
     expect((await board(db, bob.id, WEDNESDAY))?.rows).toHaveLength(1);
   });
 
-  it('settles last week before anyone new joins this one; who scored goes on, who didn’t starts where they were', async () => {
+  it('settles last week before anyone new joins this one, and everyone on a board goes on to the next', async () => {
     await closeWeek(db, '2026-08-31');
     const week = '2026-09-07';
     const tuesday = Date.parse('2026-09-08T08:00:00Z');
@@ -256,8 +256,8 @@ describe('leagues', () => {
       [0, 'silver', null, null],
       [1, 'bronze', null, null],
       [2, 'bronze', null, null],
+      [3, 'bronze', null, null],
     ]);
-    expect(await board(db, crew[3].id, nextMonday)).toMatchObject({ league: 'bronze' });
   });
 
   it('moves the top up only if they scored, and the bottom of Silver down', async () => {
@@ -283,14 +283,15 @@ describe('leagues', () => {
     await squats(crew[0].cookie, [10, 10], Date.parse('2026-08-11T08:00:00Z'), '2026-08-11');
     await squats(crew[1].cookie, [10], Date.parse('2026-08-11T08:00:00Z'), '2026-08-11');
     await closeWeek(db, b);
-    expect(await places(b, crew)).toEqual([
+    expect(await places(b, crew.slice(0, 3))).toEqual([
       [0, 'silver', 20, 'up'],
       [1, 'silver', 10, 'stay'],
       [2, 'silver', 0, 'down'],
     ]);
-    expect(await places('2026-08-17', crew)).toEqual([
+    expect(await places('2026-08-17', crew.slice(0, 3))).toEqual([
       [0, 'gold', null, null],
       [1, 'silver', null, null],
+      [2, 'bronze', null, null],
     ]);
     const monday = Date.parse('2026-08-17T09:00:00Z');
     expect(await board(db, crew[0].id, monday)).toMatchObject({
@@ -306,10 +307,11 @@ describe('leagues', () => {
 
   it('fills a league board up to 15, then opens a second, and never mixes leagues on one', async () => {
     const [before, week] = ['2027-05-03', '2027-05-10'];
-    await lastWeek(before, [
-      ...Array.from({ length: 16 }, (_, i) => ({ id: `fill-silver-${i}`, league: 'silver' })),
-      ...Array.from({ length: 3 }, (_, i) => ({ id: `fill-bronze-${i}`, league: 'bronze' })),
-    ]);
+    const people = await Promise.all(Array.from({ length: 19 }, () => someone()));
+    await lastWeek(
+      before,
+      people.map(({ id }, i) => ({ id, league: i < 16 ? 'silver' : 'bronze' })),
+    );
     const { results } = await env.DB.prepare(
       'select league, cohort, count(*) as n from league_weeks where week = ? group by league, cohort order by league, cohort',
     )
@@ -322,7 +324,7 @@ describe('leagues', () => {
     ]);
   });
 
-  it('moves a league of one up when its leader scored, and keeps them when they did not', async () => {
+  it('moves a league of one up when its leader scored, and down when they scored nothing', async () => {
     const [scorer, idle] = await Promise.all([someone(), someone()]);
     await lastWeek('2027-06-07', [{ id: scorer.id, league: 'silver' }]);
     await squats(scorer.cookie, [10], Date.parse('2027-06-16T08:00:00Z'), '2027-06-16');
@@ -336,7 +338,7 @@ describe('leagues', () => {
 
     await lastWeek('2027-07-05', [{ id: idle.id, league: 'silver' }]);
     await closeWeek(db, '2027-07-12');
-    expect(await places('2027-07-12', [idle])).toEqual([[0, 'silver', 0, 'stay']]);
+    expect(await places('2027-07-12', [idle])).toEqual([[0, 'silver', 0, 'down']]);
   });
 
   it('shows the top 10 of every other league and its size, named only by who chose to be seen', async () => {
@@ -399,6 +401,27 @@ describe('leagues', () => {
     const seen = await board(db, you.id, Date.parse('2027-09-15T08:00:00Z'));
     expect(seen).toMatchObject({ week: '2027-09-13', league: 'silver' });
     expect(seen?.others).toEqual([]);
+  });
+
+  it('keeps someone on 0 on a board a league lower each week, until their fourth week in a row on 0', async () => {
+    const [idle, deleted] = await Promise.all([someone(), someone()]);
+    await env.DB.batch(
+      [idle, deleted].map(({ id }) =>
+        env.DB.prepare(
+          "insert into league_weeks (user_id, week, league, cohort, points, rank, move) values (?, '2028-03-06', 'gold', 0, 0, 1, 'down')",
+        ).bind(id),
+      ),
+    );
+    await env.DB.prepare('delete from user where id = ?').bind(deleted.id).run();
+    for (const week of ['2028-03-06', '2028-03-13', '2028-03-20']) await closeWeek(db, week);
+    expect(await places('2028-03-13', [idle, deleted])).toEqual([[0, 'silver', 0, 'down']]);
+    expect(await places('2028-03-20', [idle, deleted])).toEqual([[0, 'bronze', 0, 'stay']]);
+    expect(await board(db, idle.id, Date.parse('2028-03-28T09:00:00Z'))).toMatchObject({
+      league: 'bronze',
+      rows: [{ you: true, points: 0 }],
+    });
+    await closeWeek(db, '2028-03-27');
+    expect(await places('2028-04-03', [idle])).toEqual([]);
   });
 
   it('puts whoever trained on a board when the week closes, and nobody after it has', async () => {

@@ -95,7 +95,7 @@ function Rules({ league, endsAt }: { league: League; endsAt: number }) {
           ? `The top third with points, 5 at most, move up to ${capitalise(above)}; the leader always does if they scored.`
           : 'Gold is the top league.',
         below
-          ? `The bottom third, 5 at most, drop to ${capitalise(below)}.`
+          ? `The bottom third, 5 at most, drop to ${capitalise(below)}, and so does anyone on 0 points.`
           : 'Nobody drops from Bronze.',
       ].join(' '),
     ],

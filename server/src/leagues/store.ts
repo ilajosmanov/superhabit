@@ -3,12 +3,13 @@ import {
   count,
   desc,
   eq,
-  gt,
   gte,
   inArray,
   isNotNull,
   isNull,
   lt,
+  lte,
+  max,
   min,
   ne,
   notInArray,
@@ -40,6 +41,7 @@ type Move = NonNullable<(typeof leagueWeeks.$inferSelect)['move']>;
 const LEAGUES: League[] = ['bronze', 'silver', 'gold'];
 const COHORT = 15;
 const MOVE = 5;
+const IDLE_WEEKS = 4;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function weekOf(now: number) {
@@ -53,7 +55,7 @@ const zoneOf = (n: number) => Math.min(MOVE, Math.floor(n / 3));
 function moveOf(i: number, n: number, points: number, league: League): Move {
   const k = zoneOf(n);
   if ((i < k || i === 0) && points > 0 && league !== 'gold') return 'up';
-  if (i >= n - k && league !== 'bronze') return 'down';
+  if ((i >= n - k || points === 0) && league !== 'bronze') return 'down';
   return 'stay';
 }
 
@@ -199,7 +201,7 @@ async function pointsOf(db: Db, { week, league, cohort }: Board, members: string
 
 function startingLeagues(
   people: string[],
-  history: (typeof leagueWeeks.$inferSelect)[],
+  history: Pick<typeof leagueWeeks.$inferSelect, 'userId' | 'week' | 'league' | 'move'>[],
   week: string,
 ) {
   return people.map((userId) => {
@@ -318,17 +320,37 @@ export async function closeWeek(db: Db, week: string) {
       failures.push(error);
     }
   }
-  const scored = await db
-    .select()
+  const idle = db
+    .select({ userId: leagueWeeks.userId })
     .from(leagueWeeks)
-    .where(and(eq(leagueWeeks.week, week), gt(leagueWeeks.points, 0)));
+    .where(
+      and(gte(leagueWeeks.week, addDays(week, -7 * (IDLE_WEEKS - 1))), lte(leagueWeeks.week, week)),
+    )
+    .groupBy(leagueWeeks.userId)
+    .having(and(eq(count(), IDLE_WEEKS), eq(max(leagueWeeks.points), 0)));
+  const staying = await db
+    .select({
+      userId: leagueWeeks.userId,
+      week: leagueWeeks.week,
+      league: leagueWeeks.league,
+      move: leagueWeeks.move,
+    })
+    .from(leagueWeeks)
+    .innerJoin(user, eq(user.id, leagueWeeks.userId))
+    .where(
+      and(
+        eq(leagueWeeks.week, week),
+        isNotNull(leagueWeeks.move),
+        notInArray(leagueWeeks.userId, idle),
+      ),
+    );
   const next = addDays(week, 7);
   await place(
     db,
     next,
     startingLeagues(
-      scored.map((row) => row.userId),
-      scored,
+      staying.map((row) => row.userId),
+      staying,
       next,
     ),
   );
