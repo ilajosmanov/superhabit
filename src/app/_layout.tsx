@@ -1,5 +1,6 @@
 import '@/bootstrap/crash-reports';
 import '@/bootstrap/appearance';
+import '@/i18n/i18n';
 import '@/global.css';
 
 import * as Sentry from '@sentry/react-native';

@@ -32,6 +32,7 @@ src/exercises/      pure rep logic: angles, counters, the exercise registry
 src/components/     UI shared by every screen (icons, screen shell, buttons)
 src/theme.ts        the dark and light palettes for APIs that take values (read with useColors()); classes come from src/global.css
 src/storage/        what is kept on the phone and how: the SQLite tables, migrations, outbox; no UI
+src/i18n/           the app's languages: the strings per language in locales/<language>/, the language picked; t() for any layer above
   ↓
 src/lib/            small focused libraries (FSD's shared/lib): text.ts, duration.ts, day.ts; plain TypeScript
 modules/pose/       the native pose detector (a Nitro module)

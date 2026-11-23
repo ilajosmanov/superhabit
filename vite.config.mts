@@ -66,6 +66,7 @@ const EXERCISES_BANS = [
   '@/components/**',
   '@/theme',
   '@/storage/**',
+  '@/i18n/**',
 ];
 const POSE_TYPES_ONLY = {
   name: 'reprepgo-pose',
@@ -276,7 +277,25 @@ export default defineConfig({
           '@/components/**',
           '@/theme',
           '@/storage/**',
+          '@/i18n/**',
         ],
+      ),
+      layer(
+        ['src/i18n/**'],
+        [
+          'react-native',
+          '@/app/**',
+          '@/bootstrap/**',
+          '@/account/**',
+          '@/leaderboard/**',
+          '@/challenges/**',
+          '@/streak/**',
+          '@/workout/**',
+          '@/exercises/**',
+          '@/components/**',
+          '@/theme',
+        ],
+        [NO_EFFECTS],
       ),
       layer(
         ['src/storage/**'],
@@ -292,6 +311,7 @@ export default defineConfig({
           '@/exercises/**',
           '@/components/**',
           '@/theme',
+          '@/i18n/**',
         ],
         [NO_EFFECTS],
       ),
