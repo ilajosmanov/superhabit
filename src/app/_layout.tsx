@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import '@/bootstrap/crash-reports';
 import '@/bootstrap/appearance';
 import '@/i18n/i18n';
@@ -43,6 +44,7 @@ export default Sentry.wrap(RootLayout);
 function RootLayout() {
   const colors = useColors();
   const [state, send] = useMachine(startup);
+  const { t } = useTranslation();
   const recovery = state.children.recovery;
   const pushed = pushedHeader(colors);
   return (
@@ -98,17 +100,17 @@ function RootLayout() {
             ['forgetting', 'replacing', 'identifying', 'seeding', 'checking', 'reading'] as const
           ).some((step) => state.matches(step)) && (
             <Animated.View style={StyleSheet.absoluteFill} exiting={FADE_OUT}>
-              <Waiting exercise="squat" text="Warming up" />
+              <Waiting exercise="squat" text={t('startup.warmingUp')} />
             </Animated.View>
           )}
         {state.context.error !== '' && !state.matches('ready') && !recovery ? (
           <View style={StyleSheet.absoluteFill}>
             <Screen
-              title="Couldn't open your data"
+              title={t('startup.couldNotOpen')}
               intro={state.context.error}
               footer={
                 <PrimaryButton
-                  label={state.matches('failed') ? 'Retry' : 'Trying again…'}
+                  label={state.matches('failed') ? t('actions.retry') : t('actions.retrying')}
                   disabled={!state.matches('failed')}
                   onPress={() => send({ type: 'retry' })}
                 />
@@ -128,13 +130,14 @@ export const ErrorBoundary = Sentry.wrapExpoRouterErrorBoundary(DroppedBar);
 function DroppedBar({ retry }: ErrorBoundaryProps) {
   SplashScreen.hide();
   const { width } = useWindowDimensions();
+  const { t } = useTranslation();
   return (
     <>
       <Screen
         label="REPREPGO"
         footer={
           <View className="gap-2">
-            <PrimaryButton label="Try again" onPress={() => void retry()} />
+            <PrimaryButton label={t('actions.tryAgain')} onPress={() => void retry()} />
             <CrashFeedback />
           </View>
         }
@@ -147,11 +150,9 @@ function DroppedBar({ retry }: ErrorBoundaryProps) {
               maxFontSizeMultiplier={1.3}
               className="font-sans text-5xl font-extralight leading-tight tracking-tighter text-chalk"
             >
-              We dropped the bar
+              {t('crash.title')}
             </Text>
-            <Text className="font-sans text-base leading-normal text-soft">
-              Something broke on our side, not yours. Your sets are safe on this phone.
-            </Text>
+            <Text className="font-sans text-base leading-normal text-soft">{t('crash.text')}</Text>
           </View>
         </View>
       </Screen>

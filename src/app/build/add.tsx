@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { addExercise, addPart, swap, type Shape } from '@/challenges/builder';
 import { AddPage, type Adding } from '@/challenges/components/add-page';
@@ -13,6 +14,7 @@ import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 export default function AddScreen() {
   const params = useLocalSearchParams<{ kind: string; part?: string; step?: string }>();
   const router = useRouter();
+  const { t } = useTranslation('challenges');
   const { draft, change, leaving } = useScreenDraft();
   const at = atOf(params);
   const [adding, setAdding] = useState<Adding>(
@@ -40,7 +42,7 @@ export default function AddScreen() {
           />
         ) : swapped && swapped.exercise !== 'rest' ? (
           <TonalButton
-            label={`Keep ${EXERCISES[swapped.exercise].name}`}
+            label={t('build.keep', { exercise: EXERCISES[swapped.exercise].name })}
             wide
             onPress={() => router.back()}
           />

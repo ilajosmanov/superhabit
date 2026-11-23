@@ -360,6 +360,7 @@ export default defineConfig({
           name: 'unit',
           include: ['src/**/*.test.ts', 'server/src/**/*.test.ts'],
           exclude: ['**/*.integration.test.ts'],
+          setupFiles: ['src/i18n/__fixtures__/english.ts'],
           sequence: { groupOrder: 1 },
         },
       },

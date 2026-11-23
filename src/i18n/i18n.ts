@@ -5,24 +5,13 @@ import { initReactI18next } from 'react-i18next';
 import { keepLanguageChoice, languageChoice } from '@/storage/language-choice';
 
 import { pickLanguage } from './languages';
-import common from './locales/en/common.json';
+import { LANGUAGES, OPTIONS, type Language } from './resources';
 
-export const LANGUAGES = ['en'] as const;
-export type Language = (typeof LANGUAGES)[number];
-
-const resources: Record<Language, { common: typeof common }> = { en: { common } };
+export { LANGUAGES, type Language };
 
 const wanted = () => pickLanguage(LANGUAGES, languageChoice(), getLocales());
 
-void i18next.use(initReactI18next).init({
-  resources,
-  lng: wanted(),
-  fallbackLng: 'en',
-  supportedLngs: LANGUAGES,
-  defaultNS: 'common',
-  interpolation: { escapeValue: false },
-  initAsync: false,
-});
+void i18next.use(initReactI18next).init({ ...OPTIONS, lng: wanted() });
 
 export const language = (): Language => pickLanguage(LANGUAGES, i18next.language, []);
 

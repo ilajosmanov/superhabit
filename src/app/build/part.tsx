@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { canRemovePart, removePart } from '@/challenges/builder';
 import { BUILD, useScreenDraft } from '@/challenges/components/build-flow';
@@ -12,6 +13,7 @@ import type { Part } from '@/workout/plan/plan';
 export default function PartScreen() {
   const p = Number(useLocalSearchParams<{ part: string }>().part);
   const router = useRouter();
+  const { t } = useTranslation('challenges');
   const { draft, change, removing, locked, fixed } = useScreenDraft();
   const [before, setBefore] = useState<Part>();
   return (
@@ -20,7 +22,10 @@ export default function PartScreen() {
         <PageFooter
           remove={
             !fixed && canRemovePart(draft, p)
-              ? { label: `Remove part ${p + 1}`, onPress: () => removing(removePart(draft, p)) }
+              ? {
+                  label: t('build.removePart', { number: p + 1 }),
+                  onPress: () => removing(removePart(draft, p)),
+                }
               : undefined
           }
           onDone={() => router.back()}

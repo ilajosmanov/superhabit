@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Text, TextInput, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { useColors } from './colors';
 import { sendFeedback, type Feedback } from './feedback';
@@ -29,12 +30,15 @@ export function FeedbackSheet({
   children?: ReactNode;
 }) {
   const colors = useColors();
+  const { t } = useTranslation();
   const notify = useSnackbar();
   const [message, setMessage] = useState('');
   const [focused, setFocused] = useState(false);
   const [failed, setFailed] = useState(false);
   const current = draft(message.trim());
-  const couldNotSend = `Couldn’t send. ${optional ? 'Your answers are' : 'What you wrote is'} still here.`;
+  const couldNotSend = optional
+    ? t('feedback.couldNotSendAnswers')
+    : t('feedback.couldNotSendMessage');
   const close = () => {
     setFocused(false);
     onClose();
@@ -49,7 +53,7 @@ export function FeedbackSheet({
     setMessage('');
     close();
     onSent?.();
-    notify?.('Thanks, feedback sent');
+    notify?.(t('feedback.sent'));
   };
   return (
     <Sheet
@@ -58,11 +62,11 @@ export function FeedbackSheet({
       pinFooter={focused}
       footer={
         <View className="flex-row items-center gap-3">
-          <TextButton label="Not now" onPress={close} color={colors.muted} />
+          <TextButton label={t('actions.notNow')} onPress={close} color={colors.muted} />
           <View className="flex-1">
             <PrimaryButton
-              label={failed ? 'Try again' : 'Send'}
-              accessibilityLabel={failed ? 'Try sending again' : 'Send feedback'}
+              label={failed ? t('actions.tryAgain') : t('actions.send')}
+              accessibilityLabel={failed ? t('feedback.sendAgain') : t('feedback.send')}
               disabled={!current?.message}
               onPress={send}
             />
@@ -88,12 +92,16 @@ export function FeedbackSheet({
       <View className={optional ? 'gap-3' : 'gap-2.5'}>
         {optional && (
           <View className="flex-row justify-between">
-            <Text className="font-label text-xs tracking-widest text-muted">ANYTHING ELSE</Text>
-            <Text className="font-label text-xs tracking-widest text-subtle">OPTIONAL</Text>
+            <Text className="font-label text-xs tracking-widest text-muted">
+              {t('feedback.anythingElse')}
+            </Text>
+            <Text className="font-label text-xs tracking-widest text-subtle">
+              {t('feedback.optional')}
+            </Text>
           </View>
         )}
         <TextInput
-          accessibilityLabel={optional ? 'Anything else? Optional' : 'Your feedback'}
+          accessibilityLabel={optional ? t('feedback.anythingElseLabel') : t('feedback.yours')}
           value={message}
           onChangeText={setMessage}
           onFocus={() => setFocused(true)}

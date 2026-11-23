@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { canRemove, remove } from '@/challenges/builder';
 import { atOf, BUILD, useScreenDraft } from '@/challenges/components/build-flow';
@@ -11,6 +12,7 @@ import { EXERCISES } from '@/exercises/registry';
 export default function RowScreen() {
   const at = atOf(useLocalSearchParams<{ part: string; step: string }>());
   const router = useRouter();
+  const { t } = useTranslation('challenges');
   const { draft, change, removing, fixed, locked } = useScreenDraft();
   const row = draft.parts[at.part]?.steps[at.step];
   return (
@@ -20,7 +22,7 @@ export default function RowScreen() {
           remove={
             !fixed && row && row.exercise !== 'rest' && canRemove(draft, at)
               ? {
-                  label: `Remove ${EXERCISES[row.exercise].name}`,
+                  label: t('build.remove', { exercise: EXERCISES[row.exercise].name }),
                   onPress: () => removing(remove(draft, at)),
                 }
               : undefined

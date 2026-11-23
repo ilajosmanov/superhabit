@@ -1,0 +1,30 @@
+{
+  "page": {
+    "notFound": "Not found",
+    "edit": "Edit challenge",
+    "archive": "Archive challenge",
+    "archived": "ARCHIVED",
+    "archivedText": "Your workouts are kept. To do this challenge again, create a new one.",
+    "updateToView": "Update the app to view its details.",
+    "updateToDo": "UPDATE THE APP TO DO THIS CHALLENGE",
+    "customize": "Customize",
+    "restDay": "Rest day · no workout due",
+    "startAgain": "Start again",
+    "join": "Join"
+  },
+  "create": {
+    "fromOurs": "From ours",
+    "fromOursIntro": "Copy one of ours, then make it yours.",
+    "title": "New challenge",
+    "intro": "Pick a shape to start from. Every number and exercise stays yours to change."
+  },
+  "build": {
+    "create": "Create challenge",
+    "join": "Join",
+    "save": "Save",
+    "keep": "Keep {{exercise}}",
+    "removePart": "Remove part {{number}}",
+    "removeRest": "Remove the rest",
+    "remove": "Remove {{exercise}}"
+  }
+}

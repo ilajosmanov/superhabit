@@ -1,5 +1,6 @@
 import { Alert, Button, Host, Text } from '@expo/ui/swift-ui';
 import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 type Props = {
   title: string;
@@ -22,12 +23,13 @@ function Showing({
   text,
   action,
   warn = true,
-  cancel = 'Cancel',
+  cancel,
   onConfirm,
   onCancel,
   onDismiss = onCancel,
 }: Omit<Props, 'disabled'>) {
   const pressed = useRef(false);
+  const { t } = useTranslation();
   return (
     <Host matchContents style={{ position: 'absolute' }}>
       <Alert
@@ -42,7 +44,7 @@ function Showing({
         </Alert.Trigger>
         <Alert.Actions>
           <Button
-            label={cancel}
+            label={cancel ?? t('actions.cancel')}
             role="cancel"
             onPress={() => {
               pressed.current = true;
