@@ -1,11 +1,17 @@
 import { useIsFocused } from 'expo-router';
 import { Text, useWindowDimensions, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
+import { t } from 'i18next';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { GUTTER, Screen } from '@/components/screen';
-import { LEAGUES, lastWeekWords, type Board, type League } from '@/leaderboard/leaderboard';
-import { capitalise } from '@/lib/text';
+import {
+  LEAGUES,
+  lastWeekWords,
+  leagueName,
+  type Board,
+  type League,
+} from '@/leaderboard/leaderboard';
 import { useColors } from '@/components/colors';
 
 const GAP = 6;
@@ -32,8 +38,8 @@ function Stairs({ from, to }: { from: League; to: League }) {
       accessible
       accessibilityLabel={
         was === is
-          ? `You stay in ${capitalise(to)}`
-          : `You moved from ${capitalise(from)} to ${capitalise(to)}`
+          ? t('league:result.stay', { league: leagueName(to) })
+          : t('league:result.moved', { from: leagueName(from), to: leagueName(to) })
       }
       className="h-54 border-b border-line"
     >
@@ -53,7 +59,7 @@ function Stairs({ from, to }: { from: League; to: League }) {
             className="font-label text-xs tracking-widest"
             style={{ color: i === is ? colors.chalk : colors.faint }}
           >
-            {league.toUpperCase()}
+            {t(`league:caps.${league}`)}
           </Text>
         </View>
       ))}
@@ -102,8 +108,8 @@ export function WeekResult({
   const words = lastWeekWords(league, last);
   return (
     <Screen
-      label="LEAGUE · LAST WEEK"
-      footer={<PrimaryButton label="See this week's board" onPress={onSeen} />}
+      label={t('league:result.label')}
+      footer={<PrimaryButton label={t('league:result.see')} onPress={onSeen} />}
     >
       <View className="gap-10 pt-4">
         <Stairs from={last.league} to={league} />

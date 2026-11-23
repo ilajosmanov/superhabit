@@ -1,10 +1,12 @@
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import {
   ABOVE,
   BELOW,
   endsIn,
   LEAGUES,
+  leagueName,
   scored,
   standing,
   weekDay,
@@ -13,7 +15,6 @@ import {
   type Board,
   type League,
 } from '@/leaderboard/leaderboard';
-import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
 
 function Steps({ league }: { league: League }) {
@@ -22,7 +23,7 @@ function Steps({ league }: { league: League }) {
   return (
     <View
       accessible
-      accessibilityLabel={`${capitalise(league)}: league ${at + 1} of 3`}
+      accessibilityLabel={t('league:place.steps', { league: leagueName(league), at: at + 1 })}
       className="h-5 flex-row items-end gap-0.5"
     >
       {LEAGUES.map((step, i) => (
@@ -43,7 +44,9 @@ function Week({ endsAt, readAt }: { endsAt: number; readAt: number }) {
   return (
     <View className="gap-2 pb-4">
       <View className="flex-row flex-wrap items-baseline justify-between gap-x-4">
-        <Text className="font-label text-xs tracking-widest text-muted">THIS WEEK</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">
+          {t('league:place.thisWeek')}
+        </Text>
         <Text
           className="font-label text-xs tracking-widest"
           style={{ color: today === 6 ? colors.chalk : colors.muted }}
@@ -53,7 +56,10 @@ function Week({ endsAt, readAt }: { endsAt: number; readAt: number }) {
       </View>
       <View
         accessible
-        accessibilityLabel={`Day ${today + 1} of 7. ${left.toLowerCase()}`}
+        accessibilityLabel={t('league:place.day', {
+          day: today + 1,
+          left: left.toLocaleLowerCase(),
+        })}
         className="flex-row gap-1"
       >
         {weekLetters(endsAt).map((letter, i) => (
@@ -86,17 +92,15 @@ function Rules({ league, endsAt }: { league: League; endsAt: number }) {
   const above = ABOVE[league];
   const below = BELOW[league];
   const rules = [
-    ['ONE WEEK', `Seven days. This one closes ${closesAt(endsAt)}.`],
-    ['YOUR BOARD', `Up to 15 people, all in ${capitalise(league)}.`],
+    [t('league:place.oneWeek'), t('league:place.oneWeekText', { when: closesAt(endsAt) })],
+    [t('league:place.board'), t('league:place.boardText', { league: leagueName(league) })],
     [
-      'MOVING',
+      t('league:place.moving'),
       [
         above
-          ? `The top third with points, 5 at most, move up to ${capitalise(above)}; the leader always does if they scored.`
-          : 'Gold is the top league.',
-        below
-          ? `The bottom third, 5 at most, drop to ${capitalise(below)}, and so does anyone on 0 points.`
-          : 'Nobody drops from Bronze.',
+          ? t('league:place.moveUp', { league: leagueName(above) })
+          : t('league:place.topLeague'),
+        below ? t('league:place.drop', { league: leagueName(below) }) : t('league:place.noDrop'),
       ].join(' '),
     ],
   ];
@@ -145,10 +149,12 @@ export function YourPlace({
           <View className="flex-1 gap-1.5 pb-3">
             <Steps league={board.league} />
             <Text className="font-label text-xs tracking-widest text-chalk">
-              {board.league.toUpperCase()} LEAGUE
+              {t('league:place.league', { league: t(`league:caps.${board.league}`) })}
             </Text>
             <Text className="font-label text-xs tracking-widest text-muted">
-              {counted ? `OF ${n} · ${you.points} POINTS` : `POINTS · ${n} ON YOUR BOARD`}
+              {counted
+                ? t('league:place.of', { total: n, count: you.points })
+                : t('league:place.onBoard', { total: n })}
             </Text>
           </View>
         </View>
@@ -164,12 +170,16 @@ export function YourPlace({
         {bonus > 0 && (
           <View
             accessible
-            accessibilityLabel={`Streak bonus: plus ${bonus} percent, ${streak} streak days`}
+            accessibilityLabel={t('league:place.bonusLabel', { bonus, count: streak })}
             className="h-14 flex-row items-center justify-between border-y border-line"
           >
-            <Text className="font-label text-xs tracking-widest text-muted">STREAK BONUS</Text>
+            <Text className="font-label text-xs tracking-widest text-muted">
+              {t('league:place.bonus')}
+            </Text>
             <View className="flex-row items-baseline gap-2.5">
-              <Text className="font-label text-xs tracking-widest text-muted">{streak} DAYS</Text>
+              <Text className="font-label text-xs tracking-widest text-muted">
+                {t('league:place.days', { count: streak })}
+              </Text>
               <Text className="font-sans text-xl font-light text-chalk">+{bonus}%</Text>
             </View>
           </View>

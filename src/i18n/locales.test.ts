@@ -33,12 +33,15 @@ function problems(language: string, english: Strings, strings: Strings): string[
       .filter((key) => PLURAL.test(key))
       .map(base),
   );
-  const forms = new Intl.PluralRules(language).resolvedOptions().pluralCategories;
+  const forms = (key: string) =>
+    new Intl.PluralRules(language, { type: key.endsWith('_ordinal') ? 'ordinal' : 'cardinal' })
+      .resolvedOptions()
+      .pluralCategories;
 
   for (const key of englishBases) if (!bases.has(key)) found.push(`missing ${key}`);
   for (const key of bases) if (!englishBases.has(key)) found.push(`extra ${key}`);
   for (const key of plural)
-    for (const form of forms)
+    for (const form of forms(key))
       if (bases.has(key) && !(`${key}_${form}` in strings)) found.push(`missing ${key}_${form}`);
 
   for (const [key, text] of Object.entries(strings)) {
@@ -56,13 +59,17 @@ function problems(language: string, english: Strings, strings: Strings): string[
   return found;
 }
 
-test('the check catches missing, extra and plural keys and wrong placeholders', () => {
+test('the check catches missing, extra, plural and ordinal keys and wrong placeholders', () => {
   const english = {
     'rest.title': 'Rest',
     'rest.seconds_one': '{{count}} second',
     'rest.seconds_other': '{{count}} seconds',
     'set.name': 'Set {{n}}',
     'set.gone': 'Gone',
+    'set.place_ordinal_one': '{{count}}st',
+    'set.place_ordinal_two': '{{count}}nd',
+    'set.place_ordinal_few': '{{count}}rd',
+    'set.place_ordinal_other': '{{count}}th',
   };
   expect(
     problems('uk', english, {
@@ -72,11 +79,13 @@ test('the check catches missing, extra and plural keys and wrong placeholders', 
       'rest.seconds_other': '{{count}} секунди',
       'set.name': 'Підхід {{number}}',
       'set.extra': 'Зайве',
+      'set.place_ordinal_other': '{{count}}-й',
     }),
   ).toEqual([
     'missing set.gone',
     'extra set.extra',
     'missing rest.seconds_many',
+    'missing set.place_ordinal_few',
     'set.name has {{number}}',
     'set.name lacks {{n}}',
   ]);

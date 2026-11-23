@@ -1,6 +1,7 @@
 import { useMachine } from '@xstate/react';
 import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { failureText } from '@/account/call';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -26,7 +27,7 @@ import {
 import { useColors } from '@/components/colors';
 
 const problemText = (problem: Problem) =>
-  problem === 'closing' ? 'The new week is starting. Try again in a minute.' : failureText(problem);
+  problem === 'closing' ? t('league:screen.closing') : failureText(problem);
 
 export function LeagueScreen({
   tab,
@@ -46,12 +47,17 @@ export function LeagueScreen({
   const reading = state.matches('loading') || state.matches('failing');
 
   if (!board) {
-    if (reading || !problem) return <Waiting exercise="jumping-jack" text="Finding your league" />;
+    if (reading || !problem)
+      return <Waiting exercise="jumping-jack" text={t('league:screen.finding')} />;
     return (
-      <Screen label="LEAGUE" title="League">
+      <Screen label={t('screens.leagueLabel')} title={t('screens.league')}>
         <View className="items-start gap-2">
           <Text className="font-sans text-base text-soft">{problemText(problem)}</Text>
-          <TextButton label="Try again" icon="refresh" onPress={() => send({ type: 'retry' })} />
+          <TextButton
+            label={t('league:screen.tryAgain')}
+            icon="refresh"
+            onPress={() => send({ type: 'retry' })}
+          />
         </View>
       </Screen>
     );
@@ -67,11 +73,11 @@ export function LeagueScreen({
   const bonus = bonusOf(board.bonus, streak);
   return (
     <Screen
-      label="LEAGUE"
+      label={t('screens.leagueLabel')}
       action={
         <IconButton
           icon="help"
-          label="How points count"
+          label={t('league:screen.how')}
           size={20}
           edge
           onPress={() => setExplained(true)}
@@ -80,7 +86,9 @@ export function LeagueScreen({
       refresh={{ refreshing: pulled, onRefresh: () => send({ type: 'retry' }) }}
       footer={
         you?.points === 0 &&
-        board.endsAt > readAt && <PrimaryButton label="Score your first points" onPress={onScore} />
+        board.endsAt > readAt && (
+          <PrimaryButton label={t('league:screen.first')} onPress={onScore} />
+        )
       }
     >
       {problem && (
@@ -88,7 +96,7 @@ export function LeagueScreen({
           <View className="flex-row items-center gap-2">
             <Icon name="cloud_off" size={18} color={colors.warn} />
             <Text className="flex-1 font-sans text-sm text-chalk">
-              {problemText(problem)} This board may be out of date.
+              {t('league:screen.outOfDate', { problem: problemText(problem) })}
             </Text>
           </View>
         </View>
@@ -97,26 +105,24 @@ export function LeagueScreen({
       <Standings board={board} hidden={visible !== true} />
       <View className="-mt-4 gap-3">
         <SwitchRow
-          label="Show my name"
-          note={
-            visible ? 'Everyone sees your name and photo.' : 'Everyone sees you as Hidden athlete.'
-          }
+          label={t('league:screen.showName')}
+          note={visible ? t('league:screen.shown') : t('league:screen.hidden')}
           value={visible === true}
           onChange={(visible) => send({ type: 'show', visible })}
           disabled={!state.matches('shown')}
         />
         {saveFailed && (
           <Text accessibilityLiveRegion="polite" className="font-sans text-sm text-chalk">
-            {saveFailed === 'failed' ? "Couldn't save. Try again." : failureText(saveFailed)}
+            {saveFailed === 'failed' ? t('league:screen.saveFailed') : failureText(saveFailed)}
           </Text>
         )}
       </View>
       {asksVisibility(state) && (
         <ConfirmDialog
-          title="Show your name?"
-          text="Everyone sees your name and photo next to your points. Hidden, you still compete and see your place."
-          action="Show me"
-          cancel="Stay hidden"
+          title={t('league:screen.askTitle')}
+          text={t('league:screen.askText')}
+          action={t('league:screen.showMe')}
+          cancel={t('league:screen.stayHidden')}
           warn={false}
           onConfirm={() => send({ type: 'show', visible: true })}
           onCancel={() => send({ type: 'show', visible: false })}

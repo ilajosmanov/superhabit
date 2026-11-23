@@ -1,4 +1,5 @@
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { Sheet } from '@/components/sheet';
 import { EXERCISES, isExerciseId } from '@/exercises/registry';
@@ -32,25 +33,31 @@ export function PointsSheet({
     <Sheet open={open} onDismiss={onDismiss}>
       <View className="gap-2">
         <Text accessibilityRole="header" className="font-sans text-2xl font-light text-chalk">
-          How points count
+          {t('league:points.title')}
         </Text>
         <Text className="font-sans text-sm leading-normal text-soft">
-          Every rep and second the camera counts, up to each set's goal; a Max set counts it all.
-          Harder work scores more.
+          {t('league:points.text')}
         </Text>
       </View>
 
       <View>
         <View className="h-7 flex-row items-center justify-between">
-          <Text className="font-label text-xs tracking-widest text-muted">EXERCISE</Text>
-          <Text className="font-label text-xs tracking-widest text-muted">POINTS A REP</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">
+            {t('league:points.exercise')}
+          </Text>
+          <Text className="font-label text-xs tracking-widest text-muted">
+            {t('league:points.perRep')}
+          </Text>
         </View>
         <View className="border-t border-line">
           {rows.map(({ id, per, points }) => (
             <View
               key={id}
               accessible
-              accessibilityLabel={`${EXERCISES[id].name}: ${points} points a ${per === 'rep' ? 'rep' : '10 seconds'}`}
+              accessibilityLabel={t(
+                per === 'rep' ? 'league:points.repLabel' : 'league:points.secondsLabel',
+                { name: EXERCISES[id].name, points },
+              )}
               className="h-11 flex-row items-center gap-4 border-b border-line"
             >
               <View className="flex-1 gap-1.5">
@@ -68,7 +75,7 @@ export function PointsSheet({
               <View className="flex-row items-baseline gap-1.5">
                 <Text className="font-sans text-lg font-light text-chalk">{points.toFixed(1)}</Text>
                 <Text className="w-10 font-label text-xs tracking-widest text-muted">
-                  {per === 'rep' ? '' : '/10S'}
+                  {per === 'rep' ? '' : t('league:points.per10')}
                 </Text>
               </View>
             </View>
@@ -78,9 +85,9 @@ export function PointsSheet({
 
       <View accessible className="flex-row items-center justify-between gap-4">
         <View className="flex-1 gap-1">
-          <Text className="font-sans text-sm text-chalk">Streak bonus</Text>
+          <Text className="font-sans text-sm text-chalk">{t('league:points.bonus')}</Text>
           <Text className="font-sans text-xs text-muted">
-            +{perDay}% for each day in a row, up to +{maxBonus}%
+            {t('league:points.bonusText', { perDay, max: maxBonus })}
           </Text>
         </View>
         <Text className="font-sans text-lg font-light text-chalk">+{bonus}%</Text>
