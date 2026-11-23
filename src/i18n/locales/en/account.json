@@ -242,5 +242,21 @@
     "removeAction": "Remove",
     "deleteAction": "Delete",
     "keep": "Keep it"
+  },
+  "voice": {
+    "title": "Coach voice",
+    "phone": "Phone default",
+    "none": "No voice for this language",
+    "label": "Coach voice: {{voice}}. Change",
+    "numbered": "Voice {{number}}",
+    "tiers": {
+      "premium": "Premium",
+      "enhanced": "Enhanced",
+      "standard": "Standard"
+    },
+    "play": "Play {{voice}}",
+    "stop": "Stop",
+    "moreIos": "Download better voices in Settings > Accessibility > Spoken Content > Voices.",
+    "moreAndroid": "Get more voices"
   }
 }

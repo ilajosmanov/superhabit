@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react-native';
 import { useMachine } from '@xstate/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Share, Text, View } from 'react-native';
 import { t } from 'i18next';
 
@@ -40,6 +40,7 @@ export function ProfileScreen({
   onTheme,
   language,
   onLanguage,
+  voice,
 }: {
   account: Account;
   sharing: Sharing | null;
@@ -50,6 +51,7 @@ export function ProfileScreen({
   onTheme: (choice: ThemeChoice) => void;
   language: Language | null;
   onLanguage: (choice: Language | null) => void;
+  voice: ReactNode;
 }) {
   const colors = useColors();
   const [state, send] = useMachine(me.provide({ actions: { deleted: leave.deleted } }));
@@ -143,6 +145,7 @@ export function ProfileScreen({
         />
       </View>
       <LanguageRow chosen={language} onChoose={onLanguage} />
+      {voice}
       <View className="items-start border-t border-line pt-2">
         <ProfileFeedback />
         <TextButton

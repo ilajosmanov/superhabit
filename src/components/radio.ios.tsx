@@ -1,5 +1,5 @@
-import { useColors } from '@/components/colors';
-import { Icon } from '@/components/icon';
+import { useColors } from './colors';
+import { Icon } from './icon';
 
 export function Radio({ selected }: { selected: boolean }) {
   const colors = useColors();

@@ -5,6 +5,8 @@ import { useLeave } from '@/bootstrap/leave';
 import { useAccount } from '@/account/account-live';
 import { Later } from '@/components/later';
 import { chooseLanguage, chosenLanguage } from '@/i18n/i18n';
+import { coachLanguage } from '@/workout/coach/speech';
+import { VoiceRow } from '@/workout/components/voice-row';
 
 function Me() {
   const router = useRouter();
@@ -20,6 +22,7 @@ function Me() {
       onTheme={chooseTheme}
       language={chosenLanguage()}
       onLanguage={(choice) => void chooseLanguage(choice).then(() => router.navigate('/me'))}
+      voice={<VoiceRow key={coachLanguage()} language={coachLanguage()} />}
     />
   );
 }

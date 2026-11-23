@@ -350,6 +350,9 @@ export default defineConfig({
       '@sentry/react-native': fileURLToPath(
         new URL('./src/components/__fixtures__/sentry-react-native.ts', import.meta.url),
       ),
+      'expo-sqlite/kv-store': fileURLToPath(
+        new URL('./src/storage/__fixtures__/kv-store.ts', import.meta.url),
+      ),
     },
     env: { TZ: 'Europe/Tallinn' },
     clearMocks: true,

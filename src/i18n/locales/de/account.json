@@ -242,5 +242,21 @@
     "removeAction": "Entfernen",
     "deleteAction": "Löschen",
     "keep": "Behalten"
+  },
+  "voice": {
+    "title": "Stimme des Coachs",
+    "phone": "Telefonstimme",
+    "none": "Keine Stimme für diese Sprache",
+    "label": "Stimme des Coachs: {{voice}}. Ändern",
+    "numbered": "Stimme {{number}}",
+    "tiers": {
+      "premium": "Premium",
+      "enhanced": "Erweitert",
+      "standard": "Standard"
+    },
+    "play": "{{voice}} anhören",
+    "stop": "Stopp",
+    "moreIos": "Bessere Stimmen lädst du unter Einstellungen > Bedienungshilfen > Gesprochene Inhalte > Stimmen.",
+    "moreAndroid": "Mehr Stimmen"
   }
 }

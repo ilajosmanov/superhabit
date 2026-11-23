@@ -51,6 +51,7 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   stairs: 'stairs',
   stay_current_landscape: 'iphone.landscape',
   stay_current_portrait: 'iphone',
+  stop: 'stop.fill',
   swap_horiz: 'arrow.left.arrow.right',
   toggle_off: 'switch.2',
   trending_up: 'chart.line.uptrend.xyaxis',

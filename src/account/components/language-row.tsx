@@ -8,7 +8,7 @@ import { Sheet, type SheetHandle } from '@/components/sheet';
 import { LANGUAGE_NAMES } from '@/i18n/names';
 import { LANGUAGES, type Language } from '@/i18n/resources';
 
-import { Radio } from './radio';
+import { Radio } from '@/components/radio';
 
 const CHOICES: readonly (Language | null)[] = [null, ...LANGUAGES];
 

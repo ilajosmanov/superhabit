@@ -13,7 +13,11 @@ import type { VideoOutput } from '@/workout/capture/camcorder';
 import { defineChallenge, MAX, reps, type Step } from '@/workout/plan/plan';
 
 export const speak = vi.fn();
-export const voices = vi.fn(async (): Promise<{ language: string }[]> => []);
+export const voices = vi.fn(
+  async (): Promise<
+    { language: string; identifier?: string; name?: string; quality?: string }[]
+  > => [],
+);
 export const lockAsync = vi.fn(async () => {});
 export const PORTRAIT = 2;
 export const LANDSCAPE = 5;

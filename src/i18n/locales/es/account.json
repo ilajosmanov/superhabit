@@ -249,5 +249,21 @@
     "removeAction": "Quitar",
     "deleteAction": "Borrar",
     "keep": "Conservarla"
+  },
+  "voice": {
+    "title": "Voz del entrenador",
+    "phone": "Voz del teléfono",
+    "none": "No hay voz para este idioma",
+    "label": "Voz del entrenador: {{voice}}. Cambiar",
+    "numbered": "Voz {{number}}",
+    "tiers": {
+      "premium": "Premium",
+      "enhanced": "Mejorada",
+      "standard": "Estándar"
+    },
+    "play": "Escuchar {{voice}}",
+    "stop": "Detener",
+    "moreIos": "Descarga voces mejores en Ajustes > Accesibilidad > Contenido leído > Voces.",
+    "moreAndroid": "Más voces"
   }
 }

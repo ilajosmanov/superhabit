@@ -6,7 +6,7 @@ import type { Plan } from '@/account/store';
 import { useColors } from '@/components/colors';
 import { haptic } from '@/components/haptics';
 
-import { Radio } from './radio';
+import { Radio } from '@/components/radio';
 
 const period = (plan: Plan) => t(`account:plans.period.${plan.id}`);
 const planName = (id: Plan['id']) => t(`account:plans.name.${id}`);
