@@ -1,5 +1,6 @@
 {
-  "keepGoing": "{{count}}, keep going",
+  "keepGoing_one": "{{count}}, keep going",
+  "keepGoing_other": "{{count}}, keep going",
   "deeper": "Deeper",
   "go": "Go",
   "workoutDone": "{{done}}. Workout done.",
@@ -8,7 +9,8 @@
   "setDoneRestFor_other": "{{done}}, set done. Rest {{count}} seconds.",
   "next": "{{done}}. Next, {{what}}.",
   "setDoneNext": "{{done}}, set done. Next, {{what}}. {{place}}.",
-  "nextReps": "{{count}} {{exercise}}",
+  "nextReps_one": "{{count}} {{exercise}}",
+  "nextReps_other": "{{count}} {{exercise}}",
   "nextSeconds_one": "{{exercise}} {{count}} second",
   "nextSeconds_other": "{{exercise}} {{count}} seconds",
   "seconds_one": "{{count}} second",

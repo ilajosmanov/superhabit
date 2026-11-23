@@ -17,8 +17,10 @@
     "max": "Max",
     "repsUnit": "reps",
     "secondsUnit": "S",
-    "repsShort": "{{count}} ",
-    "secondsShort": "{{count}}S ",
+    "repsShort_one": "{{count}} ",
+    "repsShort_other": "{{count}} ",
+    "secondsShort_one": "{{count}}S ",
+    "secondsShort_other": "{{count}}S ",
     "maxShort": "MAX "
   },
   "count": {
@@ -74,8 +76,10 @@
     "keepCounting": "{{ready}} to keep counting",
     "outOfFrame": "{{parts}} OUT OF FRAME",
     "endSet": "End set",
-    "endSetSeconds": "End set · {{count}}s",
-    "endSetReps": "End set · {{count}}",
+    "endSetSeconds_one": "End set · {{count}}s",
+    "endSetSeconds_other": "End set · {{count}}s",
+    "endSetReps_one": "End set · {{count}}",
+    "endSetReps_other": "End set · {{count}}",
     "paused": "Paused",
     "notCounting": "NOT COUNTING"
   },
@@ -92,7 +96,8 @@
     "feet": "Feet"
   },
   "strip": {
-    "label": "{{count}} attempts, depth: {{depths}}",
+    "label_one": "{{count}} attempt, depth: {{depths}}",
+    "label_other": "{{count}} attempts, depth: {{depths}}",
     "noRep": "{{depth}} no-rep"
   },
   "paused": {
@@ -111,7 +116,8 @@
     "left_one": "Rest, {{count}} second left",
     "left_other": "Rest, {{count}} seconds left",
     "skip": "Skip rest",
-    "heldShort": "{{count}}S",
+    "heldShort_one": "{{count}}S",
+    "heldShort_other": "{{count}}S",
     "done": "{{amount}} {{exercise}} DONE · REST",
     "sameSpot": "same spot",
     "movePhone": "then move the phone"
@@ -141,8 +147,10 @@
     "split": "{{workouts}} · {{rest}}"
   },
   "goalLabel": {
-    "reps": "×{{count}}",
-    "seconds": "{{count}}S",
+    "reps_one": "×{{count}}",
+    "reps_other": "×{{count}}",
+    "seconds_one": "{{count}}S",
+    "seconds_other": "{{count}}S",
     "max": "MAX"
   }
 }

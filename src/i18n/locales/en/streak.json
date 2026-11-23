@@ -9,7 +9,12 @@
   "restStart": "Rest day. Your next workout starts your streak.",
   "gridLabel": "Last 13 weeks of your streak, a square per day",
   "done": "{{day}} · DONE",
-  "key": { "alive": "DONE", "rest": "REST", "frozen": "FROZEN", "missed": "MISSED" },
+  "key": {
+    "alive": "DONE",
+    "rest": "REST",
+    "frozen": "FROZEN",
+    "missed": "MISSED"
+  },
   "bothHeld": "Both held",
   "earnFirst_one": "{{count}} day in a row earns one",
   "earnFirst_other": "{{count}} days in a row earns one",

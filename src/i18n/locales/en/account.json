@@ -1,6 +1,12 @@
 {
-  "store": { "ios": "the App Store", "android": "Google Play" },
-  "storeName": { "ios": "App Store", "android": "Google Play" },
+  "store": {
+    "ios": "the App Store",
+    "android": "Google Play"
+  },
+  "storeName": {
+    "ios": "App Store",
+    "android": "Google Play"
+  },
   "consent": {
     "offline": "Saving your choices needs the internet. Nothing leaves this phone until you choose.",
     "saving": "Saving…",
@@ -28,8 +34,14 @@
     "adsNote": "Tell Meta, which runs Facebook and Instagram, that you installed RepRepGo and if you subscribe, so we can see which ads work. No workouts, no body data."
   },
   "plans": {
-    "name": { "yearly": "Yearly", "monthly": "Monthly" },
-    "period": { "yearly": "a year", "monthly": "a month" },
+    "name": {
+      "yearly": "Yearly",
+      "monthly": "Monthly"
+    },
+    "period": {
+      "yearly": "a year",
+      "monthly": "a month"
+    },
     "label": "Plan",
     "loading": "{{plan}}, price loading",
     "unavailable": "{{plan}}, price unavailable",
@@ -112,7 +124,10 @@
     "trialRenewsOn": "Your free trial ends on {{date}}; then it renews unless you cancel.",
     "trialEndsTodayLine": "Your free trial ends today, and Pro with it.",
     "trialEndsOn": "Your free trial ends on {{date}}, and Pro with it.",
-    "plan": { "yearly": "YEARLY", "monthly": "MONTHLY" },
+    "plan": {
+      "yearly": "YEARLY",
+      "monthly": "MONTHLY"
+    },
     "renewsOn": "Renews on {{date}}.",
     "endsOn": "Ends on {{date}}.",
     "cancelNote": "Cancel any time in {{store}}; Pro stays until then.",
@@ -193,7 +208,11 @@
     "theme": "Theme",
     "themeSystem": "Follows your phone. Workouts and videos stay dark.",
     "themeFixed": "Workouts and videos stay dark.",
-    "themes": { "system": "System", "light": "Light", "dark": "Dark" },
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
     "privacy": "Privacy policy",
     "signOut": "Sign out",
     "deleteData": "Delete my data",
