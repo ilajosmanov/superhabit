@@ -7,6 +7,7 @@ import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
 import { ExerciseFigure } from '@/components/illustrations';
 import { EXERCISES, orientation } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 import type { PartExercise } from '@/workout/plan/plan';
 import { rungCount } from '@/workout/plan/resolve';
@@ -83,7 +84,7 @@ export function BuilderPart({
   const steps = part.steps;
   const nameOf = (i: number) => {
     const row = steps[i];
-    return row.exercise === 'rest' ? t('challenges:part.theRest') : EXERCISES[row.exercise].name;
+    return row.exercise === 'rest' ? t('challenges:part.theRest') : exerciseName(row.exercise);
   };
   return (
     <View className="rounded-3xl bg-surface px-4 pb-5 pt-1">
@@ -190,7 +191,7 @@ export function BuilderPart({
           );
         }
         const { big, unit, note } = goalOf(row, draft, differs(draft, at));
-        const name = capitalise(EXERCISES[row.exercise].name);
+        const name = capitalise(exerciseName(row.exercise));
         return (
           <View key={`set-${i}`}>
             <Pressable

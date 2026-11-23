@@ -4,10 +4,11 @@ import { Text, useWindowDimensions, View } from 'react-native';
 import { t } from 'i18next';
 
 import { SwipeRow } from './swipe-row';
+import { exerciseWords } from '@/workout/exercise-words';
 import { IconButton } from '@/components/icon-button';
 import { ExerciseFigure, ExerciseMotion, moves } from '@/components/illustrations';
 import { GUTTER } from '@/components/screen';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
 
@@ -31,7 +32,7 @@ export function HowItCounts({ exercises }: { exercises: readonly ExerciseId[] })
 
 function Card({ exercise, width }: { exercise: ExerciseId; width: number }) {
   const colors = useColors();
-  const { name, ready, how } = EXERCISES[exercise];
+  const { name, ready, how } = exerciseWords(exercise);
   const steps = [ready, ...how];
   const [play, setPlay] = useState(false);
   const focused = useIsFocused();

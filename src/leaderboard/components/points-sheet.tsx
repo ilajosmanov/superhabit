@@ -2,7 +2,8 @@ import { Text, View } from 'react-native';
 import { t } from 'i18next';
 
 import { Sheet } from '@/components/sheet';
-import { EXERCISES, isExerciseId } from '@/exercises/registry';
+import { isExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import type { Board } from '@/leaderboard/leaderboard';
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
@@ -56,14 +57,12 @@ export function PointsSheet({
               accessible
               accessibilityLabel={t(
                 per === 'rep' ? 'league:points.repLabel' : 'league:points.secondsLabel',
-                { name: EXERCISES[id].name, points },
+                { name: exerciseName(id), points },
               )}
               className="h-11 flex-row items-center gap-4 border-b border-line"
             >
               <View className="flex-1 gap-1.5">
-                <Text className="font-sans text-sm text-chalk">
-                  {capitalise(EXERCISES[id].name)}
-                </Text>
+                <Text className="font-sans text-sm text-chalk">{capitalise(exerciseName(id))}</Text>
                 <View
                   className="h-0.5 rounded-full"
                   style={{

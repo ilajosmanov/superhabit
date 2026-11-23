@@ -11,6 +11,7 @@ import { Icon } from '@/components/icon';
 import { Sheet } from '@/components/sheet';
 import { TonalButton } from '@/components/tonal-button';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { exerciseName, exerciseText } from '@/workout/exercise-words';
 import { countsAt, depthText } from '@/lib/depth';
 import { mss } from '@/lib/duration';
 import { capitalise } from '@/lib/text';
@@ -90,7 +91,7 @@ export function SetSheet({
       <View className="gap-2">
         <Text className="font-label text-xs tracking-widest text-muted">{kicker}</Text>
         <Text accessibilityRole="header" className="font-sans text-3xl font-light text-chalk">
-          {capitalise(EXERCISES[exercise].name)}
+          {capitalise(exerciseName(exercise))}
         </Text>
       </View>
 
@@ -139,7 +140,7 @@ export function SetSheet({
                     .join('')}
                 </Text>
                 <Text className="font-sans text-base text-soft">
-                  {rep.cue ??
+                  {(rep.cue && exerciseText(rep.cue)) ??
                     (rep.counted
                       ? t('challenges:sheet.counted')
                       : t('challenges:sheet.notCounted'))}

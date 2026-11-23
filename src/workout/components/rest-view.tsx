@@ -9,7 +9,7 @@ import { mss } from '@/lib/duration';
 import { ExerciseFigure } from '@/components/illustrations';
 import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
-import { EXERCISES } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 import { dark as colors } from '@/theme';
 import { heldSeconds, type SessionLayout } from '@/workout/session/session-view';
@@ -110,7 +110,7 @@ export function RestView({
             maxFontSizeMultiplier={1}
             className={`font-sans font-light tracking-tight text-chalk ${landscape ? 'text-4xl' : 'text-5xl'}`}
           >
-            {capitalise(EXERCISES[nextExercise].name)}
+            {capitalise(exerciseName(nextExercise))}
           </Text>
           <Text maxFontSizeMultiplier={1.3} className="font-sans text-xl font-light text-soft">
             {spokenGoal(nextGoal, nextExercise)} ·{' '}

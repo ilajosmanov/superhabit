@@ -5,6 +5,7 @@ import { t } from 'i18next';
 import { SessionViewer } from './session-viewer';
 import { SetSheet } from './set-sheet';
 import { SwipeRow } from './swipe-row';
+import { exerciseName } from '@/workout/exercise-words';
 import { isHold } from '@/challenges/hold';
 import { noVideoWords } from '@/challenges/no-video';
 import type { TrackedSets } from '@/challenges/plan-view';
@@ -14,7 +15,6 @@ import { IconButton } from '@/components/icon-button';
 import { useToday } from '@/components/today';
 import { useAccount } from '@/account/account-live';
 import { ExerciseFigure } from '@/components/illustrations';
-import { EXERCISES } from '@/exercises/registry';
 import { clockAt } from '@/lib/day';
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
@@ -158,7 +158,7 @@ function Frame({
   noVideo?: string;
 }) {
   const colors = useColors();
-  const { name } = EXERCISES[set.exercise];
+  const name = exerciseName(set.exercise);
   const hold = isHold(set.exercise);
   const count = Math.floor(got);
   const amount = t(hold ? 'challenges:watch.seconds' : 'challenges:watch.reps', { count });

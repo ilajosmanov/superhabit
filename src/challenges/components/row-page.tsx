@@ -26,7 +26,7 @@ import { ExerciseFigure } from '@/components/illustrations';
 import { Segments } from '@/components/segments';
 import { SwitchRow } from '@/components/switch-row';
 import { TonalButton } from '@/components/tonal-button';
-import { EXERCISES } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 import { MAX, type PartGoal } from '@/workout/plan/plan';
 import { firstTrainingDay } from '@/workout/plan/schedule';
@@ -64,7 +64,7 @@ export function RowPage({
   const { exercise, goal } = row;
   const unit = unitOf(exercise);
   const unitWord = unit === 'seconds' ? t('row.seconds') : t('row.reps');
-  const name = capitalise(EXERCISES[exercise].name);
+  const name = capitalise(exerciseName(exercise));
   const ladder = part.ladder;
   const numeric = goal.type === 'max' ? null : goal;
   const climbing = numeric?.climb !== undefined ? numeric : null;

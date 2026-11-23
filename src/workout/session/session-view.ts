@@ -1,7 +1,7 @@
 import type { ActorRefFrom, SnapshotFrom } from 'xstate';
 
-import type { Exercise, Measured } from '@/exercises/exercise';
 import { EXERCISES, type Progress } from '@/exercises/registry';
+import { exerciseName, exerciseWords } from '@/workout/exercise-words';
 
 import { NONE } from './framing';
 import { current, lastExercise, samePlacement, started } from './counting';
@@ -21,13 +21,11 @@ export function sessionLayout(snapshot: SnapshotFrom<typeof workoutSession>) {
   const { set, sets, next: after } = c.details[c.step];
   const stage = STAGES.find((s) => snapshot.matches(s)) ?? 'counting';
   const rest = current(c).goal;
-  const next: Pick<Exercise<Progress, Measured>, 'name' | 'place' | 'steps' | 'hint'> | null = after
-    ? EXERCISES[after.exercise]
-    : null;
+  const next = after ? exerciseWords(after.exercise) : null;
   return {
     stage,
     exercise: id,
-    name: EXERCISES[id].name,
+    name: exerciseName(id),
     goal,
     target: goal.type === 'reps' ? goal.n : Infinity,
     unit,

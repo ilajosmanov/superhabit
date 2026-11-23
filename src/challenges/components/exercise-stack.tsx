@@ -7,7 +7,8 @@ import { IconButton } from '@/components/icon-button';
 import { ExerciseFigure } from '@/components/illustrations';
 import { useColors } from '@/components/colors';
 import type { CatalogEntry } from '@/challenges/catalog';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 
 const MAX_TILES = 5;
@@ -80,7 +81,7 @@ export function StepsButton({ entry }: { entry: CatalogEntry }) {
 }
 
 export function ExerciseStack({ exercises: all }: { exercises: readonly ExerciseId[] }) {
-  const exercises = [...new Map(all.map((id) => [EXERCISES[id].name, id])).values()];
+  const exercises = [...new Map(all.map((id) => [exerciseName(id), id])).values()];
   const shown = exercises.length > MAX_TILES + 1 ? exercises.slice(0, MAX_TILES) : exercises;
   const extra = exercises.length - shown.length;
   const colors = useColors();
@@ -89,7 +90,7 @@ export function ExerciseStack({ exercises: all }: { exercises: readonly Exercise
   return (
     <View
       accessible
-      accessibilityLabel={exercises.map((id) => capitalise(EXERCISES[id].name)).join(', ')}
+      accessibilityLabel={exercises.map((id) => capitalise(exerciseName(id))).join(', ')}
       style={stack.row}
     >
       {shown.map((exercise, i) => (

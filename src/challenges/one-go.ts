@@ -1,4 +1,5 @@
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 
 import { defineChallenge, MAX } from '@/workout/plan/plan';
@@ -19,7 +20,7 @@ export const ONE_GO: readonly ExerciseId[] = [
 
 export const oneGo = (exercise: ExerciseId) =>
   defineChallenge({
-    name: capitalise(EXERCISES[exercise].name),
+    name: capitalise(exerciseName(exercise)),
     days: 1,
     restartOnMiss: false,
     dailyTotal: false,

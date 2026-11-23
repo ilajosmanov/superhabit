@@ -7,6 +7,7 @@ import { numeralLabels, type PlanRow, type PlanView } from '@/challenges/plan-vi
 import { Icon } from '@/components/icon';
 import { ExerciseFigure } from '@/components/illustrations';
 import { EXERCISES, orientation } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
 import type { Goal } from '@/workout/plan/plan';
@@ -153,7 +154,7 @@ function Move({ row }: { row: PlanRow }) {
 
 function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: boolean }) {
   const colors = useColors();
-  const name = capitalise(EXERCISES[row.exercise].name);
+  const name = capitalise(exerciseName(row.exercise));
   const hold = isHold(row.exercise);
   const unit = hold ? t('challenges:session.sec') : t('challenges:session.reps');
   const preview =

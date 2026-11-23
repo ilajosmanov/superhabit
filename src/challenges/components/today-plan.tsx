@@ -12,7 +12,7 @@ import { ReadyScene, RestingScene } from '@/components/illustrations';
 import { Icon } from '@/components/icon';
 import { GUTTER } from '@/components/screen';
 import { TextButton } from '@/components/text-button';
-import { EXERCISES } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { minutesToMidnight } from '@/lib/day';
 
 const LATE = 180;
@@ -203,7 +203,7 @@ export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
           accessibilityLabel={
             tomorrow.sets > 0
               ? t('today.tomorrowLabel', {
-                  exercises: tomorrow.exercises.map((id) => EXERCISES[id].name).join(', '),
+                  exercises: tomorrow.exercises.map((id) => exerciseName(id)).join(', '),
                   sets: t('today.sets', { count: tomorrow.sets }),
                 })
               : t('today.tomorrowRest')

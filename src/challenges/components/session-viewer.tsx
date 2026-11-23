@@ -20,11 +20,11 @@ import { t } from 'i18next';
 import { Screens, useReel } from './reel-player';
 import { VideoLoading } from './video-loading';
 import { ShareMenu } from './share-menu';
+import { exerciseName } from '@/workout/exercise-words';
 import { useStreak } from '@/streak/streak-live';
 import { IconButton } from '@/components/icon-button';
 import { MissingVideoScene } from '@/components/illustrations';
 import { haptic } from '@/components/haptics';
-import { EXERCISES } from '@/exercises/registry';
 import { Night } from '@/components/colors';
 import { dark as colors } from '@/theme';
 import { isHold } from '@/challenges/hold';
@@ -112,7 +112,7 @@ export function SessionViewer({
 
   const { set, result, takes } = clips[spot.clip];
   const take = takes[spot.part];
-  const { name } = EXERCISES[result.exercise];
+  const name = exerciseName(result.exercise);
   const hold = isHold(result.exercise);
   const got = hold ? result.heldMs / 1000 : result.reps;
   const rounds = clips.some((clip) => clip.result.round > 1);

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { t } from 'i18next';
 
+import { exerciseText } from '@/workout/exercise-words';
 import {
   autoName,
   FREE_COMPLEX_CHALLENGES,
@@ -89,7 +90,9 @@ export function ChallengeBuilder() {
                 <View className="flex-row items-center gap-3 px-1 py-2">
                   <Icon name="screen_rotation" size={20} color={colors.soft} />
                   <Text className="font-sans text-sm text-soft">
-                    {t('challenges:builder.then', { place: SETUP[placement].place.toLowerCase() })}
+                    {t('challenges:builder.then', {
+                      place: exerciseText(SETUP[placement].place).toLocaleLowerCase(),
+                    })}
                   </Text>
                 </View>
               )}

@@ -5,7 +5,7 @@ import { createActor } from 'xstate';
 
 import { defineChallenge, MAX, reps, seconds, type Step } from '@/workout/plan/plan';
 import { exerciseSet, ladder, session, sets as repeatedSets } from '@/workout/plan/structures';
-import { EXERCISES } from '@/exercises/registry';
+import { exerciseWords } from '@/workout/exercise-words';
 
 import { body } from '@/exercises/__fixtures__/body';
 import { plank } from '@/exercises/__fixtures__/plank';
@@ -70,7 +70,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       nextGoal: reps(1),
       next: { name: 'push-ups' },
     });
-    expect(spoken()).toEqual(['Go', '1, set done. Next, 1 push-ups. Turn the phone sideways.']);
+    expect(spoken()).toEqual(['Go', '1, set done. Next, 1 push-up. Turn the phone sideways.']);
 
     pushup();
     expect(sessionView(actor.getSnapshot())).toMatchObject({ stage: 'switching', reps: 1 });
@@ -200,7 +200,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       sets: 2,
       nextGoal: reps(3),
     });
-    expect(view().next).toBe(EXERCISES.pushup);
+    expect(view().next).toEqual(exerciseWords('pushup'));
     actor.stop();
   });
 
@@ -271,7 +271,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       set: 2,
       results: [{ exercise: 'squat', reps: 1 }],
     });
-    expect(spoken()).toEqual(['Go', '1. Next, 1 squats.']);
+    expect(spoken()).toEqual(['Go', '1. Next, 1 squat.']);
     squat();
     expect(view().reps).toBe(0);
     expect(onPose.mock.lastCall?.[1]).toEqual({ angle: null, lowest: null, joints: null });
@@ -279,7 +279,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     expect(view()).toMatchObject({ stage: 'countdown', countdown: 2 });
     vi.advanceTimersByTime(1000);
     expect(view()).toMatchObject({ stage: 'countdown', countdown: 1 });
-    expect(spoken()).toEqual(['Go', '1. Next, 1 squats.', '2', '1']);
+    expect(spoken()).toEqual(['Go', '1. Next, 1 squat.', '2', '1']);
     vi.advanceTimersByTime(1000);
     expect(view()).toMatchObject({ stage: 'counting', countdown: null, waiting: true });
     squat();
@@ -441,7 +441,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       sets: 2,
       nextGoal: reps(2),
     });
-    expect(view().next).toBe(EXERCISES.squat);
+    expect(view().next).toEqual(exerciseWords('squat'));
     expect(spoken()).toEqual(['Go', '1, set done. Rest 30 seconds.']);
     squat();
     expect(view().restLeftS).toBe(30);
@@ -667,7 +667,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
       reachedEnd: true,
       results: [{}, { startedAt: NOW + 11_000 }],
     });
-    expect(spoken()).toEqual(['Go', '1. Next, 1 squats.', '2', 'Go', '1. Workout done.']);
+    expect(spoken()).toEqual(['Go', '1. Next, 1 squat.', '2', 'Go', '1. Workout done.']);
     actor.stop();
   });
 
@@ -676,7 +676,7 @@ describe('workoutSession moves between steps: sets, rests, countdowns, phone pla
     actor.send({ type: 'next' });
     expect(sessionView(actor.getSnapshot())).toMatchObject({ stage: 'switching', reps: 0 });
     expect(speak).toHaveBeenCalledWith(
-      '0, set done. Next, 1 push-ups. Turn the phone sideways.',
+      '0, set done. Next, 1 push-up. Turn the phone sideways.',
       expect.anything(),
     );
     actor.send({ type: 'next' });

@@ -5,6 +5,7 @@ import { SUGGESTED_CHALLENGES } from './suggested';
 import { daysBetween, type Day } from '@/lib/day';
 import { capitalise } from '@/lib/text';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import {
   defineChallenge,
   validateChallenge,
@@ -93,7 +94,7 @@ export function autoName(d: Draft): string {
     ...new Set(
       d.parts.flatMap((p) => p.steps.flatMap((s) => (s.exercise === 'rest' ? [] : [s.exercise]))),
     ),
-  ].map((e, i) => (i === 0 ? capitalise(EXERCISES[e].name) : EXERCISES[e].name));
+  ].map((e, i) => (i === 0 ? capitalise(exerciseName(e)) : exerciseName(e)));
   if (names.length === 0) throw new Error('a challenge needs an exercise');
   if (names.length > 3)
     return t('challenges:autoName.many', {

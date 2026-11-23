@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 import { t } from 'i18next';
 
+import { exerciseWords } from '@/workout/exercise-words';
 import { Icon } from '@/components/icon';
 import { ExerciseFigure } from '@/components/illustrations';
 import { EXERCISES, type BodyPart } from '@/exercises/registry';
@@ -15,7 +16,8 @@ export const partLabel = (part: BodyPart) => t(`workout:position.${part}`);
 
 export function PositionCheck(props: PlatterProps) {
   const { view, landscape, onFlipCamera, onToggleSkeleton } = props;
-  const { ready, parts, hint } = EXERCISES[view.exercise];
+  const { parts } = EXERCISES[view.exercise];
+  const { ready, hint } = exerciseWords(view.exercise);
   return (
     <>
       <Header {...props}>

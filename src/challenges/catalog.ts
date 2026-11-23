@@ -1,7 +1,8 @@
 import { t } from 'i18next';
 import { planView, restLabel } from './plan-view';
 import { SUGGESTED_CHALLENGES, SUGGESTED_GROUPS } from './suggested';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 
 import { expand, sessionOn, goalLabel, type Challenge } from '@/workout/plan/plan';
@@ -46,7 +47,7 @@ export function toEntry(id: string, challenge: Challenge): CatalogEntry {
         : goalLabel(goal);
       steps.push({
         exercise,
-        name: capitalise(EXERCISES[exercise].name),
+        name: capitalise(exerciseName(exercise)),
         goal: [label, authored?.note].filter(Boolean).join(' · '),
       });
     }

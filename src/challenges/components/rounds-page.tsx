@@ -24,7 +24,7 @@ import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
 import { ExerciseFigure } from '@/components/illustrations';
 import { Segments } from '@/components/segments';
-import { EXERCISES } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 import { rungs } from '@/workout/plan/resolve';
 
@@ -189,7 +189,7 @@ export function RoundsPage({
           ]
             .filter(Boolean)
             .join(' · ');
-          const name = capitalise(EXERCISES[row.exercise].name);
+          const name = capitalise(exerciseName(row.exercise));
           return (
             <Pressable
               key={at.step}

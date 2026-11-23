@@ -9,8 +9,6 @@
   "setDoneRestFor_other": "{{done}}, set done. Rest {{count}} seconds.",
   "next": "{{done}}. Next, {{what}}.",
   "setDoneNext": "{{done}}, set done. Next, {{what}}. {{place}}.",
-  "nextReps_one": "{{count}} {{exercise}}",
-  "nextReps_other": "{{count}} {{exercise}}",
   "nextSeconds_one": "{{exercise}} {{count}} second",
   "nextSeconds_other": "{{exercise}} {{count}} seconds",
   "seconds_one": "{{count}} second",

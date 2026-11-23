@@ -3,7 +3,8 @@ import { t } from 'i18next';
 
 import { useColors } from '@/components/colors';
 import { ExerciseFigure } from '@/components/illustrations';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 
 export function ExerciseTile({
@@ -18,7 +19,7 @@ export function ExerciseTile({
   onPress: () => void;
 }) {
   const colors = useColors();
-  const name = capitalise(EXERCISES[exercise].name);
+  const name = capitalise(exerciseName(exercise));
   return (
     <Pressable
       accessibilityRole="button"

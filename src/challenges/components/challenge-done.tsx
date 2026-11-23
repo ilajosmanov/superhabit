@@ -16,7 +16,8 @@ import { reelOf, type Clip } from '@/challenges/reel';
 import { mss } from '@/lib/duration';
 import { ExerciseFigure } from '@/components/illustrations';
 import { PrimaryButton } from '@/components/primary-button';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { Night, useColors } from '@/components/colors';
 import { expand, sessionOn, type Challenge } from '@/workout/plan/plan';
 import { setAmounts, shareDone } from '@/workout/plan/results';
@@ -134,7 +135,7 @@ function Hero({
           {t('challenges:done.playing', {
             set: playing.set + 1,
             sets: view.sets,
-            name: EXERCISES[playing.result.exercise].name,
+            name: exerciseName(playing.result.exercise),
           })}
         </Text>
       )}

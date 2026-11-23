@@ -6,7 +6,8 @@ import { isHold } from './hold';
 import { counting, runCalendar, versionOf, type DayResult, type Version } from './progress';
 import { doneToday, restingToday, type RunView } from './run-view';
 import { OURS, SUGGESTED_CHALLENGES } from './suggested';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { equal } from '@/lib/equal';
 import { capitalise } from '@/lib/text';
 import type * as schema from '@/storage/schema';
@@ -316,7 +317,7 @@ export function dayLog(library: Library, day: Day, today: Day): LogRow[] {
       const exercise = exercises.at(0);
       return {
         ...base,
-        name: exercise ? capitalise(EXERCISES[exercise].name) : '',
+        name: exercise ? capitalise(exerciseName(exercise)) : '',
         free: true,
         runDay: null,
         steps: exercise ? expand(sessionOn(oneGo(exercise), 1)) : null,

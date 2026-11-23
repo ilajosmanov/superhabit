@@ -4,6 +4,7 @@ import { t } from 'i18next';
 
 import { useSession } from './session-state';
 
+import { exerciseText } from '@/workout/exercise-words';
 import { heldSeconds } from '@/workout/session/session-view';
 
 import { EXERCISES, type BodyPart } from '@/exercises/registry';
@@ -64,7 +65,7 @@ function NoRepCard({ cue, depth, gauge }: { cue: string | null; depth: number; g
   return (
     <View accessibilityLiveRegion="polite" className="gap-1 rounded-2xl bg-warn/16 px-3 py-2.5">
       <Text className="font-sans text-lg leading-tight text-chalk">
-        {cue ?? t('workout:live.noRep')}
+        {cue ? exerciseText(cue) : t('workout:live.noRep')}
       </Text>
       <Text className="font-label text-xs font-medium tracking-wider text-warn">
         {t('workout:live.noRepShort', { depth: depthText(depth), target: depthText(gauge.down) })}

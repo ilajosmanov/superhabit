@@ -7,7 +7,7 @@ import { atOf, BUILD, useScreenDraft } from '@/challenges/components/build-flow'
 import { PageFooter } from '@/challenges/components/page-footer';
 import { RowPage } from '@/challenges/components/row-page';
 import { Screen } from '@/components/screen';
-import { EXERCISES } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 
 export default function RowScreen() {
   const at = atOf(useLocalSearchParams<{ part: string; step: string }>());
@@ -22,7 +22,7 @@ export default function RowScreen() {
           remove={
             !fixed && row && row.exercise !== 'rest' && canRemove(draft, at)
               ? {
-                  label: t('build.remove', { exercise: EXERCISES[row.exercise].name }),
+                  label: t('build.remove', { exercise: exerciseName(row.exercise) }),
                   onPress: () => removing(remove(draft, at)),
                 }
               : undefined

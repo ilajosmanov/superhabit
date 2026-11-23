@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { t } from 'i18next';
 
+import { exerciseText } from '@/workout/exercise-words';
 import { useColors } from '@/components/colors';
 import { haptic } from '@/components/haptics';
 import { depthText, past, type Gauge } from '@/lib/depth';
@@ -76,7 +77,7 @@ export function RepChart({
                   result: counted
                     ? t('challenges:misc.counted')
                     : cue
-                      ? t('challenges:misc.notCountedCue', { cue })
+                      ? t('challenges:misc.notCountedCue', { cue: exerciseText(cue) })
                       : t('challenges:misc.notCounted'),
                 })}
                 accessibilityState={{ selected: selected === i }}

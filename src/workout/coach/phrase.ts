@@ -7,6 +7,7 @@ import {
   type Progress,
   type ExerciseId,
 } from '@/exercises/registry';
+import { exerciseCount, exerciseText } from '@/workout/exercise-words';
 
 import type { FlatSteps, Goal } from '@/workout/plan/plan';
 
@@ -21,7 +22,7 @@ export function repPhrase(
     return next.reps % ENCOURAGE_EVERY === 0
       ? t('coach:keepGoing', { count: next.reps })
       : String(next.reps);
-  if (next.noReps > prev.noReps) return cues?.[0] ?? t('coach:deeper');
+  if (next.noReps > prev.noReps) return cues?.[0] ? exerciseText(cues[0]) : t('coach:deeper');
   return null;
 }
 
@@ -49,14 +50,17 @@ export function endPhrase(amount: string, next: Upcoming | null, cue: string | n
         : {
             what:
               next.goal.type === 'reps'
-                ? t('coach:nextReps', { count: next.goal.n, exercise: next.name })
+                ? exerciseCount(next.name, next.goal.n)
                 : next.goal.type === 'seconds'
-                  ? t('coach:nextSeconds', { count: next.goal.n, exercise: next.name })
-                  : next.name,
+                  ? t('coach:nextSeconds', {
+                      count: next.goal.n,
+                      exercise: exerciseText(next.name),
+                    })
+                  : exerciseText(next.name),
             place: next.place,
           },
   );
-  return cue ? t('coach:withCue', { cue, text }) : text;
+  return cue ? t('coach:withCue', { cue: exerciseText(cue), text }) : text;
 }
 
 export const startPhrase = (prev: Phase, next: Phase) =>
@@ -83,7 +87,7 @@ export function completedSetPhrase(
         place:
           next.exercise === 'rest' || exercise.placement === EXERCISES[next.exercise].placement
             ? null
-            : EXERCISES[next.exercise].place,
+            : exerciseText(EXERCISES[next.exercise].place),
       }
     : null;
   const cue = step.goal.type === 'max' && tally.broken ? (tally.lastRep?.cues[0] ?? null) : null;

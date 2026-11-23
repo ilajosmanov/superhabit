@@ -16,6 +16,7 @@ import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
 import { Segments } from '@/components/segments';
 import { EXERCISES, orientation, type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 
 import { ExerciseTile } from './exercise-tile';
@@ -109,7 +110,7 @@ export function AddPage({
       ? ''
       : row.exercise === 'rest'
         ? t('challenges:add.theRest')
-        : capitalise(EXERCISES[row.exercise].name);
+        : capitalise(exerciseName(row.exercise));
   };
 
   if (adding.kind === 'swap') {
@@ -119,7 +120,7 @@ export function AddPage({
       <>
         <View className="gap-1">
           <Text className="font-sans text-[22px] tracking-tight text-chalk">
-            {t('challenges:add.swapFor', { name: EXERCISES[row.exercise].name })}
+            {t('challenges:add.swapFor', { name: exerciseName(row.exercise) })}
           </Text>
           <Text className={mono}>{t('challenges:add.keepsNumber')}</Text>
         </View>
@@ -214,7 +215,7 @@ export function AddPage({
             <Text className="font-sans text-base text-chalk">{t('challenges:add.split')}</Text>
             <Text className="font-sans text-sm text-muted">
               {t('challenges:add.splitNote', {
-                name: capitalise(EXERCISES[rest.exercise].name),
+                name: capitalise(exerciseName(rest.exercise)),
                 number: seam.part + 2,
               })}
             </Text>

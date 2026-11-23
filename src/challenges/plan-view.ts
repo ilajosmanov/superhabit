@@ -1,4 +1,5 @@
 import { t } from 'i18next';
+import { exerciseText } from '@/workout/exercise-words';
 import { firstTrainingDay } from '@/workout/plan/schedule';
 import { isHold } from './hold';
 import { rungs } from '@/workout/plan/resolve';
@@ -106,12 +107,10 @@ export function planViewOf(session: Session) {
     const rows = block.steps.flatMap((step): PlanRow[] => {
       if (step.exercise === 'rest') return [];
       const exercise = EXERCISES[step.exercise];
+      const place = exerciseText(exercise.place);
       let move: string | undefined;
       if (exercise.placement !== placement) {
-        move =
-          placement === null
-            ? exercise.place
-            : t('challenges:plan.then', { place: lowerFirst(exercise.place) });
+        move = placement === null ? place : t('challenges:plan.then', { place: lowerFirst(place) });
         placement = exercise.placement;
       }
       return [{ exercise: step.exercise, goal: step.goal, ...(move && { move }) }];
