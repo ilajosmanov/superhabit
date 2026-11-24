@@ -211,7 +211,7 @@ describe('sync: the phone sends its outbox', () => {
     ]);
   });
 
-  it('refuses a history the leagues would have to walk for seconds', async () => {
+  it('refuses a history too long to judge', async () => {
     const { cookie: phone } = await someone();
     const big = (rounds: number) => ({
       ...create('c-big', 'c-big-v1'),
@@ -421,6 +421,7 @@ describe('sync: the phone sends its outbox', () => {
       visibility: 'private',
       currentVersionId: 'c4-v1',
       retiredAt: null,
+      origin: null,
     });
     expect(workout?.row).toMatchObject({
       id: 'w4',
@@ -457,6 +458,35 @@ describe('sync: the phone sends its outbox', () => {
     const others = await page((await someone()).cookie);
     expect(others.rows.map((r) => r.row.id)).not.toContain('c4');
     expect(await pull(phone, 'yesterday')).toBe(400);
+  });
+
+  it('keeps which challenges the coach made through edits and archiving, from old and new apps', async () => {
+    const { cookie: phone } = await someone();
+    const sent = [
+      create('old', 'old-v1'),
+      create('mine', 'mine-v1', null),
+      create('coach', 'coach-v1', 'coach'),
+      edit('coach', 'coach-v2', 2),
+      {
+        entity: 'challenge',
+        entityId: 'coach',
+        op: 'archive',
+        payload: { retiredAt: Date.parse('2026-11-12T08:00:00Z') },
+      },
+    ];
+    expect(await push(phone, sent)).toEqual({ results: sent.map(() => ({ ok: true })) });
+    expect(await push(phone, [create('odd', 'odd-v1', 'robot')])).toMatchObject({
+      results: [{ ok: false }],
+    });
+
+    const pulled = (await page(phone)).rows.flatMap(({ entity, row }) =>
+      entity === 'challenge' ? [[row.id, row.origin, row.currentVersionId]] : [],
+    );
+    expect(pulled).toEqual([
+      ['old', null, 'old-v1'],
+      ['mine', null, 'mine-v1'],
+      ['coach', 'coach', 'coach-v2'],
+    ]);
   });
 
   it('keeps how a workout felt and why a run was left, for the account itself, from old and new apps', async () => {

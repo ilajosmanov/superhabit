@@ -1,4 +1,4 @@
-import { and, assign, fromPromise, setup, stateIn } from 'xstate';
+import { and, assign, fromPromise, not, setup, stateIn } from 'xstate';
 import { z } from 'zod';
 
 import { call, Refused, thrown, whyCallFailed, type CallFailure } from '@/account/call';
@@ -7,7 +7,7 @@ import { send } from '@/account/sync';
 import { draftFor } from './challenge';
 import type { Entry } from './entry';
 import type { Profile } from './profile';
-import { readReport, type Report } from './report';
+import { readReport, WRITING_TIMEOUT, type Report } from './report';
 import { kept, keepReport, keepStarted } from './store';
 import { toChallenge, type Draft } from '@/challenges/builder';
 import { create } from '@/challenges/library';
@@ -15,7 +15,6 @@ import { today, type Day } from '@/lib/day';
 
 const REVIEW = '/coach/review';
 const NEXT = '/coach/next';
-const WRITING_TIMEOUT = 90_000;
 
 export const FIRST_ANSWERS: Profile = { goal: 'stronger', daysAWeek: 3, minutes: 20, avoid: [] };
 
@@ -75,7 +74,7 @@ const outOfTries = (error: unknown) =>
 type Done = { event: { output: Answer } };
 type Failed = { event: { error: unknown } };
 type Context = {
-  answers: Profile;
+  answers: Profile | null;
   write: boolean;
   problem: Problem | null;
   left: number;
@@ -83,6 +82,7 @@ type Context = {
 };
 
 const got = ({ event }: Done) => typeof event.output === 'object';
+const remembered = ({ context }: { context: Context }) => context.answers !== null;
 const fresh = ({ context, event }: Done & { context: Context }) =>
   typeof event.output === 'object' && context.entryFor(event.output).kind !== 'ready';
 const warn = ({ event }: Failed) => console.warn('[coach]', event.error);
@@ -103,7 +103,7 @@ export const coach = setup<
   },
   {},
   { keep: Answer },
-  { waiting: undefined; writes: undefined; reported: undefined },
+  { waiting: undefined; asking: undefined; writes: undefined; reported: undefined },
   never,
   string,
   { write: boolean; entryFor: (report: Report | null) => Entry }
@@ -111,6 +111,7 @@ export const coach = setup<
   actors: { reading, writing, building, whyCallFailed },
   guards: {
     waiting: stateIn('#coach.open.waiting'),
+    asking: stateIn('#coach.open.asking'),
     writes: ({ context }) => context.write,
     reported: () => kept() !== null,
   },
@@ -124,7 +125,7 @@ export const coach = setup<
   context: ({ input }) => {
     const report = kept()?.report ?? null;
     return {
-      answers: report?.next?.profile ?? FIRST_ANSWERS,
+      answers: kept()?.profile ?? null,
       write: input.write && input.entryFor(report).kind === 'ready',
       problem: null,
       left: 0,
@@ -138,7 +139,7 @@ export const coach = setup<
         src: 'reading',
         onDone: [
           {
-            guard: fresh,
+            guard: and([fresh, not('asking')]),
             target: '.shown',
             actions: { type: 'keep', params: ({ event }) => event.output },
           },
@@ -212,6 +213,7 @@ export const coach = setup<
       invoke: {
         src: 'writing',
         onDone: [
+          { guard: and([got, remembered]), target: 'building' },
           { guard: got, target: 'open.shown' },
           { guard: ({ event }) => event.output === 'dropped', target: 'open.start' },
           { target: 'open.start', actions: assign({ problem: 'unwritten' }) },
@@ -243,7 +245,7 @@ export const coach = setup<
     building: {
       invoke: {
         src: 'building',
-        input: ({ context }) => context.answers,
+        input: ({ context }) => context.answers ?? FIRST_ANSWERS,
         onDone: [
           { guard: got, target: 'open.shown' },
           { guard: ({ event }) => event.output === 'dropped', target: 'open.asking' },
@@ -293,7 +295,18 @@ export const draftOf = (report: Report, suggestion: number, start: Day): Draft |
 };
 
 export function startDraft(suggestion: number, draft: Draft): string | null {
-  const made = create(toChallenge(draft));
+  const made = create(toChallenge(draft), 'coach');
   if (made) keepStarted(suggestion, made);
   return made;
+}
+
+export function addPicked(report: Report, picked: readonly number[], start: Day) {
+  let added = 0;
+  for (const suggestion of picked) {
+    if (kept()?.started[suggestion]) continue;
+    const draft = draftOf(report, suggestion, start);
+    if (!draft || !startDraft(suggestion, draft)) return { added, failed: true };
+    added += 1;
+  }
+  return { added, failed: false };
 }

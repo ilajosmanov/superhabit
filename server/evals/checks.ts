@@ -1,8 +1,15 @@
 import type { Digest } from '../src/coach/digest';
 import type { NextRequest } from '../src/coach/prompt';
 import { amountsOf, sessionsOf } from '../src/coach/amounts';
-import { byWorkouts, mostlyHard, nextTexts, reviewTexts, trainedMost } from '../src/coach/rules';
-import { challengeOf, suggestionSchema, type Suggestion } from '@/coach/challenge';
+import {
+  byWorkouts,
+  mostlyHard,
+  nextTexts,
+  reviewTexts,
+  shownTexts,
+  workoutSeconds,
+} from '../src/coach/rules';
+import { challengeOf, suggestionSchema } from '@/coach/challenge';
 import { WINDOW } from '@/coach/month';
 import type { Next } from '@/coach/next';
 import type { Review } from '@/coach/review';
@@ -45,45 +52,38 @@ export function inventedNumbers(request: Case, review: Review, next: Next): stri
   );
 }
 
-function shapesOf(month: Digest) {
-  const shapes = new Map<ExerciseId, number | 'ladder'>();
-  for (const { plan, days, dailyTotal } of byWorkouts(month))
-    for (const part of readChallengePlan(plan, days, dailyTotal)?.parts ?? [])
-      for (const { exercise, goal } of part.steps)
-        if (exercise !== 'rest' && goal.type !== 'max')
-          shapes.set(exercise, part.ladder ? 'ladder' : part.rounds);
-  return shapes;
+export const recitedNumbers = (review: Review): string[] =>
+  shownTexts(review)
+    .filter((text) => numbersIn(text).length > 1)
+    .map((text) => `more than one number in "${text}"`);
+
+const HALF = 0.5;
+
+const DROPPED_DAYS = 3;
+
+export function exerciseDropped({ month, profile }: Case, next: Next): string[] {
+  const planned = new Set(
+    next.suggestions.flatMap(({ plan }) => plan.steps.map(({ exercise }) => exercise)),
+  );
+  const left = month.challenges.filter(({ leftOn }) => leftOn !== null);
+  return month.exercises.flatMap(({ exercise, days }) =>
+    days.length < DROPPED_DAYS ||
+    planned.has(exercise) ||
+    profile.avoid.some((avoided) => avoided === exercise) ||
+    left.some(({ asked }) => exercise in asked)
+      ? []
+      : [`${exercise}, trained on ${days.length} days, is in no suggestion`],
+  );
 }
 
-function changesOf(month: Digest, { plan }: Suggestion): string[] {
-  const most = trainedMost(month);
-  const shapes = shapesOf(month);
-  const added = plan.steps
-    .filter(({ exercise }) => !most.has(exercise))
-    .map(({ exercise }) => `adds ${exercise}`);
-  const before = plan.steps.flatMap(({ exercise }) => {
-    const shape = shapes.get(exercise);
-    return shape === undefined ? [] : [shape];
-  });
-  if (plan.shape === 'ladder')
-    return [...(before.every((shape) => shape === 'ladder') ? [] : ['the shape']), ...added];
-  return [
-    ...(before.some((shape) => shape !== plan.rounds) ? ['the rounds'] : []),
-    ...added,
-    ...plan.steps
-      .filter(({ exercise, amount, growTo }) => {
-        const was = most.get(exercise)?.asked[exercise];
-        return was !== undefined && (amount !== was.set || growTo !== null);
-      })
-      .map(({ exercise }) => `changes ${exercise}`),
-  ];
+export function timeUnused(request: Case, next: Next): string[] {
+  const { profile } = request;
+  if (profile.goal === 'habit') return [];
+  const seconds = workoutSeconds(request, next);
+  return seconds < profile.minutes * 60 * HALF
+    ? [`the suggestions take ${seconds} s of ${profile.minutes * 60} s`]
+    : [];
 }
-
-export const moreThanOneChange = (month: Digest, next: Next): string[] =>
-  valid(next).flatMap((suggestion) => {
-    const changes = changesOf(month, suggestion);
-    return changes.length > 1 ? [`"${suggestion.name}" ${changes.join(' and ')}`] : [];
-  });
 
 const SMALL_STEP_DOWN = 0.8;
 
@@ -94,7 +94,10 @@ const coreOf = ({ plan, days, dailyTotal }: Digest['challenges'][number]) =>
         exercise === 'rest' || goal.type === 'max' ? [] : [exercise],
       ),
     )
-    .reduce<string[]>((most, exercises) => (exercises.length > most.length ? exercises : most), []);
+    .reduce<ExerciseId[]>(
+      (most, exercises) => (exercises.length > most.length ? exercises : most),
+      [],
+    );
 
 export function mainTrainingDropped({ month, profile }: Case, next: Next): string[] {
   const main = byWorkouts(month).at(-1);
@@ -112,7 +115,8 @@ export function mainTrainingDropped({ month, profile }: Case, next: Next): strin
         const was = main.asked[exercise];
         return (
           was === undefined ||
-          (now.set >= was.set * SMALL_STEP_DOWN && now.day >= was.day * SMALL_STEP_DOWN)
+          ((was.set === null || now.set >= was.set * SMALL_STEP_DOWN) &&
+            now.day >= was.day * SMALL_STEP_DOWN)
         );
       }) &&
       (profile.goal !== 'stronger' || tested)

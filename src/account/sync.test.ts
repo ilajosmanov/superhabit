@@ -129,7 +129,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     fake.fetch.mockReset();
   });
 
-  it('free, sends for the League and pulls nothing; on Pro the account comes back', async () => {
+  it('free, sends for arenas and pulls nothing; on Pro the account comes back', async () => {
     keepPro(null);
     queue('streak_event', 'used:2026-11-09');
     server({ '0': { rows: [{ entity: 'challenge', row: challenge }], cursor: 1, more: false } });
@@ -247,7 +247,11 @@ describe('sync: the outbox goes up, the account comes down', () => {
       cursor: 3,
       more: true,
     };
-    const second = { rows: [{ entity: 'challenge', row: challenge }], cursor: 4, more: false };
+    const second = {
+      rows: [{ entity: 'challenge', row: { ...challenge, origin: 'coach' } }],
+      cursor: 4,
+      more: false,
+    };
     server({ '0': first });
     await expect(sync()).rejects.toThrow();
     expect(db().select().from(schema.sets).all()).toHaveLength(1);
@@ -256,7 +260,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     server({ '3': second });
     expect(await sync()).toEqual({ refusedIn: null, pulled: true });
     expect(db().select().from(schema.challenges).all()).toEqual([
-      expect.objectContaining({ id: 'c1', owner: 'me', currentVersionId: 'v1' }),
+      expect.objectContaining({ id: 'c1', owner: 'me', currentVersionId: 'v1', origin: 'coach' }),
     ]);
     expect(db().select().from(schema.workouts).all()).toEqual([
       expect.objectContaining({ id: 'w1', status: 'done', runId: 'r1' }),

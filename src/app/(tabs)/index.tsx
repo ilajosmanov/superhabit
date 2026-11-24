@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { useToday } from '@/components/today';
 import { DayLog } from '@/challenges/components/day-log';
@@ -8,8 +9,7 @@ import { useLibrary, useYourRuns } from '@/challenges/library-live';
 import { dayLog } from '@/challenges/library-view';
 import { AllDone, NothingPlanned, TodayList } from '@/challenges/components/today-plan';
 import { todayPlan } from '@/challenges/today-plan';
-import { CoachCard } from '@/coach/components/coach-card';
-import { useCoachEntry } from '@/coach/coach-live';
+import { CoachButton } from '@/coach/components/coach-button';
 import { Screen } from '@/components/screen';
 import { StreakPanel } from '@/streak/components/streak-panel';
 import { dayWords, emptyDayWords, weeks } from '@/streak/components/streak-grid';
@@ -24,7 +24,6 @@ export default function HomeScreen() {
   const first = weeks(today)[0][0];
   const videos = useVideos();
   const surprise = useSurprise();
-  const coach = useCoachEntry();
   const [picked, setPicked] = useState<Day | null>(null);
   const shown = picked !== null && picked >= first && picked <= today ? picked : today;
   const kind = streak.kind(shown);
@@ -44,7 +43,12 @@ export default function HomeScreen() {
       label="REPREPGO"
       title={over || none ? undefined : 'Home'}
       intro={intro}
-      action={<SurpriseButton onPress={random} edge />}
+      action={
+        <View className="flex-row">
+          <CoachButton />
+          <SurpriseButton onPress={random} edge />
+        </View>
+      }
     >
       {over ? (
         <AllDone plan={plan} intro={intro} />
@@ -53,7 +57,6 @@ export default function HomeScreen() {
       ) : (
         <TodayList plan={plan} />
       )}
-      {coach.kind === 'ready' && <CoachCard entry={coach} />}
       <StreakPanel
         streak={streak}
         today={today}

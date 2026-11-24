@@ -7,7 +7,7 @@ are missing.
 
 ### Integration tests, done properly
 
-The server's `*.integration.test.ts` files (auth, sync, consents, account, merge, traces, leagues,
+The server's `*.integration.test.ts` files (auth, sync, consents, account, merge, traces,
 waitlist) call the Worker's handlers in Node, on Miniflare's local D1 and R2, fresh per file
 (`server/src/__fixtures__/worker.ts`).
 They are integration tests living in the unit run: slow (one to six seconds each), and the rate-limit

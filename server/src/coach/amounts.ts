@@ -1,20 +1,27 @@
-import { readChallengePlan, sessionOn, type Challenge, type Session } from '@/workout/plan/plan';
+import type { ExerciseId } from '@/exercises/registry';
+import { readChallengePlan, sessionOn, type Block, type Challenge } from '@/workout/plan/plan';
 
 export type Amounts = { set: number; day: number };
 
-export const sessionsOf = ({
-  days,
-  parts,
-  schedule,
-}: Pick<Challenge, 'days' | 'parts' | 'schedule'>) =>
+type Planned = Pick<Challenge, 'days' | 'parts' | 'schedule'>;
+type Day = readonly Block[];
+
+export const sessionsOf = ({ days, parts, schedule }: Planned) =>
   Array.from({ length: days }, (_, i) => i + 1)
     .filter((day) => schedule?.[day - 1] !== 'rest')
     .map((day) => sessionOn({ days, parts, schedule }, day));
 
-export function amountsOf(sessions: Session[]) {
-  const most = new Map<string, Amounts>();
-  for (const session of sessions) {
-    const day = new Map<string, Amounts>();
+export function together(challenges: Planned[]): Day[] {
+  const each = challenges.map(sessionsOf);
+  return Array.from({ length: Math.max(0, ...each.map(({ length }) => length)) }, (_, day) =>
+    each.flatMap((sessions) => sessions[day] ?? []),
+  );
+}
+
+export function amountsOf(days: Day[]) {
+  const most = new Map<ExerciseId, Amounts>();
+  for (const session of days) {
+    const day = new Map<ExerciseId, Amounts>();
     for (const { rounds, steps } of session)
       for (const { exercise, goal } of steps) {
         if (exercise === 'rest' || goal.type === 'max') continue;
@@ -31,9 +38,10 @@ export function amountsOf(sessions: Session[]) {
 
 const SECONDS_A_REP = 3;
 
-export const longestSeconds = (sessions: Session[]) =>
+export const longestSeconds = (days: Day[]) =>
   Math.max(
-    ...sessions.map((session) =>
+    0,
+    ...days.map((session) =>
       session.reduce(
         (total, { rounds, steps }) =>
           total +
@@ -59,6 +67,3 @@ export function sessionsUpTo(
   const read = readChallengePlan(plan, days, dailyTotal);
   return read ? sessionsOf({ ...read, days }).slice(0, Math.max(1, trainingDays)) : [];
 }
-
-export const askedUpTo = (...upTo: Parameters<typeof sessionsUpTo>) =>
-  Object.fromEntries(amountsOf(sessionsUpTo(...upTo)));

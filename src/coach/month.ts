@@ -16,6 +16,7 @@ export const monthSchema = z.object({
   trainedDays: count,
   trainedDaysBefore: count,
   trainedByWeekday: z.record(z.enum(WEEKDAYS), count),
+  trainedOn: z.array(z.iso.date()),
   exercises: z.array(
     z.object({
       exercise: exerciseId,
@@ -25,9 +26,14 @@ export const monthSchema = z.object({
       totalBefore: count,
       best: count.nullable(),
       bestBefore: count.nullable(),
+      limitSet: count.nullable(),
       missedGoals: count,
       tests: z.array(z.object({ day: z.iso.date(), amount: count })),
+      days: z.array(z.object({ day: z.iso.date(), best: count, reached: z.array(z.boolean()) })),
     }),
   ),
 });
 export type Month = z.infer<typeof monthSchema>;
+
+export const goalsOf = ({ days }: Pick<Month['exercises'][number], 'days'>) =>
+  days.reduce((goals, { reached }) => goals + reached.length, 0);

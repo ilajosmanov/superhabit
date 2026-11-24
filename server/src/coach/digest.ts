@@ -1,5 +1,5 @@
 import type { challengeVersions, runs, sets, workouts } from '../db/schema';
-import { askedUpTo, type Amounts } from './amounts';
+import { amountsOf, sessionsUpTo } from './amounts';
 import { unitOf } from '@/challenges/builder';
 import type { LeaveReason } from '@/challenges/leave-reason';
 import { WEEKDAYS, WINDOW, type Month } from '@/coach/month';
@@ -27,10 +27,19 @@ export type Training = {
   >[];
 };
 
-export type ExerciseDigest = Month['exercises'][number] & {
-  failedReps: number;
-  lastRepsSlower: number | null;
-};
+type Numbers = Month['exercises'][number];
+type Split = { goalSet: number | null; limitSet: number | null };
+export type Asked = { set: number | null; day: number };
+
+export type ExerciseDigest = Omit<Numbers, 'days'> &
+  Split & {
+    goalSetBefore: number | null;
+    limitSetBefore: number | null;
+    days: (Numbers['days'][number] & Split)[];
+    failedReps: number;
+    lastRepsSlower: number | null;
+    asked: Asked | null;
+  };
 
 export type Digest = Omit<Month, 'exercises'> & {
   challenges: {
@@ -44,20 +53,25 @@ export type Digest = Omit<Month, 'exercises'> & {
     leftOn: string | null;
     leftBecause: LeaveReason | null;
     plan: unknown;
-    asked: Record<string, Amounts>;
+    asked: Partial<Record<ExerciseId, Asked>>;
   }[];
   exercises: ExerciseDigest[];
 };
 
 const SLOWDOWN_REPS = 6;
+const ONE_OFF = 2;
 
 type Work = {
   day: string;
   runId: string | null;
+  workoutId: string;
   exercise: ExerciseId;
   amount: number;
+  asked: number | null;
   test: boolean;
+  limit: boolean;
   missed: boolean;
+  dayKey: string | null;
   failed: number;
   slower: number | null;
 };
@@ -101,13 +115,19 @@ function work(training: Training): Work[] {
     }
   return logged.map(({ set, workout, goal, exercise, dayKey }) => {
     const done = dayKey === null ? set : (dayTotals.get(dayKey) ?? set);
+    const test = goal.type === 'max';
+    const missed = !test && !reached(goal, done);
     return {
       day: workout.day,
       runId: workout.runId,
+      workoutId: workout.id,
       exercise,
       amount: unitOf(exercise) === 'seconds' ? Math.floor(set.heldMs / 1000) : set.reps,
-      test: goal.type === 'max',
-      missed: goal.type !== 'max' && !reached(goal, done),
+      asked: goal.type === 'max' ? null : goal.n,
+      test,
+      limit: test || (dayKey === null && missed),
+      missed,
+      dayKey,
       failed: set.noReps,
       slower: slowdown(set.attempts),
     };
@@ -117,6 +137,38 @@ function work(training: Training): Work[] {
 const sum = (done: Work[]) => done.reduce((total, { amount }) => total + amount, 0);
 const best = (done: Work[]) => (done.length ? Math.max(...done.map(({ amount }) => amount)) : null);
 const days = (done: Work[]) => new Set(done.map(({ day }) => day));
+const split = (done: Work[]) => ({
+  goalSet: best(done.filter(({ limit }) => !limit)),
+  limitSet: best(done.filter(({ limit }) => limit)),
+});
+
+const larger = (a: number | null, b: number | null) =>
+  a === null ? b : b === null ? a : Math.max(a, b);
+
+const most = (all: Map<ExerciseId, Asked>, exercise: ExerciseId, { set, day }: Asked) => {
+  const so = all.get(exercise);
+  all.set(exercise, so ? { set: larger(so.set, set), day: Math.max(so.day, day) } : { set, day });
+};
+
+const goalsOf = (sets: Work[]) => sets.reduce((total, { asked }) => total + (asked ?? 0), 0);
+
+function askedOf(done: Work[], all = new Map<ExerciseId, Asked>()) {
+  for (const sets of Map.groupBy(done, ({ day, exercise }) => `${day} ${exercise}`).values()) {
+    const each = sets.filter(({ asked, dayKey }) => asked !== null && dayKey === null);
+    const runs = [...Map.groupBy(each, ({ runId }) => runId).values()].map((run) =>
+      Math.max(...[...Map.groupBy(run, ({ workoutId }) => workoutId).values()].map(goalsOf)),
+    );
+    const daily = new Map(
+      sets.flatMap(({ asked, dayKey }) =>
+        asked === null || dayKey === null ? [] : [[dayKey, asked] as const],
+      ),
+    );
+    const day = [...runs, ...daily.values()].reduce((total, n) => total + n, 0);
+    const set = each.length ? Math.max(...each.map(({ asked }) => asked ?? 0)) : null;
+    if (day > 0) most(all, sets[0].exercise, { set, day });
+  }
+  return all;
+}
 
 function testDays(done: Work[]) {
   const byDay = new Map<string, number>();
@@ -127,8 +179,32 @@ function testDays(done: Work[]) {
     .sort((a, b) => a.day.localeCompare(b.day));
 }
 
-function exerciseDigest(exercise: ExerciseId, now: Work[], before: Work[]): ExerciseDigest {
+function daysOf(done: Work[]) {
+  return [...Map.groupBy(done, ({ day }) => day)]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([day, sets]) => ({
+      day,
+      best: Math.max(...sets.map(({ amount }) => amount)),
+      ...split(sets),
+      reached: sets
+        .filter(
+          (set, i) =>
+            !set.test &&
+            (set.dayKey === null || sets.findIndex(({ dayKey }) => dayKey === set.dayKey) === i),
+        )
+        .map(({ missed }) => !missed),
+    }));
+}
+
+function exerciseDigest(
+  exercise: ExerciseId,
+  now: Work[],
+  before: Work[],
+  asked: Asked | null,
+): ExerciseDigest {
   const slower = now.flatMap((set) => (set.slower === null ? [] : [set.slower]));
+  const trained = daysOf(now);
+  const { goalSet, limitSet } = split(before);
   return {
     exercise,
     unit: unitOf(exercise),
@@ -137,10 +213,15 @@ function exerciseDigest(exercise: ExerciseId, now: Work[], before: Work[]): Exer
     totalBefore: sum(before),
     best: best(now),
     bestBefore: best(before),
+    ...split(now),
+    goalSetBefore: goalSet,
+    limitSetBefore: limitSet,
     tests: testDays([...before, ...now]),
-    missedGoals: now.filter(({ missed }) => missed).length,
+    missedGoals: trained.flatMap(({ reached }) => reached).filter((done) => !done).length,
+    days: trained,
     failedReps: now.reduce((total, { failed }) => total + failed, 0),
     lastRepsSlower: slower.length ? Math.round(median(slower) * 100) / 100 : null,
+    asked,
   };
 }
 
@@ -155,35 +236,52 @@ export function digest(training: Training, today: string): Digest {
   const timesOn = (weekday: (typeof WEEKDAYS)[number]) =>
     weekdays.filter((other) => other === weekday).length;
 
-  const challenges = training.runs.flatMap((run) => {
-    const leftOn = run.endReason === 'left' ? run.endedOn : null;
+  const runs = training.runs.flatMap((run) => {
+    const leftOn =
+      run.endReason === 'left' && run.endedOn !== null && run.endedOn <= today ? run.endedOn : null;
     const touched =
       inWindow(run.startedOn) ||
       (leftOn !== null && inWindow(leftOn)) ||
       now.some(({ runId }) => runId === run.id);
     if (!touched) return [];
-    const ran = training.workouts.filter(({ runId }) => runId === run.id);
+    const ran = training.workouts.filter(({ runId, day }) => runId === run.id && day <= today);
     const latest = ran.sort((a, b) => a.day.localeCompare(b.day)).at(-1);
     const felt = (effort: Effort) =>
       ran.filter((workout) => workout.effort === effort && inWindow(workout.day)).length;
     const versionId = latest?.versionId ?? run.pinnedVersionId ?? run.currentVersionId;
     const version = training.versions.find(({ id }) => id === versionId);
     if (!version) return [];
-    const trainedDays = days(done.filter(({ runId }) => runId === run.id)).size;
-    return {
+    const sets = done.filter(({ runId, day }) => runId === run.id && day <= today);
+    const asked = new Map<ExerciseId, Asked>();
+    for (const [exercise, { set, day }] of amountsOf(sessionsUpTo(version.plan, version, 1)))
+      most(asked, exercise, { set: version.dailyTotal ? null : set, day });
+    const challenge = {
       name: version.name,
       days: version.days,
       dailyTotal: version.dailyTotal,
       startedOn: run.startedOn,
-      trainedDays,
+      trainedDays: days(sets).size,
       workouts: ran.filter(({ day }) => inWindow(day)).length,
       felt: { easy: felt('easy'), okay: felt('okay'), hard: felt('hard') },
       leftOn,
-      leftBecause: run.leaveReason,
+      leftBecause: leftOn === null ? null : run.leaveReason,
       plan: version.plan,
-      asked: askedUpTo(version.plan, version, trainedDays),
+      asked: Object.fromEntries(askedOf(sets, asked)),
     };
+    const trainedIn = new Set(ran.flatMap(({ day }) => (inWindow(day) ? [day] : []))).size;
+    return [{ id: run.id, challenge, trainedIn }];
   });
+  const challenges = runs.map(({ challenge }) => challenge);
+
+  const askedOfExercise = (exercise: ExerciseId) => {
+    const having = runs.filter(({ challenge }) => exercise in challenge.asked);
+    const regular = having.filter(({ trainedIn }) => trainedIn > ONE_OFF);
+    const counted = new Set((regular.length ? regular : having).map(({ id }) => id));
+    const sets = now.filter(
+      (set) => set.exercise === exercise && set.runId !== null && counted.has(set.runId),
+    );
+    return askedOf(sets).get(exercise) ?? null;
+  };
 
   const exercises = [...new Set([...now, ...before].map(({ exercise }) => exercise))];
   const of = (sets: Work[], exercise: string) => sets.filter((set) => set.exercise === exercise);
@@ -192,6 +290,7 @@ export function digest(training: Training, today: string): Digest {
     to: today,
     trainedDays: days(now).size,
     trainedDaysBefore: days(before).size,
+    trainedOn: [...days(now)].sort(),
     trainedByWeekday: {
       MON: timesOn('MON'),
       TUE: timesOn('TUE'),
@@ -203,7 +302,7 @@ export function digest(training: Training, today: string): Digest {
     },
     challenges,
     exercises: exercises.map((exercise) =>
-      exerciseDigest(exercise, of(now, exercise), of(before, exercise)),
+      exerciseDigest(exercise, of(now, exercise), of(before, exercise), askedOfExercise(exercise)),
     ),
   };
 }

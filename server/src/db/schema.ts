@@ -53,6 +53,7 @@ export const challenges = sqliteTable(
     visibility: text('visibility', { enum: ['private', 'public'] }).notNull(),
     currentVersionId: text('current_version_id').notNull(),
     retiredAt: integer('retired_at'),
+    origin: text('origin', { enum: ['coach'] }),
     ...received,
   },
   (t) => [primaryKey({ columns: [t.userId, t.id] })],
@@ -238,43 +239,11 @@ export const coachReviews = sqliteTable(
   (t) => [index('coach_reviews_created').on(t.userId, t.createdAt)],
 );
 
-export const leagueWeeks = sqliteTable(
-  'league_weeks',
-  {
-    userId: text('user_id').notNull(),
-    week: text('week').notNull(),
-    league: text('league', { enum: ['bronze', 'silver', 'gold'] }).notNull(),
-    cohort: integer('cohort').notNull(),
-    points: integer('points'),
-    rank: integer('rank'),
-    move: text('move', { enum: ['up', 'down', 'stay'] }),
-  },
-  (t) => [
-    primaryKey({ columns: [t.userId, t.week] }),
-    index('league_weeks_board').on(t.week, t.league, t.cohort),
-  ],
-);
-
-export const leagueCloses = sqliteTable('league_closes', {
-  week: text('week').primaryKey(),
-  closedAt: integer('closed_at').notNull(),
-});
-
 export const proUntil = sqliteTable(
   'pro_until',
   {
     userId: text('user_id').notNull(),
     until: integer('until').notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.userId] })],
-);
-
-export const leaderboardChoices = sqliteTable(
-  'leaderboard_choices',
-  {
-    userId: text('user_id').notNull(),
-    visible: integer('visible', { mode: 'boolean' }).notNull(),
-    chosenAt: integer('chosen_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId] })],
 );

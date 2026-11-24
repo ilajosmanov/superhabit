@@ -14,18 +14,22 @@ import { z } from 'zod';
 import {
   NEXT_INSTRUCTIONS,
   REVIEW_INSTRUCTIONS,
+  told,
+  toldReview,
   type NextRequest,
   type ReviewRequest,
 } from './prompt';
-import { nextProblems, reviewProblems } from './rules';
+import { reviewProblems, tooLittle, tooMuch } from './rules';
 import { nextOf } from '@/coach/next';
+import { WRITING_TIMEOUT } from '@/coach/report';
 import { reviewOf } from '@/coach/review';
 
 const GATEWAY = 'https://opencode.ai/inference/openai/v1';
 const MODEL = 'gpt-6-luna';
-const ATTEMPTS = 2;
+const ATTEMPTS = 3;
 const MAX_OUTPUT_TOKENS = 3000;
-const TIMEOUT_MS = 30_000;
+const ROOM_MS = 30_000;
+const TIMEOUT_MS = (WRITING_TIMEOUT - ROOM_MS) / ATTEMPTS;
 
 export const coachModel = (apiKey: string, fetch?: typeof globalThis.fetch) =>
   createOpenAI({ baseURL: GATEWAY, apiKey, fetch }).responses(MODEL);
@@ -51,8 +55,10 @@ async function ask<T>(
   system: string,
   request: object,
   schema: z.ZodType<T>,
+  wishes: (answer: T) => string[] = () => [],
 ): Promise<T | null> {
   let refused: ModelMessage[] = [];
+  let kept: T | null = null;
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
     try {
       const { output } = await generateText({
@@ -64,7 +70,10 @@ async function ask<T>(
         timeout: TIMEOUT_MS,
         providerOptions: { openai: { reasoningEffort: 'low', reasoningSummary: null } },
       });
-      return output;
+      const more = attempt < ATTEMPTS ? wishes(output) : [];
+      if (more.length === 0) return output;
+      kept = output;
+      refused = [refusal(more)];
     } catch (error) {
       if (!NoObjectGeneratedError.isInstance(error) && !NoOutputGeneratedError.isInstance(error))
         throw error;
@@ -72,14 +81,14 @@ async function ask<T>(
       refused = [refusal(issuesOf(error))];
     }
   }
-  return null;
+  return kept;
 }
 
 export const writeReview = (model: LanguageModel, request: ReviewRequest) =>
   ask(
     model,
     REVIEW_INSTRUCTIONS,
-    request,
+    toldReview(request),
     reviewOf(request.month).superRefine(refusing(reviewProblems)),
   );
 
@@ -87,8 +96,7 @@ export const writeNext = (model: LanguageModel, request: NextRequest) =>
   ask(
     model,
     NEXT_INSTRUCTIONS,
-    request,
-    nextOf(request.month, request.profile).superRefine(
-      refusing((next) => nextProblems(request, next)),
-    ),
+    told(request),
+    nextOf(request.month, request.profile).superRefine(refusing((next) => tooMuch(request, next))),
+    (next) => tooLittle(request, next),
   );

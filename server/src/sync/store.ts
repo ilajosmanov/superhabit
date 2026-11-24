@@ -71,6 +71,7 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
               id: c.entityId,
               visibility: c.payload.visibility,
               currentVersionId: c.payload.currentVersionId,
+              origin: c.payload.origin,
               receivedAt,
             })
             .onConflictDoNothing(),

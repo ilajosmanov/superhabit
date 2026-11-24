@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { WEEKDAYS, type Month } from './month';
 import { offered } from './profile';
+import { kept, words, type Text } from './review';
 import {
   CIRCUIT_MAX,
   DAY_CHOICES,
@@ -27,7 +28,6 @@ import { rungCount } from '@/workout/plan/resolve';
 
 const REST_MAX = 300;
 
-const words = (max: number) => z.string().trim().min(1).max(max);
 const amount = z.int().positive();
 const stepsOf = <T extends z.ZodType>(step: T) =>
   z.array(step).min(1).max(CIRCUIT_MAX).describe('The exercises of one round, in order.');
@@ -42,7 +42,7 @@ const rounds = z.strictObject({
       growTo: amount
         .nullable()
         .describe(
-          'The amount grows evenly to this by the last day. Null keeps the amount the same every day.',
+          'The amount grows evenly to this by the last day. Null, or the amount itself, keeps it the same every day.',
         ),
       test: z
         .boolean()
@@ -102,12 +102,12 @@ function planIssues(plan: Plan): Issue[] {
   return plan.steps.flatMap(({ exercise, amount, growTo }, i) => [
     ...outOfRange(exercise, amount, ['plan', 'steps', i, 'amount']),
     ...(growTo === null ? [] : outOfRange(exercise, growTo, ['plan', 'steps', i, 'growTo'])),
-    ...(growTo === null || growTo > amount
+    ...(growTo === null || growTo >= amount
       ? []
       : [
           {
             path: ['plan', 'steps', i, 'growTo'],
-            message: `${exercise} must grow above ${amount}`,
+            message: `${exercise} may grow, never shrink below ${amount}`,
           },
         ]),
   ]);
@@ -130,7 +130,11 @@ function partOf(plan: Plan, rest: number): Part | null {
   }
   const [first, ...more] = plan.steps.map(({ exercise, amount, growTo, test }): PartStep => ({
     exercise,
-    goal: { type: unitOf(exercise), n: amount, ...(growTo !== null && { last: growTo }) },
+    goal: {
+      type: unitOf(exercise),
+      n: amount,
+      ...(growTo !== null && growTo > amount && { last: growTo }),
+    },
     ...(test && { test: true }),
   }));
   if (!first) return null;
@@ -146,25 +150,34 @@ const settingsOf = ({ name, days, plan, rest }: Suggestion) => {
   return parts && { name, days, restartOnMiss: false, dailyTotal: false, parts };
 };
 
-export const suggestionSchema = z
-  .strictObject({
-    name: words(40).describe('A short name for the challenge, such as "Leg week, lighter".'),
-    days: z.literal(DAY_CHOICES).describe('How many days the challenge lasts.'),
-    plan: z
-      .union([rounds, ladder])
-      .describe('What one day asks for: rounds of the same steps, or a ladder that climbs.'),
-    rest: z.int().min(0).max(REST_MAX).describe('Seconds of rest after each round or rung.'),
-    why: words(200).describe(
-      'One sentence: what changes compared with their last 30 days, and why.',
-    ),
-  })
-  .superRefine((suggestion, context) => {
-    for (const issue of planIssues(suggestion.plan)) context.addIssue({ code: 'custom', ...issue });
-    const settings = context.issues.length === 0 && settingsOf(suggestion);
-    if (!settings) return;
-    for (const message of validateChallenge(settings))
-      context.addIssue({ code: 'custom', path: ['plan'], message });
-  });
+const suggestionWith = (text: Text) =>
+  z
+    .strictObject({
+      name: text(28).describe(
+        'A short name for the challenge, at most 28 characters, such as "Lunges first".',
+      ),
+      days: z
+        .literal(DAY_CHOICES)
+        .describe('How many days the challenge lasts: always 30, a whole month.'),
+      plan: z
+        .union([rounds, ladder])
+        .describe('What one day asks for: rounds of the same steps, or a ladder that climbs.'),
+      rest: z.int().min(0).max(REST_MAX).describe('Seconds of rest after each round or rung.'),
+      why: text(90).describe(
+        'One short sentence of at most 90 characters: what changes compared with their last 30 days.',
+      ),
+    })
+    .superRefine((suggestion, context) => {
+      for (const issue of planIssues(suggestion.plan))
+        context.addIssue({ code: 'custom', ...issue });
+      const settings = context.issues.length === 0 && settingsOf(suggestion);
+      if (!settings) return;
+      for (const message of validateChallenge(settings))
+        context.addIssue({ code: 'custom', path: ['plan'], message });
+    });
+
+export const suggestionSchema = suggestionWith(words);
+export const keptSuggestionSchema = suggestionWith(kept);
 export type Suggestion = z.infer<typeof suggestionSchema>;
 
 export function challengeOf(suggestion: Suggestion): Challenge {

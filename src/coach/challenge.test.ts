@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { challengeOf, draftFor, type Suggestion } from './challenge';
+import { challengeOf, draftFor, suggestionSchema, type Suggestion } from './challenge';
 import {
   addExercise,
   fromChallenge,
@@ -95,6 +95,20 @@ describe('challengeOf', () => {
     });
     expect(sessionOn(challenge, 6)[0].steps[0]).toEqual({ exercise: 'plank', goal: seconds(60) });
     expect(sessionOn(challenge, 7)[0].steps[0]).toEqual({ exercise: 'plank', goal: MAX });
+  });
+
+  it('keeps an amount that grows to itself the same every day, and refuses one that would shrink', () => {
+    const same = (growTo: number): Suggestion => ({
+      ...legs,
+      plan: { ...legs.plan, steps: [{ exercise: 'squat', amount: 15, growTo, test: false }] },
+    });
+    expect(sessionOn(challengeOf(same(15)), 7)[0].steps[0]).toEqual({
+      exercise: 'squat',
+      goal: reps(15),
+    });
+    expect(
+      suggestionSchema.safeParse(same(14)).error?.issues.map(({ message }) => message),
+    ).toEqual(['squat may grow, never shrink below 15']);
   });
 
   it('drops the rest when one round leaves nothing to rest between', () => {

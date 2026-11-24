@@ -98,7 +98,7 @@ type Run = typeof runs.$inferSelect;
 type Version = typeof challengeVersions.$inferInsert;
 type NewChallenge = Pick<
   typeof challenges.$inferSelect,
-  'id' | 'owner' | 'visibility' | 'currentVersionId'
+  'id' | 'owner' | 'visibility' | 'currentVersionId' | 'origin'
 >;
 
 const queue = {
@@ -116,8 +116,8 @@ const queue = {
       data: { endedOn, endReason, leaveReason },
     }),
   create: (tx: Transaction, row: NewChallenge, version: Version) => {
-    const { id, owner, visibility, currentVersionId } = row;
-    const data = { id, owner, visibility, currentVersionId, version };
+    const { id, owner, visibility, currentVersionId, origin } = row;
+    const data = { id, owner, visibility, currentVersionId, origin, version };
     enqueue(tx, { entity: 'challenge', entityId: id, op: 'create', data });
   },
   edit: (tx: Transaction, challengeId: string, version: Version) =>
@@ -150,7 +150,7 @@ export const leave = (runId: string, leaveReason: LeaveReason | null) =>
     return runId;
   });
 
-export const create = (challenge: Challenge) =>
+export const create = (challenge: Challenge, origin?: 'coach') =>
   write((tx) => {
     const id = uuid.v4();
     const version = versionRow(id, uuid.v4(), 1, challenge);
@@ -159,6 +159,7 @@ export const create = (challenge: Challenge) =>
       owner: userId(),
       visibility: 'private' as const,
       currentVersionId: version.id,
+      origin: origin ?? null,
     };
     tx.insert(challenges).values(row).run();
     tx.insert(challengeVersions).values(version).run();

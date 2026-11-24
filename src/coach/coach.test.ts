@@ -1,16 +1,17 @@
 import { createActor, waitFor } from 'xstate';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { FULL, FULL_NEXT, MINIMAL, REVIEW_ONLY } from './__fixtures__/reports';
-import { coach, FIRST_ANSWERS } from './coach';
+import { FULL, FULL_NEXT, HISTORY, MINIMAL, MONTH, REVIEW_ONLY } from './__fixtures__/reports';
+import { addPicked, coach } from './coach';
 import { entryOf } from './entry';
+import { allTime, look, pastReview, thisMonth, type Look } from './look';
 import type { Report } from './report';
 import { kept, keepReport, keepStarted } from './store';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
 import { writeAccount } from '@/storage/account';
 import { enqueue } from '@/storage/outbox';
-import { outbox, settings } from '@/storage/schema';
+import { challenges, challengeVersions, outbox, runs, settings } from '@/storage/schema';
 
 type Init = { method?: string; body?: object };
 type Answer = { data: unknown; error: null } | { data: null; error: object };
@@ -41,10 +42,20 @@ const refused = (status: number, body: object = {}): Answer => ({
 type Route = (init?: Init) => Answer | Promise<Answer>;
 const nothing = () => ok('');
 
-function server({ read = nothing, review = nothing, next = nothing }: Record<string, Route>) {
+function server({
+  read = nothing,
+  review = nothing,
+  next = nothing,
+  month = nothing,
+  history = nothing,
+  past = nothing,
+}: Record<string, Route>) {
   fake.fetch.mockImplementation(async (url, init) => {
     if (url.endsWith('/sync')) return ok({ results: [{ ok: true }] });
     if (url.endsWith('/coach/next')) return next(init);
+    if (url.includes('/coach/month?')) return month(init);
+    if (url.endsWith('/coach/history')) return history(init);
+    if (url.includes('/coach/review/')) return past(init);
     return init?.method === 'POST' ? review(init) : read(init);
   });
 }
@@ -54,7 +65,8 @@ const GET_REVIEW = expect.stringMatching(/^GET .*\/coach\/review$/);
 
 const TODAY = '2026-11-23';
 const THREE_DAYS = ['2026-11-18', '2026-11-20', '2026-11-22'];
-const OLD = { ...FULL, writtenOn: '2026-10-20' };
+const OLD = { ...REVIEW_ONLY, writtenOn: '2026-10-20' };
+const OLD_PLAN = { ...FULL, writtenOn: '2026-10-20' };
 
 function open(write = false, alive: string[] = THREE_DAYS) {
   const entryFor = (one: Report | null) =>
@@ -93,6 +105,9 @@ beforeEach(async () => {
   await migrateDatabase();
   db().delete(settings).run();
   db().delete(outbox).run();
+  db().delete(runs).run();
+  db().delete(challengeVersions).run();
+  db().delete(challenges).run();
   database().transaction((tx) => writeAccount(tx, { id: 'me', name: 'Me', image: null }));
   fake.fetch.mockReset();
   fake.reachable.mockReturnValue(true);
@@ -125,7 +140,32 @@ describe('coach', () => {
       expect.stringMatching(/^POST .*\/coach\/review$/),
     ]);
     expect(fake.fetch.mock.calls[2][1]?.body).toEqual({ today: '2026-11-23' });
-    expect(kept()).toEqual({ report: REVIEW_ONLY, started: {} });
+    expect(kept()).toEqual({ report: REVIEW_ONLY, started: {}, profile: null });
+    expect(calls().some((call) => call.endsWith('/coach/next'))).toBe(false);
+  });
+
+  it('asks for the plan right after the review when answers are remembered', async () => {
+    keepReport(OLD_PLAN);
+    server({ read: () => ok(OLD_PLAN), review: () => ok(REVIEW_ONLY), next: () => ok(FULL) });
+    const done = await settled(open(true));
+    expect(done.value).toEqual({ open: 'shown' });
+    expect(calls().filter((call) => call.startsWith('POST'))).toEqual([
+      expect.stringMatching(/^POST .*\/coach\/review$/),
+      expect.stringMatching(/^POST .*\/coach\/next$/),
+    ]);
+    const sent = fake.fetch.mock.calls.find(([url]) => url.endsWith('/coach/next'));
+    expect(sent?.[1]?.body).toEqual({ profile: FULL_NEXT.profile });
+    expect(kept()?.report).toEqual(FULL);
+  });
+
+  it('lands a plan asked for right after the review that fails on the questions, with the review kept', async () => {
+    keepReport(OLD_PLAN);
+    server({ read: () => ok(OLD_PLAN), review: () => ok(REVIEW_ONLY), next: () => refused(500) });
+    const done = await settled(open(true));
+    expect(done.value).toEqual({ open: 'asking' });
+    expect(done.context.problem).toBe('failed');
+    expect(done.context.answers).toEqual(FULL_NEXT.profile);
+    expect(kept()?.report).toEqual(REVIEW_ONLY);
   });
 
   it('shows the review the server already has for this month instead of writing one on the card tap', async () => {
@@ -175,19 +215,19 @@ describe('coach', () => {
     const actor = open();
     actor.send({ type: 'ask' });
     expect(actor.getSnapshot().value).toEqual({ open: 'asking' });
-    expect(actor.getSnapshot().context.answers).toEqual(FIRST_ANSWERS);
+    expect(actor.getSnapshot().context.answers).toBeNull();
     actor.send({ type: 'answer', answers: FULL_NEXT.profile });
     actor.send({ type: 'build' });
     const done = await settled(actor);
     expect(done.value).toEqual({ open: 'shown' });
     const sent = fake.fetch.mock.calls.find(([url]) => url.endsWith('/coach/next'));
     expect(sent?.[1]).toMatchObject({ method: 'POST', body: { profile: FULL_NEXT.profile } });
-    expect(kept()).toEqual({ report: FULL, started: {} });
+    expect(kept()).toEqual({ report: FULL, started: {}, profile: FULL_NEXT.profile });
   });
 
   it('reopens the questions with the last answers, also after a new review', async () => {
     keepReport(FULL);
-    server({ review: () => ok(REVIEW_ONLY) });
+    server({ review: () => ok(REVIEW_ONLY), next: () => ok(FULL) });
     const actor = open();
     actor.send({ type: 'ask' });
     expect(actor.getSnapshot().context.answers).toEqual(FULL_NEXT.profile);
@@ -205,14 +245,32 @@ describe('coach', () => {
     open();
     await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalledTimes(1));
     await drained();
-    expect(kept()).toEqual({ report: FULL, started: { 0: 'c1' } });
+    expect(kept()?.started).toEqual({ 0: 'c1' });
+  });
+
+  it('keeps the person on the questions when the newer review arrives while they answer', async () => {
+    keepReport(MINIMAL);
+    const slow = Promise.withResolvers<Answer>();
+    server({ read: () => slow.promise });
+    const actor = open();
+    actor.send({ type: 'ask' });
+    actor.send({ type: 'answer', answers: FULL_NEXT.profile });
+    const newer = { ...MINIMAL, writtenOn: '2026-11-22' };
+    slow.resolve(ok(newer));
+    await vi.waitFor(() => expect(kept()?.report).toEqual(newer));
+    expect(actor.getSnapshot().value).toEqual({ open: 'asking' });
+    expect(actor.getSnapshot().context.answers).toEqual(FULL_NEXT.profile);
   });
 
   it('lets a slow read from before a new review not replace it', async () => {
     keepReport(FULL);
     const slow = Promise.withResolvers<Answer>();
     const reads = [slow.promise, ok(MINIMAL)];
-    server({ read: () => reads.shift() ?? ok(MINIMAL), review: () => ok(MINIMAL) });
+    server({
+      read: () => reads.shift() ?? ok(MINIMAL),
+      review: () => ok(REVIEW_ONLY),
+      next: () => ok(MINIMAL),
+    });
     const actor = open();
     actor.send({ type: 'write' });
     await waitFor(actor, (state) => state.matches({ open: 'shown' }));
@@ -315,5 +373,94 @@ describe('coach', () => {
     });
     expect(done.context.problem).toBeNull();
     expect(kept()?.report ?? null).not.toEqual(FULL);
+  });
+});
+
+describe('adding the picked suggestions', () => {
+  it('creates and joins each one as a challenge from the coach, marking it added', () => {
+    keepReport(FULL);
+    expect(addPicked(FULL, [0, 2], TODAY)).toEqual({ added: 2, failed: false });
+    expect(Object.keys(kept()?.started ?? {})).toEqual(['0', '2']);
+    const made = db().select().from(challenges).all();
+    expect(
+      made.map(({ id, origin }) => ({ id, origin })).sort((a, b) => a.id.localeCompare(b.id)),
+    ).toEqual(
+      [kept()?.started[0], kept()?.started[2]]
+        .map((id) => ({ id, origin: 'coach' }))
+        .sort((a, b) => String(a.id).localeCompare(String(b.id))),
+    );
+  });
+
+  it('adds each pick once, however often it is asked to', () => {
+    keepReport(FULL);
+    expect(addPicked(FULL, [0], TODAY)).toEqual({ added: 1, failed: false });
+    expect(addPicked(FULL, [0, 2], TODAY)).toEqual({ added: 1, failed: false });
+    expect(addPicked(FULL, [0, 2], TODAY)).toEqual({ added: 0, failed: false });
+    expect(db().select().from(challenges).all()).toHaveLength(2);
+  });
+
+  it('adds nothing for a report without a plan', () => {
+    keepReport(REVIEW_ONLY);
+    expect(addPicked(REVIEW_ONLY, [0], TODAY)).toEqual({ added: 0, failed: true });
+    expect(db().select().from(challenges).all()).toEqual([]);
+  });
+});
+
+describe('looking without writing', () => {
+  const looked = async (load: () => Promise<Look>) => {
+    const actor = createActor(look, { input: { load } });
+    actor.start();
+    return waitFor(actor, (state) => state.matches('shown') || state.matches('stuck'));
+  };
+
+  it('shows the month to everyone, after sending what this phone has not sent', async () => {
+    database().transaction((tx) =>
+      enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'add', data: { id: 'w1' } }),
+    );
+    server({ month: () => ok(MONTH) });
+    const done = await looked(thisMonth);
+    expect(done.context.look).toEqual({ kind: 'month', month: MONTH });
+    expect(calls()).toEqual([
+      expect.stringMatching(/^POST .*\/sync$/),
+      expect.stringMatching(/^GET .*\/coach\/month\?today=\d{4}-\d{2}-\d{2}$/),
+    ]);
+  });
+
+  it('says how many days were trained when there are too few for a month', async () => {
+    server({ month: () => refused(409, { error: 'too few', trainedDays: 2, needed: 3 }) });
+    expect((await looked(thisMonth)).context.look).toEqual({ kind: 'few', trained: 2 });
+  });
+
+  it('reads all time, and a past review by its id', async () => {
+    server({ history: () => ok(HISTORY), past: () => ok(FULL) });
+    expect((await looked(allTime)).context.look).toEqual({ kind: 'history', history: HISTORY });
+    expect((await looked(pastReview('r 1'))).context.look).toEqual({
+      kind: 'report',
+      report: FULL,
+    });
+    expect(calls().at(-1)).toMatch(/\/coach\/review\/r%201$/);
+  });
+
+  it.each([
+    ['all time without Pro', allTime, () => refused(402), { kind: 'locked' }],
+    ['a review that is gone', pastReview('gone'), () => refused(404), { kind: 'missing' }],
+  ] as const)('lands %s in its own view', async (_, load, answer, shown) => {
+    server({ history: answer, past: answer });
+    expect((await looked(load)).context.look).toEqual(shown);
+  });
+
+  it('gets stuck on a failure or an answer that does not read, and tries again', async () => {
+    const answers = [refused(500), ok({ months: 'none' }), ok(HISTORY)];
+    server({ history: () => answers.shift() ?? ok(HISTORY) });
+    const actor = createActor(look, { input: { load: allTime } });
+    actor.start();
+    let done = await waitFor(actor, (state) => state.matches('stuck'));
+    expect(done.context.problem).toBe('failed');
+    actor.send({ type: 'retry' });
+    await waitFor(actor, (state) => state.matches('loading'));
+    done = await waitFor(actor, (state) => state.matches('stuck'));
+    actor.send({ type: 'retry' });
+    done = await waitFor(actor, (state) => state.matches('shown'));
+    expect(done.context.look).toEqual({ kind: 'history', history: HISTORY });
   });
 });

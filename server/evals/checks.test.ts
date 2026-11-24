@@ -2,8 +2,17 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import { TODAY, TURNED_45, TWO_MONTHS } from '../src/coach/__fixtures__/two-months';
 import { digest } from '../src/coach/digest';
-import { inventedNumbers, mainTrainingDropped, moreThanOneChange, type Case } from './checks';
+import {
+  exerciseDropped,
+  inventedNumbers,
+  mainTrainingDropped,
+  recitedNumbers,
+  timeUnused,
+  type Case,
+} from './checks';
+import { SIMULATED } from './coach-cases';
 import type { Suggestion } from '@/coach/challenge';
+import type { Next } from '@/coach/next';
 import type { Review } from '@/coach/review';
 
 const request: Case = {
@@ -27,13 +36,14 @@ const basics = (rounds: number, pushups: number): Suggestion => ({
   why: 'More push-ups.',
 });
 const review: Review = {
-  summary: 'You trained 21 days in the last 30, the same as before.',
+  summary: 'You trained 21 days, as many as before.',
+  shape: 'Push-ups and plank reach further. Lunges pulled back.',
   stronger: [
-    { exercise: 'pushup', text: 'Your test went from 14 to 19 push-ups.', chart: 'tests' },
-    { exercise: 'plank', text: 'Your test went from 60 to 85 seconds.', chart: 'tests' },
+    { exercise: 'pushup', text: 'Your tests keep climbing.', chart: 'best' },
+    { exercise: 'plank', text: 'You hold 85 seconds now.', chart: 'best' },
   ],
-  same: [{ exercise: 'squat', text: 'You did 25 in every set, 75 a day.', chart: 'none' }],
-  weaker: [{ exercise: 'lunge', text: '8 of your 12 lunge sets stopped short.', chart: 'missed' }],
+  same: [{ exercise: 'squat', text: 'Every set reached its goal.', chart: 'none' }],
+  weaker: [{ exercise: 'lunge', text: 'Most lunge sets stopped short.', chart: 'missed' }],
   focus: 'More push-ups',
   remember: 'Lunges felt too hard.',
 };
@@ -59,36 +69,90 @@ describe('inventedNumbers', () => {
   });
 });
 
-describe('moreThanOneChange', () => {
-  const suggesting = (suggestion: Suggestion) =>
-    moreThanOneChange(request.month, { suggestions: [suggestion] });
-
-  it('lets one change through', () => {
-    expect(suggesting(basics(3, 14))).toEqual([]);
-    expect(suggesting(basics(4, 12))).toEqual([]);
-  });
-
-  it('sees a change of rounds next to a change of amount', () => {
-    expect(suggesting(basics(9, 14))).toEqual(['"Basics" the rounds and changes pushup']);
-  });
-
-  it('counts a ladder of new exercises as more than the new shape', () => {
+describe('recitedNumbers', () => {
+  it('lets every text the person reads say one number at most', () => {
+    expect(recitedNumbers(review)).toEqual([]);
     expect(
-      suggesting({
-        ...basics(3, 12),
-        name: 'Ladder',
-        plan: {
-          shape: 'ladder',
-          order: 'updown',
-          top: 4,
-          steps: [
-            { exercise: 'squat', first: 5, climb: 5 },
-            { exercise: 'burpee', first: 5, climb: 1 },
-            { exercise: 'situp', first: 5, climb: 5 },
-          ],
-        },
+      recitedNumbers({
+        ...review,
+        shape: 'Push-ups went from 14 to 19.',
+        same: [{ ...review.same[0], text: 'You did 1,500 squats.' }],
+        remember: 'Tests went from 14 to 19.',
       }),
-    ).toEqual(['"Ladder" the shape and adds burpee and adds situp']);
+    ).toEqual(['more than one number in "Push-ups went from 14 to 19."']);
+  });
+});
+
+describe('on the simulated months', () => {
+  const [irregular1, , irregular3, steady1] = SIMULATED;
+  const asking = (...suggestions: Suggestion[]): Next => ({ suggestions });
+  describe('exerciseDropped', () => {
+    it('finds plank and sit-ups gone from the first plan, but not the lunges they left', () => {
+      const { request, answer } = irregular1;
+      expect(exerciseDropped(request, answer.next)).toEqual([
+        'plank, trained on 14 days, is in no suggestion',
+        'situp, trained on 4 days, is in no suggestion',
+      ]);
+    });
+
+    it('lets push-ups go after they left the push-up challenge', () => {
+      const { request, answer } = irregular3;
+      expect(exerciseDropped(request, answer.next)).toEqual([]);
+    });
+
+    it('lets an avoided exercise go', () => {
+      const { request, answer } = steady1;
+      expect(exerciseDropped(request, answer.next)).toEqual([
+        'plank, trained on 17 days, is in no suggestion',
+      ]);
+      expect(
+        exerciseDropped(
+          { ...request, profile: { ...request.profile, avoid: ['burpee', 'plank'] } },
+          answer.next,
+        ),
+      ).toEqual([]);
+    });
+  });
+
+  describe('timeUnused', () => {
+    const fullBody: Suggestion = {
+      ...basics(3, 8),
+      plan: {
+        shape: 'rounds',
+        rounds: 3,
+        steps: [
+          { exercise: 'squat', amount: 15, growTo: null, test: false },
+          { exercise: 'pushup', amount: 8, growTo: null, test: true },
+        ],
+      },
+      rest: 60,
+    };
+    const lunges: Suggestion = {
+      ...fullBody,
+      plan: {
+        shape: 'rounds',
+        rounds: 3,
+        steps: [{ exercise: 'lunge', amount: 8, growTo: null, test: false }],
+      },
+    };
+
+    it('wants all suggestions together to fill half of their 20 minutes', () => {
+      const { request } = steady1;
+      expect(timeUnused(request, asking(fullBody))).toEqual([
+        'the suggestions take 387 s of 1200 s',
+      ]);
+      expect(timeUnused(request, asking(fullBody, lunges))).toEqual([]);
+    });
+
+    it('lets a habit be short', () => {
+      const { request } = steady1;
+      expect(
+        timeUnused(
+          { ...request, profile: { ...request.profile, goal: 'habit' } },
+          asking(fullBody),
+        ),
+      ).toEqual([]);
+    });
   });
 });
 

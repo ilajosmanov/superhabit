@@ -4,7 +4,15 @@ import { z } from 'zod';
 import { TODAY, TURNED_45, TWO_MONTHS } from '../src/coach/__fixtures__/two-months';
 import { digest, type Training } from '../src/coach/digest';
 import type { Before } from '../src/coach/prompt';
-import { inventedNumbers, mainTrainingDropped, moreThanOneChange, type Case } from './checks';
+import { IRREGULAR, PROFILE, STEADY, type Simulated } from './__fixtures__/simulated-months';
+import {
+  exerciseDropped,
+  inventedNumbers,
+  mainTrainingDropped,
+  recitedNumbers,
+  timeUnused,
+  type Case,
+} from './checks';
 import { unitOf } from '@/challenges/builder';
 import type { LeaveReason } from '@/challenges/leave-reason';
 import { WINDOW } from '@/coach/month';
@@ -99,6 +107,20 @@ const since = (training: Training, from: string): Training => {
   const kept = new Set(workouts.map(({ id }) => id));
   return { ...training, workouts, sets: training.sets.filter((set) => kept.has(set.workoutId)) };
 };
+
+const asOf = (training: Training, day: string): Training => ({
+  ...since(
+    { ...training, workouts: training.workouts.filter((workout) => workout.day <= day) },
+    addDays(day, 1 - 2 * WINDOW),
+  ),
+  runs: training.runs
+    .filter(({ startedOn }) => startedOn <= day)
+    .map((run) =>
+      run.endedOn !== null && run.endedOn > day
+        ? { ...run, endedOn: null, endReason: null, leaveReason: null }
+        : run,
+    ),
+});
 
 const MONTH_START = addDays(TODAY, 1 - WINDOW);
 const BEFORE_START = addDays(MONTH_START, -WINDOW);
@@ -323,18 +345,30 @@ const CASES: [string, Training, Profile, Before | null][] = [
   ],
 ];
 
-export const REQUESTS = new Map<string, Case>(
-  CASES.map(([description, training, profile, before]) => [
+const simulated = (person: string, { training, months }: Simulated) =>
+  months.map(({ reviewOn, before, answer }, index) => ({
+    description: `simulated ${person} person, month ${index + 1} up to ${reviewOn}`,
+    request: { month: digest(asOf(training, reviewOn), reviewOn), profile: PROFILE, before },
+    answer,
+  }));
+
+export const SIMULATED = [...simulated('irregular', IRREGULAR), ...simulated('steady', STEADY)];
+
+export const REQUESTS = new Map<string, Case>([
+  ...CASES.map(([description, training, profile, before]): [string, Case] => [
     description,
     { month: digest(training, TODAY), profile, before },
   ]),
-);
+  ...SIMULATED.map(({ description, request }): [string, Case] => [description, request]),
+]);
 
 export default (): TestCase[] =>
   [...REQUESTS].map(([description, request]) => {
     const checks: Record<string, AssertionValueFunction> = {
       'numbers from the data': check(request, inventedNumbers),
-      'one change': check(request, ({ month }, _, next) => moreThanOneChange(month, next)),
+      'one number a text': check(request, (_, review) => recitedNumbers(review)),
+      'no exercise dropped': check(request, (asked, _, next) => exerciseDropped(asked, next)),
+      'uses the time': check(request, (asked, _, next) => timeUnused(asked, next)),
       'main training carried forward': check(request, (asked, _, next) =>
         mainTrainingDropped(asked, next),
       ),

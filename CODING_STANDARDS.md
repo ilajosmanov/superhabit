@@ -15,7 +15,7 @@ src/bootstrap/      the app's start: the splash, database, the kept account, see
 src/account/        whose data it is, optional Google sign-in, sharing consent, the session with our server; its card and sheet in components/
 src/coach/          Pro's coach: the review of your last 30 days, its questions and suggested challenges; the
                     answer's contract (review.ts, report.ts, profile.ts) is shared with the server
-src/leaderboard/    the weekly leagues: your board, and whether others see your name
+src/arenas/         arenas: for now the page that says they are coming
 src/challenges/     the challenge catalog: definitions, catalog entries, your library (challenges and runs
                     kept on the phone), run progress, the reel of a session's sets
   components/       UI only challenges uses (catalog tiles, joined cards, the Done page and its reel)
@@ -66,7 +66,7 @@ modules/pose/       the native pose detector (a Nitro module)
 
 The Cloudflare Worker is a separate package with the same idea: a folder per feature, imports only going
 down. Lint enforces the import bans for files named `routes.ts` and `store.ts` and for `db/` (`serverLayer` in
-`vite.config.mts`); the other files (`auth/`, `leagues/points.ts`, `traces/header.ts`, the pages) are held
+`vite.config.mts`); the other files (`auth/`, `traces/header.ts`, the pages) are held
 to it by review.
 
 ```

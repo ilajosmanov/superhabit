@@ -24,8 +24,6 @@ import {
   coachReviews,
   consents,
   deletions,
-  leaderboardChoices,
-  leagueWeeks,
   proUntil,
   runs,
   session,
@@ -190,8 +188,6 @@ const LEFT = [
   streakEvents,
   changes,
   coachReviews,
-  leagueWeeks,
-  leaderboardChoices,
   proUntil,
   syncUsage,
 ] as const;

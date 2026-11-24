@@ -4,11 +4,7 @@ import { addDays, daysBetween, type Day } from '@/lib/day';
 
 export const FRESH_DAYS = 28;
 
-export type Entry =
-  | { kind: 'locked' }
-  | { kind: 'early'; trained: number; left: number }
-  | { kind: 'ready' }
-  | { kind: 'kept'; focus: string };
+export type Entry = { kind: 'quiet' } | { kind: 'early'; trained: number } | { kind: 'ready' };
 
 export function entryOf({
   paid,
@@ -21,12 +17,10 @@ export function entryOf({
   report: Report | null;
   today: Day;
 }): Entry {
-  if (!paid) return { kind: 'locked' };
-  if (report && daysBetween(report.writtenOn, today) < FRESH_DAYS)
-    return { kind: 'kept', focus: report.review.focus };
+  if (!paid || (report && daysBetween(report.writtenOn, today) < FRESH_DAYS))
+    return { kind: 'quiet' };
   const from = addDays(today, 1 - WINDOW);
   const trained = new Set([...alive].filter((day) => day >= from && day <= today)).size;
   if (trained >= MIN_TRAINED_DAYS) return { kind: 'ready' };
-  if (report) return { kind: 'kept', focus: report.review.focus };
-  return { kind: 'early', trained, left: MIN_TRAINED_DAYS - trained };
+  return report ? { kind: 'quiet' } : { kind: 'early', trained };
 }

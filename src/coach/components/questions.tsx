@@ -69,6 +69,9 @@ export function Questions({
             </Text>
           )}
           <PrimaryButton label="Get my challenges" onPress={onBuild} />
+          <View className="items-center">
+            <TextButton label="Back to your review" onPress={onBack} />
+          </View>
         </View>
       }
     >
@@ -126,9 +129,6 @@ export function Questions({
           })}
         </ChipRow>
       </Question>
-      <View className="items-start">
-        <TextButton label="Back to your review" start onPress={onBack} />
-      </View>
     </Screen>
   );
 }

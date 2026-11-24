@@ -15,6 +15,7 @@ import {
   type Library,
 } from './library-view';
 import { OURS, SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
+import { todayPlan } from './today-plan';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import * as schema from '@/storage/schema';
 import { weeklySchedule } from '@/workout/plan/schedule';
@@ -397,6 +398,33 @@ describe('writes', () => {
       endedOn: today(),
       endReason: 'left',
     });
+  });
+
+  it("marks a challenge the coach made as from the coach, in yours and today's plan, after an edit too", () => {
+    const yoursId = create(squats(21)) ?? '';
+    const coachId = create({ ...squats(30), name: 'Coach squats' }, 'coach') ?? '';
+    edit(coachId, { ...squats(30), name: 'Coach squats' });
+
+    const origins = () =>
+      Object.fromEntries(
+        yourRuns(library(), today()).map((entry) => [
+          entry.challengeId,
+          entry.challenge && entry.origin,
+        ]),
+      );
+    expect(origins()).toEqual({ [yoursId]: null, [coachId]: 'coach' });
+    expect(todayPlan(yourRuns(library(), today())).rows.map((row) => row.origin)).toEqual([
+      null,
+      'coach',
+    ]);
+    expect(
+      outbox()
+        .filter((row) => row.op === 'create')
+        .map(({ entityId, payload }) => [entityId, payload]),
+    ).toEqual([
+      [yoursId, expect.objectContaining({ origin: null })],
+      [coachId, expect.objectContaining({ origin: 'coach' })],
+    ]);
   });
 
   it('keeps a challenge you made in the catalog once you leave it, to join again', () => {

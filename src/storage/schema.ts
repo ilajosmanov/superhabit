@@ -17,6 +17,7 @@ export const challenges = sqliteTable(
     visibility: text('visibility', { enum: ['private', 'public'] }).notNull(),
     currentVersionId: text('current_version_id').notNull(),
     retiredAt: integer('retired_at'),
+    origin: text('origin', { enum: ['coach'] }),
   },
   (t) => [
     primaryKey({ columns: [t.id] }),

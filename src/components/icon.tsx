@@ -29,7 +29,7 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   help: 'questionmark.circle',
   home: 'house',
   info: 'info.circle',
-  leaderboard: 'chart.bar',
+  lock: 'lock',
   login: 'rectangle.portrait.and.arrow.right',
   logout: 'rectangle.portrait.and.arrow.right',
   open_in_full: 'arrow.up.left.and.arrow.down.right',

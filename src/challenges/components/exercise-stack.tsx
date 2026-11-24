@@ -5,24 +5,14 @@ import { Sheet } from '@/components/sheet';
 import { IconButton } from '@/components/icon-button';
 import { ExerciseFigure } from '@/components/illustrations';
 import { useColors } from '@/components/colors';
+import { FigureTile, Tile } from '@/components/figure-tile';
 import type { CatalogEntry } from '@/challenges/catalog';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 
 const MAX_TILES = 5;
 
-const stack = StyleSheet.create({
-  row: { flexDirection: 'row' },
-  tile: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  behind: { marginLeft: -8 },
-});
+const stack = StyleSheet.create({ row: { flexDirection: 'row' } });
 
 function StepLines({ entry }: { entry: CatalogEntry }) {
   return (
@@ -80,9 +70,6 @@ export function ExerciseStack({ exercises: all }: { exercises: readonly Exercise
   const exercises = [...new Map(all.map((id) => [EXERCISES[id].name, id])).values()];
   const shown = exercises.length > MAX_TILES + 1 ? exercises.slice(0, MAX_TILES) : exercises;
   const extra = exercises.length - shown.length;
-  const colors = useColors();
-  const tile = [stack.tile, { borderColor: colors.edge, backgroundColor: colors.surface }];
-
   return (
     <View
       accessible
@@ -90,14 +77,12 @@ export function ExerciseStack({ exercises: all }: { exercises: readonly Exercise
       style={stack.row}
     >
       {shown.map((exercise, i) => (
-        <View key={exercise} style={[tile, i > 0 && stack.behind, { zIndex: shown.length - i }]}>
-          <ExerciseFigure exercise={exercise} size={22} />
-        </View>
+        <FigureTile key={exercise} exercise={exercise} behind={i > 0} layer={shown.length - i} />
       ))}
       {extra > 0 && (
-        <View style={[tile, stack.behind]}>
+        <Tile behind>
           <Text className="font-label text-xs text-muted">+{extra}</Text>
-        </View>
+        </Tile>
       )}
     </View>
   );

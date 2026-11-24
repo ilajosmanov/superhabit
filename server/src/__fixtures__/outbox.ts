@@ -13,7 +13,7 @@ export const version = (challengeId: string, id: string, number: number) => ({
   plan: [{ steps: [{ exercise: 'squat', goal: { type: 'reps', n: 10 } }], rounds: 3 }],
   createdAt: Date.parse('2026-11-10T07:00:00Z'),
 });
-export const create = (id: string, versionId: string) => ({
+export const create = (id: string, versionId: string, origin?: string | null) => ({
   entity: 'challenge',
   entityId: id,
   op: 'create',
@@ -22,6 +22,7 @@ export const create = (id: string, versionId: string) => ({
     owner: 'the-phone-says',
     visibility: 'private',
     currentVersionId: versionId,
+    origin,
     version: version(id, versionId, 1),
     v: 1,
   },

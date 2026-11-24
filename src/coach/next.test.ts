@@ -12,6 +12,7 @@ const month: Month = {
   trainedDays: 21,
   trainedDaysBefore: 21,
   trainedByWeekday: { MON: 4, TUE: 4, WED: 4, THU: 5, FRI: 4, SAT: 0, SUN: 0 },
+  trainedOn: [],
   exercises: [],
 };
 const profile: Profile = { goal: 'stronger', daysAWeek: 5, minutes: 20, avoid: ['burpee'] };
@@ -59,6 +60,11 @@ describe('nextOf', () => {
     expect(nextOf(month, profile).parse(next)).toEqual(next);
   });
 
+  it('takes up to four challenges: the main training, exercises on their own and one new one', () => {
+    expect(problems({ suggestions: [basics, ladder, basics, ladder] })).toEqual([]);
+    expect(problems({ suggestions: [basics, ladder, basics, ladder, basics] })).toHaveLength(1);
+  });
+
   it('refuses an exercise they avoid or the builder does not offer', () => {
     expect(problems(rounds({ exercise: 'burpee', amount: 10, growTo: null, test: false }))).toEqual(
       ['burpee is one they avoid'],
@@ -86,9 +92,9 @@ describe('nextOf', () => {
     ]);
   });
 
-  it('refuses growth that does not grow and a ladder with more rungs than a day holds', () => {
-    expect(problems(rounds({ exercise: 'squat', amount: 30, growTo: 30, test: false }))).toEqual([
-      'squat must grow above 30',
+  it('refuses growth that shrinks and a ladder with more rungs than a day holds', () => {
+    expect(problems(rounds({ exercise: 'squat', amount: 30, growTo: 25, test: false }))).toEqual([
+      'squat may grow, never shrink below 30',
     ]);
     expect(problems(climbing(11, { exercise: 'squat', first: 5, climb: 1 }))).toEqual([
       'a ladder has at most 20 rungs, not 21',

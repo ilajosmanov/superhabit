@@ -92,6 +92,7 @@ const anyChange = z.discriminatedUnion('op', [
       id,
       visibility: z.enum(['private', 'public']),
       currentVersionId: id,
+      origin: z.literal('coach').nullable().default(null),
       version,
     }),
   }),

@@ -6,9 +6,13 @@ import type { Bindings } from '../env';
 import { digest, type Training } from './digest';
 import { lookedBack, readBefore } from './prompt';
 import { coachModel, writeNext, writeReview } from './write';
-import { MIN_TRAINED_DAYS, WINDOW } from '@/coach/month';
+import { unitOf } from '@/challenges/builder';
+import { held } from '@/coach/held';
+import type { History } from '@/coach/history';
+import { MIN_TRAINED_DAYS, monthSchema, WINDOW, type Month } from '@/coach/month';
 import type { Profile } from '@/coach/profile';
 import { readReport, type Report } from '@/coach/report';
+import { isExerciseId } from '@/exercises/registry';
 import { addDays } from '@/lib/day';
 
 const DAILY_REVIEWS = 5;
@@ -92,20 +96,23 @@ async function trainingOf(db: Db, userId: string, from: string): Promise<Trainin
       })
       .from(sets)
       .innerJoin(workouts, and(eq(workouts.userId, sets.userId), eq(workouts.id, sets.workoutId)))
-      .where(recent),
+      .where(recent)
+      .orderBy(sets.startedAt, sets.planStep),
   ]);
   return { runs: ran, versions, workouts: trained, sets: done };
 }
 
+const kept = {
+  id: coachReviews.id,
+  writtenOn: coachReviews.writtenOn,
+  month: coachReviews.month,
+  review: coachReviews.review,
+  next: coachReviews.next,
+};
+
 const latestRow = (db: Db, userId: string, below?: number) =>
   db
-    .select({
-      id: coachReviews.id,
-      writtenOn: coachReviews.writtenOn,
-      month: coachReviews.month,
-      review: coachReviews.review,
-      next: coachReviews.next,
-    })
+    .select(kept)
     .from(coachReviews)
     .where(
       and(
@@ -120,6 +127,112 @@ const latestRow = (db: Db, userId: string, below?: number) =>
 export async function latestReport(db: Db, userId: string): Promise<Report | null> {
   const row = await latestRow(db, userId);
   return row ? readReport(row) : null;
+}
+
+export async function storedReport(db: Db, userId: string, id: number): Promise<Report | null> {
+  const [row] = await db
+    .select(kept)
+    .from(coachReviews)
+    .where(and(eq(coachReviews.userId, userId), eq(coachReviews.id, id)));
+  return row ? readReport(row) : null;
+}
+
+const monthAfter = (month: string) => addDays(`${month}-28`, 4).slice(0, 7);
+
+export async function history(db: Db, userId: string): Promise<History> {
+  const month = sql<string>`substr(${workouts.day}, 1, 7)`;
+  const setOfWorkout = and(eq(workouts.userId, sets.userId), eq(workouts.id, sets.workoutId));
+  const goal = (path: string) => sql`json_extract(${sets.goal}, ${path})`;
+  const limit = sql<number>`max(${goal('$.type')} = 'max' or (coalesce(${challengeVersions.dailyTotal}, 0) = 0 and ((${goal('$.type')} = 'reps' and ${sets.reps} < ${goal('$.n')}) or (${goal('$.type')} = 'seconds' and ${sets.heldMs} < ${goal('$.n')} * 1000))))`;
+  const [done, trained, written] = await Promise.all([
+    db
+      .select({
+        month,
+        exercise: sets.exercise,
+        reps: sql<number>`sum(${sets.reps})`,
+        seconds: sql<number>`sum(${sets.heldMs} / 1000)`,
+        mostReps: sql<number>`max(${sets.reps})`,
+        mostSeconds: sql<number>`max(${sets.heldMs} / 1000)`,
+        limit,
+      })
+      .from(sets)
+      .innerJoin(workouts, setOfWorkout)
+      .leftJoin(
+        challengeVersions,
+        and(
+          eq(challengeVersions.userId, workouts.userId),
+          eq(challengeVersions.id, workouts.versionId),
+        ),
+      )
+      .where(eq(sets.userId, userId))
+      .groupBy(month, sets.exercise)
+      .orderBy(sets.exercise),
+    db
+      .select({
+        month,
+        trainedDays: sql<number>`count(distinct ${workouts.day})`,
+        workouts: sql<number>`count(distinct ${workouts.id})`,
+      })
+      .from(workouts)
+      .innerJoin(sets, setOfWorkout)
+      .where(eq(workouts.userId, userId))
+      .groupBy(month)
+      .orderBy(month),
+    db
+      .select(kept)
+      .from(coachReviews)
+      .where(eq(coachReviews.userId, userId))
+      .orderBy(desc(coachReviews.id)),
+  ]);
+  const byMonth = Map.groupBy(done, (row) => row.month);
+  const days = new Map(trained.map((row) => [row.month, row]));
+  const thisMonth = utcToday().slice(0, 7);
+  const lastTrained = trained.at(-1)?.month ?? thisMonth;
+  const end = lastTrained > thisMonth ? lastTrained : thisMonth;
+  const months: History['months'] = [];
+  const marks = new Map<string, number>();
+  for (let at = trained[0]?.month; at !== undefined && at <= end; at = monthAfter(at)) {
+    const rows = (byMonth.get(at) ?? []).flatMap(({ exercise, ...row }) =>
+      isExerciseId(exercise) ? [{ ...row, exercise, hold: unitOf(exercise) === 'seconds' }] : [],
+    );
+    months.push({
+      month: at,
+      trainedDays: days.get(at)?.trainedDays ?? 0,
+      workouts: days.get(at)?.workouts ?? 0,
+      reps: rows.reduce((sum, row) => sum + (row.hold ? 0 : row.reps), 0),
+      heldSeconds: rows.reduce((sum, row) => sum + (row.hold ? row.seconds : 0), 0),
+      exercises: rows.map(({ exercise, hold, mostReps, mostSeconds, limit }) => {
+        const best = held(hold ? mostSeconds : mostReps, marks.get(exercise) ?? null, limit === 1);
+        marks.set(exercise, best);
+        return { exercise, unit: unitOf(exercise), best };
+      }),
+    });
+  }
+  return {
+    months,
+    reviews: written.flatMap((row) => {
+      const report = readReport(row);
+      return report
+        ? [
+            {
+              id: String(row.id),
+              writtenOn: report.writtenOn,
+              trainedDays: report.month.trainedDays,
+              focus: report.review.focus,
+            },
+          ]
+        : [];
+    }),
+  };
+}
+
+type Monthly = { kind: 'month'; month: Month } | { kind: 'too few days'; trainedDays: number };
+
+export async function month(db: Db, userId: string, today: string): Promise<Monthly> {
+  const counted = await monthOf(db, userId, today);
+  return counted.trainedDays < MIN_TRAINED_DAYS
+    ? { kind: 'too few days', trainedDays: counted.trainedDays }
+    : { kind: 'month', month: monthSchema.parse(counted) };
 }
 
 type Asked =

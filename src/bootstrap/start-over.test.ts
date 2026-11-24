@@ -60,7 +60,14 @@ describe('an anonymous user the server no longer has', () => {
       writeAccount(tx, { id: 'anon', name: '', image: null, anonymous: true, signedOut: true });
       tx.insert(schema.challenges)
         .values([
-          { id: 'c1', owner: 'local', visibility: 'private', currentVersionId: 'v2', retiredAt: 9 },
+          {
+            id: 'c1',
+            owner: 'local',
+            visibility: 'private',
+            currentVersionId: 'v2',
+            retiredAt: 9,
+            origin: 'coach',
+          },
           { id: 'ours', owner: 'reprepgo', visibility: 'public', currentVersionId: 'o1' },
         ])
         .run();
@@ -115,6 +122,7 @@ describe('an anonymous user the server no longer has', () => {
           owner: 'local',
           visibility: 'private',
           currentVersionId: 'v1',
+          origin: 'coach',
           version: version('v1', 1),
         },
       ],

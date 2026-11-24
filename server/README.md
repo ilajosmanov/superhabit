@@ -1,8 +1,8 @@
 # server
 
-The Cloudflare Worker behind the app and the website. Phones work offline; the server is where accounts, sync,
-shared training traces and the weekly leagues live. Hono on Workers, D1 (SQLite) through Drizzle, R2 for
-traces and Pro video backups, Better Auth for sign-in (Google, or anonymous).
+The Cloudflare Worker behind the app and the website. Phones work offline; the server is where accounts, sync
+and shared training traces live. Hono on Workers, D1 (SQLite) through Drizzle, R2 for traces and Pro video
+backups, Better Auth for sign-in (Google, or anonymous).
 
 ## Structure
 
@@ -20,7 +20,6 @@ lint holds those layers.
 | `src/ads/`      | the install event an ads consent sends to Meta         |
 | `src/traces/`   | shared traces into R2, their deletion and sweep        |
 | `src/videos/`   | Pro video backups: signed R2 links, 30 days after Pro  |
-| `src/leagues/`  | points, boards of 15, the weekly close                 |
 | `src/coach/`    | Pro's 30-day review, then next month's challenges      |
 | `evals/`        | promptfoo runs of the coach's production call          |
 | `src/waitlist/` | the website's waitlist form                            |
@@ -32,22 +31,22 @@ lint holds those layers.
 
 Rate limits are per Cloudflare location and approximate; days are UTC. A refused sync backs off and retries; a refused trace waits for the next round.
 
-| Limit                                          | On                                                                                                                | Over |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---- |
-| 30 a minute per IP, IPv6 by /64 (`AUTH_LIMIT`) | `POST /api/auth/*`, `/delete/google`, `/delete/code`, `/waitlist`                                                 | 429  |
-| 5 a minute per IP, on top (`ANONYMOUS_LIMIT`)  | anonymous sign-in                                                                                                 | 429  |
-| 60 a minute per account (`ACCOUNT_LIMIT`)      | `POST`/`GET /sync`, `PUT /traces/<set>`, `PUT /consent`, `GET /me`, `/leaderboard` and its visibility, `/coach/*` | 429  |
-| 1 MB, 50 changes                               | a sync send                                                                                                       | 413  |
-| 8 MB                                           | a trace                                                                                                           | 413  |
-| 4 KB                                           | the website's forms                                                                                               | 413  |
-| 10 MB per account a day                        | sync sends                                                                                                        | 429  |
-| 1 GB per account a day                         | traces                                                                                                            | 403  |
-| 5 written reviews per account a day            | `POST /coach/review`                                                                                              | 429  |
-| 5 asks for challenges per review               | `POST /coach/next`                                                                                                | 429  |
+| Limit                                          | On                                                                             | Over |
+| ---------------------------------------------- | ------------------------------------------------------------------------------ | ---- |
+| 30 a minute per IP, IPv6 by /64 (`AUTH_LIMIT`) | `POST /api/auth/*`, `/delete/google`, `/delete/code`, `/waitlist`              | 429  |
+| 5 a minute per IP, on top (`ANONYMOUS_LIMIT`)  | anonymous sign-in                                                              | 429  |
+| 60 a minute per account (`ACCOUNT_LIMIT`)      | `POST`/`GET /sync`, `PUT /traces/<set>`, `PUT /consent`, `GET /me`, `/coach/*` | 429  |
+| 1 MB, 50 changes                               | a sync send                                                                    | 413  |
+| 8 MB                                           | a trace                                                                        | 413  |
+| 4 KB                                           | the website's forms                                                            | 413  |
+| 10 MB per account a day                        | sync sends                                                                     | 429  |
+| 1 GB per account a day                         | traces                                                                         | 403  |
+| 5 written reviews per account a day            | `POST /coach/review`                                                           | 429  |
+| 5 asks for challenges per review               | `POST /coach/next`                                                             | 429  |
 
-The hourly Cron closes league weeks (Monday 00:00), deletes anonymous accounts a year old with no live
-session, and warns in Sentry past 8 GB of D1 or 50 GB of traces, or when an account met a daily budget. At
-00:00 it also drops traces no longer shared and purges deleted accounts.
+The hourly Cron deletes anonymous accounts a year old with no live session, and warns in Sentry past 8 GB of D1
+or 50 GB of traces, or when an account met a daily budget. At 00:00 it also drops traces no longer shared and
+purges deleted accounts.
 
 Budgets are per account and cap growth a day, not in total; consent changes and new anonymous accounts (5 a
 minute per IP) sit outside them, so the Cron's warnings are the backstop. The 00:00 run counts the new day, so
@@ -96,46 +95,79 @@ The coach works in two steps: first the look back, then, after the person has re
 month.
 
 `POST /coach/review` takes `{ today }`, the phone's own date, accepted within a day of UTC (400 otherwise), since
-`workouts.day` is the phone's day. It asks nothing of the person. It counts the 30 days up to `today` and the 30
-before in code (`src/coach/digest.ts`: sets, one best test a day, missed goals with holds floored and daily totals
-judged by the day, how each challenge felt, why it was left, and what it asked at most), and asks `gpt-6-luna`
-through opencode's gateway for the wording (`REVIEW_INSTRUCTIONS` in `src/coach/prompt.ts`). The AI SDK checks the
-answer against `reviewOf` from the app's `src/coach/review.ts` (every exercise in one group, the verdict the tests or
-best sets allow, charts with something to draw) and the plain words in `src/coach/rules.ts`. It answers the new
-report with `next: null`, 402 without Pro, 409 `{ trainedDays, needed }` under 3 trained days, and 429
-`{ error, limit: 'daily' }` after 5 written reviews that UTC day, whatever day the phone is on.
+`workouts.day` is the phone's day. It asks nothing of the person. It counts the 30 days up to `today` and the 30 before
+in code (`src/coach/digest.ts`: sets, one best test a day, the days trained, each exercise's days with every goal
+reached or short (a test has none), missed goals with holds floored and daily totals judged once a day, how each
+challenge felt, why it was left (a quit after `today` does not count), and what it asked at most on its first day and the days trained, taken from the goals
+the sets were done against). Each exercise also gets `asked`: the most its challenges asked in one set and in one day of
+the 30 days, adding up challenges done on the same day (a workout tried again that day counts once) and leaving out a
+one-off (a challenge trained on one or two days) when another challenge has it; a daily total asks a day, not a set. Each exercise's sets are kept in two kinds: `goalSet`,
+the most done in a set that stopped at its goal (or a daily total's try), which says "at least this many", and
+`limitSet`, the most done to the limit (a test, or a set that fell short), for both 30 days. The model is never shown
+`best`, which mixes the two (`told` in `src/coach/prompt.ts`), nor, in the look back, an exercise's `asked`, which made
+a smaller goal reached read as weaker (`toldReview`); the phone keeps `best` in `Month`. It asks `gpt-6-luna` through
+opencode's gateway for the wording (`REVIEW_INSTRUCTIONS`). The AI SDK checks the answer against `reviewOf` from the
+app's `src/coach/review.ts` (every exercise trained in the 30 days in one group and none trained only before, the
+verdict the tests or sets allow, which the request also names per exercise as `groups` (two tests decide only when the last is in the 30 days, against the latest test before them, or else the first in them), weaker only after a missed goal
+or a test below a set before, charts with something to draw, each text short enough for the line under its chart) and
+the plain words in `src/coach/rules.ts`. Text lengths are checked by us, not sent to the model as a schema limit: the
+gateway's strict decoding cut a summary off mid-sentence at its limit. They hold only for what the model writes: reading
+a kept report (`readReport` in `src/coach/report.ts`) checks only what the screen needs, so a longer text written before
+still shows. It answers the new report with `next: null`, 402 without Pro, 409 `{ trainedDays, needed }` under 3 trained
+days, and 429 `{ error, limit: 'daily' }` after 5 written reviews that UTC day, whatever day the phone is on.
 
-`POST /coach/next` takes `{ profile }`: the person's answers (`src/coach/profile.ts`). It counts the month again as
-of the latest review's date, with that review's weekdays, so the challenges fit the review on screen, and asks for
-`{ suggestions }` (`NEXT_INSTRUCTIONS`) with the review's focus, groups and note. The answer is checked against
-`nextOf` from `src/coach/next.ts` (plans the builder takes, on their days a week, nothing they avoid) and the rules
-that protect the person (plain words; each exercise measured from the challenge with the most workouts in the 30
-days that has it, so a one-off does not move it; no step more than a fifth above that, in one set or a day, and no
-drop below half of both without a reason in the month: left as too hard, hurt or for lack of time, felt mostly hard,
-or a workout longer than their minutes; nothing left as too hard asked again; nothing that felt mostly hard raised;
-fits the minutes). The suggestions and
-the answers they were written for are kept on that review (`next`), replacing any earlier ones, and the report comes
-back with them. It answers 402 without Pro, 409 when the account has no review the app can read, and 429
-`{ error, limit: 'daily' }` after 5 asks for that review, refused ones included; a new review starts the count again.
+`POST /coach/next` takes `{ profile }`: the person's answers (`src/coach/profile.ts`). It counts the month again as of
+the latest review's date, with that review's weekdays, so the challenges fit the review on screen, and asks for
+`{ suggestions }` (`NEXT_INSTRUCTIONS`) with the review's focus, groups and note. The answer is checked against `nextOf`
+from `src/coach/next.ts` (plans the builder takes, on their days a week, nothing they avoid) and the rules that protect
+the person in `src/coach/rules.ts`, counted on the training days the phone will give each challenge. `tooMuch` is never
+waived: plain words; up to four challenges of 30 days each, done on the same days; each exercise measured from its
+`asked` (a daily total's set from its biggest try), no step more than a fifth above it (rounded down), in one set or in a
+day, the day counted over all the challenges on the same day; after a test of the 30 days a set up to two thirds of the
+latest test (rounded up), with the day rising by as much, to at least that set; with nothing asked, a day of three such
+sets, and with nothing to measure (a new exercise) a set of at most 15 reps or 30 seconds; all challenges together asking
+less than a challenge left as too hard asked, unless one they did not leave asked as much, and no more than one that
+felt mostly hard; at most one exercise not in the month; the longest day of all challenges together within a quarter
+over their minutes; one set of the builder's smallest amount always fits. `tooLittle` is asked for, then waived on the
+last ask: no day total below half its `asked` day, with the goal "stronger" no biggest set under half a test of the 30
+days, and no exercise whose goals were all reached starting below the goal of the last day it was trained with less in
+the day too, each unless the month gives a reason (left as too hard, hurt or for lack of time, felt mostly hard, or a
+workout longer than their minutes); and no plan under half their minutes that brings in nothing new, has fewer than four
+challenges and leaves an exercise they do not avoid to add, unless the goal is a habit. The suggestions and the answers they were written for are kept on
+that review (`next`), replacing any earlier ones, and the report comes back with them. It answers 402 without Pro, 409
+when the account has no review the app can read, and 429 `{ error, limit: 'daily' }` after 5 asks for that review,
+refused ones included; a new review starts the count again.
 
-Both steps share `writeReview`/`writeNext` in `src/coach/write.ts`: a refused answer is asked once more with the
-reasons, then the route answers 204 and keeps nothing new. Each review is a row of `coach_reviews` (date, numbers,
+Both steps share `writeReview`/`writeNext` in `src/coach/write.ts`: a refused answer is asked again with the
+reasons, up to three asks of up to 30 s each, so the phone's two-minute wait (`WRITING_TIMEOUT` in
+`src/coach/report.ts`) keeps half a minute to spare, then the route answers 204 and keeps nothing new. Each review is a row of `coach_reviews` (date, numbers,
 review, `next`, `next_asked`). The next review is told what the last one kept (`before`: its date, focus and
 `remember` note, and its suggestions with the answers they were written for, or null), read leniently so a report
 the app no longer reads is still built on; the challenges are told the review before theirs. `GET /coach/review`
-returns the latest kept report, or 204 when there is none or it no longer fits what the app reads. Account deletion,
+returns the latest kept report, or 204 when there is none or it no longer fits what the app reads. `GET
+/coach/review/:id` returns one kept report, 404 when it is not theirs, missing, or no longer fits. Account deletion,
 the merge and the Cron's purge cover the table.
 
+Two reads need no model. `GET /coach/month?today=` gives anyone signed in, without Pro, the counted 30 days (the
+`Month` of `src/coach/month.ts`, so the phone can draw the charts the coach would): 400 on a day more than one from
+UTC, 409 `{ trainedDays, needed }` under 3 trained days. `GET /coach/history` (402 without Pro) gives `History` of
+`src/coach/history.ts`: one entry per calendar month of `workouts.day` from the first month trained through this UTC
+month, empty months as zeros (days trained, workouts with a set, reps and whole seconds held, each exercise's best
+set; a month with no set to the limit for an exercise, no test and none short of its own goal, keeps at least the mark
+of the last month it was trained, so a smaller goal reached does not show as a drop), and the kept reports the app still reads, newest first, by row id with their date, days trained and focus.
+
 `vp run eval` (from `server/`) runs the production `writeReview` and then `writeNext` on its answer
-(`evals/coach-provider.ts`, so the schemas, the rules and the second ask are what is measured) for each made-up month
-in `evals/coach-cases.ts` (seven people, each with a profile). A case fails when either step comes back with nothing
-after two asks, or when one of three heuristics in `evals/checks.ts` objects: a number in the text that is not in the
-training or the suggestions, a suggestion that changes more than one thing, or no suggestion that carries their most
-trained challenge forward (its exercises together, no amount more than a small step lower, a test at the end for
-"stronger"; not needed when they left it or it felt mostly hard). Each result's metadata holds the time,
-asks, tokens, gateway cost and refusals of each step. It calls the model with the `OPENCODE_API_KEY` from the
-repo-root `.env`; a run of seven costs about a cent. Change the instructions in `src/coach/prompt.ts` only with a run
-before and after. `vp exec promptfoo view` shows the answers side by side.
+(`evals/coach-provider.ts`, so the schemas, the rules and the asks after a refusal are what is measured) for each made-up month in
+`evals/coach-cases.ts` (seven made-up people and six months of two simulated people who trained what the coach
+suggested, each with a profile). A case fails when either step comes back with nothing after three asks, or when a
+heuristic in `evals/checks.ts` objects: a number in the text that is not in the training or the suggestions, more than
+one number in a text the person reads under a chart, an exercise trained on 3 or more days that is in no suggestion (unless avoided or left), all suggestions
+together under half their minutes (not for "habit"), or no suggestion that carries their most trained challenge forward
+(its exercises together, no amount more than a small step lower, a test at the end for "stronger"; not needed when they
+left it or it felt mostly hard). Each result's metadata holds the time, asks, tokens, gateway cost and refusals of each
+step. It calls the model with the `OPENCODE_API_KEY` from the repo-root `.env`; a full run costs about two cents. Change
+the instructions in `src/coach/prompt.ts` only with a run before and after. `vp exec promptfoo view` shows the answers
+side by side.
 
 ## Deploy
 
@@ -153,7 +185,8 @@ bash -ac '. ../.env && vp run deploy'                          # production (upl
   staging first. Migrate before deploying the Worker that reads the new columns.
 - Deploy the Worker before the app that sends something new. An older Worker refuses a change it does not
   know (the `effort` op on a workout), and the phone parks a refused row for good; it also drops fields it does
-  not know (`effort` on a workout, `leaveReason` on a run) and answers ok. Either way the fact never arrives.
+  not know (`effort` on a workout, `leaveReason` on a run, `origin` on a challenge the coach made) and answers
+  ok. Either way the fact never arrives.
 - Secrets, per Worker (`vp exec wrangler secret put <name>`): `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_SECRET`,
   `REVENUECAT_SECRET_KEY`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (an R2 API token with Object Read &
   Write on that Worker's videos bucket), `META_CAPI_TOKEN` (the Conversions API token of the dataset in

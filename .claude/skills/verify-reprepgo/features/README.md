@@ -5,7 +5,7 @@ The maintained list of what a user can do in RepRepGo and how to prove each on t
 ## Baseline preconditions
 
 - `phone.sh doctor` shows the dev app installed, Metro running from the checkout under test, a working route to it (the 8081 reverse, or `debug_http_host` at this machine's LAN IP), and the server you expect (staging unless Metro's env says otherwise).
-- `phone.sh open` then `phone.sh ui ready` lists the four tabs: `Home`, `Challenges`, `League`, `Profile`.
+- `phone.sh open` then `phone.sh ui ready` lists the four tabs: `Home`, `Challenges`, `Arenas`, `Profile`.
 - The data is the owner's own dev data. Nothing here starts from an empty app; note what exists before you change it (`phone.sh db before`).
 
 ## Driving conventions
@@ -33,5 +33,5 @@ Each file: an H1, one paragraph, then `Sub-features`, `How to get to it (user PO
 - [Build a challenge](./build-challenge.md) covers New challenge from a shape, copying one of ours, editing and archiving your own.
 - [Start a workout](./workout-start.md) covers Hold to start, the camera permission, the session screen, and ending or discarding a workout.
 - [Profile and Pro](./profile.md) covers sign-in, Train the coach, theme, deletion code, Sign out and the Pro paywall.
-- [League](./league.md) covers the signed-in board, How points count and Show my name.
+- [Arenas](./arenas.md) covers the Arenas are coming page.
 - [Watch and share a set](./watch-share.md) covers the session viewer from Home's day log and the share sheet.

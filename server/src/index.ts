@@ -9,9 +9,6 @@ import { coachRoutes } from './coach/routes';
 import { consentRoutes } from './consents/routes';
 import { open, type Db } from './db/db';
 import type { Bindings, Route } from './env';
-import { leagueRoutes } from './leagues/routes';
-import { closeWeek, placeTrainers, weekOf } from './leagues/store';
-import { addDays } from './leagues/points';
 import { syncRoutes } from './sync/routes';
 import { accountsAtBudget } from './sync/store';
 import { traceRoutes } from './traces/routes';
@@ -32,7 +29,6 @@ const app = new Hono<Route>()
   .route('/', syncRoutes)
   .route('/', traceRoutes)
   .route('/', videoRoutes)
-  .route('/', leagueRoutes)
   .route('/', coachRoutes)
   .onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
@@ -71,15 +67,9 @@ const scheduled = async (
 ) => {
   const db = open(env);
   const due = controller.scheduledTime;
-  const week = weekOf(due);
-  const leagues = async () => {
-    await closeWeek(db, addDays(week, -7));
-    await placeTrainers(db, week);
-  };
   const daily =
     new Date(due).getUTCHours() === 0 ? [sweepTraces(db, env.TRACES), purgeDeleted(db)] : [];
   const runs = await Promise.allSettled([
-    leagues(),
     deleteExpiredAnonymous(db, due),
     sweepVideos(env, db),
     watchStorage(env, db),

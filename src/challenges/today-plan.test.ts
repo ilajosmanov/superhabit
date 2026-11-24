@@ -69,6 +69,7 @@ function library(
       visibility: 'private',
       currentVersionId: versions.findLast((v) => v.challengeId === id)?.id ?? '',
       retiredAt: null,
+      origin: null,
     })),
     versions,
     runs,
