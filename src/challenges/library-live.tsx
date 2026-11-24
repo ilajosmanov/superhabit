@@ -1,5 +1,6 @@
 import { useActorRef, useSelector } from '@xstate/react';
 import { createContext, use, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { librarySnapshot } from './library-snapshot';
@@ -17,13 +18,14 @@ export function LibraryProvider({
   onRead: (error?: string) => void;
 }) {
   const today = useToday();
+  const { i18n } = useTranslation();
   const snapshot = useActorRef(librarySnapshot);
   const library = useSelector(snapshot, ({ context }) => context.value);
   const error = useSelector(snapshot, ({ context }) => context.error);
   if (error && library) throw new Error(error);
   if (error) return <View className="flex-1" onLayout={() => onRead(error)} />;
   if (!library) return null;
-  const running = yourRuns(library, today);
+  const running = yourRuns(library, today, i18n.language);
   return (
     <Shared value={library}>
       <SharedRuns value={running}>

@@ -175,19 +175,22 @@ function runById(library: Library, runId: string, today: Day, during?: During) {
 const order = (entry: Yours) =>
   !entry.challenge ? 2 : doneToday(entry.run) || restingToday(entry.run) ? 1 : 0;
 
-let last: readonly Yours[] = [];
+let last: { language: string; runs: readonly Yours[] } = { language: '', runs: [] };
 
-export function yourRuns(library: Library, today: Day) {
+export function yourRuns(library: Library, today: Day, language = i18next.language) {
   const stored = read(library);
-  const was = new Map(last.map((entry) => [entry.runId, entry]));
-  last = library.runs
+  const was = new Map(
+    last.language === language ? last.runs.map((entry) => [entry.runId, entry]) : [],
+  );
+  const runs = library.runs
     .flatMap((run) => yours(stored, run, today) ?? [])
     .map((entry) => {
       const kept = was.get(entry.runId);
       return kept && equal(kept, entry) ? kept : entry;
     })
     .sort((a, b) => order(a) - order(b));
-  return last;
+  last = { language, runs };
+  return runs;
 }
 
 const current = (library: Library, challenge: Library['challenges'][number]) => {

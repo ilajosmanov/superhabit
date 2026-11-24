@@ -1,4 +1,4 @@
-import { t } from 'i18next';
+import i18next, { t } from 'i18next';
 import { planView, restLabel } from './plan-view';
 import { SUGGESTED_CHALLENGES, SUGGESTED_GROUPS } from './suggested';
 import { type ExerciseId } from '@/exercises/registry';
@@ -19,11 +19,11 @@ export type CatalogEntry = {
   note?: string;
 };
 
-const entries = new WeakMap<Challenge, CatalogEntry>();
+const entries = new WeakMap<Challenge, { language: string; entry: CatalogEntry }>();
 
 export function toEntry(id: string, challenge: Challenge): CatalogEntry {
   const kept = entries.get(challenge);
-  if (kept?.id === id) return kept;
+  if (kept?.entry.id === id && kept.language === i18next.language) return kept.entry;
   const { name, days, schedule } = challenge;
   const session = sessionOn(challenge, firstTrainingDay(challenge));
   const steps: CatalogStep[] = [];
@@ -75,7 +75,7 @@ export function toEntry(id: string, challenge: Challenge): CatalogEntry {
     steps,
     ...(note.length > 0 && { note: [...new Set(note)].join(' · ') }),
   };
-  entries.set(challenge, entry);
+  entries.set(challenge, { language: i18next.language, entry });
   return entry;
 }
 

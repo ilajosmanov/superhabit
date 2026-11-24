@@ -1,3 +1,4 @@
+import i18next from 'i18next';
 import { describe, expect, it } from 'vite-plus/test';
 
 import { filterCatalog, toEntry } from './catalog';
@@ -140,4 +141,15 @@ it('puts the authored Build up range and test day on its catalog card', () => {
   expect(toEntry('build', build).steps).toEqual([
     { exercise: 'pushup', name: 'Push-ups', goal: '×10 → 50 · LAST DAY: MAX' },
   ]);
+});
+
+it('words a catalog card in the new language after a language switch', async () => {
+  const [{ id, challenge }] = SUGGESTED_CHALLENGES;
+  const english = toEntry(id, challenge);
+  await i18next.changeLanguage('de');
+  try {
+    expect(toEntry(id, challenge).steps).not.toEqual(english.steps);
+  } finally {
+    await i18next.changeLanguage('en');
+  }
 });
