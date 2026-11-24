@@ -18,6 +18,7 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   cameraswitch: 'arrow.triangle.2.circlepath.camera',
   chat_bubble: 'bubble.left',
   check: 'checkmark',
+  check_circle: 'checkmark.circle',
   chevron_right: 'chevron.right',
   close: 'xmark',
   cloud_off: 'icloud.slash',
@@ -25,17 +26,26 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   delete: 'trash',
   edit: 'pencil',
   error: 'exclamationmark.circle',
+  event: 'calendar',
+  event_busy: 'calendar.badge.exclamationmark',
   flag: 'flag',
+  group: 'person.2',
+  heart_broken: 'heart.slash',
   help: 'questionmark.circle',
+  history: 'clock.arrow.circlepath',
   home: 'house',
+  hourglass_top: 'hourglass',
   info: 'info.circle',
-  leaderboard: 'chart.bar',
+  link: 'link',
   login: 'rectangle.portrait.and.arrow.right',
   logout: 'rectangle.portrait.and.arrow.right',
+  mail: 'envelope',
   open_in_full: 'arrow.up.left.and.arrow.down.right',
   open_in_new: 'arrow.up.right.square',
   pause: 'pause',
+  payments: 'banknote',
   person: 'person',
+  pets: 'pawprint',
   play_arrow: 'play',
   policy: 'checkmark.shield',
   radio_button_checked: 'checkmark.circle.fill',
@@ -52,9 +62,11 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   stay_current_landscape: 'iphone.landscape',
   stay_current_portrait: 'iphone',
   swap_horiz: 'arrow.left.arrow.right',
+  swords: 'flag.2.crossed',
   toggle_off: 'switch.2',
   trending_up: 'chart.line.uptrend.xyaxis',
   tune: 'slider.horizontal.3',
+  undo: 'arrow.uturn.backward',
   videocam_off: 'video.slash',
   visibility_off: 'eye.slash',
   volume_off: 'speaker.slash',
@@ -68,7 +80,10 @@ const FILLED = {
   font: MaterialSymbols_400Regular_Filled,
 };
 
-const SF_FILLED: Partial<Record<AndroidSymbol, SFSymbol>> = { workspace_premium: 'medal.fill' };
+const SF_FILLED: Partial<Record<AndroidSymbol, SFSymbol>> = {
+  check_circle: 'checkmark.circle.fill',
+  workspace_premium: 'medal.fill',
+};
 
 export const sfSymbol = (name: AndroidSymbol): SFSymbol => SF[name] ?? 'circle';
 

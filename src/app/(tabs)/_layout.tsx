@@ -29,10 +29,10 @@ const items: {
     label: 'Challenges',
   },
   {
-    name: 'leaderboard',
-    icon: 'leaderboard',
-    sf: { default: 'chart.bar', selected: 'chart.bar.fill' },
-    label: 'League',
+    name: 'arenas',
+    icon: 'swords',
+    sf: { default: 'flag.2.crossed', selected: 'flag.2.crossed.fill' },
+    label: 'Arenas',
   },
   {
     name: 'me',

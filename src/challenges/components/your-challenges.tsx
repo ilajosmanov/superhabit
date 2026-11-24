@@ -2,7 +2,7 @@ import { Text, useWindowDimensions, View } from 'react-native';
 
 import { JoinedCard } from './joined-card';
 import { SurpriseCard } from './surprise-card';
-import { SwipeRow } from './swipe-row';
+import { SwipeRow } from '@/components/swipe-row';
 import { UnavailableCard } from './unavailable-card';
 import { toEntry } from '@/challenges/catalog';
 import type { Yours } from '@/challenges/library-view';

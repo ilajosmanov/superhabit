@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { SessionViewer } from './session-viewer';
 import { SetSheet } from './set-sheet';
-import { SwipeRow } from './swipe-row';
+import { SwipeRow } from '@/components/swipe-row';
 import { isHold } from '@/challenges/hold';
 import { noVideoWords } from '@/challenges/no-video';
 import type { TrackedSets } from '@/challenges/plan-view';

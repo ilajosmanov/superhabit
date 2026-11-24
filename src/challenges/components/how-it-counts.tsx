@@ -2,7 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
 
-import { SwipeRow } from './swipe-row';
+import { SwipeRow } from '@/components/swipe-row';
 import { IconButton } from '@/components/icon-button';
 import { ExerciseFigure, ExerciseMotion, moves } from '@/components/illustrations';
 import { GUTTER } from '@/components/screen';

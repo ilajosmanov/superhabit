@@ -10,6 +10,7 @@ import { todayState, todayWord } from './run-view';
 export type TodayRow = {
   runId: string;
   challengeId: string;
+  arenaId: string | null;
   name: string;
   exercises: readonly ExerciseId[];
   day: number;
@@ -83,6 +84,7 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
       const row: TodayRow = kept.get(entry) ?? {
         runId: entry.runId,
         challengeId: entry.challengeId,
+        arenaId: entry.arenaId,
         name: challenge.name,
         exercises: planView(shown).exercises,
         day: run.day,

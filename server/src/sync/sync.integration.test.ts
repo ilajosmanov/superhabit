@@ -210,7 +210,7 @@ describe('sync: the phone sends its outbox', () => {
     ]);
   });
 
-  it('refuses a history the leagues would have to walk for seconds', async () => {
+  it('refuses a history too long to judge', async () => {
     const { cookie: phone } = await someone();
     const big = (rounds: number) => ({
       ...create('c-big', 'c-big-v1'),

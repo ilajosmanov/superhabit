@@ -117,8 +117,15 @@ export async function googleToken(who: Person, aud: string = env.GOOGLE_CLIENT_I
   return `${body}.${base64url(new Uint8Array(signature))}`;
 }
 
-export const call = (path: string, init: RequestInit = {}, bindings: typeof env = env) =>
-  worker.fetch(new Request(`${env.BETTER_AUTH_URL}${path}`, init), bindings, proxy.ctx);
+export const call = (
+  path: string,
+  { timezone, ...init }: RequestInit & { timezone?: string } = {},
+  bindings: typeof env = env,
+) => {
+  const request = new Request(`${env.BETTER_AUTH_URL}${path}`, init);
+  if (timezone) Object.defineProperty(request, 'cf', { value: { timezone } });
+  return worker.fetch(request, bindings, proxy.ctx);
+};
 
 const ips = new Map<string, string>();
 export function ipOf(who: Person) {
@@ -217,16 +224,14 @@ export async function someone(name = 'Sam Doe') {
   return { cookie, id: await idOf(cookie) };
 }
 
-export const midnightCron = (bindings: typeof env = env) =>
+export const cronAt = (iso: string, bindings: typeof env = env) =>
   worker.scheduled(
-    {
-      cron: '0 * * * *',
-      scheduledTime: Date.parse('2026-11-12T00:00:00Z'),
-      noRetry() {},
-    },
+    { cron: '0 * * * *', scheduledTime: Date.parse(iso), noRetry() {} },
     bindings,
     proxy.ctx,
   );
+export const midnightCron = (bindings: typeof env = env) =>
+  cronAt('2026-11-12T00:00:00Z', bindings);
 
 export async function passedBeforeLimit(call: () => Promise<number>, limit: number) {
   for (let i = 0; i <= 2 * limit; i++) if ((await call()) === 429) return i;

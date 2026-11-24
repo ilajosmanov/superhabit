@@ -17,7 +17,7 @@ import { addDays, dateParts, dayLabel, type Day } from '@/lib/day';
 import { MAX_DAYS, minTrainingDays } from '@/workout/plan/plan';
 import { trainingDays } from '@/workout/plan/schedule';
 
-import { AmountInput } from './amount-input';
+import { AmountInput } from '@/components/amount-input';
 
 const mono = 'font-label text-xs tracking-widest text-muted';
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;

@@ -129,7 +129,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     fake.fetch.mockReset();
   });
 
-  it('free, sends for the League and pulls nothing; on Pro the account comes back', async () => {
+  it('free, sends for arenas and pulls nothing; on Pro the account comes back', async () => {
     keepPro(null);
     queue('streak_event', 'used:2026-11-09');
     server({ '0': { rows: [{ entity: 'challenge', row: challenge }], cursor: 1, more: false } });

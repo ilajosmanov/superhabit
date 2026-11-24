@@ -85,7 +85,7 @@ export function DeletePage({ state }: { state: DeletePageState }) {
               <li>
                 Everything else we hold about you is deleted within 24 hours, and from our host's
                 backups within 30 more days. We keep only a note that an account was deleted, and
-                when.
+                when, and your nickname, no longer linked to you, so nobody else takes it.
               </li>
               <li>Workouts and videos on your phone stay there until you delete the app.</li>
             </ul>

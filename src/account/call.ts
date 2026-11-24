@@ -7,9 +7,11 @@ import { markSignedOut, sessionNow } from './store';
 
 export class Refused extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  body: unknown;
+  constructor(status: number, message: string, body: unknown = null) {
     super(message);
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -20,7 +22,7 @@ export async function call<T>(
   const session = sessionNow();
   const { data, error } = await authClient.$fetch<T>(`${SERVER_URL}${path}`, init);
   if (error?.status === 401) throw sessionEnded(session);
-  if (error) throw new Refused(error.status, error.message ?? `${path}: ${error.status}`);
+  if (error) throw new Refused(error.status, error.message ?? `${path}: ${error.status}`, error);
   return data;
 }
 

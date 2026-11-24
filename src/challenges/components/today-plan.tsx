@@ -105,7 +105,11 @@ function Row({ row }: { row: TodayRow }) {
     row.state === 'rest' ? 'Rest day' : row.state === 'done' ? 'Done today' : `${row.task} today`;
   return (
     <Link
-      href={{ pathname: '/challenge/[id]', params: { id: row.challengeId, run: row.runId } }}
+      href={
+        row.arenaId
+          ? { pathname: '/arena/[id]', params: { id: row.arenaId } }
+          : { pathname: '/challenge/[id]', params: { id: row.challengeId, run: row.runId } }
+      }
       asChild
     >
       <Pressable

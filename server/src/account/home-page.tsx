@@ -22,7 +22,7 @@ export const HOME_PAGE_POLICY = [
 ].join('; ');
 
 const SITE = 'https://reprepgo.app';
-const PLAY = 'https://play.google.com/store/apps/details?id=app.reprepgo';
+export const PLAY = 'https://play.google.com/store/apps/details?id=app.reprepgo';
 const TITLE = 'RepRepGo';
 const DESCRIPTION =
   'Lean your phone against a wall and train. RepRepGo watches every rep and tells you what to fix.';
@@ -262,7 +262,7 @@ export function HomePage({ waitlist = { step: 'form' } }: { waitlist?: Waitlist 
             <footer>
               <p>
                 Signing in is optional. Without it, your workouts stay on your phone; sign in with
-                Google to keep them on all your phones and to join the weekly league.
+                Google to keep them on all your phones.
               </p>
               <nav>
                 <a href="/privacy">Privacy policy</a>

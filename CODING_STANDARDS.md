@@ -13,7 +13,7 @@ src/app/            routes: read params, compose a screen, navigate
 src/bootstrap/      the app's start: the splash, database, the kept account, seeding, recovery, sync, and today
   ↓
 src/account/        whose data it is, optional Google sign-in, sharing consent, the session with our server; its card and sheet in components/
-src/leaderboard/    the weekly leagues: your board, and whether others see your name
+src/arenas/         arenas: karma and tiers, the arenas you are in, publishing, joining by invite, results
 src/challenges/     the challenge catalog: definitions, catalog entries, your library (challenges and runs
                     kept on the phone), run progress, the reel of a session's sets
   components/       UI only challenges uses (catalog tiles, joined cards, the Done page and its reel)

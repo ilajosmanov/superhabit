@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/cloudflare';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { open } from '../db/db';
+import { arenaRun, nickname, publish, send, squats } from '../__fixtures__/arenas';
 import { create, done, freeze, join, push } from '../__fixtures__/outbox';
 import { trace } from '../__fixtures__/trace';
 import {
@@ -226,5 +227,158 @@ describe('signing in to Google after sharing anonymously', () => {
       .all();
     expect(events.results).toEqual([{ user_id: googleId, created_at: 1 }]);
     expect(Sentry.captureMessage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['keeps the Google nickname', 'Mia.Google'],
+    ['gives Google the anonymous nickname', null],
+  ])('%s, moves the arenas and never frees the other name', async (_, googleName) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.parse('2026-12-01T12:00:00Z'));
+      const anon = await anonymously();
+      const tag = `${googleName ? 'k' : 't'}${people}`;
+      expect((await nickname(anon, `Anon.${tag}`)).status).toBe(204);
+      const arena = await publish(anon);
+      expect(arena.status).toBe(200);
+      const { id } = await arena.json<{ id: string }>();
+      const who = person();
+      if (googleName) {
+        expect((await nickname(await signIn(who), `${googleName}.${tag}`)).status).toBe(204);
+      }
+      const google = await link(who, anon);
+      const yours = await call('/arenas', { headers: { cookie: google } });
+      expect(await yours.json()).toMatchObject({
+        nickname: googleName ? `${googleName}.${tag}` : `Anon.${tag}`,
+        mine: [{ id }],
+      });
+      const detail = await call(`/arenas/${id}`, { headers: { cookie: google } });
+      expect(await detail.json()).toMatchObject({ organizer: true });
+      const check = await call(`/nickname/check?name=anon.${tag}`, { headers: { cookie: google } });
+      expect(await check.json()).toMatchObject({ free: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('folds the anonymous stake into the Google membership when both joined one arena', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.parse('2026-12-01T12:00:00Z'));
+      const tag = `both${people}`;
+      const organizer = await signIn(person());
+      expect((await nickname(organizer, `Org.${tag}`)).status).toBe(204);
+      const published = await publish(organizer, { startsOn: '2026-12-03', stake: 10 });
+      const { id, code } = await published.json<{ id: string; code: string }>();
+      const anon = await anonymously();
+      const who = person();
+      const google = await signIn(who);
+      for (const [cookie, name] of [
+        [anon, `Anon.${tag}`],
+        [google, `Mia.${tag}`],
+      ]) {
+        expect((await nickname(cookie, name)).status).toBe(204);
+        expect((await send(cookie, 'POST', `/arenas/invite/${code}/join`)).status).toBe(200);
+      }
+      const merged = await link(who, anon);
+      const yours = await call('/arenas', { headers: { cookie: merged } });
+      expect(await yours.json()).toMatchObject({
+        karma: 100,
+        locked: 20,
+        mine: [{ id, joined: 2, pot: 30 }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the better result when both accounts were in one arena, and drops the copies of its run', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.parse('2026-12-01T12:00:00Z'));
+      const tag = `best${people}`;
+      const organizer = await signIn(person());
+      expect((await nickname(organizer, `Org.${tag}`)).status).toBe(204);
+      const startsOn = '2026-12-03';
+      const opened = [];
+      for (const days of [null, 7]) {
+        const published = await publish(organizer, { startsOn, days, stake: 10 });
+        opened.push(await published.json<{ id: string; code: string }>());
+      }
+      const [won, live] = opened.map((arena) => arena.id);
+      vi.setSystemTime(Date.parse('2026-12-01T12:01:00Z'));
+      const anon = await anonymously();
+      const who = person();
+      const google = await signIn(who);
+      for (const [cookie, name] of [
+        [anon, `Anon.${tag}`],
+        [google, `Mia.${tag}`],
+      ]) {
+        expect((await nickname(cookie, name)).status).toBe(204);
+        for (const { code } of opened) {
+          expect((await send(cookie, 'POST', `/arenas/invite/${code}/join`)).status).toBe(200);
+        }
+      }
+      vi.setSystemTime(Date.parse('2026-12-03T20:00:00Z'));
+      for (const id of [won, live]) {
+        await push(google, [arenaRun(id, startsOn)]);
+        await push(anon, [arenaRun(id, startsOn), squats(id, startsOn)]);
+      }
+      vi.setSystemTime(Date.parse('2026-12-05T01:00:00Z'));
+      for (const id of [won, live]) await call(`/arenas/${id}`, { headers: { cookie: organizer } });
+      const anonId = await idOf(anon);
+
+      const merged = await link(who, anon);
+      const yours = await call('/arenas', { headers: { cookie: merged } });
+      expect(await yours.json()).toMatchObject({
+        mine: [{ id: live, joined: 2, pot: 30, you: { status: 'in' } }],
+      });
+      const past = await call('/arenas/history', { headers: { cookie: merged } });
+      expect(await past.json()).toMatchObject({
+        rows: [{ id: won, outDay: null, stake: 20, payout: 30, lasted: 1, winners: 1 }],
+      });
+      expect(await count('runs', anonId)).toBe(0);
+      expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the winner count of a shared win after two of its winners merge', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.parse('2026-12-01T12:00:00Z'));
+      const tag = `split${people}`;
+      const organizer = await signIn(person());
+      expect((await nickname(organizer, `Org.${tag}`)).status).toBe(204);
+      const startsOn = '2026-12-03';
+      const published = await publish(organizer, { startsOn, days: null, stake: 10 });
+      const { id, code } = await published.json<{ id: string; code: string }>();
+      vi.setSystemTime(Date.parse('2026-12-01T12:01:00Z'));
+      const anon = await anonymously();
+      const who = person();
+      const google = await signIn(who);
+      for (const [cookie, name] of [
+        [anon, `Anon.${tag}`],
+        [google, `Mia.${tag}`],
+      ]) {
+        expect((await nickname(cookie, name)).status).toBe(204);
+        expect((await send(cookie, 'POST', `/arenas/invite/${code}/join`)).status).toBe(200);
+      }
+      vi.setSystemTime(Date.parse('2026-12-03T20:00:00Z'));
+      for (const [i, cookie] of [anon, google].entries()) {
+        await push(cookie, [arenaRun(id, startsOn), squats(id, startsOn, { id: `w-${tag}-${i}` })]);
+      }
+      vi.setSystemTime(Date.parse('2026-12-06T01:00:00Z'));
+      await call(`/arenas/${id}`, { headers: { cookie: organizer } });
+
+      const merged = await link(who, anon);
+      const past = await call('/arenas/history', { headers: { cookie: merged } });
+      expect(await past.json()).toMatchObject({
+        rows: [{ id, outDay: 2, stake: 20, payout: 30, winners: 2 }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

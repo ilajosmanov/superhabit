@@ -27,7 +27,7 @@ import { EXERCISES } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 import { rungs } from '@/workout/plan/resolve';
 
-import { AmountSlider } from './amount-slider';
+import { AmountSlider } from '@/components/amount-slider';
 
 const mono = 'font-label text-xs tracking-widest text-muted';
 const EACH = ['same', 'climbs'] as const;

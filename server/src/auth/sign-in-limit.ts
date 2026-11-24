@@ -19,9 +19,9 @@ const callerOf = (ip: string) => {
   return `${expandIPv6(ip).slice(0, 19).toLowerCase()}::/64`;
 };
 
-const perIp = (limiter: 'AUTH_LIMIT' | 'ANONYMOUS_LIMIT') =>
+const perIp = (limiter: 'AUTH_LIMIT' | 'ANONYMOUS_LIMIT', prefix = '') =>
   createMiddleware<Route>(async (c, next) => {
-    const key = callerOf(c.req.header('cf-connecting-ip') ?? '');
+    const key = prefix + callerOf(c.req.header('cf-connecting-ip') ?? '');
     const { success } = await c.env[limiter].limit({ key });
     if (!success) return c.json({ error: 'too many tries, wait a minute' }, 429);
     await next();
@@ -30,3 +30,5 @@ const perIp = (limiter: 'AUTH_LIMIT' | 'ANONYMOUS_LIMIT') =>
 export const signInLimit = perIp('AUTH_LIMIT');
 
 export const anonymousLimit = perIp('ANONYMOUS_LIMIT');
+
+export const invitePageLimit = perIp('AUTH_LIMIT', 'invite:');

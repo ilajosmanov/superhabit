@@ -3,14 +3,14 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 
 import { accountRoutes, deletePageRoutes, privacyRoutes } from './account/routes';
+import { arenaPageRoutes, arenaRoutes } from './arenas/routes';
+import { settleArenas } from './arenas/store';
 import { deleteExpiredAnonymous, purgeDeleted } from './account/store';
 import { authRoutes } from './auth/routes';
 import { consentRoutes } from './consents/routes';
 import { open, type Db } from './db/db';
 import type { Bindings, Route } from './env';
-import { leagueRoutes } from './leagues/routes';
-import { closeWeek, placeTrainers, weekOf } from './leagues/store';
-import { addDays } from './leagues/points';
+import { nicknameRoutes } from './nicknames/routes';
 import { syncRoutes } from './sync/routes';
 import { accountsAtBudget } from './sync/store';
 import { traceRoutes } from './traces/routes';
@@ -31,7 +31,9 @@ const app = new Hono<Route>()
   .route('/', syncRoutes)
   .route('/', traceRoutes)
   .route('/', videoRoutes)
-  .route('/', leagueRoutes)
+  .route('/', nicknameRoutes)
+  .route('/', arenaRoutes)
+  .route('/', arenaPageRoutes)
   .onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     Sentry.captureException(error);
@@ -69,19 +71,13 @@ const scheduled = async (
 ) => {
   const db = open(env);
   const due = controller.scheduledTime;
-  const week = weekOf(due);
-  const leagues = async () => {
-    await closeWeek(db, addDays(week, -7));
-    await placeTrainers(db, week);
-  };
-  const daily =
-    new Date(due).getUTCHours() === 0 ? [sweepTraces(db, env.TRACES), purgeDeleted(db)] : [];
+  const midnight = new Date(due).getUTCHours() === 0;
   const runs = await Promise.allSettled([
-    leagues(),
+    settleArenas(db, due).finally(() => (midnight ? purgeDeleted(db) : undefined)),
     deleteExpiredAnonymous(db, due),
     sweepVideos(env, db),
     watchStorage(env, db),
-    ...daily,
+    ...(midnight ? [sweepTraces(db, env.TRACES)] : []),
   ]);
   const failed = runs.flatMap((run) => (run.status === 'rejected' ? [run.reason] : []));
   if (failed.length > 0) throw new AggregateError(failed, 'hourly Cron');

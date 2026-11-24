@@ -35,6 +35,7 @@ export const deletions = sqliteTable(
   {
     userId: text('user_id').notNull(),
     requestedAt: integer('requested_at').notNull(),
+    leavesOn: text('leaves_on'),
     purgedAt: integer('purged_at'),
   },
   (t) => [primaryKey({ columns: [t.userId] })],
@@ -218,28 +219,6 @@ export const videoKeepers = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId] })],
 );
 
-export const leagueWeeks = sqliteTable(
-  'league_weeks',
-  {
-    userId: text('user_id').notNull(),
-    week: text('week').notNull(),
-    league: text('league', { enum: ['bronze', 'silver', 'gold'] }).notNull(),
-    cohort: integer('cohort').notNull(),
-    points: integer('points'),
-    rank: integer('rank'),
-    move: text('move', { enum: ['up', 'down', 'stay'] }),
-  },
-  (t) => [
-    primaryKey({ columns: [t.userId, t.week] }),
-    index('league_weeks_board').on(t.week, t.league, t.cohort),
-  ],
-);
-
-export const leagueCloses = sqliteTable('league_closes', {
-  week: text('week').primaryKey(),
-  closedAt: integer('closed_at').notNull(),
-});
-
 export const proUntil = sqliteTable(
   'pro_until',
   {
@@ -249,14 +228,49 @@ export const proUntil = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId] })],
 );
 
-export const leaderboardChoices = sqliteTable(
-  'leaderboard_choices',
+export const nicknames = sqliteTable('nicknames', {
+  userId: text('user_id').primaryKey(),
+  name: text('name').notNull(),
+  key: text('key').notNull().unique(),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const arenas = sqliteTable(
+  'arenas',
   {
-    userId: text('user_id').notNull(),
-    visible: integer('visible', { mode: 'boolean' }).notNull(),
-    chosenAt: integer('chosen_at').notNull(),
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    code: text('code').notNull().unique(),
+    name: text('name').notNull(),
+    plan: text('plan', { mode: 'json' }).notNull(),
+    dailyTotal: integer('daily_total', { mode: 'boolean' }).notNull(),
+    days: integer('days'),
+    startsOn: text('starts_on').notNull(),
+    stake: integer('stake').notNull(),
+    size: integer('size').notNull(),
+    createdAt: integer('created_at').notNull(),
+    cancelledAt: integer('cancelled_at'),
+    endedOn: text('ended_on'),
+    judgedThrough: integer('judged_through').notNull().default(0),
+    winners: integer('winners'),
   },
-  (t) => [primaryKey({ columns: [t.userId] })],
+  (t) => [index('arenas_owner').on(t.ownerId), index('arenas_open').on(t.endedOn, t.startsOn)],
+);
+
+export const arenaPeople = sqliteTable(
+  'arena_people',
+  {
+    arenaId: text('arena_id').notNull(),
+    userId: text('user_id').notNull(),
+    joinedAt: integer('joined_at').notNull(),
+    stake: integer('stake').notNull(),
+    outOn: text('out_on'),
+    outDay: integer('out_day'),
+    leftAt: integer('left_at'),
+    payout: integer('payout'),
+    seenAt: integer('seen_at'),
+  },
+  (t) => [primaryKey({ columns: [t.arenaId, t.userId] }), index('arena_people_user').on(t.userId)],
 );
 
 export const waitlist = sqliteTable(

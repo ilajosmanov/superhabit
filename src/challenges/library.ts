@@ -7,7 +7,7 @@ import { transact } from '@/storage/changes';
 import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
 import { challenges, challengeVersions, runs } from '@/storage/schema';
-import { today } from '@/lib/day';
+import { today, type Day } from '@/lib/day';
 import {
   defineChallenge,
   readChallengePlan,
@@ -141,6 +141,63 @@ export const leave = (runId: string) =>
     queue.leave(tx, runId, end);
     return runId;
   });
+
+export type ArenaRun = { arenaId: string; startsOn: Day; challenge: Challenge };
+
+const arenaRunId = (arenaId: string, nth: number) =>
+  uuid.v5(`reprepgo/arena/${arenaId}/${nth}`, uuid.namespace.url);
+
+const openArenaRuns = (tx: Transaction) =>
+  tx.query.runs
+    .findMany({ where: { groupChallengeId: { isNotNull: true }, endedOn: { isNull: true } } })
+    .sync();
+
+function startArenaRun(tx: Transaction, { arenaId, startsOn, challenge }: ArenaRun) {
+  if (openArenaRuns(tx).some((run) => run.groupChallengeId === arenaId)) return;
+  let nth = 0;
+  while (tx.query.runs.findFirst({ where: { id: arenaRunId(arenaId, nth) } }).sync()) nth += 1;
+  const runId = arenaRunId(arenaId, nth);
+  const id = uuid.v5(`${runId}/challenge`, uuid.namespace.url);
+  const version = versionRow(id, uuid.v5(`${runId}/version`, uuid.namespace.url), 1, challenge);
+  const row = {
+    id,
+    owner: userId(),
+    visibility: 'private' as const,
+    currentVersionId: version.id,
+  };
+  tx.insert(challenges).values(row).run();
+  tx.insert(challengeVersions).values(version).run();
+  queue.create(tx, row, version);
+  const run = {
+    id: runId,
+    challengeId: id,
+    pinnedVersionId: version.id,
+    groupChallengeId: arenaId,
+    startedOn: startsOn,
+    endedOn: null,
+    endReason: null,
+  };
+  tx.insert(runs).values(run).run();
+  queue.join(tx, run);
+}
+
+export const keepArenaRuns = (
+  kept: readonly ArenaRun[],
+  owns: (arenaId: string) => boolean = () => true,
+) =>
+  transact((tx) => {
+    const keep = new Set(kept.map(({ arenaId }) => arenaId));
+    for (const run of openArenaRuns(tx)) {
+      const arenaId = run.groupChallengeId;
+      if (arenaId === null || keep.has(arenaId) || !owns(arenaId)) continue;
+      const end = { endedOn: today(), endReason: 'left' as const };
+      tx.update(runs).set(end).where(eq(runs.id, run.id)).run();
+      queue.leave(tx, run.id, end);
+    }
+    for (const arena of kept) if (owns(arena.arenaId)) startArenaRun(tx, arena);
+  });
+
+export const leaveArena = (arenaId: string) => keepArenaRuns([], (id) => id === arenaId);
 
 export const create = (challenge: Challenge) =>
   write((tx) => {

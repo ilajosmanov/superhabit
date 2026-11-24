@@ -86,8 +86,8 @@ export function PrivacyPage() {
                 each rep such as its timing, its depth and the tip the app gave you.
               </p>
               <p>
-                <strong>Your league.</strong> If you signed in with Google: your points and your
-                place each week, and whether you chose to show your name to others.
+                <strong>Your nickname and arenas.</strong> The nickname you choose, your karma, the
+                arenas you publish or join, your stake, which day you went out and what you won.
               </p>
               <p>
                 <strong>Your choices.</strong> Whether you agreed to share movement data and to the
@@ -215,7 +215,10 @@ export function PrivacyPage() {
                   If you signed in with Google, to keep your workouts in your account and, on Pro,
                   to bring them back on all your phones when you change or reset your phone.
                 </li>
-                <li>To run the weekly leagues, for people signed in with Google.</li>
+                <li>
+                  To run arenas: to judge each day from the workouts you sync and to share out the
+                  karma.
+                </li>
                 <li>
                   To make rep counting more accurate, using movement data from people who agreed to
                   share it.
@@ -241,8 +244,8 @@ export function PrivacyPage() {
               <ul>
                 <li>
                   <strong>Our agreement with you.</strong> Your account, your workouts, challenges
-                  and streak, saving them and bringing them back, videos you back up, and the weekly
-                  leagues: we need this information to provide the app you signed up for.
+                  and streak, saving them and bringing them back, videos you back up, your nickname
+                  and arenas: we need this information to provide the app you signed up for.
                 </li>
                 <li>
                   <strong>Your consent.</strong> Movement data is shared, and Meta hears about your
@@ -261,9 +264,10 @@ export function PrivacyPage() {
             <section>
               <h2>Who can see your information</h2>
               <p>
-                <strong>Other people in the leagues.</strong> They can see your points. They see
-                your first name, the first letter of your last name and your photo only if you turn
-                on “Show my name”. Otherwise you appear without a name.
+                <strong>People in your arenas.</strong> They see your nickname, your tier, and
+                whether you are still in and have trained that day. Anyone with an arena’s invite
+                link sees its organizer’s nickname and the tiers of the people who joined, without
+                their nicknames.
               </p>
               <p>
                 <strong>Companies that help us run the app.</strong> Google provides sign-in, and
@@ -294,8 +298,10 @@ export function PrivacyPage() {
                 kept until you delete them or your account; turning backup off keeps the ones
                 already backed up. If Pro ends, we keep them 30 days and then delete them. Crash and
                 error reports are deleted after at most 90 days, and how the app is used after 30
-                days. Waitlist emails are deleted once we have sent the one email. Meta keeps what
-                it received for ads measurement under its own privacy policy.
+                days. Waitlist emails are deleted once we have sent the one email. A nickname is
+                never given to anyone else: when you delete your account we keep it, no longer
+                linked to you, and the arenas you took part in show a deleted account in its place.
+                Meta keeps what it received for ads measurement under its own privacy policy.
               </p>
             </section>
 
@@ -315,10 +321,6 @@ export function PrivacyPage() {
               <p>
                 <strong>Stop backing up videos.</strong> Turn off “Back up videos” in your profile.
                 To delete the videos already backed up, choose “Delete backed-up videos” there.
-              </p>
-              <p>
-                <strong>Hide your name in the league.</strong> Turn off “Show my name” on the League
-                tab.
               </p>
               <p>
                 <strong>Delete your account.</strong> Open your profile in the app and choose
