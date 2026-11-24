@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react-native';
 
-export type PaywallFrom = 'builder' | 'freezes' | 'profile' | 'switch';
+export type PaywallFrom = 'builder' | 'coach' | 'freezes' | 'profile' | 'switch';
 
 export type Usage =
   | { name: 'first_launch' }

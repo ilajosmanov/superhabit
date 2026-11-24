@@ -34,6 +34,7 @@ const run = (
   startedOn: today,
   endedOn: null,
   endReason: null,
+  leaveReason: null,
   ...changes,
 });
 const workout = (
@@ -51,6 +52,7 @@ const workout = (
   tzOffsetMin: 120,
   tz: 'Europe/Tallinn',
   appVersion: '1',
+  effort: null,
   ...changes,
 });
 

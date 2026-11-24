@@ -274,7 +274,7 @@ describe('scheduled recovery', () => {
       if (!daily) throw new Error('missing daily run');
       expect(restDays(library(), '2026-11-12')).toEqual([]);
       moveTo('2026-11-12');
-      if (action === 'leave') leave(daily.id);
+      if (action === 'leave') leave(daily.id, null);
       else archive(dailyId);
       expect(restDays(library(), '2026-11-14')).toEqual(['2026-11-14']);
     },
@@ -286,7 +286,7 @@ describe('scheduled recovery', () => {
     moveTo('2026-11-13');
     edit(id, { ...squats(7), schedule: weeklySchedule(7, [1, 2, 3, 4, 5, 6, 7]) });
     expect(restDays(library(), '2026-11-14')).toEqual(['2026-11-12', '2026-11-14']);
-    leave(run.id);
+    leave(run.id, null);
     expect(restDays(library(), '2026-11-18')).toEqual(['2026-11-12']);
   });
 
@@ -388,7 +388,7 @@ describe('writes', () => {
     expect(challengePage(library(), floor.id, today(), first)?.runId).toBe(first);
     expect(challengePage(library(), floor.id, today(), second)?.runId).toBe(second);
 
-    leave(first);
+    leave(first, null);
 
     expect(yourRuns(library(), today()).map(({ runId }) => runId)).toEqual([second]);
     expect(challengePage(library(), floor.id, today(), first)?.runId).toBeNull();
@@ -406,7 +406,7 @@ describe('writes', () => {
       id,
     );
 
-    leave(runId);
+    leave(runId, null);
 
     const listed = catalog(library(), yourRuns(library(), today())).map((entry) => entry.id);
     expect(listed.at(-1)).toBe(id);
@@ -438,7 +438,7 @@ describe('writes', () => {
       .where(eq(schema.challenges.id, id))
       .run();
     const runId = library().runs[0].id;
-    leave(runId);
+    leave(runId, null);
     expect(catalog(library(), yourRuns(library(), today())).at(-1)?.id).toBe(id);
     expect(challengePage(library(), id, today())).toMatchObject({
       editable: true,
@@ -468,7 +468,7 @@ describe('writes', () => {
     const id = create(squats(21)) ?? '';
     const [{ runId: own }] = yourRuns(library(), today());
     const joined = join(floor.id) ?? '';
-    leave(joined);
+    leave(joined, null);
     edit(id, squats(30));
 
     expect(outbox().map(({ entity, entityId, op }) => [entity, entityId, op])).toEqual([
@@ -477,6 +477,28 @@ describe('writes', () => {
       ['run', joined, 'join'],
       ['run', joined, 'leave'],
       ['challenge', id, 'edit'],
+    ]);
+  });
+
+  it('keeps why you left on the run and sends it, or null when you gave no reason', () => {
+    const tooHard = join(floor.id) ?? '';
+    const noReason = join(floor.id) ?? '';
+    leave(tooHard, 'too_hard');
+    leave(noReason, null);
+
+    expect(library().runs.map(({ id, leaveReason }) => [id, leaveReason])).toEqual([
+      [tooHard, 'too_hard'],
+      [noReason, null],
+    ]);
+    const left = { endedOn: today(), endReason: 'left' };
+    expect(outbox().filter(({ op }) => op === 'leave')).toEqual([
+      {
+        entity: 'run',
+        entityId: tooHard,
+        op: 'leave',
+        payload: { ...left, leaveReason: 'too_hard' },
+      },
+      { entity: 'run', entityId: noReason, op: 'leave', payload: { ...left, leaveReason: null } },
     ]);
   });
 

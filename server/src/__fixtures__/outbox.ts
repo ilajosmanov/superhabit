@@ -47,11 +47,17 @@ export const join = (id: string, challengeId: string) => ({
     v: 1,
   },
 });
-export const leave = (id: string) => ({
+export const leave = (id: string, leaveReason?: string | null) => ({
   entity: 'run',
   entityId: id,
   op: 'leave',
-  payload: { endedOn: '2026-11-11', endReason: 'left', v: 1 },
+  payload: { endedOn: '2026-11-11', endReason: 'left', leaveReason, v: 1 },
+});
+export const felt = (workoutId: string, effort: string) => ({
+  entity: 'workout',
+  entityId: workoutId,
+  op: 'effort',
+  payload: { effort },
 });
 export const freeze = (day: string) => ({
   entity: 'streak_event',
@@ -85,7 +91,12 @@ export const set = (workoutId: string, id: string, planStep: number) => ({
   attempts: [{ startMs: 0, bottomMs: 900, endMs: 1800, counted: true, depth: 0.9, cue: null }],
   metrics: null,
 });
-export const done = (id: string, runId: string | null, setIds: string[]) => ({
+export const done = (
+  id: string,
+  runId: string | null,
+  setIds: string[],
+  { day = '2026-11-11', effort }: { day?: string; effort?: string | null } = {},
+) => ({
   entity: 'workout',
   entityId: id,
   op: 'done',
@@ -94,13 +105,14 @@ export const done = (id: string, runId: string | null, setIds: string[]) => ({
       id,
       runId,
       versionId: null,
-      day: '2026-11-11',
+      day,
       status: 'done',
       startedAt: AT,
       endedAt: AT + 300_000,
       tzOffsetMin: 0,
       tz: 'Europe/London',
       appVersion: '1.0.0',
+      effort,
       sets: setIds.map((setId, i) => set(id, setId, i * 2)),
     },
     v: 1,

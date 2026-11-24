@@ -7,6 +7,7 @@ import { trace } from '../__fixtures__/trace';
 import {
   anonymously,
   call,
+  coachReview,
   consent,
   env,
   idOf,
@@ -75,6 +76,7 @@ async function sharer(prefix: string) {
 describe('signing in to Google after sharing anonymously', () => {
   it('moves everything into a new Google account and deletes the anonymous one', async () => {
     const anon = await sharer('empty');
+    await coachReview(anon.id);
     const who = person();
     const google = await link(who, anon.cookie);
 
@@ -93,8 +95,9 @@ describe('signing in to Google after sharing anonymously', () => {
       streak_events: 1,
     });
     expect(await count('traces', googleId)).toBe(1);
+    expect(await count('coach_reviews', googleId)).toBe(1);
     expect(await env.TRACES.head('traces/empty-s1.sht')).not.toBeNull();
-    for (const table of [...SYNCED, 'traces', 'consents', 'changes']) {
+    for (const table of [...SYNCED, 'traces', 'consents', 'changes', 'coach_reviews']) {
       expect(await count(table, anon.id), table).toBe(0);
     }
     expect(await me(anon.cookie)).toBe(401);
@@ -196,7 +199,15 @@ describe('signing in to Google after sharing anonymously', () => {
     expect(Sentry.captureMessage).toHaveBeenCalledWith(
       'merge left rows under the anonymous account',
       expect.objectContaining({
-        extra: { challenges: 0, challenge_versions: 0, runs: 0, workouts: 1, sets: 2, videos: 0 },
+        extra: {
+          challenges: 0,
+          challenge_versions: 0,
+          runs: 0,
+          workouts: 1,
+          sets: 2,
+          videos: 0,
+          coach_reviews: 0,
+        },
       }),
     );
     vi.mocked(Sentry.captureMessage).mockClear();

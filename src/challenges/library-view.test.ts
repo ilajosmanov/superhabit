@@ -41,6 +41,7 @@ it('keeps the Done page on the version the session started on when the challenge
         startedOn: '2026-11-09',
         endedOn: null,
         endReason: null,
+        leaveReason: null,
       },
     ],
     workouts: [],
@@ -64,6 +65,7 @@ it("lists a day's saved workouts oldest first, with their names, run days and th
     startedOn: '2026-11-08',
     endedOn: ended ? '2026-11-09' : null,
     endReason: ended ? ('left' as const) : null,
+    leaveReason: null,
   });
   const workout = (
     id: string,
@@ -82,6 +84,7 @@ it("lists a day's saved workouts oldest first, with their names, run days and th
     tzOffsetMin: 60,
     tz: 'Europe/Prague',
     appVersion: '1',
+    effort: null,
   });
   const set = (workoutId: string, exercise: string, reps: number, heldMs = 0) => ({
     id: `${workoutId}-s`,
@@ -197,6 +200,7 @@ it('keeps zero amounts for unstarted training sets and resolves history and the 
         startedOn: '2026-11-09',
         endedOn: null,
         endReason: null,
+        leaveReason: null,
       },
     ],
     workouts: [
@@ -211,6 +215,7 @@ it('keeps zero amounts for unstarted training sets and resolves history and the 
         tzOffsetMin: 120,
         tz: 'Europe/Tallinn',
         appVersion: '1',
+        effort: null,
       },
     ],
     sets: readSets([
@@ -245,13 +250,14 @@ it('keeps Home, joined history and the day log readable after editing a growing 
       restartOnMiss: v.restartOnMiss,
       plan: storedPlan(v),
     })),
-    runs: [{ ...editedGrowth.run, challengeId: 'c', groupChallengeId: null }],
+    runs: [{ ...editedGrowth.run, challengeId: 'c', groupChallengeId: null, leaveReason: null }],
     workouts: editedGrowth.workouts.map((w) => ({
       ...w,
       endedAt: w.startedAt + 1,
       tzOffsetMin: 120,
       tz: 'Europe/Tallinn',
       appVersion: '1',
+      effort: null,
     })),
     sets: editedGrowth.sets,
   };
@@ -271,7 +277,13 @@ it('does not offer a session before a run starts, including day zero after timez
     ],
     versions: [version('v1', 'Tomorrow', 3)],
     runs: [
-      { ...editedGrowth.run, startedOn: '2026-11-10', challengeId: 'c', groupChallengeId: null },
+      {
+        ...editedGrowth.run,
+        startedOn: '2026-11-10',
+        challengeId: 'c',
+        groupChallengeId: null,
+        leaveReason: null,
+      },
     ],
     workouts: [],
     sets: readSets([]),
@@ -294,7 +306,13 @@ it('keeps a year of 200-set workouts light on Home and builds amounts only on it
       },
     ],
     runs: [
-      { ...editedGrowth.run, challengeId: 'c', groupChallengeId: null, startedOn: '2026-01-01' },
+      {
+        ...editedGrowth.run,
+        challengeId: 'c',
+        groupChallengeId: null,
+        leaveReason: null,
+        startedOn: '2026-01-01',
+      },
     ],
     workouts: [],
     sets: readSets([]),

@@ -10,6 +10,7 @@ import {
   anonymously,
   ann,
   call,
+  coachReview,
   carl,
   consent,
   dee,
@@ -62,6 +63,7 @@ describe('account', () => {
       headers: { cookie: phone, 'content-type': 'application/json' },
       body: JSON.stringify({ visible: true }),
     });
+    await coachReview(deleted);
     await midnightCron();
     for (const [table, n] of Object.entries(await rowsOf(deleted)))
       expect(n, table).toBeGreaterThan(0);

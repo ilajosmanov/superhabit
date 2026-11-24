@@ -2,7 +2,7 @@ import { modules } from '@/workout/__fixtures__/session';
 import { eq } from 'drizzle-orm';
 import { beforeAll, beforeEach, expect, it, vi } from 'vite-plus/test';
 
-import { logSet, saveWorkout, setIsSynced, setRows, workoutStart } from './store';
+import { logSet, saveEffort, saveWorkout, setIsSynced, setRows, workoutStart } from './store';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { outbox, workouts } from '@/storage/schema';
 import type { StepResult } from '@/workout/plan/results';
@@ -85,4 +85,29 @@ it('considers a set synced only after Done and removal of its pending or parked 
     .run();
   expect(setIsSynced('s')).toBe(true);
   expect(setIsSynced('missing')).toBe(false);
+});
+
+it('keeps the effort picked before Done for the Done upload, and sends a later pick on its own', () => {
+  const sent = () =>
+    db()
+      .select()
+      .from(outbox)
+      .all()
+      .map(({ op, payload }) => [op, payload]);
+  expect(saveEffort('w', 'hard')).toBe(false);
+  logSet(workoutStart('w', { runId: null, versionId: null }, new Date()), set);
+  expect(saveEffort('w', 'hard')).toBe(true);
+  expect(saveEffort('w', 'easy')).toBe(true);
+  expect(sent()).toEqual([]);
+
+  saveWorkout('w');
+  expect(sent()).toEqual([
+    ['done', { workout: expect.objectContaining({ id: 'w', effort: 'easy' }) }],
+  ]);
+
+  expect(saveEffort('w', 'okay')).toBe(true);
+  expect(db().select({ effort: workouts.effort }).from(workouts).all()).toEqual([
+    { effort: 'okay' },
+  ]);
+  expect(sent().slice(1)).toEqual([['effort', { effort: 'okay' }]]);
 });

@@ -9,6 +9,9 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
+import { LEAVE_REASONS } from '@/challenges/leave-reason';
+import { EFFORTS } from '@/workout/effort';
+
 export * from './auth-schema';
 
 export const consents = sqliteTable(
@@ -82,6 +85,7 @@ export const runs = sqliteTable(
     startedOn: text('started_on').notNull(),
     endedOn: text('ended_on'),
     endReason: text('end_reason', { enum: ['left'] }),
+    leaveReason: text('leave_reason', { enum: LEAVE_REASONS }),
     ...received,
   },
   (t) => [primaryKey({ columns: [t.userId, t.id] })],
@@ -99,6 +103,7 @@ export const workouts = sqliteTable(
     tzOffsetMin: integer('tz_offset_min').notNull(),
     tz: text('tz').notNull(),
     appVersion: text('app_version').notNull(),
+    effort: text('effort', { enum: EFFORTS }),
     ...received,
   },
   (t) => [primaryKey({ columns: [t.userId, t.id] })],
@@ -216,6 +221,21 @@ export const videoKeepers = sqliteTable(
     proEndedAt: integer('pro_ended_at'),
   },
   (t) => [primaryKey({ columns: [t.userId] })],
+);
+
+export const coachReviews = sqliteTable(
+  'coach_reviews',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: text('user_id').notNull(),
+    writtenOn: text('written_on').notNull(),
+    month: text('month', { mode: 'json' }).notNull(),
+    review: text('review', { mode: 'json' }).notNull(),
+    next: text('next', { mode: 'json' }),
+    nextAsked: integer('next_asked').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('coach_reviews_created').on(t.userId, t.createdAt)],
 );
 
 export const leagueWeeks = sqliteTable(

@@ -1,6 +1,7 @@
 import { eq, ne } from 'drizzle-orm';
 import { uuid } from 'expo';
 
+import type { LeaveReason } from './leave-reason';
 import { OURS, SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
 import { userId } from '@/storage/account';
 import { transact } from '@/storage/changes';
@@ -86,6 +87,7 @@ function joinIn(tx: Transaction, challengeId: string) {
     startedOn: today(),
     endedOn: null,
     endReason: null,
+    leaveReason: null,
   };
   tx.insert(runs).values(run).run();
   queue.join(tx, run);
@@ -105,8 +107,14 @@ const queue = {
   leave: (
     tx: Transaction,
     runId: string,
-    { endedOn, endReason }: Pick<Run, 'endedOn' | 'endReason'>,
-  ) => enqueue(tx, { entity: 'run', entityId: runId, op: 'leave', data: { endedOn, endReason } }),
+    { endedOn, endReason, leaveReason }: Pick<Run, 'endedOn' | 'endReason' | 'leaveReason'>,
+  ) =>
+    enqueue(tx, {
+      entity: 'run',
+      entityId: runId,
+      op: 'leave',
+      data: { endedOn, endReason, leaveReason },
+    }),
   create: (tx: Transaction, row: NewChallenge, version: Version) => {
     const { id, owner, visibility, currentVersionId } = row;
     const data = { id, owner, visibility, currentVersionId, version };
@@ -127,16 +135,16 @@ export function queueAllLibrary(tx: Transaction) {
     if (challenge.retiredAt !== null) queue.archive(tx, challenge.id, challenge.retiredAt);
   }
   for (const run of tx.select().from(runs).all()) {
-    queue.join(tx, { ...run, endedOn: null, endReason: null });
+    queue.join(tx, { ...run, endedOn: null, endReason: null, leaveReason: null });
     if (run.endedOn !== null) queue.leave(tx, run.id, run);
   }
 }
 
 export const join = (challengeId: string) => write((tx) => joinIn(tx, challengeId));
 
-export const leave = (runId: string) =>
+export const leave = (runId: string, leaveReason: LeaveReason | null) =>
   write((tx) => {
-    const end = { endedOn: today(), endReason: 'left' as const };
+    const end = { endedOn: today(), endReason: 'left' as const, leaveReason };
     tx.update(runs).set(end).where(eq(runs.id, runId)).run();
     queue.leave(tx, runId, end);
     return runId;

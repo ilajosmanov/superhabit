@@ -5,6 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 import { accountRoutes, deletePageRoutes, privacyRoutes } from './account/routes';
 import { deleteExpiredAnonymous, purgeDeleted } from './account/store';
 import { authRoutes } from './auth/routes';
+import { coachRoutes } from './coach/routes';
 import { consentRoutes } from './consents/routes';
 import { open, type Db } from './db/db';
 import type { Bindings, Route } from './env';
@@ -32,6 +33,7 @@ const app = new Hono<Route>()
   .route('/', traceRoutes)
   .route('/', videoRoutes)
   .route('/', leagueRoutes)
+  .route('/', coachRoutes)
   .onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     Sentry.captureException(error);

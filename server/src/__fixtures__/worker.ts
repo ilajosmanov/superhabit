@@ -19,6 +19,7 @@ export const env = {
   R2_ACCESS_KEY_ID: 'test-key-id',
   R2_SECRET_ACCESS_KEY: 'test-secret',
   META_CAPI_TOKEN: 'meta-token',
+  OPENCODE_API_KEY: 'opencode-test',
 };
 
 for (const folder of readdirSync(`${server}migrations`).sort()) {
@@ -60,6 +61,30 @@ export const meta: { sent: { url: string; body: unknown }[]; answered: Promise<v
   sent: [],
   answered: Promise.resolve(),
 };
+export const coach: { asked: string[]; answers: unknown[] } = { asked: [], answers: [] };
+const answered = (answer: unknown) => ({
+  id: 'resp_test',
+  object: 'response',
+  created_at: 0,
+  status: 'completed',
+  model: 'gpt-6-luna',
+  output: [
+    {
+      id: 'msg_test',
+      type: 'message',
+      status: 'completed',
+      role: 'assistant',
+      content: [{ type: 'output_text', text: JSON.stringify(answer), annotations: [] }],
+    },
+  ],
+  usage: {
+    input_tokens: 1,
+    output_tokens: 1,
+    total_tokens: 2,
+    input_tokens_details: { cached_tokens: 0 },
+    output_tokens_details: { reasoning_tokens: 0 },
+  },
+});
 const ENTITLEMENTS =
   /^https:\/\/api\.revenuecat\.com\/v2\/projects\/proj0a686f8f\/customers\/([^/]+)\/active_entitlements$/;
 vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -71,6 +96,13 @@ vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     });
     await meta.answered;
     return Response.json({ events_received: 1 });
+  }
+  if (
+    urlOf(input) === 'https://opencode.ai/inference/openai/v1/responses' &&
+    new Headers(init?.headers).get('authorization') === 'Bearer opencode-test'
+  ) {
+    coach.asked.push(typeof init?.body === 'string' ? init.body : '');
+    return Response.json(answered(coach.answers.shift()));
   }
   const customer = ENTITLEMENTS.exec(urlOf(input))?.[1];
   if (customer && new Headers(init?.headers).get('authorization') === 'Bearer sk_test') {
@@ -232,3 +264,10 @@ export async function passedBeforeLimit(call: () => Promise<number>, limit: numb
   for (let i = 0; i <= 2 * limit; i++) if ((await call()) === 429) return i;
   return Infinity;
 }
+
+export const coachReview = (userId: string) =>
+  env.DB.prepare(
+    `insert into coach_reviews (user_id, written_on, month, review, created_at) values (?, '2026-11-11', '{}', '{}', 0)`,
+  )
+    .bind(userId)
+    .run();

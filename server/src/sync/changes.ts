@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { LEAVE_REASONS } from '@/challenges/leave-reason';
 import { isTimestamp } from '@/lib/day';
+import { EFFORTS } from '@/workout/effort';
 import { MAX_DAYS, MAX_GOAL, MAX_SETS, readChallengePlan } from '@/workout/plan/plan';
 
 const id = z.string().min(1).max(64);
@@ -11,6 +13,8 @@ const label = z.string().max(100);
 const KB = 1024;
 const json = (max: number) =>
   z.json().refine((value) => JSON.stringify(value).length <= max, `must be at most ${max / KB} KB`);
+const effort = z.enum(EFFORTS);
+const leaveReason = z.enum(LEAVE_REASONS).nullable().default(null);
 const notNull = <T extends z.ZodType>(schema: T) =>
   schema.refine((value) => value !== null, 'must not be null');
 
@@ -39,6 +43,7 @@ const run = z.object({
   startedOn: day,
   endedOn: day.nullable(),
   endReason: z.literal('left').nullable(),
+  leaveReason,
 });
 
 const set = z.object({
@@ -67,6 +72,7 @@ const workout = z.object({
   tzOffsetMin: z.int().min(-840).max(840),
   tz: label,
   appVersion: label,
+  effort: effort.nullable().default(null),
   sets: z.array(set).max(MAX_SETS),
 });
 
@@ -106,13 +112,19 @@ const anyChange = z.discriminatedUnion('op', [
     entity: z.literal('run'),
     op: z.literal('leave'),
     entityId: id,
-    payload: z.object({ endedOn: day, endReason: z.literal('left') }),
+    payload: z.object({ endedOn: day, endReason: z.literal('left'), leaveReason }),
   }),
   z.object({
     entity: z.literal('workout'),
     op: z.literal('done'),
     entityId: id,
     payload: z.object({ workout }),
+  }),
+  z.object({
+    entity: z.literal('workout'),
+    op: z.literal('effort'),
+    entityId: id,
+    payload: z.object({ effort }),
   }),
   z.object({
     entity: z.literal('streak_event'),
@@ -144,6 +156,7 @@ function matches(c: Change) {
       return c.payload.id === c.entityId;
     case 'leave':
     case 'archive':
+    case 'effort':
       return true;
     case 'done':
       return (

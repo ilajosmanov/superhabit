@@ -21,6 +21,7 @@ import {
   challenges,
   challengeVersions,
   changes,
+  coachReviews,
   consents,
   deletions,
   leaderboardChoices,
@@ -70,7 +71,7 @@ const deletingAccount = (db: Db, userId: string) =>
 
 export const deleteAccount = (db: Db, userId: string) => db.batch(deletingAccount(db, userId));
 
-const MOVED = [challenges, challengeVersions, runs, workouts, sets, videos];
+const MOVED = [challenges, challengeVersions, runs, workouts, sets, videos, coachReviews];
 
 export async function mergeAccount(db: Db, anonId: string, googleId: string) {
   const ofAnon = sql`user_id = ${anonId}`;
@@ -188,6 +189,7 @@ const LEFT = [
   sets,
   streakEvents,
   changes,
+  coachReviews,
   leagueWeeks,
   leaderboardChoices,
   proUntil,

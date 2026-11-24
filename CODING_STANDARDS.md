@@ -13,6 +13,8 @@ src/app/            routes: read params, compose a screen, navigate
 src/bootstrap/      the app's start: the splash, database, the kept account, seeding, recovery, sync, and today
   ↓
 src/account/        whose data it is, optional Google sign-in, sharing consent, the session with our server; its card and sheet in components/
+src/coach/          Pro's coach: the review of your last 30 days, its questions and suggested challenges; the
+                    answer's contract (review.ts, report.ts, profile.ts) is shared with the server
 src/leaderboard/    the weekly leagues: your board, and whether others see your name
 src/challenges/     the challenge catalog: definitions, catalog entries, your library (challenges and runs
                     kept on the phone), run progress, the reel of a session's sets
@@ -23,7 +25,7 @@ src/workout/        the workout feature: store, log actor and recovery
   plan/             plan model and result contracts
   session/          session machine, counting, framing and orientation
   capture/          trace recorder, camcorder and their in-flight writes
-  coach/            phrases and speech
+  voice/            phrases and speech
   components/       UI only workout uses (platters, gauge, controls)
   pose/             camera → pose detection → skeleton drawing
   ↓
@@ -52,7 +54,7 @@ modules/pose/       the native pose detector (a Nitro module)
 - **Each feature has exactly one store file for its tables:** `challenges/library.ts`, `streak/store.ts`,
   `workout/store.ts` and `account/store.ts` own their features' database access. The kept account's row
   itself is read in `storage/account.ts`, because file paths below every feature need `userId()`.
-- **Workout logic (`src/workout/*.ts`, `plan/`, `session/`, `capture/`, `coach/`) never imports its own UI**
+- **Workout logic (`src/workout/*.ts`, `plan/`, `session/`, `capture/`, `voice/`) never imports its own UI**
   (`components/`, `pose/`). UI reads the session through `sessionView`, and the machine never learns how
   it is drawn.
 - **No `../` imports.** Within a folder use `./name`; across folders use `@/…`. That keeps the layer

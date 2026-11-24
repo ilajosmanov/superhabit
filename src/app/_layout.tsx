@@ -21,6 +21,7 @@ import { StreakProvider } from '@/streak/streak-live';
 import { VideosProvider } from '@/challenges/videos-live';
 import { LibraryProvider } from '@/challenges/library-live';
 import { AccountProvider } from '@/account/account-live';
+import { CoachProvider } from '@/coach/coach-live';
 import { DroppedBarScene } from '@/components/illustrations';
 import { SnackbarProvider } from '@/components/snackbar';
 import { PrimaryButton } from '@/components/primary-button';
@@ -58,35 +59,38 @@ function RootLayout() {
             <LeftOpen value={state.context.open?.id ?? null}>
               <Today value={state.context.today}>
                 <AccountProvider onError={(error) => send({ type: 'dataReady', error })}>
-                  <LibraryProvider onRead={(error) => send({ type: 'dataReady', error })}>
-                    <StreakProvider>
-                      <VideosProvider>
-                        <DrizzleStudio />
-                        <Stack
-                          screenOptions={{
-                            headerShown: false,
-                            contentStyle: { backgroundColor: colors.ground },
-                            animation: 'ios_from_right',
-                          }}
-                        >
-                          <Stack.Screen name="challenge/[id]" options={pushed} />
-                          <Stack.Screen name="create" options={pushed} />
-                          <Stack.Screen
-                            name="pro"
-                            options={{
-                              presentation: 'transparentModal',
-                              animation: 'none',
-                              contentStyle: { backgroundColor: 'transparent' },
+                  <CoachProvider>
+                    <LibraryProvider onRead={(error) => send({ type: 'dataReady', error })}>
+                      <StreakProvider>
+                        <VideosProvider>
+                          <DrizzleStudio />
+                          <Stack
+                            screenOptions={{
+                              headerShown: false,
+                              contentStyle: { backgroundColor: colors.ground },
+                              animation: 'ios_from_right',
                             }}
-                          />
-                          <Stack.Screen
-                            name="workout/[id]"
-                            options={{ contentStyle: { backgroundColor: dark.ground } }}
-                          />
-                        </Stack>
-                      </VideosProvider>
-                    </StreakProvider>
-                  </LibraryProvider>
+                          >
+                            <Stack.Screen name="challenge/[id]" options={pushed} />
+                            <Stack.Screen name="create" options={pushed} />
+                            <Stack.Screen name="coach" options={pushed} />
+                            <Stack.Screen
+                              name="pro"
+                              options={{
+                                presentation: 'transparentModal',
+                                animation: 'none',
+                                contentStyle: { backgroundColor: 'transparent' },
+                              }}
+                            />
+                            <Stack.Screen
+                              name="workout/[id]"
+                              options={{ contentStyle: { backgroundColor: dark.ground } }}
+                            />
+                          </Stack>
+                        </VideosProvider>
+                      </StreakProvider>
+                    </LibraryProvider>
+                  </CoachProvider>
                 </AccountProvider>
               </Today>
             </LeftOpen>

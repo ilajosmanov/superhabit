@@ -1,7 +1,7 @@
 import type { PoseDetection } from 'reprepgo-pose';
 
 import { settle, type Framing } from './framing';
-import { repPhrase, startPhrase } from '@/workout/coach/phrase';
+import { repPhrase, startPhrase } from '@/workout/voice/phrase';
 import { done, type FlatSteps } from '@/workout/plan/plan';
 import type { Attempt } from '@/workout/plan/results';
 import {
