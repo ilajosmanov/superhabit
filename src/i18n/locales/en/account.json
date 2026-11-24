@@ -255,7 +255,7 @@
       "standard": "Standard"
     },
     "play": "Play {{voice}}",
-    "stop": "Stop",
+    "playing": "Playing · tap to stop",
     "moreIos": "Download better voices in Settings > Accessibility > Spoken Content > Voices.",
     "moreAndroid": "Get more voices"
   }

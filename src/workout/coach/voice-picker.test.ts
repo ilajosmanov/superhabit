@@ -21,6 +21,7 @@ let back: ((state: string) => void) | null = null;
 
 vi.mock('expo-speech', () => ({ speak, stop, getAvailableVoicesAsync: voices }));
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   AppState: {
     addEventListener: (_: string, listener: (state: string) => void) => {
       back = listener;

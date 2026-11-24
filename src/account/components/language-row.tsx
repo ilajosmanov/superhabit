@@ -32,13 +32,13 @@ export function LanguageRow({
     if (choice !== chosen) onChoose(choice);
   };
   return (
-    <View className="border-t border-line pt-4">
+    <View className="-mb-8 border-t border-line">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('account:profile.languageLabel', { language: nameOf(chosen) })}
         android_ripple={{ color: colors.line }}
         onPress={() => setOpen(true)}
-        className="gap-1 ios:active:opacity-70"
+        className="gap-1 py-4 ios:active:opacity-70"
       >
         <Text className="font-sans text-base text-chalk">{t('account:profile.language')}</Text>
         <Text className="font-sans text-sm text-muted">{nameOf(chosen)}</Text>

@@ -185,6 +185,9 @@ importers:
       reprepgo-pose:
         specifier: link:./modules/pose
         version: link:modules/pose
+      reprepgo-tts-voices:
+        specifier: link:./modules/tts-voices
+        version: link:modules/tts-voices
       xstate:
         specifier: 5.33.3
         version: 5.33.3

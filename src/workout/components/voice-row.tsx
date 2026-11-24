@@ -5,7 +5,6 @@ import { Linking, Platform, Pressable, Text, View } from 'react-native';
 
 import { useColors } from '@/components/colors';
 import { haptic } from '@/components/haptics';
-import { IconButton } from '@/components/icon-button';
 import { Sheet } from '@/components/sheet';
 import { TextButton } from '@/components/text-button';
 import type { Language } from '@/i18n/resources';
@@ -13,7 +12,7 @@ import { coachVoiceChoice, keepCoachVoiceChoice } from '@/storage/coach-voice';
 import { voicePicker } from '@/workout/coach/voice-picker';
 import { keptVoice, type CoachVoice } from '@/workout/coach/voices';
 
-import { Radio } from '@/components/radio';
+import { VoiceList } from './voice-list';
 
 const nameOf = (voice: CoachVoice | null) =>
   voice === null
@@ -33,6 +32,7 @@ export function VoiceRow({ language }: { language: Language }) {
   const { voices, playing } = state.context;
   const chosen = voices === null ? null : keptVoice(voices, kept);
   const choose = (voice: CoachVoice | null) => {
+    if (voice !== null && voice.id === playing?.id) return send({ type: 'stop' });
     if (voice?.id !== chosen?.id) haptic('select');
     keepCoachVoiceChoice(language, voice?.id ?? null);
     setKept(voice?.id ?? null);
@@ -41,13 +41,13 @@ export function VoiceRow({ language }: { language: Language }) {
   };
   const shown = voices?.length === 0 ? t('account:voice.none') : nameOf(chosen);
   return (
-    <View className="border-t border-line pt-4">
+    <View className="-mb-8 border-t border-line">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('account:voice.label', { voice: shown })}
         android_ripple={{ color: colors.line }}
         onPress={() => setOpen(true)}
-        className="gap-1 ios:active:opacity-70"
+        className="gap-1 py-4 ios:active:opacity-70"
       >
         <Text className="font-sans text-base text-chalk">{t('account:voice.title')}</Text>
         <Text className="font-sans text-sm text-muted">{voices === null ? ' ' : shown}</Text>
@@ -67,44 +67,20 @@ export function VoiceRow({ language }: { language: Language }) {
             {t('account:voice.title')}
           </Text>
           {voices !== null && voices.length > 0 && (
-            <View accessibilityRole="radiogroup">
-              {[null, ...voices].map((voice) => (
-                <View key={voice?.id ?? 'phone'} className="min-h-14 flex-row items-center gap-3.5">
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityLabel={nameOf(voice)}
-                    accessibilityState={{ checked: voice?.id === chosen?.id }}
-                    android_ripple={{ color: colors.line }}
-                    onPress={() => choose(voice)}
-                    className="flex-1 flex-row items-center gap-3.5 py-2 ios:active:opacity-70"
-                  >
-                    <Radio selected={voice?.id === chosen?.id} />
-                    <View className="flex-1">
-                      <Text className="font-sans text-lg tracking-tight text-chalk">
-                        {nameOf(voice)}
-                      </Text>
-                      {voice && (
-                        <Text className="font-sans text-sm text-muted">{noteOf(voice)}</Text>
-                      )}
-                    </View>
-                  </Pressable>
-                  {voice && (
-                    <IconButton
-                      icon={playing?.id === voice.id ? 'stop' : 'play_arrow'}
-                      label={
-                        playing?.id === voice.id
-                          ? t('account:voice.stop')
-                          : t('account:voice.play', { voice: nameOf(voice) })
-                      }
-                      onPress={() =>
-                        send(playing?.id === voice.id ? { type: 'stop' } : { type: 'play', voice })
-                      }
-                      edge
-                    />
-                  )}
-                </View>
-              ))}
-            </View>
+            <VoiceList
+              lines={[null, ...voices].map((voice) => ({
+                key: voice?.id ?? 'phone',
+                name: nameOf(voice),
+                note:
+                  voice === null
+                    ? null
+                    : playing?.id === voice.id
+                      ? t('account:voice.playing')
+                      : noteOf(voice),
+                selected: voice?.id === chosen?.id,
+                onPress: () => choose(voice),
+              }))}
+            />
           )}
           {voices?.length === 0 && (
             <Text className="font-sans text-base text-chalk">{t('account:voice.none')}</Text>

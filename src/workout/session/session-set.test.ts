@@ -29,7 +29,6 @@ import {
   voices,
 } from '@/workout/__fixtures__/session';
 import { migrateDatabase } from '@/storage/__fixtures__/database';
-import { keepCoachVoiceChoice } from '@/storage/coach-voice';
 
 vi.mock('expo', () => ({ uuid: { v4: () => crypto.randomUUID() } }));
 vi.mock('react-native', () => modules['react-native']);
@@ -270,6 +269,13 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     actor.stop();
   });
 
+  it('asks Android for the bare language, the only form its speech engine takes', () => {
+    const actor = createActor(workoutSession, { input: { ...LOG, challenge: squatTest } }).start();
+    squat();
+    expect(speak.mock.lastCall?.[1]).toMatchObject({ language: 'en' });
+    actor.stop();
+  });
+
   it('captions instead of speaking, and says so once, when the phone has no voice', async () => {
     voices.mockResolvedValue([{ language: 'de-DE' }]);
     const notice = 'This phone has no voice for this language, so the coach shows captions only.';
@@ -284,40 +290,6 @@ describe('workoutSession inside a set: frames, reps, pause, coaching, framing, c
     await flush();
     expect(sessionView(second.getSnapshot()).caption).toBeNull();
     second.stop();
-    voices.mockResolvedValue([]);
-  });
-
-  it('speaks with the voice kept for the language, while the phone still has it', async () => {
-    const daniel = 'com.apple.voice.enhanced.en-GB.Daniel';
-    keepCoachVoiceChoice('en', daniel);
-    voices.mockResolvedValue([
-      { identifier: daniel, name: 'Daniel', language: 'en-GB', quality: 'Enhanced' },
-    ]);
-    const kept = createActor(workoutSession, { input: { ...LOG, challenge: squatTest } }).start();
-    await flush();
-    squat();
-    expect(speak).toHaveBeenLastCalledWith(
-      '1',
-      expect.objectContaining({ voice: daniel, language: 'en-GB' }),
-    );
-    kept.stop();
-    voices.mockResolvedValue([
-      {
-        identifier: 'com.apple.voice.compact.en-US.Samantha',
-        name: 'Samantha',
-        language: 'en-US',
-        quality: 'Default',
-      },
-    ]);
-    const gone = createActor(workoutSession, { input: { ...LOG, challenge: squatTest } }).start();
-    await flush();
-    squat();
-    expect(speak).toHaveBeenLastCalledWith(
-      '1',
-      expect.objectContaining({ voice: undefined, language: 'en-US' }),
-    );
-    gone.stop();
-    keepCoachVoiceChoice('en', null);
     voices.mockResolvedValue([]);
   });
 

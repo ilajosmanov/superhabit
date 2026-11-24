@@ -262,7 +262,7 @@
       "standard": "Estándar"
     },
     "play": "Escuchar {{voice}}",
-    "stop": "Detener",
+    "playing": "Reproduciendo · toca para parar",
     "moreIos": "Descarga voces mejores en Ajustes > Accesibilidad > Contenido leído > Voces.",
     "moreAndroid": "Más voces"
   }

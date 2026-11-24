@@ -5,6 +5,7 @@ import { assign, fromCallback, fromPromise, setup } from 'xstate';
 import type { Language } from '@/i18n/resources';
 import { appAway } from '@/workout/session/app-away';
 
+import { phoneVoices, speechLanguage } from './phone-voices';
 import { coachVoices, type CoachVoice } from './voices';
 
 type PickerEvent =
@@ -20,7 +21,7 @@ export const sampleLine = () =>
   `${t('coach:keepGoing', { count: 3 })}. ${t('coach:setDoneRest', { done: '10' })}`;
 
 const listed = fromPromise<CoachVoice[], Language>(async ({ input }) =>
-  coachVoices(input, await Speech.getAvailableVoicesAsync()),
+  coachVoices(input, await phoneVoices()),
 );
 
 const preview = fromCallback<PickerEvent, CoachVoice | null>(({ input, sendBack }) => {
@@ -28,7 +29,7 @@ const preview = fromCallback<PickerEvent, CoachVoice | null>(({ input, sendBack 
   if (input === null) return () => {};
   Speech.speak(sampleLine(), {
     voice: input.id,
-    language: input.tag,
+    language: speechLanguage(input.tag),
     rate: 1.1,
     useApplicationAudioSession: false,
     onDone: () => sendBack({ type: 'done' }),
@@ -74,7 +75,7 @@ export const voicePicker = setup<
         quiet: { entry: assign({ playing: null }) },
         playing: {
           invoke: { src: 'preview', input: ({ context }) => context.playing },
-          on: { stop: 'quiet', done: 'quiet' },
+          on: { stop: 'quiet', done: 'quiet', away: 'quiet' },
         },
       },
       on: {

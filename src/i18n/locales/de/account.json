@@ -255,7 +255,7 @@
       "standard": "Standard"
     },
     "play": "{{voice}} anhören",
-    "stop": "Stopp",
+    "playing": "Spielt · zum Stoppen tippen",
     "moreIos": "Bessere Stimmen lädst du unter Einstellungen > Bedienungshilfen > Gesprochene Inhalte > Stimmen.",
     "moreAndroid": "Mehr Stimmen"
   }
