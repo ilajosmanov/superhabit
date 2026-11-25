@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { t } from 'i18next';
 
 import { FeedbackSheet } from '@/components/feedback-sheet';
-import { TextButton } from '@/components/text-button';
+import { SettingsRow } from '@/components/settings';
 
 export function ProfileFeedback() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <TextButton
+      <SettingsRow
         icon="chat_bubble"
         label={t('account:feedback.open')}
+        trail="open"
         onPress={() => setOpen(true)}
       />
       <FeedbackSheet

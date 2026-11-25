@@ -116,28 +116,14 @@
   },
   "proCard": {
     "pro": "PRO",
-    "onPro": "You're on Pro.",
-    "trialEndsToday": "FREE TRIAL · ENDS TODAY",
-    "trialLeft_one": "FREE TRIAL · {{count}} DAY LEFT",
-    "trialLeft_other": "FREE TRIAL · {{count}} DAYS LEFT",
     "trialRenewsToday": "Your free trial ends today; then it renews unless you cancel.",
     "trialRenewsOn": "Your free trial ends on {{date}}; then it renews unless you cancel.",
     "trialEndsTodayLine": "Your free trial ends today, and Pro with it.",
     "trialEndsOn": "Your free trial ends on {{date}}, and Pro with it.",
-    "plan": {
-      "yearly": "YEARLY",
-      "monthly": "MONTHLY"
-    },
-    "renewsOn": "Renews on {{date}}.",
-    "endsOn": "Ends on {{date}}.",
     "cancelNote": "Cancel any time in {{store}}; Pro stays until then.",
     "staysNote": "Pro stays until then.",
-    "pitch": "Sync challenges, workouts and videos across phones, every challenge you build, and streak freezes.",
-    "plans": "Yearly or monthly.",
-    "title": "REPREPGO PRO",
     "see": "See Pro",
-    "switch": "Switch to yearly",
-    "manage": "Manage in {{store}}"
+    "switch": "Switch to yearly"
   },
   "scenes": {
     "buildLabel": "A circuit you built: push-ups, squats and a plank, three rounds, two more reps each day",
@@ -182,17 +168,19 @@
     "mobileData": "Use mobile data",
     "anyConnection": "Backs up on any connection.",
     "wifiOnly": "Backs up on Wi-Fi only.",
-    "backedUp": "Backed-up videos",
     "ended": "Pro has ended, so your backed-up videos are deleted 30 days after it ended. Get Pro again to keep them.",
     "endedOn": "Pro has ended, so your backed-up videos are deleted on {{date}}. Get Pro again to keep them.",
-    "count_one": "{{count}} video in your cloud.",
-    "count_other": "{{count}} videos in your cloud.",
     "delete": "Delete backed-up videos",
     "deleteTitle": "Delete backed-up videos?",
     "deleteText": "Every video in your cloud goes, and backup turns off. Videos that aren't on this phone anymore are gone for good.",
     "deleteAction": "Delete",
     "deleting": "Deleting…",
-    "keep": "Keep them"
+    "keep": "Keep them",
+    "page": "Videos",
+    "inCloud": "IN YOUR CLOUD",
+    "valueOn": "Backed up",
+    "valueOff": "On this phone",
+    "free": "Videos stay only on the phone that filmed them, for 30 days. With Pro they go to your cloud and stay."
   },
   "profile": {
     "label": "REPREPGO",
@@ -215,7 +203,6 @@
     },
     "language": "Language",
     "languagePhone": "Phone language",
-    "languageLabel": "Language: {{language}}. Change",
     "privacy": "Privacy policy",
     "signOut": "Sign out",
     "deleteData": "Delete my data",
@@ -241,13 +228,30 @@
     "deleting": "Deleting…",
     "removeAction": "Remove",
     "deleteAction": "Delete",
-    "keep": "Keep it"
+    "keep": "Keep it",
+    "pro": "RepRepGo Pro",
+    "onThisPhone": "On this phone",
+    "notSignedIn": "NOT SIGNED IN",
+    "groups": {
+      "training": "TRAINING",
+      "app": "APP",
+      "help": "HELP",
+      "account": "ACCOUNT"
+    },
+    "proValue": {
+      "onPro": "On Pro",
+      "renews": "Renews {{date}}",
+      "ends": "Ends {{date}}",
+      "trialToday": "Trial ends today",
+      "trialLeft_one": "Trial · {{count}} day left",
+      "trialLeft_other": "Trial · {{count}} days left"
+    },
+    "languageNote": "The coach speaks it too. If your phone has no voice for it, Coach voice says so."
   },
   "voice": {
     "title": "Coach voice",
     "phone": "Phone default",
     "none": "No voice for this language",
-    "label": "Coach voice: {{voice}}. Change",
     "numbered": "Voice {{number}}",
     "tiers": {
       "premium": "Premium",
@@ -257,6 +261,8 @@
     "play": "Play {{voice}}",
     "playing": "Playing · tap to stop",
     "moreIos": "Download better voices in Settings > Accessibility > Spoken Content > Voices.",
-    "moreAndroid": "Get more voices"
+    "moreAndroid": "Get more voices",
+    "intro": "It counts your reps and says what to fix. Tap a voice to hear it.",
+    "moreAndroidNote": "Voices come from your phone's speech engine. Getting more opens it to add voices for your language."
   }
 }

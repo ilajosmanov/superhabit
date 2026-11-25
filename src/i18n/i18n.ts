@@ -32,3 +32,5 @@ export async function chooseLanguage(choice: Language | null) {
   keepLanguageChoice(choice);
   await i18next.changeLanguage(wanted());
 }
+
+export const phoneLanguage = (): Language => pickLanguage(LANGUAGES, null, getLocales());

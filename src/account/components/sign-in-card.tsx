@@ -16,6 +16,17 @@ export function SignInCard({
   signedOut: boolean;
   onReplace: (next: Account) => void;
 }) {
+  return (
+    <View className="gap-4 rounded-3xl border border-line p-5">
+      <Text className="font-sans text-base leading-normal text-chalk">
+        {signedOut ? t('account:signIn.signedOut') : t('account:signIn.pitch')}
+      </Text>
+      <SignInButton onReplace={onReplace} />
+    </View>
+  );
+}
+
+export function SignInButton({ onReplace }: { onReplace: (next: Account) => void }) {
   const colors = useColors();
   const [state, send] = useMachine(
     signIn.provide({
@@ -25,10 +36,7 @@ export function SignInCard({
   const busy = !state.matches('idle');
   const { error, asking } = state.context;
   return (
-    <View className="gap-4 rounded-3xl border border-line p-5">
-      <Text className="font-sans text-base leading-normal text-chalk">
-        {signedOut ? t('account:signIn.signedOut') : t('account:signIn.pitch')}
-      </Text>
+    <View className="gap-4">
       {error && (
         <View accessibilityLiveRegion="polite" className="flex-row items-center gap-2">
           <Icon name={error === 'offline' ? 'wifi_off' : 'error'} size={20} color={colors.warn} />

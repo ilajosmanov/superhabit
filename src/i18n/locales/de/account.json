@@ -116,28 +116,14 @@
   },
   "proCard": {
     "pro": "PRO",
-    "onPro": "Du hast Pro.",
-    "trialEndsToday": "GRATIS-TEST · ENDET HEUTE",
     "trialRenewsToday": "Dein Gratis-Test endet heute; danach verlängert er sich, außer du kündigst.",
     "trialRenewsOn": "Dein Gratis-Test endet am {{date}}; danach verlängert er sich, außer du kündigst.",
     "trialEndsTodayLine": "Dein Gratis-Test endet heute, und Pro mit ihm.",
     "trialEndsOn": "Dein Gratis-Test endet am {{date}}, und Pro mit ihm.",
-    "plan": {
-      "yearly": "JÄHRLICH",
-      "monthly": "MONATLICH"
-    },
-    "renewsOn": "Verlängert sich am {{date}}.",
-    "endsOn": "Endet am {{date}}.",
     "cancelNote": "Jederzeit im {{store}} kündbar; Pro bleibt bis dahin.",
     "staysNote": "Pro bleibt bis dahin.",
-    "pitch": "Sync von Challenges, Trainings und Videos zwischen Handys, jede Challenge, die du baust, und Serien-Freezes.",
-    "plans": "Jährlich oder monatlich.",
-    "title": "REPREPGO PRO",
     "see": "Pro ansehen",
-    "switch": "Zu jährlich wechseln",
-    "manage": "Im {{store}} verwalten",
-    "trialLeft_one": "GRATIS-TEST · NOCH {{count}} TAG",
-    "trialLeft_other": "GRATIS-TEST · NOCH {{count}} TAGE"
+    "switch": "Zu jährlich wechseln"
   },
   "scenes": {
     "buildLabel": "Ein Zirkel, den du gebaut hast: Liegestütze, Kniebeugen und Plank, drei Runden, jeden Tag zwei Wiederholungen mehr",
@@ -182,7 +168,6 @@
     "mobileData": "Mobile Daten nutzen",
     "anyConnection": "Sichert bei jeder Verbindung.",
     "wifiOnly": "Sichert nur über WLAN.",
-    "backedUp": "Gesicherte Videos",
     "ended": "Pro ist abgelaufen, deshalb werden deine gesicherten Videos 30 Tage danach gelöscht. Hol dir Pro wieder, um sie zu behalten.",
     "endedOn": "Pro ist abgelaufen, deshalb werden deine gesicherten Videos am {{date}} gelöscht. Hol dir Pro wieder, um sie zu behalten.",
     "delete": "Gesicherte Videos löschen",
@@ -191,8 +176,11 @@
     "deleteAction": "Löschen",
     "deleting": "Wird gelöscht…",
     "keep": "Behalten",
-    "count_one": "{{count}} Video in deiner Cloud.",
-    "count_other": "{{count}} Videos in deiner Cloud."
+    "page": "Videos",
+    "inCloud": "IN DEINER CLOUD",
+    "valueOn": "Gesichert",
+    "valueOff": "Auf diesem Handy",
+    "free": "Videos bleiben 30 Tage nur auf dem Handy, das sie gefilmt hat. Mit Pro kommen sie in deine Cloud und bleiben."
   },
   "profile": {
     "label": "REPREPGO",
@@ -215,7 +203,6 @@
     },
     "language": "Sprache",
     "languagePhone": "Sprache des Handys",
-    "languageLabel": "Sprache: {{language}}. Ändern",
     "privacy": "Datenschutzerklärung",
     "signOut": "Abmelden",
     "deleteData": "Meine Daten löschen",
@@ -241,13 +228,30 @@
     "deleting": "Wird gelöscht…",
     "removeAction": "Entfernen",
     "deleteAction": "Löschen",
-    "keep": "Behalten"
+    "keep": "Behalten",
+    "pro": "RepRepGo Pro",
+    "onThisPhone": "Auf diesem Handy",
+    "notSignedIn": "NICHT ANGEMELDET",
+    "groups": {
+      "training": "TRAINING",
+      "app": "APP",
+      "help": "HILFE",
+      "account": "KONTO"
+    },
+    "proValue": {
+      "onPro": "Pro aktiv",
+      "renews": "Verlängert sich am {{date}}",
+      "ends": "Endet am {{date}}",
+      "trialToday": "Test endet heute",
+      "trialLeft_one": "Test · noch {{count}} Tag",
+      "trialLeft_other": "Test · noch {{count}} Tage"
+    },
+    "languageNote": "Der Coach spricht sie auch. Hat dein Handy keine Stimme dafür, sagt es Stimme des Coachs."
   },
   "voice": {
     "title": "Stimme des Coachs",
     "phone": "Telefonstimme",
     "none": "Keine Stimme für diese Sprache",
-    "label": "Stimme des Coachs: {{voice}}. Ändern",
     "numbered": "Stimme {{number}}",
     "tiers": {
       "premium": "Premium",
@@ -257,6 +261,8 @@
     "play": "{{voice}} anhören",
     "playing": "Spielt · zum Stoppen tippen",
     "moreIos": "Bessere Stimmen lädst du unter Einstellungen > Bedienungshilfen > Gesprochene Inhalte > Stimmen.",
-    "moreAndroid": "Mehr Stimmen"
+    "moreAndroid": "Mehr Stimmen",
+    "intro": "Sie zählt deine Wiederholungen und sagt, was du verbessern sollst. Tippe auf eine Stimme, um sie zu hören.",
+    "moreAndroidNote": "Die Stimmen kommen von der Sprachausgabe deines Handys. Mehr Stimmen öffnet sie, um Stimmen für deine Sprache hinzuzufügen."
   }
 }

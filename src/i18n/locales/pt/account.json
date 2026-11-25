@@ -121,29 +121,14 @@
   },
   "proCard": {
     "pro": "PRO",
-    "onPro": "Tens o Pro.",
-    "trialEndsToday": "TESTE GRÁTIS · TERMINA HOJE",
     "trialRenewsToday": "O teu teste grátis termina hoje; depois renova-se, a não ser que canceles.",
     "trialRenewsOn": "O teu teste grátis termina a {{date}}; depois renova-se, a não ser que canceles.",
     "trialEndsTodayLine": "O teu teste grátis termina hoje, e o Pro com ele.",
     "trialEndsOn": "O teu teste grátis termina a {{date}}, e o Pro com ele.",
-    "plan": {
-      "yearly": "ANUAL",
-      "monthly": "MENSAL"
-    },
-    "renewsOn": "Renova-se a {{date}}.",
-    "endsOn": "Termina a {{date}}.",
     "cancelNote": "Cancela quando quiseres na loja {{store}}; o Pro fica até lá.",
     "staysNote": "O Pro fica até lá.",
-    "pitch": "Sincroniza desafios, treinos e vídeos entre telemóveis, todos os desafios que criares e congelamentos de sequência.",
-    "plans": "Anual ou mensal.",
-    "title": "REPREPGO PRO",
     "see": "Ver o Pro",
-    "switch": "Mudar para anual",
-    "manage": "Gerir na loja {{store}}",
-    "trialLeft_one": "TESTE GRÁTIS · FALTA {{count}} DIA",
-    "trialLeft_many": "TESTE GRÁTIS · FALTAM {{count}} DIAS",
-    "trialLeft_other": "TESTE GRÁTIS · FALTAM {{count}} DIAS"
+    "switch": "Mudar para anual"
   },
   "scenes": {
     "buildLabel": "Um circuito que criaste: flexões, agachamentos e prancha, três rondas, mais duas repetições por dia",
@@ -188,7 +173,6 @@
     "mobileData": "Usar dados móveis",
     "anyConnection": "Faz a cópia com qualquer ligação.",
     "wifiOnly": "Faz a cópia só com Wi-Fi.",
-    "backedUp": "Vídeos na nuvem",
     "ended": "O Pro terminou, por isso os teus vídeos na nuvem são apagados 30 dias depois. Volta ao Pro para os manteres.",
     "endedOn": "O Pro terminou, por isso os teus vídeos na nuvem são apagados a {{date}}. Volta ao Pro para os manteres.",
     "delete": "Apagar vídeos da nuvem",
@@ -197,9 +181,11 @@
     "deleteAction": "Apagar",
     "deleting": "A apagar…",
     "keep": "Mantê-los",
-    "count_one": "{{count}} vídeo na tua nuvem.",
-    "count_many": "{{count}} vídeos na tua nuvem.",
-    "count_other": "{{count}} vídeos na tua nuvem."
+    "page": "Vídeos",
+    "inCloud": "NA TUA NUVEM",
+    "valueOn": "Com cópia",
+    "valueOff": "Neste telemóvel",
+    "free": "Os vídeos ficam só no telemóvel que os gravou, durante 30 dias. Com o Pro vão para a tua nuvem e ficam."
   },
   "profile": {
     "label": "REPREPGO",
@@ -222,7 +208,6 @@
     },
     "language": "Idioma",
     "languagePhone": "Idioma do telemóvel",
-    "languageLabel": "Idioma: {{language}}. Mudar",
     "privacy": "Política de privacidade",
     "signOut": "Terminar sessão",
     "deleteData": "Apagar os meus dados",
@@ -248,13 +233,31 @@
     "deleting": "A apagar…",
     "removeAction": "Remover",
     "deleteAction": "Apagar",
-    "keep": "Manter"
+    "keep": "Manter",
+    "pro": "RepRepGo Pro",
+    "onThisPhone": "Neste telemóvel",
+    "notSignedIn": "SEM SESSÃO INICIADA",
+    "groups": {
+      "training": "TREINO",
+      "app": "APP",
+      "help": "AJUDA",
+      "account": "CONTA"
+    },
+    "proValue": {
+      "onPro": "Tens Pro",
+      "renews": "Renova-se a {{date}}",
+      "ends": "Termina a {{date}}",
+      "trialToday": "O teste termina hoje",
+      "trialLeft_one": "Teste · falta {{count}} dia",
+      "trialLeft_many": "Teste · faltam {{count}} dias",
+      "trialLeft_other": "Teste · faltam {{count}} dias"
+    },
+    "languageNote": "O treinador também a fala. Se o telemóvel não tiver voz para ela, a Voz do treinador avisa."
   },
   "voice": {
     "title": "Voz do treinador",
     "phone": "Voz do telemóvel",
     "none": "Não há voz para este idioma",
-    "label": "Voz do treinador: {{voice}}. Alterar",
     "numbered": "Voz {{number}}",
     "tiers": {
       "premium": "Premium",
@@ -264,6 +267,8 @@
     "play": "Ouvir {{voice}}",
     "playing": "A reproduzir · toque para parar",
     "moreIos": "Descarregue vozes melhores em Definições > Acessibilidade > Conteúdo falado > Vozes.",
-    "moreAndroid": "Mais vozes"
+    "moreAndroid": "Mais vozes",
+    "intro": "Conta as tuas repetições e diz o que corrigir. Toca numa voz para a ouvir.",
+    "moreAndroidNote": "As vozes vêm do motor de voz do telemóvel. Mais vozes abre-o para juntar vozes da tua língua."
   }
 }

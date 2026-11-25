@@ -121,29 +121,14 @@
   },
   "proCard": {
     "pro": "PRO",
-    "onPro": "Tu es sur Pro.",
-    "trialEndsToday": "ESSAI GRATUIT · SE TERMINE AUJOURD’HUI",
     "trialRenewsToday": "Ton essai gratuit se termine aujourd’hui ; ensuite il se renouvelle sauf si tu résilies.",
     "trialRenewsOn": "Ton essai gratuit se termine le {{date}} ; ensuite il se renouvelle sauf si tu résilies.",
     "trialEndsTodayLine": "Ton essai gratuit se termine aujourd’hui, et Pro avec lui.",
     "trialEndsOn": "Ton essai gratuit se termine le {{date}}, et Pro avec lui.",
-    "plan": {
-      "yearly": "ANNUEL",
-      "monthly": "MENSUEL"
-    },
-    "renewsOn": "Se renouvelle le {{date}}.",
-    "endsOn": "Se termine le {{date}}.",
     "cancelNote": "Résiliable à tout moment sur {{store}} ; Pro reste actif jusque-là.",
     "staysNote": "Pro reste actif jusque-là.",
-    "pitch": "Synchro des défis, séances et vidéos entre téléphones, tous les défis que tu crées, et des gels de série.",
-    "plans": "Annuel ou mensuel.",
-    "title": "REPREPGO PRO",
     "see": "Voir Pro",
-    "switch": "Passer à l’annuel",
-    "manage": "Gérer sur {{store}}",
-    "trialLeft_one": "ESSAI GRATUIT · {{count}} JOUR RESTANT",
-    "trialLeft_many": "ESSAI GRATUIT · {{count}} JOURS RESTANTS",
-    "trialLeft_other": "ESSAI GRATUIT · {{count}} JOURS RESTANTS"
+    "switch": "Passer à l’annuel"
   },
   "scenes": {
     "buildLabel": "Un circuit que tu as créé : pompes, squats et gainage, trois tours, deux répétitions de plus chaque jour",
@@ -188,7 +173,6 @@
     "mobileData": "Utiliser les données mobiles",
     "anyConnection": "Sauvegarde avec n’importe quelle connexion.",
     "wifiOnly": "Sauvegarde seulement en Wi-Fi.",
-    "backedUp": "Vidéos sauvegardées",
     "ended": "Pro a pris fin, donc tes vidéos sauvegardées sont supprimées 30 jours après. Reprends Pro pour les garder.",
     "endedOn": "Pro a pris fin, donc tes vidéos sauvegardées sont supprimées le {{date}}. Reprends Pro pour les garder.",
     "delete": "Supprimer les vidéos sauvegardées",
@@ -197,9 +181,11 @@
     "deleteAction": "Supprimer",
     "deleting": "Suppression…",
     "keep": "Les garder",
-    "count_one": "{{count}} vidéo dans ton cloud.",
-    "count_many": "{{count}} vidéos dans ton cloud.",
-    "count_other": "{{count}} vidéos dans ton cloud."
+    "page": "Vidéos",
+    "inCloud": "DANS VOTRE CLOUD",
+    "valueOn": "Sauvegardées",
+    "valueOff": "Sur ce téléphone",
+    "free": "Les vidéos restent seulement sur le téléphone qui les a filmées, pendant 30 jours. Avec Pro, elles vont dans votre cloud et y restent."
   },
   "profile": {
     "label": "REPREPGO",
@@ -222,7 +208,6 @@
     },
     "language": "Langue",
     "languagePhone": "Langue du téléphone",
-    "languageLabel": "Langue : {{language}}. Modifier",
     "privacy": "Politique de confidentialité",
     "signOut": "Se déconnecter",
     "deleteData": "Supprimer mes données",
@@ -248,13 +233,31 @@
     "deleting": "Suppression…",
     "removeAction": "Retirer",
     "deleteAction": "Supprimer",
-    "keep": "Le garder"
+    "keep": "Le garder",
+    "pro": "RepRepGo Pro",
+    "onThisPhone": "Sur ce téléphone",
+    "notSignedIn": "NON CONNECTÉ",
+    "groups": {
+      "training": "ENTRAÎNEMENT",
+      "app": "APP",
+      "help": "AIDE",
+      "account": "COMPTE"
+    },
+    "proValue": {
+      "onPro": "Pro actif",
+      "renews": "Se renouvelle le {{date}}",
+      "ends": "Se termine le {{date}}",
+      "trialToday": "L'essai se termine aujourd'hui",
+      "trialLeft_one": "Essai · {{count}} jour restant",
+      "trialLeft_many": "Essai · {{count}} jours restants",
+      "trialLeft_other": "Essai · {{count}} jours restants"
+    },
+    "languageNote": "Le coach la parle aussi. Si votre téléphone n'a pas de voix pour elle, Voix du coach vous le dit."
   },
   "voice": {
     "title": "Voix du coach",
     "phone": "Voix du téléphone",
     "none": "Aucune voix pour cette langue",
-    "label": "Voix du coach : {{voice}}. Changer",
     "numbered": "Voix {{number}}",
     "tiers": {
       "premium": "Premium",
@@ -264,6 +267,8 @@
     "play": "Écouter {{voice}}",
     "playing": "Lecture · touchez pour arrêter",
     "moreIos": "Téléchargez de meilleures voix dans Réglages > Accessibilité > Contenu énoncé > Voix.",
-    "moreAndroid": "Plus de voix"
+    "moreAndroid": "Plus de voix",
+    "intro": "Elle compte vos répétitions et dit quoi corriger. Touchez une voix pour l’entendre.",
+    "moreAndroidNote": "Les voix viennent du moteur vocal du téléphone. Plus de voix l’ouvre pour ajouter des voix dans votre langue."
   }
 }

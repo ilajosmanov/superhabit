@@ -11,20 +11,22 @@ import { adsShown, me, sharingShown } from '@/account/me';
 import type { CloudVideos, Pro } from '@/account/store';
 import { Avatar } from '@/components/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { ProCard, store } from './pro-card';
+import { ProGroup, store } from './pro-group';
 import { LanguageRow } from './language-row';
 import { ProfileFeedback } from './profile-feedback';
-import { SignInCard } from './sign-in-card';
-import { VideoBackupCard } from './video-backup-card';
+import { SignInButton } from './sign-in-card';
+import { ThemeSheet } from './theme-sheet';
+import { VideosRow } from './videos-screen';
 import { SERVER_URL } from '@/account/server';
 import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
-import { Segments } from '@/components/segments';
-import { SwitchRow } from '@/components/switch-row';
+import { SettingsGroup, SettingsRow } from '@/components/settings';
+import { Sheet } from '@/components/sheet';
 import { TextButton } from '@/components/text-button';
+import { Toggle } from '@/components/toggle';
 import { LOCAL_ID, type Account } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
-import { THEME_CHOICES, themeChoice, type ThemeChoice } from '@/storage/theme-choice';
+import { themeChoice, type ThemeChoice } from '@/storage/theme-choice';
 import { useColors } from '@/components/colors';
 import type { Language } from '@/i18n/resources';
 
@@ -39,7 +41,6 @@ export function ProfileScreen({
   leave,
   onTheme,
   language,
-  onLanguage,
   voice,
 }: {
   account: Account;
@@ -50,10 +51,8 @@ export function ProfileScreen({
   leave: { deleted: () => void; replace: (next: Account) => void };
   onTheme: (choice: ThemeChoice) => void;
   language: Language | null;
-  onLanguage: (choice: Language | null) => void;
   voice: ReactNode;
 }) {
-  const colors = useColors();
   const [state, send] = useMachine(me.provide({ actions: { deleted: leave.deleted } }));
   const { error, unsentNo } = state.context;
   const sharing = sharingShown(state, kept);
@@ -61,55 +60,152 @@ export function ProfileScreen({
   const { anonymous } = account;
   const removing = !anonymous && account.signedOut === true;
   const [theme, setTheme] = useState(themeChoice);
+  const [picking, setPicking] = useState(false);
+  const [showingCode, setShowingCode] = useState(false);
+  const signedIn = !anonymous && !account.signedOut;
+  const busy = !state.matches('idle');
   return (
-    <Screen label={t('account:profile.label')} title={t('account:profile.title')}>
-      {anonymous ? (
-        <SignInCard signedOut={false} onReplace={leave.replace} />
-      ) : (
-        <View className="gap-4">
-          <View className="flex-row items-center gap-4">
-            <Avatar name={account.name} image={account.image} />
-            <View className="flex-1 gap-1">
-              <Sentry.Mask>
-                <Text numberOfLines={1} className="font-sans text-2xl font-light text-chalk">
-                  {account.name}
-                </Text>
-              </Sentry.Mask>
-              <Text className="font-label text-xs tracking-widest text-muted">
-                {account.signedOut ? t('account:profile.signedOut') : t('account:profile.signedIn')}
-              </Text>
-            </View>
-          </View>
-          {account.signedOut && <SignInCard signedOut onReplace={leave.replace} />}
+    <Screen label={t('account:profile.label')}>
+      <View className="items-center gap-3 pt-2">
+        <Avatar
+          name={anonymous ? '?' : account.name}
+          image={anonymous ? null : account.image}
+          size="large"
+        />
+        <View className="items-center gap-1.5">
+          <Sentry.Mask>
+            <Text
+              numberOfLines={1}
+              className="font-sans text-[28px] font-light tracking-tight text-chalk"
+            >
+              {anonymous ? t('account:profile.onThisPhone') : account.name}
+            </Text>
+          </Sentry.Mask>
+          <Text className="font-label text-xs tracking-widest text-muted">
+            {anonymous
+              ? t('account:profile.notSignedIn')
+              : account.signedOut
+                ? t('account:profile.signedOut')
+                : t('account:profile.signedIn')}
+          </Text>
+        </View>
+      </View>
+      {!signedIn && (
+        <View className="-mt-4">
+          <SignInButton onReplace={leave.replace} />
         </View>
       )}
-      <ProCard pro={pro} />
-      <VideoBackupCard
-        paid={pro !== null}
-        signedIn={account.id !== LOCAL_ID && account.signedOut !== true}
-        videos={videos}
-      />
-      <View className="gap-3 border-t border-line pt-4">
-        <SwitchRow
+      <ProGroup pro={pro} />
+      <SettingsGroup
+        label={t('account:profile.groups.training')}
+        footer={
+          state.matches('idle') && error ? (
+            <Problem text={failureText(error)} />
+          ) : sharing ? (
+            t('account:profile.trainOn')
+          ) : (
+            t('account:profile.trainOff')
+          )
+        }
+      >
+        <VideosRow
+          paid={pro !== null}
+          signedIn={account.id !== LOCAL_ID && account.signedOut !== true}
+          videos={videos}
+        />
+        {voice}
+        <SettingsRow
+          icon="model_training"
           label={t('account:profile.train')}
-          note={sharing ? t('account:profile.trainOn') : t('account:profile.trainOff')}
-          value={sharing}
-          onChange={(on) => send({ type: 'share', kind: 'traces', on })}
-          disabled={!state.matches('idle')}
+          control={
+            <Toggle
+              label={t('account:profile.train')}
+              value={sharing}
+              onChange={(on) => send({ type: 'share', kind: 'traces', on })}
+              disabled={busy}
+            />
+          }
         />
         {adsAsked && (
-          <SwitchRow
-            {...adsChoice()}
-            value={ads}
-            onChange={(on) => send({ type: 'share', kind: 'ads', on })}
-            disabled={!state.matches('idle')}
+          <SettingsRow
+            icon="campaign"
+            label={adsChoice().label}
+            control={
+              <Toggle
+                label={adsChoice().label}
+                value={ads}
+                onChange={(on) => send({ type: 'share', kind: 'ads', on })}
+                disabled={busy}
+              />
+            }
           />
         )}
-        {state.matches('idle') && error && <Problem text={failureText(error)} />}
-      </View>
-      {anonymous && account.id !== LOCAL_ID && (
-        <View className="items-start gap-2 border-t border-line pt-4">
-          <Text className="font-sans text-base text-chalk">
+      </SettingsGroup>
+      <SettingsGroup label={t('account:profile.groups.app')}>
+        <LanguageRow chosen={language} />
+        <SettingsRow
+          icon="contrast"
+          label={t('account:profile.theme')}
+          value={t(`account:profile.themes.${theme}`)}
+          trail="open"
+          onPress={() => setPicking(true)}
+        />
+      </SettingsGroup>
+      <SettingsGroup label={t('account:profile.groups.help')}>
+        <ProfileFeedback />
+        <SettingsRow
+          icon="policy"
+          label={t('account:profile.privacy')}
+          trail="away"
+          onPress={openPrivacyPolicy}
+        />
+      </SettingsGroup>
+      <SettingsGroup label={t('account:profile.groups.account')}>
+        {anonymous && account.id !== LOCAL_ID && (
+          <SettingsRow
+            icon="key"
+            label={t('account:profile.deletionCode')}
+            trail="open"
+            onPress={() => setShowingCode(true)}
+          />
+        )}
+        {signedIn && (
+          <SettingsRow
+            icon="logout"
+            label={t('account:profile.signOut')}
+            disabled={busy}
+            onPress={() => send({ type: 'askSignOut' })}
+          />
+        )}
+        <SettingsRow
+          icon="delete"
+          label={
+            anonymous
+              ? t('account:profile.deleteData')
+              : removing
+                ? t('account:profile.remove')
+                : t('account:profile.deleteAccount')
+          }
+          warn
+          disabled={busy}
+          onPress={() => send({ type: 'askDelete' })}
+        />
+      </SettingsGroup>
+      <ThemeSheet
+        open={picking}
+        chosen={theme}
+        onDismiss={() => setPicking(false)}
+        onChoose={(choice) => {
+          setTheme(choice);
+          onTheme(choice);
+        }}
+      />
+      <Sheet open={showingCode} onDismiss={() => setShowingCode(false)}>
+        <View className="items-start gap-3">
+          <Text
+            accessibilityRole="header"
+            className="font-sans text-3xl font-light leading-tight tracking-tight text-chalk"
+          >
             {t('account:profile.deletionCode')}
           </Text>
           <Text selectable className="font-label text-sm text-chalk">
@@ -122,59 +218,10 @@ export function ProfileScreen({
             label={t('account:profile.shareCode')}
             icon="share"
             onPress={() => void Share.share({ message: account.id })}
+            start
           />
         </View>
-      )}
-      <View className="gap-3 border-t border-line pt-4">
-        <View className="gap-1">
-          <Text className="font-sans text-base text-chalk">{t('account:profile.theme')}</Text>
-          <Text className="font-sans text-sm text-muted">
-            {theme === 'system'
-              ? t('account:profile.themeSystem')
-              : t('account:profile.themeFixed')}
-          </Text>
-        </View>
-        <Segments
-          choices={THEME_CHOICES}
-          value={theme}
-          label={(choice) => t(`account:profile.themes.${choice}`)}
-          onChange={(choice) => {
-            setTheme(choice);
-            onTheme(choice);
-          }}
-        />
-      </View>
-      <LanguageRow chosen={language} onChoose={onLanguage} />
-      {voice}
-      <View className="items-start border-t border-line pt-2">
-        <ProfileFeedback />
-        <TextButton
-          label={t('account:profile.privacy')}
-          icon="policy"
-          onPress={openPrivacyPolicy}
-        />
-        {!anonymous && !account.signedOut && (
-          <TextButton
-            label={t('account:profile.signOut')}
-            icon="logout"
-            disabled={!state.matches('idle')}
-            onPress={() => send({ type: 'askSignOut' })}
-          />
-        )}
-        <TextButton
-          label={
-            anonymous
-              ? t('account:profile.deleteData')
-              : removing
-                ? t('account:profile.remove')
-                : t('account:profile.deleteAccount')
-          }
-          icon="delete"
-          color={colors.warn}
-          disabled={!state.matches('idle')}
-          onPress={() => send({ type: 'askDelete' })}
-        />
-      </View>
+      </Sheet>
       {state.matches('confirming') && (
         <ConfirmDialog
           {...(state.context.change.kind === 'traces'
@@ -253,7 +300,7 @@ export function ProfileScreen({
 function Problem({ text }: { text: string }) {
   const colors = useColors();
   return (
-    <View accessibilityLiveRegion="polite" className="flex-row items-center gap-2">
+    <View accessibilityLiveRegion="polite" className="flex-row items-center gap-2 px-4">
       <Icon name="error" size={18} color={colors.warn} />
       <Text className="flex-1 font-sans text-sm text-chalk">{text}</Text>
     </View>
