@@ -26,8 +26,8 @@ export function ThemeSheet({
   const pick = async (choice: ThemeChoice) => {
     if (choice !== chosen) haptic('select');
     await sheet.current?.hide();
-    onDismiss();
     if (choice !== chosen) onChoose(choice);
+    onDismiss();
   };
   return (
     <Sheet ref={sheet} open={open} onDismiss={onDismiss}>

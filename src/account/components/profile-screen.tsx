@@ -198,8 +198,8 @@ export function ProfileScreen({
         chosen={theme}
         onDismiss={() => setPicking(false)}
         onChoose={(choice) => {
-          setTheme(choice);
           onTheme(choice);
+          setTheme(choice);
         }}
       />
       <Sheet open={showingCode} onDismiss={() => setShowingCode(false)}>
