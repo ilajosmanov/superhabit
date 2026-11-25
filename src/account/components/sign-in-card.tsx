@@ -15,6 +15,25 @@ export function SignInCard({
   signedOut: boolean;
   onReplace: (next: Account) => void;
 }) {
+  return (
+    <View className="gap-4 rounded-3xl border border-line p-5">
+      <Text className="font-sans text-base leading-normal text-chalk">
+        {signedOut
+          ? 'Signed out. Everything stays on this phone; sign in to sync it again.'
+          : 'Your progress lives on this phone. Sign in with Google to join the League; on Pro, it follows you to any phone.'}
+      </Text>
+      <SignInButton onReplace={onReplace} />
+    </View>
+  );
+}
+
+export function SignInButton({
+  onReplace,
+  light = false,
+}: {
+  onReplace: (next: Account) => void;
+  light?: boolean;
+}) {
   const colors = useColors();
   const [state, send] = useMachine(
     signIn.provide({
@@ -24,12 +43,7 @@ export function SignInCard({
   const busy = !state.matches('idle');
   const { error, asking } = state.context;
   return (
-    <View className="gap-4 rounded-3xl border border-line p-5">
-      <Text className="font-sans text-base leading-normal text-chalk">
-        {signedOut
-          ? 'Signed out. Everything stays on this phone; sign in to sync it again.'
-          : 'Your progress lives on this phone. Sign in with Google to join the League; on Pro, it follows you to any phone.'}
-      </Text>
+    <View className="gap-4">
       {error && (
         <View accessibilityLiveRegion="polite" className="flex-row items-center gap-2">
           <Icon name={error === 'offline' ? 'wifi_off' : 'error'} size={20} color={colors.warn} />
@@ -40,7 +54,7 @@ export function SignInCard({
           </Text>
         </View>
       )}
-      <GoogleButton busy={busy} onPress={() => send({ type: 'press' })} />
+      <GoogleButton busy={busy} light={light} onPress={() => send({ type: 'press' })} />
       {state.matches('asking') && asking && (
         <ConfirmDialog
           title={`Sign in as ${asking.next.name}?`}
@@ -55,11 +69,25 @@ export function SignInCard({
   );
 }
 
-function GoogleButton({ busy, onPress }: { busy: boolean; onPress: () => void }) {
+const GOOGLE = {
+  light: { fill: '#FFFFFF', stroke: '#747775', label: '#1F1F1F', ripple: 'rgba(31,31,31,0.08)' },
+  dark: { fill: '#131314', stroke: '#8E918F', label: '#E3E3E3', ripple: 'rgba(227,227,227,0.12)' },
+} as const;
+
+function GoogleButton({
+  busy,
+  light,
+  onPress,
+}: {
+  busy: boolean;
+  light: boolean;
+  onPress: () => void;
+}) {
+  const look = light ? GOOGLE.light : GOOGLE.dark;
   return (
     <View
       className="h-15 overflow-hidden rounded-full"
-      style={{ borderWidth: 1, borderColor: '#8E918F', opacity: busy ? 0.7 : 1 }}
+      style={{ borderWidth: 1, borderColor: look.stroke, opacity: busy ? 0.7 : 1 }}
     >
       <Pressable
         accessibilityRole="button"
@@ -67,12 +95,12 @@ function GoogleButton({ busy, onPress }: { busy: boolean; onPress: () => void })
         accessibilityState={{ busy, disabled: busy }}
         disabled={busy}
         onPress={onPress}
-        android_ripple={{ color: 'rgba(227,227,227,0.12)' }}
+        android_ripple={{ color: look.ripple }}
         className="flex-1 flex-row items-center justify-center gap-3 ios:active:opacity-70"
-        style={{ backgroundColor: '#131314' }}
+        style={{ backgroundColor: look.fill }}
       >
-        {busy ? <ActivityIndicator size="small" color="#E3E3E3" /> : <GoogleMark />}
-        <Text style={{ fontFamily: 'Roboto', fontWeight: '500', fontSize: 17, color: '#E3E3E3' }}>
+        {busy ? <ActivityIndicator size="small" color={look.label} /> : <GoogleMark />}
+        <Text style={{ fontFamily: 'Roboto', fontWeight: '500', fontSize: 17, color: look.label }}>
           {busy ? 'Signing in…' : 'Continue with Google'}
         </Text>
       </Pressable>

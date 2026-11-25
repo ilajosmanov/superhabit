@@ -71,6 +71,7 @@ function RootLayout() {
                         >
                           <Stack.Screen name="challenge/[id]" options={pushed} />
                           <Stack.Screen name="create" options={pushed} />
+                          <Stack.Screen name="profile/videos" options={pushed} />
                           <Stack.Screen
                             name="pro"
                             options={{
