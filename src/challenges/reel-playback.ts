@@ -2,6 +2,7 @@ import type { VideoPlayer, VideoTrack } from 'expo-video';
 import { assign, enqueueActions, fromCallback, not, setup } from 'xstate';
 
 import { after, type Clip, type Spot } from './reel';
+import type { Clock } from './video-clock';
 import { appAway, type AwayEvent } from '@/workout/session/app-away';
 import { isCloud, playSource } from '@/account/cloud-video';
 
@@ -39,6 +40,7 @@ type Input = {
   players: readonly [Player, Player];
   start: Spot;
   onProgress: (along: number, glide: boolean) => void;
+  onClock: (clock: Clock | null) => void;
 };
 
 type Context = Omit<Input, 'start'> & {
@@ -50,6 +52,7 @@ type Context = Omit<Input, 'start'> & {
   shapes: readonly (Shape | null)[];
   lengths: readonly (number | null)[];
   held: boolean;
+  away: boolean;
   lostCloud: boolean;
   waiting: readonly boolean[];
 };
@@ -142,11 +145,16 @@ export const reelPlayback = setup<
     forgetLost: undefined;
     loadedOne: undefined;
     giveUp: undefined;
+    wait: undefined;
+    unclock: undefined;
     seek: undefined;
     seekInto: undefined;
     went: undefined;
     played: undefined;
     resume: undefined;
+    hold: undefined;
+    release: undefined;
+    clock: undefined;
   },
   {
     front: undefined;
@@ -176,7 +184,18 @@ export const reelPlayback = setup<
   actions: {
     advance: enqueueActions(
       ({
-        context: { clips, players, spot, front, broken, shapes, lengths, held, onProgress },
+        context: {
+          clips,
+          players,
+          spot,
+          front,
+          broken,
+          shapes,
+          lengths,
+          held,
+          onProgress,
+          onClock,
+        },
         enqueue,
       }) => {
         const next = after(clips, spot);
@@ -184,6 +203,7 @@ export const reelPlayback = setup<
           start(players[1 - front], held);
           players[front].pause();
           onProgress(share(clips, next, 0), false);
+          onClock(null);
           void players[front].replaceAsync(playSource(uri(clips, after(clips, next))));
         });
         enqueue.assign({
@@ -197,7 +217,10 @@ export const reelPlayback = setup<
     ),
     jump: enqueueActions(({ context, event, enqueue }) => {
       if (event.type !== 'go') return;
-      enqueue(() => load(context, event.to));
+      enqueue(() => {
+        load(context, event.to);
+        context.onClock(null);
+      });
       enqueue.assign({
         spot: event.to,
         into: event.along,
@@ -213,6 +236,7 @@ export const reelPlayback = setup<
         console.warn('[reel] a file is missing');
         load(context, to);
         context.onProgress(share(context.clips, to, 0), false);
+        context.onClock(null);
       });
       enqueue.assign({
         spot: to,
@@ -240,10 +264,17 @@ export const reelPlayback = setup<
           event.type === 'loaded' && event.i === i ? event.duration : length,
         ),
     }),
-    giveUp: ({ context: { players } }) => {
+    giveUp: ({ context: { players, onClock } }) => {
       console.warn('[reel] no file left to play');
       for (const player of players) player.pause();
+      onClock(null);
     },
+    wait: assign({
+      waiting: ({ context, event }) =>
+        context.waiting.map((was, i) =>
+          event.type === 'waiting' && event.i === i ? event.waiting : was,
+        ),
+    }),
     seek: ({ context: { players, front }, event }) => {
       const shown = players[front];
       if (event.type === 'go' && shown.duration > 0)
@@ -262,6 +293,27 @@ export const reelPlayback = setup<
         onProgress(share(clips, spot, Math.min(1, event.currentTime / duration)), true);
     },
     resume: ({ context: { players, front, held } }) => start(players[front], held),
+    hold: enqueueActions(({ context: { players, front }, enqueue }) => {
+      enqueue.assign({ held: true });
+      enqueue(() => players[front].pause());
+    }),
+    release: enqueueActions(({ enqueue }) => {
+      enqueue.assign({ held: false });
+      enqueue('resume');
+    }),
+    clock: ({
+      context: { clips, spot, players, front, held, away, waiting, lengths, onClock },
+      event,
+    }) => {
+      if (away || lengths[front] === null) return;
+      onClock({
+        take: uri(clips, spot),
+        time: event.type === 'played' ? event.currentTime : players[front].currentTime,
+        playing: !held && !waiting[front],
+        glide: event.type === 'played',
+      });
+    },
+    unclock: ({ context: { onClock } }) => onClock(null),
   },
 }).createMachine({
   context: ({ input: { start, ...input } }) => ({
@@ -274,6 +326,7 @@ export const reelPlayback = setup<
     shapes: [null, null],
     lengths: [null, null],
     held: false,
+    away: false,
     lostCloud: false,
     waiting: [false, false],
   }),
@@ -302,14 +355,7 @@ export const reelPlayback = setup<
       },
     ],
     loaded: { actions: 'loadedOne' },
-    waiting: {
-      actions: assign({
-        waiting: ({ context, event }) =>
-          context.waiting.map((was, i) =>
-            event.type === 'waiting' && event.i === i ? event.waiting : was,
-          ),
-      }),
-    },
+    waiting: [{ guard: 'front', actions: ['wait', 'clock'] }, { actions: 'wait' }],
     shaped: {
       actions: assign({
         shapes: ({ context, event }) =>
@@ -318,20 +364,16 @@ export const reelPlayback = setup<
           ),
       }),
     },
-    played: { guard: 'front', actions: 'played' },
-    back: { actions: 'resume' },
-    hold: {
-      actions: [
-        assign({ held: true }),
-        ({ context: { players, front } }) => players[front].pause(),
-      ],
-    },
-    release: { actions: [assign({ held: false }), 'resume'] },
+    played: { guard: 'front', actions: ['played', 'clock'] },
+    away: { actions: [assign({ away: true }), 'unclock'] },
+    back: { actions: [assign({ away: false }), 'resume'] },
+    hold: { actions: ['hold', 'clock'] },
+    release: { actions: ['release', 'clock'] },
   },
   states: {
     unavailable: { type: 'final' },
     playing: {
-      on: { go: { guard: 'here', actions: ['forgetLost', 'seek', 'went'] } },
+      on: { go: { guard: 'here', actions: ['forgetLost', 'seek', 'went', 'unclock'] } },
     },
     loading: {
       on: {

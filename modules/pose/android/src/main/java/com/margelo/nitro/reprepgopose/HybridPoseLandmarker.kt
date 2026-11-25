@@ -34,10 +34,9 @@ class HybridPoseLandmarker : HybridPoseLandmarkerSpec() {
   private var landmarker: PoseLandmarker? = null
   private var closed = false
   private var failed = false
-  private var delegate = Delegate.GPU
   private var detectFailures = 0
 
-  private fun create(delegate: Delegate): PoseLandmarker {
+  private fun create(): PoseLandmarker {
     val context = NitroModules.applicationContext ?: error("React context not ready")
     val options = PoseLandmarker.PoseLandmarkerOptions
       .builder()
@@ -45,7 +44,7 @@ class HybridPoseLandmarker : HybridPoseLandmarkerSpec() {
         BaseOptions
           .builder()
           .setModelAssetPath("pose_landmarker_full.task")
-          .setDelegate(delegate)
+          .setDelegate(Delegate.CPU)
           .build()
       ).setRunningMode(RunningMode.VIDEO)
       .setNumPoses(1)
@@ -220,7 +219,7 @@ class HybridPoseLandmarker : HybridPoseLandmarkerSpec() {
         landmarker = null
         try {
           detector.close()
-          landmarker = create(delegate)
+          landmarker = create()
         } catch (e: Exception) {
           return reportFailure(e.message ?: e.javaClass.simpleName)
         }
@@ -274,28 +273,14 @@ class HybridPoseLandmarker : HybridPoseLandmarkerSpec() {
           frameWidth = (if (sideways) proxy.height else proxy.width).toDouble(),
           frameHeight = (if (sideways) proxy.width else proxy.height).toDouble(),
           rotation = rotation.toDouble(),
-          delegate = if (delegate == Delegate.GPU) PoseDelegate.GPU else PoseDelegate.CPU
+          delegate = PoseDelegate.CPU
         )
       )
     } catch (e: Exception) {
       Log.e(TAG, "detect failed", e)
       detectFailures++
       if (detectFailures < MAX_DETECT_FAILURES) return
-      if (delegate == Delegate.GPU) {
-        delegate = Delegate.CPU
-        detectFailures = 0
-        val detector = landmarker
-        landmarker = null
-        try {
-          detector?.close()
-          landmarker = create(Delegate.CPU)
-          Log.w(TAG, "GPU inference failed, using CPU", e)
-        } catch (fallback: Exception) {
-          reportFailure(fallback.message ?: fallback.javaClass.simpleName)
-        }
-      } else {
-        reportFailure(e.message ?: e.javaClass.simpleName)
-      }
+      reportFailure(e.message ?: e.javaClass.simpleName)
     }
   }
 
@@ -322,18 +307,9 @@ class HybridPoseLandmarker : HybridPoseLandmarkerSpec() {
     super.dispose()
   }
 
-  // shortcut: wrong output without an exception is undetected; add a device denylist if field reports show it.
   private fun createDetector(): PoseLandmarker? {
     try {
-      val detector = try {
-        create(Delegate.GPU)
-      } catch (e: Exception) {
-        Log.w(TAG, "GPU delegate failed, using CPU", e)
-        delegate = Delegate.CPU
-        create(Delegate.CPU)
-      }
-      Log.i(TAG, "delegate: $delegate")
-      return detector
+      return create()
     } catch (e: Exception) {
       Log.e(TAG, "detector creation failed", e)
       reportFailure(e.message ?: e.javaClass.simpleName)
@@ -360,10 +336,9 @@ class HybridPoseLandmarker : HybridPoseLandmarkerSpec() {
     val p = lastPresence?.let { "%.2f".format(it) } ?: "none"
     Log.i(
       TAG,
-      "%.1f fps, %.1f ms/frame (%s), inference %.1f ms, brightness %.0f, presence %s, down %s".format(
+      "%.1f fps, %.1f ms/frame, inference %.1f ms, brightness %.0f, presence %s, down %s".format(
         frames * 1e9 / elapsed,
         busyNs / 1e6 / frames,
-        delegate,
         inferenceTotalNs / 1e6 / frames,
         lastBrightness,
         p,

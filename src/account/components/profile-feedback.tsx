@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { FeedbackSheet } from '@/components/feedback-sheet';
-import { TextButton } from '@/components/text-button';
+import { SettingsRow } from '@/components/settings';
 
 const WORDS = {
   kicker: 'SHARE FEEDBACK',
@@ -14,7 +14,12 @@ export function ProfileFeedback() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <TextButton icon="chat_bubble" label="Share feedback" onPress={() => setOpen(true)} />
+      <SettingsRow
+        icon="chat_bubble"
+        label="Share feedback"
+        trail="open"
+        onPress={() => setOpen(true)}
+      />
       <FeedbackSheet
         open={open}
         onClose={() => setOpen(false)}

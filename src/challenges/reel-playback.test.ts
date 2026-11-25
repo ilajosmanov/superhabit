@@ -10,6 +10,7 @@ import { expand } from '@/workout/plan/plan';
 import { dayReel, reelOf } from './reel';
 import { openReel, reelPlayback } from './reel-playback';
 import type { StepResult } from '@/workout/plan/results';
+import type { Clock } from './video-clock';
 
 vi.mock('@/account/cloud-video', () => ({
   playSource: (uri: string) => uri,
@@ -113,6 +114,10 @@ function fake(file: string) {
         bufferedPosition: 10,
       }),
     end: () => on.playToEnd?.(),
+    stall: () => {
+      player.status = 'loading';
+      on.statusChange?.({ status: 'loading' });
+    },
     fail: () => {
       player.status = 'error';
       on.statusChange?.({ status: 'error' });
@@ -128,14 +133,16 @@ function reel(missing: readonly string[] = [], loaded = false) {
   for (const player of players) if (missing.includes(player.file)) player.status = 'error';
   if (loaded) Object.assign(players[0], { status: 'readyToPlay', duration: 10 });
   const onProgress = vi.fn<(along: number, glide: boolean) => void>();
+  const onClock = vi.fn<(clock: Clock | null) => void>();
   const actor = createActor(reelPlayback, {
-    input: { clips, players, start: source.start, onProgress },
+    input: { clips, players, start: source.start, onProgress, onClock },
   }).start();
   const on = () => players.map(({ file, playing }) => (playing ? file : `(${file})`)).join(' ');
   return {
     players,
     actor,
     onProgress,
+    onClock,
     on,
     spot: () => actor.getSnapshot().context.spot,
   };
@@ -355,6 +362,115 @@ describe('the reel playback', () => {
     expect(on()).toBe('(b) a');
   });
 
+  it("tells the skeleton the shown take's time as it plays, and only the player on screen's", () => {
+    const { players, onClock } = reel();
+    players[0].load();
+    players[1].load();
+    players[1].at(3);
+    expect(onClock).not.toHaveBeenCalled();
+    players[0].at(5);
+    expect(onClock).toHaveBeenLastCalledWith({ take: 'a', time: 5, playing: true, glide: true });
+  });
+
+  it('pins the time where a hold stops the take, and gives none after a scrub within it until the player reports', () => {
+    const { players, actor, onClock } = reel();
+    players[0].load();
+    players[0].currentTime = 5.2;
+    actor.send({ type: 'hold' });
+    expect(onClock).toHaveBeenLastCalledWith({
+      take: 'a',
+      time: 5.2,
+      playing: false,
+      glide: false,
+    });
+    actor.send({ type: 'release' });
+    expect(onClock).toHaveBeenLastCalledWith({ take: 'a', time: 5.2, playing: true, glide: false });
+    players[0].seekBy = () => {};
+    actor.send({ type: 'go', to: { clip: 0, part: 0 }, along: 0.3 });
+    expect(onClock).toHaveBeenLastCalledWith(null);
+    players[0].at(3);
+    expect(onClock).toHaveBeenLastCalledWith({ take: 'a', time: 3, playing: true, glide: true });
+  });
+
+  it('stands the time still while the take on screen stalls to load more', () => {
+    const { players, onClock } = reel();
+    players[0].load();
+    players[0].currentTime = 5;
+    players[0].at(5);
+    players[0].stall();
+    expect(onClock).toHaveBeenLastCalledWith({ take: 'a', time: 5, playing: false, glide: false });
+  });
+
+  it('drops the time while the app is away, so a paused take is not drawn ahead of itself on return', () => {
+    const { players, actor, onClock } = reel();
+    players[0].load();
+    players[0].at(5);
+    actor.send({ type: 'away' });
+    players[0].at(5.1);
+    expect(onClock).toHaveBeenLastCalledWith(null);
+    actor.send({ type: 'back' });
+    players[0].at(5.1);
+    expect(onClock).toHaveBeenLastCalledWith({ take: 'a', time: 5.1, playing: true, glide: true });
+  });
+
+  it("never labels a player's old take with the new one when the reel moves on twice before it loads", () => {
+    const { players, onClock } = reel();
+    players[0].load();
+    players[1].load();
+    players[0].end();
+    players[1].end();
+    players[0].at(7);
+    expect(onClock).toHaveBeenLastCalledWith(null);
+    players[0].load();
+    players[0].at(0.2);
+    expect(onClock).toHaveBeenLastCalledWith({ take: 'c', time: 0.2, playing: true, glide: true });
+  });
+
+  it('gives no time once the take changes, until the new take reports its own', () => {
+    const { players, actor, onClock } = reel();
+    players[0].load();
+    players[0].at(5);
+    players[1].load();
+    players[0].end();
+    expect(onClock).toHaveBeenLastCalledWith(null);
+    players[1].at(0.1);
+    expect(onClock).toHaveBeenLastCalledWith({ take: 'b', time: 0.1, playing: true, glide: true });
+    actor.send({ type: 'go', to: { clip: 0, part: 0 }, along: 0 });
+    expect(onClock).toHaveBeenLastCalledWith(null);
+    players[1].at(4);
+    actor.send({ type: 'hold' });
+    actor.send({ type: 'release' });
+    expect(onClock).toHaveBeenLastCalledWith(null);
+    players[1].load();
+    players[1].at(0.2);
+    expect(onClock).toHaveBeenLastCalledWith({ take: 'a', time: 0.2, playing: true, glide: true });
+  });
+
+  it('gives no time while it passes over a missing file', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { players, onClock } = reel();
+    players[0].load();
+    players[0].at(5);
+    players[1].fail();
+    players[0].end();
+    expect(onClock).toHaveBeenLastCalledWith(null);
+  });
+
+  it('gives no time once it gives up on the reel', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const only = reelOf([set(['a'])]);
+    const players = [fake('a'), fake('a')] as const;
+    const onClock = vi.fn<(clock: Clock | null) => void>();
+    createActor(reelPlayback, {
+      input: { clips: only, players, start: { clip: 0, part: 0 }, onProgress: () => {}, onClock },
+    }).start();
+    players[0].load();
+    players[0].at(5);
+    players[1].fail();
+    players[0].fail();
+    expect(onClock).toHaveBeenLastCalledWith(null);
+  });
+
   it('stops listening to the players when it stops', () => {
     const { players, actor } = reel();
     actor.stop();
@@ -371,7 +487,13 @@ it('closes safely when retention deletes the last clip during viewing', () => {
   const source = openReel(dayReel(steps, kept, videoIndex()), { clip: 0, part: 0 });
   const players = [fake(source.first), fake(source.next)] as const;
   const actor = createActor(reelPlayback, {
-    input: { clips: source.clips, start: source.start, players, onProgress: () => {} },
+    input: {
+      clips: source.clips,
+      start: source.start,
+      players,
+      onProgress: () => {},
+      onClock: () => {},
+    },
   }).start();
   try {
     players[0].play();
@@ -393,7 +515,7 @@ describe('a reel with a take in the cloud', () => {
     const source = openReel(clips, { clip: 0, part: 0 });
     const players = [fake(source.first), fake(source.next)] as const;
     const actor = createActor(reelPlayback, {
-      input: { clips, players, start: source.start, onProgress: () => {} },
+      input: { clips, players, start: source.start, onProgress: () => {}, onClock: () => {} },
     }).start();
     return { players, actor, lostCloud: () => actor.getSnapshot().context.lostCloud };
   }
