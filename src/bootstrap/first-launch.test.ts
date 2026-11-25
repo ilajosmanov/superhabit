@@ -51,10 +51,16 @@ vi.mock('@/workout/recovery', async () => {
 });
 vi.mock('react-native-nitro-google-signin', () => ({}));
 vi.mock('expo-network', () => ({}));
-vi.mock('expo-file-system', () => ({}));
+vi.mock('expo-file-system', () => ({
+  Paths: { cache: 'caches' },
+  Directory: class {
+    exists = false;
+  },
+}));
 vi.mock('expo-splash-screen', () => ({ hide: () => {} }));
 vi.mock('react-native', () => ({
   AppState: { addEventListener: () => ({ remove: () => {} }) },
+  Platform: { select: (options: { default: string }) => options.default },
 }));
 
 it('opens Home on a first launch offline, as the local placeholder, asking the server nothing', async () => {
