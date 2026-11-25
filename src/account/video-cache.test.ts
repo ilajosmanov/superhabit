@@ -15,13 +15,25 @@ vi.mock('expo-video', () => ({
   clearVideoCacheAsync: cache.clear,
 }));
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
-vi.mock('expo-file-system', () => ({ Paths: { document: 'documents' } }));
+const folder = vi.hoisted(() => ({ exists: true }));
+vi.mock('expo-file-system', () => ({
+  Paths: { document: 'documents', cache: 'caches' },
+  Directory: class {
+    get exists() {
+      return folder.exists;
+    }
+  },
+}));
+vi.mock('react-native', () => ({
+  Platform: { select: (options: { ios: string }) => options.ios },
+}));
 
 beforeEach(async () => {
   await migrateDatabase();
   database().transaction((tx) => clearDatabase(tx));
   cache.size.mockClear();
   cache.clear.mockReset();
+  folder.exists = true;
 });
 
 describe('videos streamed from the cloud', () => {
@@ -47,6 +59,16 @@ describe('videos streamed from the cloud', () => {
 
     await readyVideoCache();
     expect(cache.clear).toHaveBeenCalledTimes(2);
+    expect(videoCacheStale()).toBe(false);
+  });
+
+  it('counts a cache folder that was never made as already cleared', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    database().transaction((tx) => forgetVideoBackup(tx));
+    folder.exists = false;
+    await readyVideoCache();
+    expect(cache.clear).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
     expect(videoCacheStale()).toBe(false);
   });
 });
