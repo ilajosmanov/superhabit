@@ -969,6 +969,10 @@ describe('coach: a job that writes in the background', () => {
 
     const fresh = await jobOf(await plan(cookie));
     expect(fresh).not.toBe(old);
+    const [, newer] = (await rowIds(id)).map(Number);
+    expect(
+      await env.DB.prepare('select review_id from coach_jobs where id = ?').bind(fresh).first(),
+    ).toEqual({ review_id: newer });
     expect(await statusOf(cookie, old)).toMatchObject({ status: 'written' });
     expect(await jobsOf(id)).toEqual([
       { kind: 'review', status: 'written', review: 1, finished: 1 },
