@@ -4,7 +4,7 @@ import type { StepResult } from '@/workout/plan/results';
 
 type Played = Pick<
   StepResult,
-  'exercise' | 'round' | 'goal' | 'reps' | 'heldMs' | 'startedAt' | 'endedAt'
+  'id' | 'exercise' | 'round' | 'goal' | 'reps' | 'heldMs' | 'startedAt' | 'endedAt'
 >;
 export type Clip = { set: number; result: Played; takes: readonly string[] };
 export type Spot = { clip: number; part: number };

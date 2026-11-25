@@ -96,8 +96,8 @@ Ask who uses it, not what it is:
 Move a file up into a shared layer when a second user appears, not before.
 
 A `components/` folder means "UI pieces owned by the folder it sits in". A `.ts` helper next to the
-`.tsx` that uses it is fine (`pose/skeleton.ts` beside `pose/pose-camera.tsx`): ownership matters, the
-file extension does not.
+`.tsx` that uses it is fine (`challenges/components/replay-pose.ts` beside `replay-skeleton.tsx`):
+ownership matters, the file extension does not.
 
 ## Platform first
 

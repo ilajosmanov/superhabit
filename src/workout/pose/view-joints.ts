@@ -2,7 +2,7 @@ import type { SkPoint } from '@shopify/react-native-skia';
 import type { CameraRef } from 'react-native-vision-camera';
 import type { PoseDetection } from 'reprepgo-pose';
 
-import { JOINTS } from './skeleton';
+import { JOINTS } from '@/components/skeleton';
 import { inFrame } from '@/exercises/body/geometry';
 
 export function toViewJoints(

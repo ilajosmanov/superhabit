@@ -1,4 +1,4 @@
-import { useMachine } from '@xstate/react';
+import { useActorRef, useMachine, useSelector } from '@xstate/react';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   GestureDetector,
@@ -17,6 +17,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useRef, useState } from 'react';
 
 import { Screens, useReel } from './reel-player';
+import { ReplaySkeleton } from './replay-skeleton';
 import { VideoLoading } from './video-loading';
 import { ShareMenu } from './share-menu';
 import { useStreak } from '@/streak/streak-live';
@@ -28,9 +29,11 @@ import { Night } from '@/components/colors';
 import { dark as colors } from '@/theme';
 import { isHold } from '@/challenges/hold';
 import { pointAt, weight, type Clip, type Spot } from '@/challenges/reel';
+import { replayTrace } from '@/challenges/replay-trace';
 import type { CardStats } from '@/challenges/share-card';
 import { shareClip, type ShareProblem } from '@/challenges/shared-clip';
 import { shareRows } from '@/challenges/share-targets';
+import { takeNumber } from '@/account/cloud-video';
 import { setShare } from '@/workout/plan/results';
 
 const PROBLEMS: Record<ShareProblem, string> = {
@@ -62,6 +65,7 @@ export function SessionViewer({
 }) {
   const { top, bottom } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const trace = useActorRef(replayTrace);
   const {
     clips,
     players,
@@ -72,11 +76,14 @@ export function SessionViewer({
     go,
     pause,
     progress,
+    clock,
     loading,
     unavailable,
     lostCloud,
-  } = useReel(available, start);
+  } = useReel(available, start, (setId) => trace.send({ type: 'show', setId }));
+  const traced = useSelector(trace, (s) => s.context);
   const [area, setArea] = useState({ width: 0, height: 0 });
+  const [showSkeleton, setShowSkeleton] = useState(true);
   const streak = useStreak();
   const [sharing, send] = useMachine(shareClip);
   const close = () => onClose(spot);
@@ -132,6 +139,13 @@ export function SessionViewer({
             width: Math.min(area.width, area.height * shape),
             height: Math.min(area.height, area.width / shape),
           };
+  const number = takeNumber(take);
+  const tracedSet = traced.setId === result.id;
+  const drawn = tracedSet && number !== null ? traced.takes[number] : null;
+  const overlay =
+    drawn && typeof shape === 'number'
+      ? { take: drawn, box: { videoAspect: shape, width: frame.width, height: frame.height } }
+      : null;
   const problem = sharing.context.problem?.path === take ? sharing.context.problem.kind : null;
   const notice = problem ? PROBLEMS[problem] : reelNotice(unavailable, lostCloud);
   const stats: CardStats = {
@@ -163,14 +177,26 @@ export function SessionViewer({
             >
               <View className="flex-row justify-between px-4">
                 <IconButton icon="close" label="Close" fill={colors.surface} onPress={close} />
-                <ShareMenu
-                  label="Send this set"
-                  fill={colors.surface}
-                  disabled={!sharing.matches('idle')}
-                  rows={shareRows(length ?? 0, sharing.context.instagram)}
-                  onOpenChange={pause}
-                  onPick={(target) => send({ type: 'share', path: take, target, stats })}
-                />
+                <View className="flex-row gap-2">
+                  {tracedSet && traced.takes.some(Boolean) && (
+                    <IconButton
+                      icon="accessibility_new"
+                      label="Skeleton"
+                      checked={showSkeleton}
+                      color={showSkeleton ? colors.accent : colors.chalk}
+                      fill={colors.surface}
+                      onPress={() => setShowSkeleton(!showSkeleton)}
+                    />
+                  )}
+                  <ShareMenu
+                    label="Send this set"
+                    fill={colors.surface}
+                    disabled={!sharing.matches('idle')}
+                    rows={shareRows(length ?? 0, sharing.context.instagram)}
+                    onOpenChange={pause}
+                    onPick={(target) => send({ type: 'share', path: take, target, stats })}
+                  />
+                </View>
               </View>
               <Pressable
                 accessibilityRole="adjustable"
@@ -200,6 +226,14 @@ export function SessionViewer({
                 />
                 <View pointerEvents="none" className="overflow-hidden rounded-2xl" style={frame}>
                   <Screens players={players} front={front} fit="contain" />
+                  {overlay && showSkeleton && (
+                    <ReplaySkeleton
+                      take={overlay.take}
+                      uri={take}
+                      clock={clock}
+                      box={overlay.box}
+                    />
+                  )}
                 </View>
                 {unavailable ? (
                   <View

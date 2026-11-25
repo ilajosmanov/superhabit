@@ -25,7 +25,7 @@ Preconditions:
 
 - **Hold.** On the challenge page `adb logcat -c`, then `WAIT=4 phone.sh hold "Hold to start" 1200`. The session opens (landscape for floor exercises).
 - **Camera.** First time only: `The camera is your referee`, `Allow camera`, `Android asks you next.`; tapping it opens Android's own dialog, where `phone.sh` refuses; screenshot it and ask the owner, or `phone.sh at <x> <y>` only on the owner's say. After a denial: `The camera is turned off` and `Open settings`.
-- **Session.** `phone.sh ui session` shows `Pause. Pauses first; then resume or end`, `NOT RECORDING` or the recording state, the exercise, `Switch camera`, `Skeleton`, `Voice coach`, the goal (`Push-ups, 20 reps. …`) and the checklist (`Head and shoulders, out of frame`, `Hands, …`). `adb logcat -d -s PoseLandmarker:*` shows `delegate: GPU` and an fps line every ~5 s.
+- **Session.** `phone.sh ui session` shows `Pause. Pauses first; then resume or end`, `NOT RECORDING` or the recording state, the exercise, `Switch camera`, `Skeleton`, `Voice coach`, the goal (`Push-ups, 20 reps. …`) and the checklist (`Head and shoulders, out of frame`, `Hands, …`). `adb logcat -d -s PoseLandmarker:*` shows an fps line every ~5 s.
 - **End.** `WAIT=2 phone.sh tap "Pause. Pauses first; then resume or end"`: `Paused`, `NOT COUNTING`, `Resume`, `Restart set`, `End workout`. `WAIT=3 phone.sh tap "End workout"` opens the finish screen (`0 clean reps…`, `TIME`, `NO-REPS`, `Done`). Ending already wrote an open `workouts` row with one `sets` row (`reps` 0).
 - **Discard instead of saving.** With nothing counted, one system Back on the finish screen discards with no dialog (check the dev app is in front, then `adb -s $SERIAL shell input keyevent BACK`). `phone.sh db discarded`: the open workout and its set are gone. `Done` would save a zero-rep workout and sync it.
 
@@ -36,4 +36,4 @@ Preconditions:
 - The top-left X only pauses. Back from the finish screen after something was counted asks `Discard this workout?` / `What you counted in it isn't kept.` / `Cancel` / `Discard`.
 - Killing the app after a set was saved leaves an open workout; the next launch asks `Save your last workout?` / `It was left before Done. Save the sets you did, or discard them.` with `Save` / `Discard`. Resolve it before other checks.
 - `Done` after the first workout can show the sharing consent sheet; see [profile](./profile.md).
-- `delegate: CPU` with `GPU delegate failed, using CPU` means the GPU fell back.
+- Android runs the pose model on the CPU only: on the S25 the GPU put the near arm on the head at push-up bottoms (19 of 281 wrist frames wrong against 2 of 286 on the CPU). iOS still tries the GPU first.

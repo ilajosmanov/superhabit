@@ -30,7 +30,7 @@ export type Segment = readonly [SkPoint, SkPoint];
 export type Dot = { x: number; y: number; r: number };
 type Arc = { x: number; y: number; r: number; start: number; sweep: number };
 
-type Skeleton = {
+export type Skeleton = {
   near: Segment[];
   far: Segment[];
   limb: Segment[];
