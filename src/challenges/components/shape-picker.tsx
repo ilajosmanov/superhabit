@@ -1,5 +1,5 @@
 import { Link, useRouter, type Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { CIRCUIT_MAX, FREE_COMPLEX_CHALLENGES, fromShape, type Shape } from '@/challenges/builder';
@@ -8,7 +8,7 @@ import { ONE_GO } from '@/challenges/one-go';
 import { useColors } from '@/components/colors';
 import { PrimaryButton } from '@/components/primary-button';
 import { TextButton } from '@/components/text-button';
-import { Sheet } from '@/components/sheet';
+import { Sheet, type SheetHandle } from '@/components/sheet';
 import { Tag } from '@/components/tag';
 import { TonalButton } from '@/components/tonal-button';
 import type { ExerciseId } from '@/exercises/registry';
@@ -232,13 +232,20 @@ export function ShapeTiles({
 
 function ExercisesSheet({ shape, onClose }: { shape: Shape; onClose: () => void }) {
   const router = useRouter();
+  const sheet = useRef<SheetHandle>(null);
+  const leaving = useRef(false);
   const [picked, setPicked] = useState<readonly ExerciseId[]>([]);
   const build = (exercises: readonly ExerciseId[]) => {
-    onClose();
-    router.push({ pathname: '/build', params: { shape, exercises: exercises.join(',') } });
+    if (leaving.current) return;
+    leaving.current = true;
+    void (sheet.current?.hide() ?? Promise.resolve()).then(() => {
+      onClose();
+      router.push({ pathname: '/build', params: { shape, exercises: exercises.join(',') } });
+    });
   };
   return (
     <Sheet
+      ref={sheet}
       open
       onDismiss={onClose}
       footer={shape === 'circuit' ? <CircuitButton picked={picked} onBuild={build} /> : undefined}
