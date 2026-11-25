@@ -96,8 +96,16 @@ describe('signing in to Google after sharing anonymously', () => {
     });
     expect(await count('traces', googleId)).toBe(1);
     expect(await count('coach_reviews', googleId)).toBe(1);
+    expect(await count('coach_jobs', googleId)).toBe(1);
     expect(await env.TRACES.head('traces/empty-s1.sht')).not.toBeNull();
-    for (const table of [...SYNCED, 'traces', 'consents', 'changes', 'coach_reviews']) {
+    for (const table of [
+      ...SYNCED,
+      'traces',
+      'consents',
+      'changes',
+      'coach_reviews',
+      'coach_jobs',
+    ]) {
       expect(await count(table, anon.id), table).toBe(0);
     }
     expect(await me(anon.cookie)).toBe(401);
@@ -207,6 +215,7 @@ describe('signing in to Google after sharing anonymously', () => {
           sets: 2,
           videos: 0,
           coach_reviews: 0,
+          coach_jobs: 0,
         },
       }),
     );

@@ -3,6 +3,7 @@ import { getPlatformProxy } from 'wrangler';
 import { afterAll, vi } from 'vite-plus/test';
 
 import worker from '../index';
+import { Jobs } from './workflow';
 
 const server = new URL('../..', import.meta.url).pathname;
 const proxy = await getPlatformProxy<Env>({
@@ -13,6 +14,7 @@ const proxy = await getPlatformProxy<Env>({
 });
 export const env = {
   ...proxy.env,
+  COACH_JOBS: new Jobs(),
   BETTER_AUTH_SECRET: 'a test secret, long enough for Better Auth',
   GOOGLE_CLIENT_SECRET: '-',
   REVENUECAT_SECRET_KEY: 'sk_test',
@@ -102,7 +104,8 @@ vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     new Headers(init?.headers).get('authorization') === 'Bearer opencode-test'
   ) {
     coach.asked.push(typeof init?.body === 'string' ? init.body : '');
-    return Response.json(answered(coach.answers.shift()));
+    const answer = coach.answers.shift();
+    return answer instanceof Response ? answer : Response.json(answered(answer));
   }
   const customer = ENTITLEMENTS.exec(urlOf(input))?.[1];
   if (customer && new Headers(init?.headers).get('authorization') === 'Bearer sk_test') {
@@ -266,8 +269,11 @@ export async function passedBeforeLimit(call: () => Promise<number>, limit: numb
 }
 
 export const coachReview = (userId: string) =>
-  env.DB.prepare(
-    `insert into coach_reviews (user_id, written_on, month, review, created_at) values (?, '2026-11-11', '{}', '{}', 0)`,
-  )
-    .bind(userId)
-    .run();
+  env.DB.batch([
+    env.DB.prepare(
+      `insert into coach_reviews (user_id, written_on, month, review, created_at) values (?, '2026-11-11', '{}', '{}', 0)`,
+    ).bind(userId),
+    env.DB.prepare(
+      `insert into coach_jobs (id, user_id, kind, status, created_at, finished_at) values (?, ?, 'review', 'written', 0, 1)`,
+    ).bind(crypto.randomUUID(), userId),
+  ]);

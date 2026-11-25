@@ -69,7 +69,7 @@ const loading = fromPromise<Look, Load>(({ input }) => input());
 
 export const look = setup<
   { load: Load; look: Look | null; problem: CallFailure | null },
-  { type: 'retry' },
+  { type: 'retry' } | { type: 'reload' },
   { loading: typeof loading; whyCallFailed: typeof whyCallFailed },
   {},
   {},
@@ -85,6 +85,7 @@ export const look = setup<
   initial: 'loading',
   states: {
     loading: {
+      on: { reload: { target: 'loading', reenter: true } },
       invoke: {
         src: 'loading',
         input: ({ context }) => context.load,
@@ -96,6 +97,7 @@ export const look = setup<
       },
     },
     failing: {
+      on: { reload: 'loading' },
       invoke: {
         src: 'whyCallFailed',
         input: thrown,
@@ -103,7 +105,7 @@ export const look = setup<
         onError: { target: 'stuck', actions: assign({ problem: 'failed' }) },
       },
     },
-    stuck: { on: { retry: 'loading' } },
-    shown: {},
+    stuck: { on: { retry: 'loading', reload: 'loading' } },
+    shown: { on: { reload: 'loading' } },
   },
 });

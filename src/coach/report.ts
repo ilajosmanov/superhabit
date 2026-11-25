@@ -8,6 +8,7 @@ import { drawnReview, keptReviewSchema } from './review';
 export const WRITING_TIMEOUT = 120_000;
 
 export const reportSchema = z.object({
+  id: z.int(),
   writtenOn: z.iso.date(),
   month: monthSchema,
   review: keptReviewSchema,

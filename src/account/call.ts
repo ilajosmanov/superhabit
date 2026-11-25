@@ -1,7 +1,7 @@
 import { getNetworkStateAsync } from 'expo-network';
 import { fromPromise } from 'xstate';
 
-import { authClient } from './auth-client';
+import { authClient, TIMEOUT_MS } from './auth-client';
 import { SERVER_URL, SessionGone } from './server';
 import { markSignedOut, sessionNow } from './store';
 
@@ -17,10 +17,17 @@ export class Refused extends Error {
 
 export async function call<T>(
   path: string,
-  init?: { method?: 'POST' | 'PUT' | 'DELETE'; body?: object; timeout?: number },
+  init?: {
+    method?: 'POST' | 'PUT' | 'DELETE';
+    body?: object;
+    timeout?: number;
+    signal?: AbortSignal;
+  },
 ): Promise<T | null> {
   const session = sessionNow();
-  const { data, error } = await authClient.$fetch<T>(`${SERVER_URL}${path}`, init);
+  const signal =
+    init?.signal && AbortSignal.any([init.signal, AbortSignal.timeout(init.timeout ?? TIMEOUT_MS)]);
+  const { data, error } = await authClient.$fetch<T>(`${SERVER_URL}${path}`, { ...init, signal });
   if (error?.status === 401) throw sessionEnded(session);
   if (error) throw new Refused(error.status, error.message ?? `${path}: ${error.status}`, error);
   return data;

@@ -41,8 +41,8 @@ Rate limits are per Cloudflare location and approximate; days are UTC. A refused
 | 4 KB                                           | the website's forms                                                            | 413  |
 | 10 MB per account a day                        | sync sends                                                                     | 429  |
 | 1 GB per account a day                         | traces                                                                         | 403  |
-| 5 written reviews per account a day            | `POST /coach/review`                                                           | 429  |
-| 5 asks for challenges per review               | `POST /coach/next`                                                             | 429  |
+| 5 reviews per account a day, failed ones free  | `POST /coach/review`                                                           | 429  |
+| 5 asks for challenges per review, failed free  | `POST /coach/next`                                                             | 429  |
 
 The hourly Cron deletes anonymous accounts a year old with no live session, and warns in Sentry past 8 GB of D1
 or 50 GB of traces, or when an account met a daily budget. At 00:00 it also drops traces no longer shared and
@@ -82,7 +82,7 @@ From `server/`, with the repo-root `.env` (see the root README for its keys):
 
 ```bash
 ls migrations/*/migration.sql | xargs -n1 vp exec wrangler d1 execute reprepgo --local --file  # once, then each new migration
-vp run dev                                  # http://localhost:8787, local D1 and R2, no Cron
+vp run dev                                  # http://localhost:8787, local D1, R2 and Workflows, no Cron
 EXPO_PUBLIC_SERVER_URL=http://localhost:8787 vp run start   # from the root: point the dev app at it
 vp test run server/src                      # from the root
 ```
@@ -94,7 +94,7 @@ vp test run server/src                      # from the root
 The coach works in two steps: first the look back, then, after the person has read it, the challenges for the next
 month.
 
-`POST /coach/review` takes `{ today }`, the phone's own date, accepted within a day of UTC (400 otherwise), since
+`POST /coach/review` takes `{ job, today }`: `job` is a UUID the phone made for this ask (below), `today` the phone's own date, accepted within a day of UTC (400 otherwise), since
 `workouts.day` is the phone's day. It asks nothing of the person. It counts the 30 days up to `today` and the 30 before
 in code (`src/coach/digest.ts`: sets, one best test a day, the days trained, each exercise's days with every goal
 reached or short (a test has none), missed goals with holds floored and daily totals judged once a day, how each
@@ -116,11 +116,14 @@ the plain words in `src/coach/texts.ts`; a text under a chart with more than one
 1:20 counting as one or none) is asked again with the numbers named and kept on the third ask (`recited`). Text lengths are checked by us, not sent to the model as a schema limit: the
 gateway's strict decoding cut a summary off mid-sentence at its limit. They hold only for what the model writes: reading
 a kept report (`readReport` in `src/coach/report.ts`) checks only what the screen needs, so a longer text written before
-still shows. It answers the new report with `next: null`, 402 without Pro, 409 `{ trainedDays, needed }` under 3 trained
-days, and 429 `{ error, limit: 'daily' }` after 5 written reviews that UTC day, whatever day the phone is on.
+still shows. It starts a job (below) and answers 202 `{ job }`; the job keeps the new report with `next: null`. It
+answers 402 without Pro, 409 `{ trainedDays, needed }` under 3 trained days, and 429 `{ error, limit: 'daily' }` after 5
+review jobs that UTC day that did not fail, whatever day the phone is on.
 
-`POST /coach/next` takes `{ profile }`: the person's answers (`src/coach/profile.ts`). It counts the month again as of
-the latest review's date, with that review's weekdays, so the challenges fit the review on screen, and asks for
+`POST /coach/next` takes `{ job, profile, review }`: the phone's UUID for this ask, the person's answers (`src/coach/profile.ts`) and the id of the
+review on screen. It builds only for the account's latest review the app can read, so answers given on one phone never land on a review
+another phone wrote meanwhile. It counts the month again as of
+that review's date, with that review's weekdays, so the challenges fit the review on screen, and asks for
 `{ suggestions }` (`NEXT_INSTRUCTIONS`) with the review's focus, groups and note. The answer is checked against `nextOf`
 from `src/coach/next.ts` (plans the builder takes, on their days a week, nothing they avoid) and the rules that protect
 the person in `src/coach/rules.ts` (its ceilings in `src/coach/ceilings.ts`), counted on the training days the phone
@@ -174,22 +177,99 @@ but the least; when it fails, main training's rounds give way first (`rounds` nu
 `main` with no `least`), then main training itself, since a ceiling always wins. That plan, filled toward the ceilings
 with the other exercises they may do and rests up to 90 seconds, as far as every rule still accepts it, is the proof
 that the least can be reached (`witness`, which the invariant test in `src/coach/prompt.test.ts` runs through the same
-checks for every eval month and `src/coach/__fixtures__/crossed.ts`). The suggestions and the answers they were written for are kept on
-that review (`next`), replacing any earlier ones, and the report comes back with them. It answers 402 without Pro, 409
-when the account has no review the app can read, and 429 `{ error, limit: 'daily' }` after 5 asks for that review,
-refused ones included; a new review starts the count again.
+checks for every eval month and `src/coach/__fixtures__/crossed.ts`). It starts a job and answers 202 `{ job }`; the job
+keeps the suggestions and the answers they were written for on that review (`next`), replacing any earlier ones. It
+answers 400 without a positive whole `review`, 402 without Pro, 409 `{ error, newer: true }` when the account has a newer review than
+the one asked for (nothing is written and no try is used; the phone leaves the questions for the review screen, where its read
+brings the newer review, says "You have a newer review." in the snackbar, and asks again only from there),
+409 when that id is no review of the account or the account has no review the app can read, and 429 `{ error, limit: 'daily' }` after
+5 jobs for that review that did not fail, refused ones included; a new review starts the count again.
 
 Both steps share `writeReview`/`writeNext` in `src/coach/write.ts`: a refused answer is asked again with the
 reasons, up to three asks of up to 30 s each (when an ask fails at the gateway, a time-out or an error, after an answer
 that passed every rule that is never waived, that answer is kept and the failure still goes to Sentry; with none kept
-the failure fails the request), so the phone's two-minute wait (`WRITING_TIMEOUT` in
-`src/coach/report.ts`) keeps half a minute to spare, then the route answers 204 and keeps nothing new. Each review is a row of `coach_reviews` (date, numbers,
-review, `next`, `next_asked`). The next review is told what the last one kept (`before`: its date, focus and
+the failure fails the step), so a write step fits in two minutes (`WRITING_TIMEOUT` in
+`src/coach/report.ts`, also how long the phone rides out failing polls) with half a minute to spare; with no answer after three asks the job ends `refused` and keeps nothing new. Each review is a row of `coach_reviews` (date, numbers,
+review, `next`).
+
+Writing takes 5 to 90 seconds, so it runs as a job on Cloudflare Workflows (`CoachJob` in `src/coach/workflow.ts`, binding
+`COACH_JOBS`), not inside the request. A row of `coach_jobs` owns each job's status (`running`, `written`, `refused`,
+`failed`); its id is the Workflow instance id and the `job` the phone sent. `start` in `src/coach/jobs.ts`, shared by both POSTs,
+first looks that id up: a row of the same account and kind answers 202 with it whatever its status (asking twice for the same
+job is asking once, so no second row, instance or try), and a row of another account, or of the other kind (a review's id
+posted to `/coach/next`, or the reverse), answers 400 and writes nothing: an id means one job of one kind.
+Otherwise (for a plan, only once the review asked for is the latest) it answers with the account's running job of the same kind if it has one, whose id then differs from the phone's (a second tap attaches instead of paying again; a review and a
+plan may run side by side; a running plan for an older review than the one asked for is marked `failed` and uses no try,
+and one for a newer review answers the newer-review 409 and writes nothing: the statement that fails the running job holds
+only while its review is older; when it changes no row, because that plan ended or another phone replaced it meanwhile, `start`
+runs again from the top, so the ask joins, replaces, inserts or is refused by what the rows say now), else checks the limit and the review's days, inserts the row (a unique index allows one
+running job per account and kind, so a parallel POST attaches too) and creates the instance before answering; when create
+throws, the instance is looked up: if it exists the job stays `running` and the request answers 202, else (or when the
+lookup fails too) the job is marked `failed` and the request fails. Attaching records nothing of the phone's id, so when
+that answer is lost and the running job ends before the retry, the retry starts a new job and uses a try; it needs two
+phones asking at once and a lost answer (a `shortcut:` in `start`: store the asked id with the job). The instance keeps its state (the answers, the review or plan
+written) for an hour after it completes and a day after it errs (`retention`), not the plan's default of days.
+The Workflow has two steps: `write` reads the month of the account that owns the job's row now (a merge moves the
+row), then reads the row again and calls nothing unless the job is still `running` (one whose create failed, that was
+stopped at the ceiling or superseded, or whose account was deleted, which fails its running jobs), and calls the model (retried twice, 5 s
+apart and growing); `store` keeps the answer for that owner and marks the job `written`, with the review it wrote or
+planned in `review_id`, or `refused` for no answer, in one D1 batch whose every statement holds only while the job is
+still `running`, so a retried or late store changes nothing. A plan whose review is gone by then marks the job
+`failed`. A step that fails out of its retries marks the job `failed` (the `fail` step), and the instance ends errored,
+which Sentry's Workflow instrumentation reports. `GET /coach/job/:id` (402 without Pro, 404 for another account's id)
+answers `{ status }`, with `report` (the job's own review, with that review's current challenges) when `written`. A
+job still `running` after 30 seconds is settled by asking its instance: errored, terminated, complete, or no such
+instance makes it `failed`; queued, running, waiting or paused leave it running, and an error from the Workflows API
+fails the request. Past 15 minutes (a healthy job executes for at most about 6.5) the row decides: the job is marked
+`failed` first, so its store can never write, Sentry gets an error message with the job id, and then the instance is
+terminated; an error from getting or terminating it goes to Sentry and the request goes on. Every try counts
+in `coach_jobs`, refused ones included; a failed job, ours or the provider's, uses none. The phone polls every 2 seconds
+(`src/coach/job.ts`) until the job ends, with no deadline of its own since the server ends every job; it rides out
+network errors, 5xx and 429 answers and gives up with the last failure only when two minutes (`WRITING_TIMEOUT`)
+have passed since the first of a run of failed polls, any answer ending the run: time with no polls (the app hidden)
+before the first failure never counts, but once a run of failures has started the window is wall-clock time from its
+first failure. After 30 seconds its waiting text says the coach takes longer than usual
+and is still working. The phone keeps no job across app starts: opening the coach reads `GET /coach/review`, which names
+the running jobs, and joins one instead of asking again, so a phone that was hidden, killed or gave up picks the job up
+from the server. It joins a named job only when the read lands while Coach is opening or the review is on screen, never
+right after a job it followed has failed: then the person sees the failure and the button, and their tap's POST attaches
+to the running job if there is one. The phone makes the id
+(`uuid.v4()` in the `coach` machine, `src/coach/coach.ts`) when the person asks: writing a review (the button or the
+card), getting challenges, and the plan that follows a written review by itself, which gets an id of its own. It keeps
+one ask in progress per kind and follows the id the server answers, which also becomes the ask, as does a job it joins
+from the read. A job that ends with a report, a server that says the job failed or was refused, and a refused POST (the
+limit, too few days, no review, no Pro, a 400 for an id of another account or kind) forget it, so the next tap is a new ask; a failed call or polling given up
+(two minutes of failed polls) keeps it, so the next tap POSTs the same id and gets the job the server has, finished or
+not, and pays nothing twice. Changing the answers makes the next plan a new ask. A kept plan ask is a pair, the job id and
+the id of the review the phone kept when the ask was made, sent as `review`; a tap reuses it only while the phone still keeps
+that review, whoever kept a newer one (a read, a follower, a review it wrote), else it makes a new ask for the review it keeps.
+A tapped plan is asked for the review that was on screen when the person opened the questions: when the phone keeps
+another one by the tap (a read or a follower brought it while the questions were open), it asks nothing, goes back to the
+review screen, which now shows the newer review, and says "You have a newer review."; the plan that follows a written review
+by itself, and a plan it joins, are for the review that job wrote or the read named. Following belongs to the app, not the
+screen: `followers` (`src/coach/follow.ts`, hosted by `CoachProvider`) polls each job once, however many Coach screens
+wait for it, and is the only part of the phone that keeps a followed job's result. Its follower keeps a report once, with `news`
+set to the job's kind, in the same step that checks the account and sign-out, writes nothing when the phone already keeps
+the same report, and drops one that arrives after the account was changed or signed out. The store (`keepReport` in
+`src/coach/store.ts`) never replaces a kept report with one for an older review, whoever writes, a follower or a read
+(each report carries `id`, its review's row id, which orders an account's reviews), so two jobs that end together keep
+the newer review whatever order they land in. A dropped report sets no news, and a screen waiting on the job gets what
+was kept: a dropped report reads as dropped. A Coach screen that takes the result clears the news, so the
+Coach icon on Home and Challenges shows its dot and says the review or the challenges are ready only when no screen took
+it, until Coach opens, and only to a signed-in Pro account. Leaving the screen stops a POST not yet sent, never one
+already sent, and the job is still followed to its end; an accepted POST whose answer was lost while the person left
+Coach gets no follower until they tap again (the same id, so the same job) or reopen Coach. A killed app follows
+nothing: its result shows when Coach next opens. The next review is told what the last one kept (`before`: its date, focus and
 `remember` note, and its suggestions with the answers they were written for, or null), read leniently so a report
 the app no longer reads is still built on; the challenges are told the review before theirs. `GET /coach/review`
-returns the latest kept report, or 204 when there is none or it no longer fits what the app reads. `GET
+answers `{ report, running: { review, next } }`: the latest kept report, or null when there is none or it no longer
+fits what the app reads, and the ids of the account's running review job and of its running plan job when that plan is
+for this report (null otherwise), read with the report in one D1 batch that asks the Workflows API nothing, so a job
+that stores meanwhile is seen as either running or stored and a Workflows outage withholds no review. A row still
+`running` whose instance has ended is named too; the phone joins it, its polls answer `running` until the row is 30
+seconds old, and the first poll after that settles it. `GET
 /coach/review/:id` returns one kept report, 404 when it is not theirs, missing, or no longer fits. Account deletion,
-the merge and the Cron's purge cover the table.
+the merge and the Cron's purge cover both tables.
 
 Two reads need no model. `GET /coach/month?today=` gives anyone signed in, without Pro, the counted 30 days (the
 `Month` of `src/coach/month.ts`, so the phone can draw the charts the coach would): 400 on a day more than one from
@@ -240,6 +320,8 @@ bash -ac '. ../.env && CLOUDFLARE_ENV=staging vp run deploy'   # staging
 bash -ac '. ../.env && vp run deploy'                          # production (uploads source maps to Sentry)
 ```
 
+- The coach's Workflow (`reprepgo-coach`, `reprepgo-coach-staging` on staging) is created by the Worker's deploy; it
+  needs the `coach_jobs` migration first, like any schema change.
 - Schema change: `vp exec drizzle-kit generate`, then `bash -ac '. ../.env && vp exec drizzle-kit migrate'`,
   staging first. Migrate before deploying the Worker that reads the new columns.
 - Deploy the Worker before the app that sends something new. An older Worker refuses a change it does not

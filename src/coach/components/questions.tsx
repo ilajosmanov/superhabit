@@ -22,6 +22,8 @@ const GOAL_WORDS: Record<(typeof GOALS)[number], string> = {
 
 const DAYS = [2, 3, 4, 5, 6, 7] as const;
 
+export const SLOW_TEXT = 'This is taking longer than usual. The coach is still working on it.';
+
 export function problemText(problem: Problem, left: number) {
   if (problem === 'unwritten') return "The coach couldn't write this one. Try again.";
   if (problem === 'tomorrow') return "That's five reviews today. Come back tomorrow.";

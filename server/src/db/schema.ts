@@ -233,10 +233,28 @@ export const coachReviews = sqliteTable(
     month: text('month', { mode: 'json' }).notNull(),
     review: text('review', { mode: 'json' }).notNull(),
     next: text('next', { mode: 'json' }),
-    nextAsked: integer('next_asked').notNull().default(0),
     createdAt: integer('created_at').notNull(),
   },
   (t) => [index('coach_reviews_created').on(t.userId, t.createdAt)],
+);
+
+export const coachJobs = sqliteTable(
+  'coach_jobs',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    kind: text('kind', { enum: ['review', 'next'] }).notNull(),
+    status: text('status', { enum: ['running', 'written', 'refused', 'failed'] }).notNull(),
+    reviewId: integer('review_id'),
+    createdAt: integer('created_at').notNull(),
+    finishedAt: integer('finished_at'),
+  },
+  (t) => [
+    index('coach_jobs_created').on(t.userId, t.createdAt),
+    uniqueIndex('coach_jobs_running_kind')
+      .on(t.userId, t.kind)
+      .where(sql`${t.status} = 'running'`),
+  ],
 );
 
 export const proUntil = sqliteTable(

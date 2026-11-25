@@ -13,12 +13,16 @@ const savedRow = z.object({
   report: z.unknown(),
   started: z.record(z.string(), z.string()),
   profile: profileSchema.nullable().catch(null),
+  news: z.enum(['review', 'plan']).nullable().catch(null),
 });
+
+export type News = 'review' | 'plan';
 
 export type Kept = {
   report: Report;
   started: Readonly<Record<string, string>>;
   profile: Profile | null;
+  news: News | null;
 };
 
 export function kept(): Kept | null {
@@ -27,7 +31,8 @@ export function kept(): Kept | null {
   );
   if (!row.success) return null;
   const report = readReport(row.data.report);
-  return report && { report, started: row.data.started, profile: row.data.profile };
+  const { started, profile, news } = row.data;
+  return report && { report, started, profile, news };
 }
 
 const write = (value: Kept) =>
@@ -39,8 +44,17 @@ const write = (value: Kept) =>
       .run(),
   );
 
-export const keepReport = (report: Report) =>
-  write({ report, started: {}, profile: report.next?.profile ?? kept()?.profile ?? null });
+export function keepReport(report: Report, news: News | null = null) {
+  const now = kept();
+  if (now && now.report.id > report.id) return false;
+  write({ report, started: {}, profile: report.next?.profile ?? now?.profile ?? null, news });
+  return true;
+}
+
+export function clearNews() {
+  const now = kept();
+  if (now?.news) write({ ...now, news: null });
+}
 
 export function keepStarted(suggestion: number, challengeId: string) {
   const now = kept();

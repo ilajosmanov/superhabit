@@ -314,7 +314,7 @@ describe('reviewOf, weaker only on evidence', () => {
 });
 
 describe('readReport', () => {
-  const report = { writtenOn: '2026-11-23', month, review, next: null };
+  const report = { id: 1, writtenOn: '2026-11-23', month, review, next: null };
   const squats = {
     name: 'Squats, a little more',
     days: 14,

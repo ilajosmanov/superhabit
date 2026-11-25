@@ -5,6 +5,7 @@ import type { Suggestion } from '@/coach/challenge';
 import { FRESH_DAYS } from '@/coach/entry';
 import { addLabel, picking, planNote } from '@/coach/plan-view';
 import type { Report } from '@/coach/report';
+import { SLOW_TEXT } from './questions';
 import { useColors } from '@/components/colors';
 import { FigureTile } from '@/components/figure-tile';
 import { haptic } from '@/components/haptics';
@@ -13,6 +14,7 @@ import { ArmFigure } from '@/components/illustrations';
 import { PrimaryButton } from '@/components/primary-button';
 import { TextButton } from '@/components/text-button';
 import { TonalButton } from '@/components/tonal-button';
+import { Waiting } from '@/components/waiting';
 import { addDays } from '@/lib/day';
 
 const styles = StyleSheet.create({
@@ -158,14 +160,22 @@ function PlanLabel() {
   );
 }
 
+export const buildingText = (slow: boolean) => (slow ? SLOW_TEXT : 'Building your challenges.');
+
+export const Building = ({ slow }: { slow: boolean }) => (
+  <Waiting exercise="lunge" text={buildingText(slow)} />
+);
+
 export function Plan({
   report,
   started,
   actions,
+  building = false,
 }: {
   report: Report;
   started: Readonly<Record<string, string>> | null;
   actions?: PlanActions;
+  building?: boolean;
 }) {
   const colors = useColors();
   const off = actions?.off ?? [];
@@ -184,7 +194,7 @@ export function Plan({
           {review.focus}
         </Text>
       </View>
-      {next ? (
+      {building ? null : next ? (
         <View className="gap-2.5">
           {next.suggestions.map((suggestion, i) => {
             const challengeId = started?.[i];
@@ -208,7 +218,7 @@ export function Plan({
       ) : (
         actions && <PrimaryButton label="Plan my next 30 days" onPress={actions.onAsk} />
       )}
-      {next && choosing && (
+      {next && choosing && !building && (
         <View className="items-center gap-1 pt-1">
           {open.length > 0 && (
             <View className="self-stretch">

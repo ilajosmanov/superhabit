@@ -16,7 +16,7 @@ describe('the kept report', () => {
   it('reads back the report it kept, with no suggestion started', () => {
     expect(kept()).toBeNull();
     keepReport(FULL);
-    expect(kept()).toEqual({ report: FULL, started: {}, profile: FULL_NEXT.profile });
+    expect(kept()).toEqual({ report: FULL, started: {}, profile: FULL_NEXT.profile, news: null });
   });
 
   it('counts a kept report that no longer reads as a report as none', () => {
@@ -55,6 +55,6 @@ describe('the kept report', () => {
       .insert(settings)
       .values({ key: 'coach', value: { report: FULL, started: {} } })
       .run();
-    expect(kept()).toEqual({ report: FULL, started: {}, profile: null });
+    expect(kept()).toEqual({ report: FULL, started: {}, profile: null, news: null });
   });
 });

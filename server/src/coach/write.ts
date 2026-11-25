@@ -31,6 +31,7 @@ const ATTEMPTS = 3;
 const MAX_OUTPUT_TOKENS = 3000;
 const ROOM_MS = 30_000;
 const TIMEOUT_MS = (WRITING_TIMEOUT - ROOM_MS) / ATTEMPTS;
+export const WRITING_MS = ATTEMPTS * TIMEOUT_MS + ROOM_MS;
 
 export const coachModel = (apiKey: string, fetch?: typeof globalThis.fetch) =>
   createOpenAI({ baseURL: GATEWAY, apiKey, fetch }).responses(MODEL);

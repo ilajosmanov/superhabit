@@ -8,7 +8,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { useCoachEntry } from '@/coach/coach-live';
+import { useAccount } from '@/account/account-live';
+import { useCoachEntry, useKeptReport } from '@/coach/coach-live';
 import { useColors } from '@/components/colors';
 import { IconButton } from '@/components/icon-button';
 import { ArmFigure } from '@/components/illustrations';
@@ -48,7 +49,13 @@ const styles = StyleSheet.create({
   bubble: { height: 32, paddingHorizontal: 10, borderRadius: 4, justifyContent: 'center' },
 });
 
-function Tip() {
+const TIPS = {
+  review: 'Your review is ready',
+  plan: 'Your challenges are ready',
+  month: 'Your month is ready',
+};
+
+function Tip({ text }: { text: string }) {
   const colors = useColors();
   const paper = colors === light;
   const fill = paper ? colors.chalk : colors.edge;
@@ -68,7 +75,7 @@ function Tip() {
           className="font-sans text-sm"
           style={{ color: paper ? colors.ground : colors.chalk }}
         >
-          Your month is ready
+          {text}
         </Text>
       </View>
     </Animated.View>
@@ -76,21 +83,25 @@ function Tip() {
 }
 
 export function CoachButton({ edge = false }: { edge?: boolean }) {
+  const { account, paid } = useAccount();
+  const kept = useKeptReport();
+  const news = paid && !account.signedOut ? kept?.news : null;
   const ready = useCoachEntry().kind === 'ready';
+  const tip = news ? TIPS[news] : ready ? TIPS.month : null;
   const router = useRouter();
   const colors = useColors();
   return (
     <View>
       <IconButton
-        label={ready ? 'Coach: your month is ready' : 'Coach'}
+        label={tip ? `Coach: ${tip.toLowerCase()}` : 'Coach'}
         onPress={() =>
-          router.push(ready ? { pathname: '/coach', params: { write: 'yes' } } : '/coach')
+          router.push(ready && !news ? { pathname: '/coach', params: { write: 'yes' } } : '/coach')
         }
         edge={edge}
         figure={
           <View style={styles.box}>
             <ArmFigure size={28} weight={1.7} />
-            {ready && (
+            {tip && (
               <View
                 style={[styles.dot, { backgroundColor: colors.accent, borderColor: colors.ground }]}
               />
@@ -98,7 +109,7 @@ export function CoachButton({ edge = false }: { edge?: boolean }) {
           </View>
         }
       />
-      {ready && <Tip />}
+      {tip && <Tip key={tip} text={tip} />}
     </View>
   );
 }

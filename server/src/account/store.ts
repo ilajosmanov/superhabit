@@ -21,6 +21,7 @@ import {
   challenges,
   challengeVersions,
   changes,
+  coachJobs,
   coachReviews,
   consents,
   deletions,
@@ -64,12 +65,25 @@ export async function me(db: Db, userId: string) {
 const deletingAccount = (db: Db, userId: string) =>
   [
     db.insert(deletions).values({ userId, requestedAt: Date.now() }).onConflictDoNothing(),
+    db
+      .update(coachJobs)
+      .set({ status: 'failed', finishedAt: Date.now() })
+      .where(and(eq(coachJobs.userId, userId), eq(coachJobs.status, 'running'))),
     db.delete(user).where(eq(user.id, userId)),
   ] as const;
 
 export const deleteAccount = (db: Db, userId: string) => db.batch(deletingAccount(db, userId));
 
-const MOVED = [challenges, challengeVersions, runs, workouts, sets, videos, coachReviews];
+const MOVED = [
+  challenges,
+  challengeVersions,
+  runs,
+  workouts,
+  sets,
+  videos,
+  coachReviews,
+  coachJobs,
+];
 
 export async function mergeAccount(db: Db, anonId: string, googleId: string) {
   const ofAnon = sql`user_id = ${anonId}`;
@@ -188,6 +202,7 @@ const LEFT = [
   streakEvents,
   changes,
   coachReviews,
+  coachJobs,
   proUntil,
   syncUsage,
 ] as const;

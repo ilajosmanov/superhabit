@@ -1,5 +1,5 @@
 import { useMachine } from '@xstate/react';
-import { useState } from 'react';
+import { useImperativeHandle, useState, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -80,14 +80,17 @@ export function AllTimeLocked({ onPro }: { onPro: () => void }) {
 
 export function AllTime({
   hidden,
+  reload,
   onReview,
   onPro,
 }: {
   hidden: boolean;
+  reload?: Ref<() => void>;
   onReview: (id: string) => void;
   onPro: () => void;
 }) {
   const [state, send] = useMachine(look, { input: { load: allTime } });
+  useImperativeHandle(reload, () => () => send({ type: 'reload' }), [send]);
   const [range, setRange] = useState<Range>('6 months');
   const { look: shown, problem } = state.context;
   if (hidden) return null;

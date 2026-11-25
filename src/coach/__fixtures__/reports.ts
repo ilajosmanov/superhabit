@@ -227,6 +227,7 @@ export const FOUR_NEXT: Next = {
 };
 
 export const FULL: Report = {
+  id: 2,
   writtenOn: '2026-11-23',
   month: MONTH,
   review: {
@@ -277,6 +278,7 @@ export const MINIMAL_NEXT: Next = {
 };
 
 export const MINIMAL: Report = {
+  id: 3,
   writtenOn: '2026-11-23',
   month: {
     from: '2026-10-25',
