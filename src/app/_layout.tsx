@@ -4,7 +4,13 @@ import '@/global.css';
 
 import * as Sentry from '@sentry/react-native';
 import { useMachine } from '@xstate/react';
-import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider,
+  type ErrorBoundaryProps,
+} from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useDrizzleStudio } from 'expo-drizzle-studio-plugin';
@@ -29,7 +35,7 @@ import { GUTTER, pushedHeader, Screen } from '@/components/screen';
 import { Waiting } from '@/components/waiting';
 import { db } from '@/storage/database';
 import { useColors } from '@/components/colors';
-import { dark } from '@/theme';
+import { dark, light, type Colors } from '@/theme';
 import { RecoverPrompt } from '@/workout/components/recover-prompt';
 
 void SplashScreen.preventAutoHideAsync();
@@ -64,30 +70,32 @@ function RootLayout() {
                       <StreakProvider>
                         <VideosProvider>
                           <DrizzleStudio />
-                          <Stack
-                            screenOptions={{
-                              headerShown: false,
-                              contentStyle: { backgroundColor: colors.ground },
-                              animation: 'ios_from_right',
-                            }}
-                          >
-                            <Stack.Screen name="challenge/[id]" options={pushed} />
-                            <Stack.Screen name="create" options={pushed} />
-                            <Stack.Screen name="profile/videos" options={pushed} />
-                            <Stack.Screen name="coach" options={pushed} />
-                            <Stack.Screen
-                              name="pro"
-                              options={{
-                                presentation: 'transparentModal',
-                                animation: 'none',
-                                contentStyle: { backgroundColor: 'transparent' },
+                          <ThemeProvider value={navigationTheme(colors)}>
+                            <Stack
+                              screenOptions={{
+                                headerShown: false,
+                                contentStyle: { backgroundColor: colors.ground },
+                                animation: 'ios_from_right',
                               }}
-                            />
-                            <Stack.Screen
-                              name="workout/[id]"
-                              options={{ contentStyle: { backgroundColor: dark.ground } }}
-                            />
-                          </Stack>
+                            >
+                              <Stack.Screen name="challenge/[id]" options={pushed} />
+                              <Stack.Screen name="create" options={pushed} />
+                              <Stack.Screen name="profile/videos" options={pushed} />
+                              <Stack.Screen name="coach" options={pushed} />
+                              <Stack.Screen
+                                name="pro"
+                                options={{
+                                  presentation: 'transparentModal',
+                                  animation: 'none',
+                                  contentStyle: { backgroundColor: 'transparent' },
+                                }}
+                              />
+                              <Stack.Screen
+                                name="workout/[id]"
+                                options={{ contentStyle: { backgroundColor: dark.ground } }}
+                              />
+                            </Stack>
+                          </ThemeProvider>
                         </VideosProvider>
                       </StreakProvider>
                     </LibraryProvider>
@@ -163,6 +171,22 @@ function DroppedBar({ retry }: ErrorBoundaryProps) {
     </>
   );
 }
+
+const navigationTheme = (colors: Colors) => {
+  const base = colors === light ? DefaultTheme : DarkTheme;
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: colors.mark,
+      background: colors.ground,
+      card: colors.ground,
+      text: colors.chalk,
+      border: colors.line,
+      notification: colors.warn,
+    },
+  };
+};
 
 function DrizzleStudio() {
   useDrizzleStudio(db().$client);

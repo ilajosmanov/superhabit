@@ -1,6 +1,7 @@
 import { Redirect, Stack, useGlobalSearchParams, useNavigation } from 'expo-router';
 import { CommonActions } from 'expo-router/react-navigation';
 import { useState } from 'react';
+import { Platform } from 'react-native';
 
 import {
   countsToLimit,
@@ -39,6 +40,12 @@ export default function BuildLayout() {
   const day = useToday();
   const others = useComplexTaken(id);
   const kept = useKeptReport();
+  const back = {
+    type: 'button' as const,
+    label: 'Back',
+    icon: { type: 'sfSymbol' as const, name: 'chevron.backward' as const },
+    onPress: () => navigation.goBack(),
+  };
 
   const show = (challengeId: string, run?: string) => () => {
     const state = navigation.getState();
@@ -55,7 +62,12 @@ export default function BuildLayout() {
           contentStyle: { backgroundColor: colors.ground },
           animation: 'ios_from_right',
         }}
-      />
+      >
+        <Stack.Screen
+          name="index"
+          options={Platform.OS === 'ios' ? { unstable_headerLeftItems: () => [back] } : {}}
+        />
+      </Stack>
     </BuildFlow>
   );
 

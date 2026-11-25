@@ -113,59 +113,70 @@ export function BuilderDays({
             })}
           </View>
         )}
-        <View className="flex-row flex-wrap" style={{ marginHorizontal: -3 }}>
-          {Array.from({ length: cells }, (_, k) => {
-            const i = k - start;
-            const day = addDays(from, i);
-            const { date, month } = dateParts(day);
-            const inRun = i >= 0 && i < draft.days;
-            const rest = inRun && draft.schedule?.[i] === 'rest';
-            const first = i === 0;
-            const named = first || (inRun && date === 1);
-            const label = `${dayLabel(day)}, day ${i + 1}, ${rest ? 'rest' : 'training'}`;
-            return (
-              <View key={k} className="aspect-square p-[3px]" style={{ width: `${100 / 7}%` }}>
-                {inRun ? (
-                  <Pressable
-                    accessibilityRole="switch"
-                    accessibilityLabel={label}
-                    accessibilityState={{ checked: rest, disabled: restLocked }}
-                    disabled={restLocked}
-                    onPress={() => {
-                      const next = restOnDay(draft, i, !rest);
-                      if (next === draft) return refuse();
-                      haptic(rest ? 'toggle-off' : 'toggle-on');
-                      onChange(() => next);
-                    }}
-                    className="flex-1 rounded-[10px] px-[7px] py-1.5"
-                    style={{
-                      borderWidth: first ? 1.5 : 1,
-                      borderStyle: rest ? 'dashed' : 'solid',
-                      borderColor: first ? colors.mark : colors.edge,
-                      backgroundColor: rest ? 'transparent' : colors.surface,
-                    }}
-                  >
-                    <Text
-                      className="font-label text-[13px]"
-                      style={{ color: rest ? colors.faint : first ? colors.mark : colors.chalk }}
-                    >
-                      {date}
-                    </Text>
-                    {(rest || named) && (
-                      <Text
-                        className="font-label text-[9px] tracking-widest"
-                        style={{ color: rest ? colors.faint : first ? colors.mark : colors.muted }}
+        <View style={{ marginHorizontal: -3 }}>
+          {Array.from({ length: cells / 7 }, (_, week) => (
+            <View key={week} className="flex-row">
+              {Array.from({ length: 7 }, (_, weekday) => {
+                const k = week * 7 + weekday;
+                const i = k - start;
+                const day = addDays(from, i);
+                const { date, month } = dateParts(day);
+                const inRun = i >= 0 && i < draft.days;
+                const rest = inRun && draft.schedule?.[i] === 'rest';
+                const first = i === 0;
+                const named = first || (inRun && date === 1);
+                const label = `${dayLabel(day)}, day ${i + 1}, ${rest ? 'rest' : 'training'}`;
+                return (
+                  <View key={k} className="aspect-square flex-1 p-[3px]">
+                    {inRun ? (
+                      <Pressable
+                        accessibilityRole="switch"
+                        accessibilityLabel={label}
+                        accessibilityState={{ checked: rest, disabled: restLocked }}
+                        disabled={restLocked}
+                        onPress={() => {
+                          const next = restOnDay(draft, i, !rest);
+                          if (next === draft) return refuse();
+                          haptic(rest ? 'toggle-off' : 'toggle-on');
+                          onChange(() => next);
+                        }}
+                        className="flex-1 rounded-[10px] px-[7px] py-1.5"
+                        style={{
+                          borderWidth: first ? 1.5 : 1,
+                          borderStyle: rest ? 'dashed' : 'solid',
+                          borderColor: first ? colors.mark : colors.edge,
+                          backgroundColor: rest ? 'transparent' : colors.surface,
+                        }}
                       >
-                        {rest ? 'REST' : month}
+                        <Text
+                          className="font-label text-[13px]"
+                          style={{
+                            color: rest ? colors.faint : first ? colors.mark : colors.chalk,
+                          }}
+                        >
+                          {date}
+                        </Text>
+                        {(rest || named) && (
+                          <Text
+                            className="font-label text-[9px] tracking-widest"
+                            style={{
+                              color: rest ? colors.faint : first ? colors.mark : colors.muted,
+                            }}
+                          >
+                            {rest ? 'REST' : month}
+                          </Text>
+                        )}
+                      </Pressable>
+                    ) : (
+                      <Text className="px-[7px] py-1.5 font-label text-[13px] text-faint">
+                        {date}
                       </Text>
                     )}
-                  </Pressable>
-                ) : (
-                  <Text className="px-[7px] py-1.5 font-label text-[13px] text-faint">{date}</Text>
-                )}
-              </View>
-            );
-          })}
+                  </View>
+                );
+              })}
+            </View>
+          ))}
         </View>
         <Text className="font-sans text-sm text-muted">
           {restLocked
