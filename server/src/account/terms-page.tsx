@@ -1,6 +1,6 @@
 import { DOCTYPE, STYLE } from './privacy-page';
 
-const TERMS_VERSION = '2026-11-19';
+const TERMS_VERSION = '2026-11-25';
 
 const LAST_UPDATED = new Date(`${TERMS_VERSION}T00:00:00Z`).toLocaleDateString('en-GB', {
   day: 'numeric',
@@ -53,11 +53,10 @@ export function TermsPage() {
             <section>
               <h2>Your account</h2>
               <p>
-                You can use RepRepGo without an account. Signing in with Google lets you join the
-                weekly leagues and keeps your workouts in your account. You can delete your account
-                at any time from Profile in the app, or at <a href="/delete">reprepgo.app/delete</a>
-                . Deleting your account does not cancel a Pro subscription: cancel it in the store
-                first (below).
+                You can use RepRepGo without an account. Signing in with Google keeps your workouts
+                in your account. You can delete your account at any time from Profile in the app, or
+                at <a href="/delete">reprepgo.app/delete</a>. Deleting your account does not cancel
+                a Pro subscription: cancel it in the store first (below).
               </p>
             </section>
 
@@ -66,8 +65,8 @@ export function TermsPage() {
               <p>
                 Pro adds sync across phones: what your account holds comes back on any phone you
                 sign in on with the same Google account. Without Pro your workouts still go to your
-                account, for the leagues, but don’t come back to another phone. Pro also adds
-                unlimited complex challenges and streak freezes. Everything else stays free.
+                account but don’t come back to another phone. Pro also adds unlimited complex
+                challenges and streak freezes.
               </p>
               <ul>
                 <li>
@@ -99,8 +98,8 @@ export function TermsPage() {
               <h2>Play fair</h2>
               <p>
                 Count only reps you really do. Don’t automate the app, fake movement, attack or
-                overload our servers, or use the leagues or challenge names to harass anyone. We may
-                remove points, challenges or accounts that break these rules.
+                overload our servers, or use challenge names to harass anyone. We may remove
+                challenges or accounts that break these rules.
               </p>
             </section>
 

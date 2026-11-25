@@ -12,12 +12,7 @@ export const PRIVACY_PAGE_POLICY = [
   "base-uri 'none'",
 ].join('; ');
 
-const LAST_UPDATED = new Date(`${PRIVACY_POLICY_VERSION}T00:00:00Z`).toLocaleDateString('en-GB', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const LAST_UPDATED = '25 November 2026';
 
 export function PrivacyPage() {
   return (
@@ -84,10 +79,6 @@ export function PrivacyPage() {
                 streak, and your workouts: the date and time, your time zone, the app version, and
                 for each set the exercise, your goal, the reps or seconds counted, and details of
                 each rep such as its timing, its depth and the tip the app gave you.
-              </p>
-              <p>
-                <strong>Your league.</strong> If you signed in with Google: your points and your
-                place each week, and whether you chose to show your name to others.
               </p>
               <p>
                 <strong>Your choices.</strong> Whether you agreed to share movement data and to the
@@ -215,7 +206,6 @@ export function PrivacyPage() {
                   If you signed in with Google, to keep your workouts in your account and, on Pro,
                   to bring them back on all your phones when you change or reset your phone.
                 </li>
-                <li>To run the weekly leagues, for people signed in with Google.</li>
                 <li>
                   To make rep counting more accurate, using movement data from people who agreed to
                   share it.
@@ -240,9 +230,9 @@ export function PrivacyPage() {
               <p>European data protection law (the GDPR) asks us to say what allows each use.</p>
               <ul>
                 <li>
-                  <strong>Our agreement with you.</strong> Your account, your workouts, challenges
-                  and streak, saving them and bringing them back, videos you back up, and the weekly
-                  leagues: we need this information to provide the app you signed up for.
+                  <strong>Our agreement with you.</strong> To provide the app you signed up for, we
+                  use your account, save and restore your workouts, challenges and streak, and keep
+                  the videos you choose to back up.
                 </li>
                 <li>
                   <strong>Your consent.</strong> Movement data is shared, and Meta hears about your
@@ -260,11 +250,6 @@ export function PrivacyPage() {
 
             <section>
               <h2>Who can see your information</h2>
-              <p>
-                <strong>Other people in the leagues.</strong> They can see your points. They see
-                your first name, the first letter of your last name and your photo only if you turn
-                on “Show my name”. Otherwise you appear without a name.
-              </p>
               <p>
                 <strong>Companies that help us run the app.</strong> Google provides sign-in, and
                 Google Play takes payments for Pro. RevenueCat keeps track of who has Pro: it
@@ -315,10 +300,6 @@ export function PrivacyPage() {
               <p>
                 <strong>Stop backing up videos.</strong> Turn off “Back up videos” in your profile.
                 To delete the videos already backed up, choose “Delete backed-up videos” there.
-              </p>
-              <p>
-                <strong>Hide your name in the league.</strong> Turn off “Show my name” on the League
-                tab.
               </p>
               <p>
                 <strong>Delete your account.</strong> Open your profile in the app and choose
