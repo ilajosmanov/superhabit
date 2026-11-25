@@ -10,21 +10,24 @@ import { adsShown, me, sharingShown } from '@/account/me';
 import type { CloudVideos, Pro } from '@/account/store';
 import { Avatar } from '@/components/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { ProCard, STORE } from './pro-card';
+import { ProGroup, STORE } from './pro-group';
 import { ProfileFeedback } from './profile-feedback';
-import { SignInCard } from './sign-in-card';
-import { VideoBackupCard } from './video-backup-card';
+import { SignInButton } from './sign-in-card';
+import { ThemeSheet } from './theme-sheet';
+import { VideosRow } from './videos-screen';
 import { SERVER_URL } from '@/account/server';
 import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
-import { Segments } from '@/components/segments';
-import { SwitchRow } from '@/components/switch-row';
+import { SettingsGroup, SettingsRow } from '@/components/settings';
+import { Sheet } from '@/components/sheet';
 import { TextButton } from '@/components/text-button';
+import { Toggle } from '@/components/toggle';
 import { LOCAL_ID, type Account } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
-import { THEME_CHOICES, themeChoice, type ThemeChoice } from '@/storage/theme-choice';
-import { capitalise } from '@/lib/text';
+import { themeChoice, type ThemeChoice } from '@/storage/theme-choice';
 import { useColors } from '@/components/colors';
+import { capitalise } from '@/lib/text';
+import { dark } from '@/theme';
 
 const DELETE_PAGE = `${SERVER_URL.replace(/^https?:\/\//, '')}/delete`;
 
@@ -45,7 +48,6 @@ export function ProfileScreen({
   leave: { deleted: () => void; replace: (next: Account) => void };
   onTheme: (choice: ThemeChoice) => void;
 }) {
-  const colors = useColors();
   const [state, send] = useMachine(me.provide({ actions: { deleted: leave.deleted } }));
   const { error, unsentNo } = state.context;
   const sharing = sharingShown(state, kept);
@@ -53,110 +55,163 @@ export function ProfileScreen({
   const { anonymous } = account;
   const removing = !anonymous && account.signedOut === true;
   const [theme, setTheme] = useState(themeChoice);
+  const [picking, setPicking] = useState(false);
+  const [showingCode, setShowingCode] = useState(false);
+  const signedIn = !anonymous && !account.signedOut;
+  const busy = !state.matches('idle') || picking || showingCode;
+  const onLight = useColors().ground !== dark.ground;
   return (
-    <Screen label="REPREPGO" title="Profile">
-      {anonymous ? (
-        <SignInCard signedOut={false} onReplace={leave.replace} />
-      ) : (
-        <View className="gap-4">
-          <View className="flex-row items-center gap-4">
-            <Avatar name={account.name} image={account.image} />
-            <View className="flex-1 gap-1">
-              <Sentry.Mask>
-                <Text numberOfLines={1} className="font-sans text-2xl font-light text-chalk">
-                  {account.name}
-                </Text>
-              </Sentry.Mask>
-              <Text className="font-label text-xs tracking-widest text-muted">
-                {account.signedOut ? 'SIGNED OUT' : 'SIGNED IN WITH GOOGLE'}
-              </Text>
-            </View>
-          </View>
-          {account.signedOut && <SignInCard signedOut onReplace={leave.replace} />}
+    <Screen label="REPREPGO">
+      <View className="items-center gap-3 pt-2">
+        <Avatar
+          name={anonymous ? '?' : account.name}
+          image={anonymous ? null : account.image}
+          large
+        />
+        <View className="items-center gap-1.5">
+          <Sentry.Mask>
+            <Text
+              numberOfLines={1}
+              className="font-sans text-[28px] font-light tracking-tight text-chalk"
+            >
+              {anonymous ? 'On this phone' : account.name}
+            </Text>
+          </Sentry.Mask>
+          <Text className="font-label text-xs tracking-widest text-muted">
+            {anonymous
+              ? 'NOT SIGNED IN'
+              : account.signedOut
+                ? 'SIGNED OUT'
+                : 'SIGNED IN WITH GOOGLE'}
+          </Text>
+        </View>
+      </View>
+      {!signedIn && (
+        <View className="-mt-4">
+          <SignInButton light={onLight} onReplace={leave.replace} />
         </View>
       )}
-      <ProCard pro={pro} />
-      <VideoBackupCard
-        paid={pro !== null}
-        signedIn={account.id !== LOCAL_ID && account.signedOut !== true}
-        videos={videos}
-      />
-      <View className="gap-3 border-t border-line pt-4">
-        <SwitchRow
-          label="Train the coach"
-          note={
-            sharing
-              ? 'The points of your reps help it see form better.'
-              : 'The points of your reps stay on this phone.'
+      <ProGroup pro={pro} />
+      <SettingsGroup
+        label={'TRAINING'}
+        footer={
+          state.matches('idle') && error ? (
+            <Problem text={FAILURE_TEXT[error]} />
+          ) : sharing ? (
+            'The points of your reps help it see form better.'
+          ) : (
+            'The points of your reps stay on this phone.'
+          )
+        }
+      >
+        <VideosRow
+          paid={pro !== null}
+          signedIn={account.id !== LOCAL_ID && account.signedOut !== true}
+          videos={videos}
+        />
+        <SettingsRow
+          icon="model_training"
+          label={'Train the coach'}
+          control={
+            <Toggle
+              label={'Train the coach'}
+              value={sharing}
+              onChange={(on) => send({ type: 'share', kind: 'traces', on })}
+              disabled={busy}
+            />
           }
-          value={sharing}
-          onChange={(on) => send({ type: 'share', kind: 'traces', on })}
-          disabled={!state.matches('idle')}
         />
         {adsAsked && (
-          <SwitchRow
-            {...ADS_CHOICE}
-            value={ads}
-            onChange={(on) => send({ type: 'share', kind: 'ads', on })}
-            disabled={!state.matches('idle')}
+          <SettingsRow
+            icon="campaign"
+            label={ADS_CHOICE.label}
+            control={
+              <Toggle
+                label={ADS_CHOICE.label}
+                value={ads}
+                onChange={(on) => send({ type: 'share', kind: 'ads', on })}
+                disabled={busy}
+              />
+            }
           />
         )}
-        {state.matches('idle') && error && <Problem text={FAILURE_TEXT[error]} />}
-      </View>
-      {anonymous && account.id !== LOCAL_ID && (
-        <View className="items-start gap-2 border-t border-line pt-4">
-          <Text className="font-sans text-base text-chalk">Your deletion code</Text>
+      </SettingsGroup>
+      <SettingsGroup label={'APP'}>
+        <SettingsRow
+          icon="contrast"
+          label={'Theme'}
+          value={capitalise(theme)}
+          trail="open"
+          onPress={() => setPicking(true)}
+        />
+      </SettingsGroup>
+      <SettingsGroup label={'HELP'}>
+        <ProfileFeedback />
+        <SettingsRow
+          icon="policy"
+          label={'Privacy policy'}
+          trail="away"
+          onPress={openPrivacyPolicy}
+        />
+      </SettingsGroup>
+      <SettingsGroup label={'ACCOUNT'}>
+        {anonymous && account.id !== LOCAL_ID && (
+          <SettingsRow
+            icon="key"
+            label={'Your deletion code'}
+            trail="open"
+            onPress={() => setShowingCode(true)}
+          />
+        )}
+        {signedIn && (
+          <SettingsRow
+            icon="logout"
+            label={'Sign out'}
+            disabled={busy}
+            onPress={() => send({ type: 'askSignOut' })}
+          />
+        )}
+        <SettingsRow
+          icon="delete"
+          label={
+            anonymous ? 'Delete my data' : removing ? 'Remove from this phone' : 'Delete account'
+          }
+          warn
+          disabled={busy}
+          onPress={() => send({ type: 'askDelete' })}
+        />
+      </SettingsGroup>
+      <ThemeSheet
+        open={picking}
+        chosen={theme}
+        onDismiss={() => setPicking(false)}
+        onChoose={(choice) => {
+          onTheme(choice);
+          setTheme(choice);
+        }}
+      />
+      <Sheet open={showingCode} onDismiss={() => setShowingCode(false)}>
+        <View className="items-start gap-3">
+          <Text
+            accessibilityRole="header"
+            className="font-sans text-3xl font-light leading-tight tracking-tight text-chalk"
+          >
+            {'Your deletion code'}
+          </Text>
           <Text selectable className="font-label text-sm text-chalk">
             {account.id}
           </Text>
           <Text className="font-sans text-sm text-muted">
-            Use this code at {DELETE_PAGE} to delete your shared data from the web.
+            {`Use this code at ${DELETE_PAGE} to delete your shared data from the web.`}
           </Text>
           <TextButton
-            label="Share code"
+            label={'Share code'}
             icon="share"
             onPress={() => void Share.share({ message: account.id })}
+            start
           />
         </View>
-      )}
-      <View className="gap-3 border-t border-line pt-4">
-        <View className="gap-1">
-          <Text className="font-sans text-base text-chalk">Theme</Text>
-          <Text className="font-sans text-sm text-muted">
-            {theme === 'system' ? 'Follows your phone. ' : ''}Workouts and videos stay dark.
-          </Text>
-        </View>
-        <Segments
-          choices={THEME_CHOICES}
-          value={theme}
-          label={capitalise}
-          onChange={(choice) => {
-            setTheme(choice);
-            onTheme(choice);
-          }}
-        />
-      </View>
-      <View className="items-start border-t border-line pt-2">
-        <ProfileFeedback />
-        <TextButton label="Privacy policy" icon="policy" onPress={openPrivacyPolicy} />
-        {!anonymous && !account.signedOut && (
-          <TextButton
-            label="Sign out"
-            icon="logout"
-            disabled={!state.matches('idle')}
-            onPress={() => send({ type: 'askSignOut' })}
-          />
-        )}
-        <TextButton
-          label={
-            anonymous ? 'Delete my data' : removing ? 'Remove from this phone' : 'Delete account'
-          }
-          icon="delete"
-          color={colors.warn}
-          disabled={!state.matches('idle')}
-          onPress={() => send({ type: 'askDelete' })}
-        />
-      </View>
+      </Sheet>
       {state.matches('confirming') && (
         <ConfirmDialog
           {...(state.context.change.kind === 'traces'
