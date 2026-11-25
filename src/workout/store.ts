@@ -18,6 +18,7 @@ import {
 import { discardTraceWrites } from '@/workout/capture/recorder-file';
 import { discardVideoWrites } from '@/workout/capture/camcorder';
 import { addDays, today, type Day } from '@/lib/day';
+import type { Effort } from '@/workout/effort';
 import { readAttempts, type StepResult } from '@/workout/plan/results';
 import { VIDEO_DAYS } from '@/workout/video-days';
 
@@ -90,6 +91,25 @@ const lastSetEnd = (workout: { startedAt: number; sets: { endedAt: number }[] })
 
 const queueDone = (tx: Transaction, workout: { id: string }) =>
   enqueue(tx, { entity: 'workout', entityId: workout.id, op: 'done', data: { workout } });
+
+export function saveEffort(workoutId: string, effort: Effort) {
+  try {
+    return transact((tx) => {
+      const [saved] = tx
+        .update(workouts)
+        .set({ effort })
+        .where(eq(workouts.id, workoutId))
+        .returning({ status: workouts.status })
+        .all();
+      if (saved?.status === 'done')
+        enqueue(tx, { entity: 'workout', entityId: workoutId, op: 'effort', data: { effort } });
+      return saved !== undefined;
+    }, workoutId);
+  } catch (error) {
+    console.warn('[workout] effort not saved', error);
+    return false;
+  }
+}
 
 export function queueAllWorkouts(tx: Transaction) {
   const saved = tx.query.workouts

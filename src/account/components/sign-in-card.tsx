@@ -20,7 +20,7 @@ export function SignInCard({
       <Text className="font-sans text-base leading-normal text-chalk">
         {signedOut
           ? 'Signed out. Everything stays on this phone; sign in to sync it again.'
-          : 'Your progress lives on this phone. Sign in with Google to join the League; on Pro, it follows you to any phone.'}
+          : 'Your progress lives on this phone. Sign in with Google and, on Pro, it follows you to any phone.'}
       </Text>
       <SignInButton onReplace={onReplace} />
     </View>

@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
 
-export type ProScene = 'build' | 'freeze' | 'sync';
+export type ProScene = 'build' | 'coach' | 'freeze' | 'sync';
 
 function Scene({ label, children }: { label: string; children: ReactNode }) {
   const colors = useColors();
@@ -122,6 +122,40 @@ function FreezeScene() {
   );
 }
 
+const TRAINED = [3, 3, 2, 3, 3, 0, 0];
+
+function CoachScene() {
+  const colors = useColors();
+  return (
+    <Scene label="A month looked back on: 14 days trained, none on weekends, and a challenge for the next month">
+      <View className="absolute top-3 left-5 flex-row items-baseline gap-2.5">
+        <Text className="font-sans text-6xl font-extralight tracking-tighter text-chalk">14</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">DAYS</Text>
+      </View>
+      <View className="absolute bottom-5 left-5 flex-row items-end gap-1.5">
+        {TRAINED.map((n, i) => (
+          <View
+            key={i}
+            className="w-3 rounded-t-sm"
+            style={{
+              height: Math.max(2, n * 12),
+              backgroundColor: n > 0 ? colors.accent : colors.line,
+            }}
+          />
+        ))}
+      </View>
+      <View
+        className="absolute right-4 bottom-5 w-40 gap-1 rounded-xl border border-line bg-surface px-3 py-2.5"
+        style={{ transform: [{ rotate: '-3deg' }], boxShadow: '0 6px 18px rgba(0,0,0,0.3)' }}
+      >
+        <Text className="font-label text-xs tracking-widest text-soft">NEXT</Text>
+        <Text className="font-sans text-sm text-chalk">Legs that last</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">21 DAYS · 4 A WEEK</Text>
+      </View>
+    </Scene>
+  );
+}
+
 const WEEKS = [1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 2] as const;
 
 function Phone({ tilt, side }: { tilt: number; side: 'left' | 'right' }) {
@@ -175,6 +209,7 @@ function SyncScene() {
 
 export function ProSceneView({ scene }: { scene: ProScene }) {
   if (scene === 'build') return <BuildScene />;
+  if (scene === 'coach') return <CoachScene />;
   if (scene === 'freeze') return <FreezeScene />;
   return <SyncScene />;
 }

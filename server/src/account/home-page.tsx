@@ -262,7 +262,7 @@ export function HomePage({ waitlist = { step: 'form' } }: { waitlist?: Waitlist 
             <footer>
               <p>
                 Signing in is optional. Without it, your workouts stay on your phone; sign in with
-                Google to keep them on all your phones and to join the weekly league.
+                Google to keep them on all your phones.
               </p>
               <nav>
                 <a href="/privacy">Privacy policy</a>

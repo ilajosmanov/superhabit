@@ -36,7 +36,7 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   info: 'info.circle',
   key: 'key',
   language: 'globe',
-  leaderboard: 'chart.bar',
+  lock: 'lock',
   login: 'rectangle.portrait.and.arrow.right',
   logout: 'rectangle.portrait.and.arrow.right',
   model_training: 'brain',

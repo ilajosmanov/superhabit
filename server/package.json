@@ -4,16 +4,19 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --env-file ../.env",
+    "eval": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 promptfoo eval -c evals/coach.yaml --env-file ../.env --no-cache",
     "deploy": "wrangler deploy --dry-run --outdir dist --upload-source-maps && SENTRY_ORG=reprepgo SENTRY_PROJECT=reprepgo-server sentry sourcemap inject dist && SENTRY_ORG=reprepgo SENTRY_PROJECT=reprepgo-server sentry sourcemap upload dist && wrangler deploy --no-bundle --upload-source-maps dist/index.js",
     "studio": "bash -ac '. ../.env && drizzle-kit studio'",
     "studio:staging": "bash -ac '. ../.env && CLOUDFLARE_ENV=staging drizzle-kit studio'",
     "typecheck": "wrangler types && tsc --noEmit"
   },
   "dependencies": {
+    "@ai-sdk/openai": "4.0.122",
     "@better-auth/drizzle-adapter": "1.7.20",
     "@better-auth/expo": "1.7.20",
     "@hono/zod-validator": "0.9.1",
     "@sentry/cloudflare": "11.12.0",
+    "ai": "7.0.179",
     "aws4fetch": "1.0.20",
     "better-auth": "1.7.20",
     "drizzle-orm": "1.0.0-rc.5",
@@ -24,6 +27,7 @@
     "@types/node": "22.20.5",
     "auth": "1.7.20",
     "drizzle-kit": "1.0.0-rc.5",
+    "promptfoo": "0.126.0",
     "sentry": "0.49.0",
     "typescript": "6.0.3",
     "wrangler": "4.160.0"

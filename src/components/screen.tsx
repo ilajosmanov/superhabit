@@ -30,6 +30,7 @@ export function Screen({
   action,
   title,
   intro,
+  header,
   footer,
   refresh,
   pin,
@@ -40,6 +41,7 @@ export function Screen({
   action?: ReactNode;
   title?: string;
   intro?: string;
+  header?: ReactNode;
   footer?: ReactNode;
   refresh?: { refreshing: boolean; onRefresh: () => void };
   pin?: number;
@@ -60,6 +62,8 @@ export function Screen({
         </View>
       )}
 
+      {header && <View className="px-6 pb-4 pt-2">{header}</View>}
+
       <ScrollView
         ref={scroll}
         className="flex-1"
@@ -67,7 +71,7 @@ export function Screen({
         contentInsetAdjustmentBehavior="automatic"
         stickyHeaderIndices={pin === undefined ? undefined : [(title ? 1 : 0) + pin]}
         contentContainerClassName="gap-8 px-6 pb-8"
-        contentContainerStyle={{ paddingTop: label ? 32 : 8 }}
+        contentContainerStyle={{ paddingTop: label || header ? 32 : 8 }}
         refreshControl={
           refresh && (
             <RefreshControl

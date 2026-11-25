@@ -126,14 +126,20 @@ function keepPage({ rows, cursor, more }: Page) {
         } else if (entity === 'challenge_version') {
           tx.insert(challengeVersions).values(row).onConflictDoNothing().run();
         } else if (entity === 'run') {
-          const { endedOn, endReason } = row;
+          const { endedOn, endReason, leaveReason } = row;
           tx.insert(runs)
             .values(row)
-            .onConflictDoUpdate({ target: runs.id, set: { endedOn, endReason } })
+            .onConflictDoUpdate({ target: runs.id, set: { endedOn, endReason, leaveReason } })
             .run();
         } else if (entity === 'workout') {
           const { sets: done, ...workout } = row;
-          tx.insert(workouts).values(workout).onConflictDoNothing().run();
+          tx.insert(workouts)
+            .values(workout)
+            .onConflictDoUpdate({
+              target: workouts.id,
+              set: { effort: sql`coalesce(${workout.effort ?? null}, ${workouts.effort})` },
+            })
+            .run();
           for (const set of done) tx.insert(sets).values(set).onConflictDoNothing().run();
         } else if (entity === 'streak_event') {
           tx.insert(streakEvents).values(row).onConflictDoNothing().run();

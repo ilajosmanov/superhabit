@@ -1,0 +1,7 @@
+description: The coach's 30-day review, written by the production call, holds up against the data
+prompts:
+  - '{{case}}'
+providers:
+  - id: file://coach-provider.ts
+    label: writeReview, gpt-6-luna, low
+tests: file://coach-cases.ts

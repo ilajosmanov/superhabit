@@ -1,24 +1,28 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import {
-  countAnswers,
-  pickAccuracy,
-  REACTIONS,
-  workoutFeedback,
-  type Reaction,
-} from '@/challenges/workout-feedback';
-import { Chip, ChipRow } from '@/components/chip';
+import { useLibrary } from '@/challenges/library-live';
+import { REACTIONS, workoutFeedback, type Reaction } from '@/challenges/workout-feedback';
 import { useColors } from '@/components/colors';
 import { FeedbackSheet } from '@/components/feedback-sheet';
 import { IconButton } from '@/components/icon-button';
 import { TrackedFigure, type Fit } from '@/components/illustrations';
 import { haptic } from '@/components/haptics';
+import { saveFailed } from '@/components/save-failed';
+import { Segments } from '@/components/segments';
+import { EFFORTS, type Effort } from '@/workout/effort';
+import { saveEffort } from '@/workout/store';
 
 const LOOKS: Record<Reaction, { label: string; fit: Fit }> = {
   Bad: { label: 'Lost me', fit: 'lost' },
   Okay: { label: 'Mostly', fit: 'close' },
   Good: { label: 'Spot on', fit: 'on' },
+};
+
+const EFFORT_LABELS: Record<Effort, string> = {
+  easy: 'Too easy',
+  okay: 'Okay',
+  hard: 'Too hard',
 };
 
 const WORDS = {
@@ -29,20 +33,17 @@ const WORDS = {
 
 export function WorkoutFeedback({
   initiallyOpen,
-  reps,
-  holds,
+  workoutId,
   details,
 }: {
   initiallyOpen: boolean;
-  reps: boolean;
-  holds: boolean;
+  workoutId: string;
   details: Record<string, string>;
 }) {
   const colors = useColors();
+  const workout = useLibrary().workouts.find(({ id }) => id === workoutId);
   const [open, setOpen] = useState(initiallyOpen);
   const [reaction, setReaction] = useState<Reaction | null>(null);
-  const [accuracy, setAccuracy] = useState<string[]>([]);
-  const answers = countAnswers(reps, holds);
   return (
     <>
       <IconButton
@@ -58,11 +59,8 @@ export function WorkoutFeedback({
         words={WORDS}
         optional
         note="The challenge, its exercises, your app version and phone model go with it."
-        draft={(comment) => workoutFeedback({ reaction, accuracy, comment, details })}
-        onSent={() => {
-          setReaction(null);
-          setAccuracy([]);
-        }}
+        draft={(comment) => workoutFeedback({ reaction, comment, details })}
+        onSent={() => setReaction(null)}
       >
         <View accessibilityRole="radiogroup" className="flex-row gap-2">
           {REACTIONS.map((choice) => {
@@ -97,24 +95,17 @@ export function WorkoutFeedback({
           })}
         </View>
 
-        {reaction && (
+        {workout && (
           <View className="gap-3">
-            <Text className="font-label text-xs tracking-widest text-muted">
-              DID IT COUNT RIGHT?
-            </Text>
-            <ChipRow>
-              {answers.map((answer) => (
-                <Chip
-                  key={answer}
-                  label={answer}
-                  selected={accuracy.includes(answer)}
-                  onPress={() => {
-                    haptic('select');
-                    setAccuracy(pickAccuracy(answers, accuracy, answer));
-                  }}
-                />
-              ))}
-            </ChipRow>
+            <Text className="font-label text-xs tracking-widest text-muted">HOW HARD WAS IT?</Text>
+            <Segments
+              choices={EFFORTS}
+              value={workout.effort}
+              label={(effort) => EFFORT_LABELS[effort]}
+              onChange={(effort) => {
+                if (!saveEffort(workoutId, effort)) saveFailed();
+              }}
+            />
           </View>
         )}
       </FeedbackSheet>

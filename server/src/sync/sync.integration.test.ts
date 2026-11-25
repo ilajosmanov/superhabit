@@ -4,6 +4,7 @@ import {
   create,
   done,
   edit,
+  felt,
   freeze,
   join,
   leave,
@@ -210,7 +211,7 @@ describe('sync: the phone sends its outbox', () => {
     ]);
   });
 
-  it('refuses a history the leagues would have to walk for seconds', async () => {
+  it('refuses a history too long to judge', async () => {
     const { cookie: phone } = await someone();
     const big = (rounds: number) => ({
       ...create('c-big', 'c-big-v1'),
@@ -420,6 +421,7 @@ describe('sync: the phone sends its outbox', () => {
       visibility: 'private',
       currentVersionId: 'c4-v1',
       retiredAt: null,
+      origin: null,
     });
     expect(workout?.row).toMatchObject({
       id: 'w4',
@@ -456,5 +458,105 @@ describe('sync: the phone sends its outbox', () => {
     const others = await page((await someone()).cookie);
     expect(others.rows.map((r) => r.row.id)).not.toContain('c4');
     expect(await pull(phone, 'yesterday')).toBe(400);
+  });
+
+  it('keeps which challenges the coach made through edits and archiving, from old and new apps', async () => {
+    const { cookie: phone } = await someone();
+    const sent = [
+      create('old', 'old-v1'),
+      create('mine', 'mine-v1', null),
+      create('coach', 'coach-v1', 'coach'),
+      edit('coach', 'coach-v2', 2),
+      {
+        entity: 'challenge',
+        entityId: 'coach',
+        op: 'archive',
+        payload: { retiredAt: Date.parse('2026-11-12T08:00:00Z') },
+      },
+    ];
+    expect(await push(phone, sent)).toEqual({ results: sent.map(() => ({ ok: true })) });
+    expect(await push(phone, [create('odd', 'odd-v1', 'robot')])).toMatchObject({
+      results: [{ ok: false }],
+    });
+
+    const pulled = (await page(phone)).rows.flatMap(({ entity, row }) =>
+      entity === 'challenge' ? [[row.id, row.origin, row.currentVersionId]] : [],
+    );
+    expect(pulled).toEqual([
+      ['old', null, 'old-v1'],
+      ['mine', null, 'mine-v1'],
+      ['coach', 'coach', 'coach-v2'],
+    ]);
+  });
+
+  it('keeps how a workout felt and why a run was left, for the account itself, from old and new apps', async () => {
+    const { cookie: phone, id: you } = await someone();
+    const oldApp = [create('c5', 'c5-v1'), join('r5', 'c5'), done('w5', 'r5', []), leave('r5')];
+    expect(await push(phone, oldApp)).toEqual({ results: oldApp.map(() => ({ ok: true })) });
+    const { cursor } = await page(phone);
+
+    const newJoin = {
+      ...join('r6', 'c5'),
+      payload: { ...join('r6', 'c5').payload, leaveReason: null },
+    };
+    const newApp = [
+      newJoin,
+      done('w6', 'r6', [], { effort: 'hard' }),
+      done('w7', 'r6', [], { effort: null }),
+      felt('w7', 'easy'),
+      leave('r6', 'too_hard'),
+    ];
+    expect(await push(phone, newApp)).toEqual({ results: newApp.map(() => ({ ok: true })) });
+    expect(await push(phone, [felt('w8', 'sometimes'), leave('r6', 'lazy')])).toMatchObject({
+      results: [{ ok: false }, { ok: false }],
+    });
+
+    const workouts = await env.DB.prepare(
+      'select id, effort from workouts where user_id = ? order by id',
+    )
+      .bind(you)
+      .all();
+    expect(workouts.results).toEqual([
+      { id: 'w5', effort: null },
+      { id: 'w6', effort: 'hard' },
+      { id: 'w7', effort: 'easy' },
+    ]);
+    const runs = await env.DB.prepare(
+      'select id, leave_reason from runs where user_id = ? order by id',
+    )
+      .bind(you)
+      .all();
+    expect(runs.results).toEqual([
+      { id: 'r5', leave_reason: null },
+      { id: 'r6', leave_reason: 'too_hard' },
+    ]);
+
+    const pulledAfter = async (after: number) =>
+      (await page(phone, after)).rows.map(({ entity, row }) => [
+        entity,
+        row.id,
+        row.effort ?? row.leaveReason,
+      ]);
+    expect(await pulledAfter(cursor)).toEqual([
+      ['workout', 'w6', 'hard'],
+      ['workout', 'w7', 'easy'],
+      ['run', 'r6', 'too_hard'],
+    ]);
+    const { cursor: later } = await page(phone, cursor);
+    await push(phone, [felt('w5', 'okay')]);
+    expect(await pulledAfter(later)).toEqual([['workout', 'w5', 'okay']]);
+  });
+
+  it('keeps an effort when the phone sends its workouts again, and lets no one else set it', async () => {
+    const { cookie: phone, id: you } = await someone();
+    await push(phone, [done('w9', null, ['s9'])]);
+    await push(phone, [done('w9', null, ['s9'], { effort: 'okay' })]);
+    await push(phone, [done('w9', null, ['s9'], { effort: null })]);
+    await push(phone, [done('w9', null, ['s9'])]);
+    await push((await someone()).cookie, [felt('w9', 'hard')]);
+    const effort = await env.DB.prepare('select effort from workouts where user_id = ?')
+      .bind(you)
+      .first();
+    expect(effort).toEqual({ effort: 'okay' });
   });
 });

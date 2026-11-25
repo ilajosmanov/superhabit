@@ -17,6 +17,7 @@ export const challenges = sqliteTable(
     visibility: text('visibility', { enum: ['private', 'public'] }).notNull(),
     currentVersionId: text('current_version_id').notNull(),
     retiredAt: integer('retired_at'),
+    origin: text('origin', { enum: ['coach'] }),
   },
   (t) => [
     primaryKey({ columns: [t.id] }),
@@ -54,6 +55,9 @@ export const runs = sqliteTable(
     startedOn: text('started_on').notNull(),
     endedOn: text('ended_on'),
     endReason: text('end_reason', { enum: ['left'] }),
+    leaveReason: text('leave_reason', {
+      enum: ['too_hard', 'too_easy', 'no_time', 'bored', 'hurt'],
+    }),
   },
   (t) => [primaryKey({ columns: [t.id] }), index('runs_challenge').on(t.challengeId)],
 );
@@ -71,6 +75,7 @@ export const workouts = sqliteTable(
     tzOffsetMin: integer('tz_offset_min').notNull(),
     tz: text('tz').notNull(),
     appVersion: text('app_version').notNull(),
+    effort: text('effort', { enum: ['easy', 'okay', 'hard'] }),
   },
   (t) => [
     primaryKey({ columns: [t.id] }),

@@ -26,12 +26,14 @@ const HERO = 0.59;
 export function ChallengeDone({
   view,
   challenge,
+  workoutId,
   day,
   run,
   onClose,
 }: {
   view: SessionView;
   challenge: Challenge;
+  workoutId: string;
   day: number;
   run: RunView | null;
   onClose: () => void;
@@ -82,8 +84,7 @@ export function ChallengeDone({
       <View className="flex-row items-center gap-3 px-6 pt-3">
         <WorkoutFeedback
           initiallyOpen={view.askFeedback}
-          reps={!session.exercises.every(isHold)}
-          holds={session.exercises.some(isHold)}
+          workoutId={workoutId}
           details={{
             challenge: challenge.name,
             exercises: session.exercises.join(', '),

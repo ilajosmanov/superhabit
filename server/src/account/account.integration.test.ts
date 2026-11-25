@@ -10,6 +10,7 @@ import {
   anonymously,
   ann,
   call,
+  coachReview,
   carl,
   consent,
   dee,
@@ -57,11 +58,7 @@ describe('account', () => {
     await env.VIDEOS.put(`videos/${deleted}/s1-0.mp4`, new Uint8Array(8));
     await call('/videos/s1/0.mp4', { method: 'PUT', headers: { cookie: phone } });
     await call('/sync?after=0', { headers: { cookie: phone } });
-    await call('/leaderboard/visibility', {
-      method: 'PUT',
-      headers: { cookie: phone, 'content-type': 'application/json' },
-      body: JSON.stringify({ visible: true }),
-    });
+    await coachReview(deleted);
     await midnightCron();
     for (const [table, n] of Object.entries(await rowsOf(deleted)))
       expect(n, table).toBeGreaterThan(0);
@@ -210,14 +207,12 @@ describe('account', () => {
         env.DB.prepare(
           'insert into deletions (user_id, requested_at, purged_at) values (?, ?, ?)',
         ).bind(userId, requestedAt, purgedAt),
-        env.DB.prepare(
-          'insert into leaderboard_choices (user_id, visible, chosen_at) values (?, 1, 0)',
-        ).bind(userId),
+        env.DB.prepare('insert into pro_until (user_id, until) values (?, 0)').bind(userId),
       ]);
     }
     await midnightCron();
     const { results } = await env.DB.prepare(
-      'select user_id from leaderboard_choices where user_id in (?, ?, ?)',
+      'select user_id from pro_until where user_id in (?, ?, ?)',
     )
       .bind(...tombstones.map(([userId]) => userId))
       .all();

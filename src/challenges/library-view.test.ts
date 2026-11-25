@@ -26,11 +26,18 @@ const version = (id: string, name: string, days: number) => ({
   createdAt: 0,
 });
 
+const challenge = (id: string, currentVersionId: string) => ({
+  id,
+  owner: 'local',
+  visibility: 'private' as const,
+  currentVersionId,
+  retiredAt: null,
+  origin: null,
+});
+
 it('keeps the Done page on the version the session started on when the challenge is edited meanwhile', () => {
   const library: Library = {
-    challenges: [
-      { id: 'c', owner: 'local', visibility: 'private', currentVersionId: 'v2', retiredAt: null },
-    ],
+    challenges: [challenge('c', 'v2')],
     versions: [version('v1', 'Old', 1), version('v2', 'New', 2)],
     runs: [
       {
@@ -41,6 +48,7 @@ it('keeps the Done page on the version the session started on when the challenge
         startedOn: '2026-11-09',
         endedOn: null,
         endReason: null,
+        leaveReason: null,
       },
     ],
     workouts: [],
@@ -64,6 +72,7 @@ it("lists a day's saved workouts oldest first, with their names, run days and th
     startedOn: '2026-11-08',
     endedOn: ended ? '2026-11-09' : null,
     endReason: ended ? ('left' as const) : null,
+    leaveReason: null,
   });
   const workout = (
     id: string,
@@ -82,6 +91,7 @@ it("lists a day's saved workouts oldest first, with their names, run days and th
     tzOffsetMin: 60,
     tz: 'Europe/Prague',
     appVersion: '1',
+    effort: null,
   });
   const set = (workoutId: string, exercise: string, reps: number, heldMs = 0) => ({
     id: `${workoutId}-s`,
@@ -96,11 +106,7 @@ it("lists a day's saved workouts oldest first, with their names, run days and th
     endedAt: 1,
   });
   const library: Library = {
-    challenges: [
-      { id: 'c', owner: 'local', visibility: 'private', currentVersionId: 'v1', retiredAt: null },
-      { id: 'c2', owner: 'local', visibility: 'private', currentVersionId: 'v2', retiredAt: null },
-      { id: 'c3', owner: 'local', visibility: 'private', currentVersionId: 'v3', retiredAt: null },
-    ],
+    challenges: [challenge('c', 'v1'), challenge('c2', 'v2'), challenge('c3', 'v3')],
     versions: [
       version('v1', 'Floor', 3),
       { ...version('v2', 'Strict', 3), challengeId: 'c2', restartOnMiss: true },
@@ -167,9 +173,7 @@ it("lists a day's saved workouts oldest first, with their names, run days and th
 it('keeps zero amounts for unstarted training sets and resolves history and the day log on their own growing target', () => {
   const schedule = ['training', 'rest', 'training', 'rest', 'training'];
   const library: Library = {
-    challenges: [
-      { id: 'c', owner: 'local', visibility: 'private', currentVersionId: 'v1', retiredAt: null },
-    ],
+    challenges: [challenge('c', 'v1')],
     versions: [
       {
         ...version('v1', 'Growing', 5),
@@ -197,6 +201,7 @@ it('keeps zero amounts for unstarted training sets and resolves history and the 
         startedOn: '2026-11-09',
         endedOn: null,
         endReason: null,
+        leaveReason: null,
       },
     ],
     workouts: [
@@ -211,6 +216,7 @@ it('keeps zero amounts for unstarted training sets and resolves history and the 
         tzOffsetMin: 120,
         tz: 'Europe/Tallinn',
         appVersion: '1',
+        effort: null,
       },
     ],
     sets: readSets([
@@ -237,21 +243,20 @@ it('keeps zero amounts for unstarted training sets and resolves history and the 
 it('keeps Home, joined history and the day log readable after editing a growing run that restarted', () => {
   const versions = [editedGrowth.version, ...editedGrowth.versions];
   const library: Library = {
-    challenges: [
-      { id: 'c', owner: 'local', visibility: 'private', currentVersionId: 'v2', retiredAt: null },
-    ],
+    challenges: [challenge('c', 'v2')],
     versions: versions.map((v) => ({
       ...version(v.id, 'Growing', v.days),
       restartOnMiss: v.restartOnMiss,
       plan: storedPlan(v),
     })),
-    runs: [{ ...editedGrowth.run, challengeId: 'c', groupChallengeId: null }],
+    runs: [{ ...editedGrowth.run, challengeId: 'c', groupChallengeId: null, leaveReason: null }],
     workouts: editedGrowth.workouts.map((w) => ({
       ...w,
       endedAt: w.startedAt + 1,
       tzOffsetMin: 120,
       tz: 'Europe/Tallinn',
       appVersion: '1',
+      effort: null,
     })),
     sets: editedGrowth.sets,
   };
@@ -266,12 +271,16 @@ it('keeps Home, joined history and the day log readable after editing a growing 
 
 it('does not offer a session before a run starts, including day zero after timezone travel', () => {
   const library: Library = {
-    challenges: [
-      { id: 'c', owner: 'local', visibility: 'private', currentVersionId: 'v1', retiredAt: null },
-    ],
+    challenges: [challenge('c', 'v1')],
     versions: [version('v1', 'Tomorrow', 3)],
     runs: [
-      { ...editedGrowth.run, startedOn: '2026-11-10', challengeId: 'c', groupChallengeId: null },
+      {
+        ...editedGrowth.run,
+        startedOn: '2026-11-10',
+        challengeId: 'c',
+        groupChallengeId: null,
+        leaveReason: null,
+      },
     ],
     workouts: [],
     sets: readSets([]),
@@ -284,9 +293,7 @@ it('does not offer a session before a run starts, including day zero after timez
 
 it('keeps a year of 200-set workouts light on Home and builds amounts only on its challenge page', () => {
   const library: Library = {
-    challenges: [
-      { id: 'c', owner: 'local', visibility: 'private', currentVersionId: 'v1', retiredAt: null },
-    ],
+    challenges: [challenge('c', 'v1')],
     versions: [
       {
         ...version('v1', 'A year of training', 365),
@@ -294,7 +301,13 @@ it('keeps a year of 200-set workouts light on Home and builds amounts only on it
       },
     ],
     runs: [
-      { ...editedGrowth.run, challengeId: 'c', groupChallengeId: null, startedOn: '2026-01-01' },
+      {
+        ...editedGrowth.run,
+        challengeId: 'c',
+        groupChallengeId: null,
+        leaveReason: null,
+        startedOn: '2026-01-01',
+      },
     ],
     workouts: [],
     sets: readSets([]),
@@ -326,6 +339,7 @@ it('counts toward the free limit your complex challenges still kept, but not our
       visibility: 'private' as const,
       currentVersionId: `v-${id}`,
       retiredAt,
+      origin: null,
     },
     version: { ...version(`v-${id}`, id, 7), challengeId: id, plan },
   });

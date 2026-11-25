@@ -39,6 +39,13 @@ const OPENED: Record<
     caption: 'Circuits, ladders and parts, as many as you like. Free keeps two at a time.',
     also: [SYNC, FREEZE],
   },
+  coach: {
+    title: 'A look back at every month',
+    scene: 'coach',
+    caption:
+      'What got stronger and what slipped in your last 30 days, and challenges for the next month, started in one tap.',
+    also: [SYNC, BUILD],
+  },
   freezes: {
     title: 'Keep your streak through a missed day',
     scene: 'freeze',

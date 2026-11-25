@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 
+import { squares } from '@/components/day-squares';
 import { Icon } from '@/components/icon';
 import { haptic } from '@/components/haptics';
 import { Tag } from '@/components/tag';
@@ -31,10 +32,7 @@ const cellLooks = (colors: Colors): Record<DayKind, ViewStyle> => ({
 });
 
 const grid = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 3 },
-  week: { flexGrow: 1, flexShrink: 1, flexBasis: '0%', gap: 3 },
   month: { flexGrow: 1, flexShrink: 1, flexBasis: '0%' },
-  cell: { aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 4 },
   dash: { height: 1, width: 6 },
   key: { width: 10, height: 10, borderRadius: 4 },
 });
@@ -100,15 +98,15 @@ function Grid({
           onLayout={({ nativeEvent: { layout } }) => {
             size.current = { width: layout.width, height: layout.height };
           }}
-          style={grid.row}
+          style={squares.row}
         >
           {columns.map((week) => (
-            <View key={week[0]} style={grid.week}>
+            <View key={week[0]} style={squares.week}>
               {week.map((day) => (
                 <View
                   key={day}
                   style={[
-                    grid.cell,
+                    squares.cell,
                     look[kind(day)],
                     {
                       outlineWidth: day === picked ? 1.5 : 0,
