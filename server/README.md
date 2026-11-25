@@ -44,9 +44,16 @@ Rate limits are per Cloudflare location and approximate; days are UTC. A refused
 | 5 reviews per account a day, failed ones free  | `POST /coach/review`                                                           | 429  |
 | 5 asks for challenges per review, failed free  | `POST /coach/next`                                                             | 429  |
 
-The hourly Cron deletes anonymous accounts a year old with no live session, and warns in Sentry past 8 GB of D1
-or 50 GB of traces, or when an account met a daily budget. At 00:00 it also drops traces no longer shared and
-purges deleted accounts.
+The hourly Cron deletes anonymous accounts a year old with no live session, drops traces no longer shared, and
+warns in Sentry past 8 GB of D1 or 50 GB of traces, or when an account met a daily budget. At 00:00 it also purges
+deleted accounts. The trace drop deletes at most 2,700 traces a run, shared by the accounts it takes, at most 50,
+picked at random so an account that keeps failing holds back no other; an account counts the traces it started
+deleting, 45 at a time, so one whose delete fails leaves the rest of the run to the others. The rest wait for the
+next hour. So within the promised 24 hours one account with up to 64,800 traces (24 × 2,700) is gone, or 1,200
+accounts (24 × 50) with up to 54 traces each. D1 allows 1,000 queries (a batch is one) in one Cron invocation,
+shared by every job: the trace drop takes at most 161 (one read of the accounts, one read per account, one delete
+per 45 traces: 60 for 2,700 traces plus a part-filled one per account) and at most 110 R2 calls, the video sweep at
+most 212, and the other jobs about 56: 429 in all.
 
 Budgets are per account and cap growth a day, not in total; consent changes and new anonymous accounts (5 a
 minute per IP) sit outside them, so the Cron's warnings are the backstop. The 00:00 run counts the new day, so
@@ -57,16 +64,30 @@ an account that meets a budget after 23:00 is not reported.
 `VIDEOS_BUCKET_NAME`, signed with the R2 access key) locked to the take's size, at most 300 MB (413 above). It plays
 through `/videos/:set/<take>.<mp4|mov>`, which streams the file from the bucket binding with byte ranges, not a
 redirect: the phone's video cache drops anything reached through a redirect. Asking for a link and confirming the
-upload both need Pro (402), and a confirm only keeps the take while the account's backup is on (403); a refused confirm deletes
-the uploaded file unless a kept take already names it. Deleting the backups turns backup off first, then deletes
-every file the account's rows name (merged takes keep the anonymous prefix) and every file under its prefix that no
-other account's row names. `GET /me` tells the phone how many videos the cloud holds (`cloudVideos`) and, after Pro
+upload both need Pro (402), and a confirm only keeps the take while the account's backup is on (403); a refused confirm
+queues the uploaded file before it answers, unless a kept take names it, and drains like any request that queued
+files, so a failed R2 delete leaves the file for the Cron. Deleting the backups first lists every file under the
+account's prefix, then in one D1 batch turns backup off, queues those files and the files the account's rows name
+(merged takes keep the anonymous prefix), tells the other phones the videos are gone and deletes the rows; a failed
+listing or batch changes nothing, so the delete is whole or not at all, and phones hear the videos are gone before
+any file is. A confirmed take sent again as the other type queues its old file in the batch that names the new one. `GET /me` tells the phone how many videos the cloud holds (`cloudVideos`) and, after Pro
 ends, when they go (`videosDeleteOn`). From an account's first upload link, the Cron checks its Pro about once a day
 and deletes its videos, sent or confirmed, 30 days after Pro ends; a failed check waits for the next day and never
 deletes. Linking an anonymous account that brings videos starts that check afresh for the Google account. Each run
 drops or checks at most 50 accounts in total, deleted accounts first, one failing account stopping no other. A drop
-removes the rows and tells other phones first, then deletes the files; the account's keeper goes last, so a failed
-R2 delete is retried by the next run. `env.staging` inherits no bindings or vars, so it restates each.
+is the same listing and batch; one that fails changed nothing and runs again: a deleted account's the next hour, a
+lapsed one's at its next daily check. One asked for answers 500, and the phone offers to try again.
+
+`video_removals` is the queue of files to delete, anyone's, oldest first. Each entry is named by its `seq`, which
+only grows (AUTOINCREMENT never reuses one, even once the queue is empty); a key has at most one entry, and queueing
+a key already queued replaces its entry with a new `seq`. A request that queued files then drains up to 1,000 keys of
+it, and each Cron run up to 5,000; what is left waits for the next run. A drain deletes the files no `videos` row
+names, 1,000 to an R2 call, and after each call takes exactly the entries it read off the queue, by `seq`, so an entry
+queued again for the same key while the drain ran (the same take sent and deleted again, or refused) stays for the
+next drain. A key some row names is a kept video (say after a merge moved it) and its entry leaves the queue without
+its file being deleted, but only while a row still names it, checked in the same statement, so a delete that queued
+it again meanwhile keeps its entry. A failed R2 delete keeps its keys for the next hour; a request still answers as if it
+worked and reports to Sentry, the Cron run fails. `env.staging` inherits no bindings or vars, so it restates each.
 
 An `ads` consent carries the phone's install facts (install id, Play install referrer, install time, app and
 Android version, model, locale, time zone, screen). The Worker sends Meta's Conversions API one

@@ -7,7 +7,14 @@ import { accountLimit } from '../auth/account-limit';
 import { signedIn } from '../auth/signed-in';
 import type { SignedInRoute } from '../env';
 import { isPro } from '../pro/pro';
-import { dropVideos, findVideo, keepVideo, MAX_VIDEO_BYTES, uploadLink } from './store';
+import {
+  dropVideos,
+  findVideo,
+  keepVideo,
+  MAX_VIDEO_BYTES,
+  removeQueued,
+  uploadLink,
+} from './store';
 
 const FILE = /^(\d{1,3})\.(mp4|mov)$/;
 
@@ -49,6 +56,11 @@ const pro = (c: Context<SignedInRoute>) =>
     return true;
   });
 
+const removeNow = (c: Context<SignedInRoute>) =>
+  removeQueued(c.var.db, c.env.VIDEOS).catch((error: unknown) => {
+    Sentry.captureException(error);
+  });
+
 export const videoRoutes = new Hono<SignedInRoute>()
   .post('/videos/:setId/:file/upload', signedIn, accountLimit, fileParams, sizeQuery, async (c) => {
     const { size } = c.req.valid('query');
@@ -68,6 +80,7 @@ export const videoRoutes = new Hono<SignedInRoute>()
     const take = { userId: c.var.userId, ...c.req.valid('param') };
     const kept = await keepVideo(c.var.db, c.env.VIDEOS, take, await pro(c));
     if (kept === 'missing') return c.json({ error: 'nothing uploaded for this take' }, 409);
+    await removeNow(c);
     if (kept === 'notPro') return c.json({ error: 'backing up videos needs Pro' }, 402);
     if (kept === 'tooBig') return c.json({ error: 'video over 300 MB' }, 413);
     if (kept === 'backupOff') return c.json({ error: 'video backup is off' }, 403);
@@ -100,5 +113,6 @@ export const videoRoutes = new Hono<SignedInRoute>()
   })
   .delete('/videos', signedIn, accountLimit, async (c) => {
     await dropVideos(c.var.db, c.env.VIDEOS, c.var.userId, 'asked');
+    await removeNow(c);
     return c.body(null, 204);
   });

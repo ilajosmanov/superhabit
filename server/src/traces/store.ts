@@ -9,6 +9,8 @@ import { readHeader } from './header';
 const keyOf = (setId: string) => `traces/${setId}.sht`;
 
 const CHUNK = 45;
+const ACCOUNTS_PER_SWEEP = 50;
+const TRACES_PER_SWEEP = 60 * CHUNK;
 const DAILY_QUOTA = 1024 ** 3;
 const DAY_MS = 86_400_000;
 const sharedBytes = sql<number>`coalesce(sum(${traces.bytes}), 0)`;
@@ -111,20 +113,33 @@ const of = (userId: string, rows: { setId: string; writeId: string }[]) =>
     or(...rows.map((row) => and(eq(traces.setId, row.setId), eq(traces.writeId, row.writeId)))),
   );
 
-// shortcut: a deletion that read its rows before sharing was given again can still delete the key of a
-// file uploaded since, leaving its row with no file (a trace lost, nothing kept). Nothing reads the files
-// yet: have the training export skip a row without a file.
-export async function dropTraces(db: Db, bucket: R2Bucket, userId: string) {
-  const kept = await db
+const keptBy = (db: Db, userId: string, most = Number.MAX_SAFE_INTEGER) =>
+  db
     .select({ setId: traces.setId, writeId: traces.writeId })
     .from(traces)
-    .where(eq(traces.userId, userId));
+    .where(eq(traces.userId, userId))
+    .limit(most);
+
+async function deleteTraces(
+  db: Db,
+  bucket: R2Bucket,
+  userId: string,
+  kept: { setId: string; writeId: string }[],
+  started: (traces: number) => void = () => {},
+) {
   for (let i = 0; i < kept.length; i += CHUNK) {
     const rows = kept.slice(i, i + CHUNK);
+    started(rows.length);
     await bucket.delete(rows.map((row) => keyOf(row.setId)));
     await db.delete(traces).where(of(userId, rows));
   }
 }
+
+// shortcut: a deletion that read its rows before sharing was given again can still delete the key of a
+// file uploaded since, leaving its row with no file (a trace lost, nothing kept). Nothing reads the files
+// yet: have the training export skip a row without a file.
+export const dropTraces = async (db: Db, bucket: R2Bucket, userId: string) =>
+  deleteTraces(db, bucket, userId, await keptBy(db, userId));
 
 export async function sweepTraces(db: Db, bucket: R2Bucket) {
   const left = await db
@@ -146,6 +161,20 @@ export async function sweepTraces(db: Db, bucket: R2Bucket) {
             ),
         ),
       ),
-    );
-  for (const { userId } of left) await dropTraces(db, bucket, userId);
+    )
+    .orderBy(sql`random()`)
+    .limit(ACCOUNTS_PER_SWEEP);
+  const failed: unknown[] = [];
+  let room = TRACES_PER_SWEEP;
+  for (const { userId } of left) {
+    if (room === 0) break;
+    try {
+      await deleteTraces(db, bucket, userId, await keptBy(db, userId, room), (traces) => {
+        room -= traces;
+      });
+    } catch (error) {
+      failed.push(error);
+    }
+  }
+  if (failed.length > 0) throw new AggregateError(failed, 'trace sweep');
 }

@@ -68,11 +68,11 @@ const scheduled = async (
 ) => {
   const db = open(env);
   const due = controller.scheduledTime;
-  const daily =
-    new Date(due).getUTCHours() === 0 ? [sweepTraces(db, env.TRACES), purgeDeleted(db)] : [];
+  const daily = new Date(due).getUTCHours() === 0 ? [purgeDeleted(db)] : [];
   const runs = await Promise.allSettled([
     deleteExpiredAnonymous(db, due),
     sweepVideos(env, db),
+    sweepTraces(db, env.TRACES),
     watchStorage(env, db),
     ...daily,
   ]);

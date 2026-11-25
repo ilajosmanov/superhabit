@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { getPlatformProxy } from 'wrangler';
-import { afterAll, vi } from 'vite-plus/test';
+import { afterAll, afterEach, vi } from 'vite-plus/test';
 
 import worker from '../index';
 import { Jobs } from './workflow';
@@ -252,16 +252,22 @@ export async function someone(name = 'Sam Doe') {
   return { cookie, id: await idOf(cookie) };
 }
 
-export const midnightCron = (bindings: typeof env = env) =>
-  worker.scheduled(
-    {
-      cron: '0 * * * *',
-      scheduledTime: Date.parse('2026-11-12T00:00:00Z'),
-      noRetry() {},
-    },
-    bindings,
-    proxy.ctx,
-  );
+const crons: Promise<unknown>[] = [];
+afterEach(() => Promise.allSettled(crons.splice(0)));
+const cronAt =
+  (time: string) =>
+  (bindings: typeof env = env) => {
+    const run = worker.scheduled(
+      { cron: '0 * * * *', scheduledTime: Date.parse(time), noRetry() {} },
+      bindings,
+      proxy.ctx,
+    );
+    crons.push(Promise.resolve(run));
+    return run;
+  };
+
+export const midnightCron = cronAt('2026-11-12T00:00:00Z');
+export const morningCron = cronAt('2026-11-12T05:00:00Z');
 
 export async function passedBeforeLimit(call: () => Promise<number>, limit: number) {
   for (let i = 0; i <= 2 * limit; i++) if ((await call()) === 429) return i;
