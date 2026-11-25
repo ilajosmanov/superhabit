@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Radio } from '@/components/radio';
+import { Radio } from './radio';
 
-type VoiceLine = {
+type ChoiceLine = {
   key: string;
   name: string;
   note: string | null;
@@ -11,12 +11,12 @@ type VoiceLine = {
 };
 
 const row = StyleSheet.create({
-  voice: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 },
+  line: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 },
   words: { flex: 1 },
   pressed: { opacity: 0.7 },
 });
 
-export function VoiceList({ lines }: { lines: readonly VoiceLine[] }) {
+export function ChoiceList({ lines }: { lines: readonly ChoiceLine[] }) {
   return (
     <View accessibilityRole="radiogroup">
       {lines.map((line) => (
@@ -26,7 +26,7 @@ export function VoiceList({ lines }: { lines: readonly VoiceLine[] }) {
           accessibilityLabel={line.name}
           accessibilityState={{ checked: line.selected }}
           onPress={line.onPress}
-          style={({ pressed }) => [row.voice, pressed && row.pressed]}
+          style={({ pressed }) => [row.line, pressed && row.pressed]}
         >
           <Radio selected={line.selected} />
           <View style={row.words}>

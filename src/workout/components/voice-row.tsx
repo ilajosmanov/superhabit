@@ -13,7 +13,7 @@ import { coachVoiceChoice, keepCoachVoiceChoice } from '@/storage/coach-voice';
 import { voicePicker } from '@/workout/coach/voice-picker';
 import { keptVoice, type CoachVoice } from '@/workout/coach/voices';
 
-import { VoiceList } from './voice-list';
+import { ChoiceList } from '@/components/choice-list';
 
 const nameOf = (voice: CoachVoice | null) =>
   voice === null
@@ -73,7 +73,7 @@ export function VoiceScreen({ language }: { language: Language }) {
         </Text>
         <View className="overflow-hidden rounded-[20px] bg-surface px-2 py-1">
           {voices !== null && voices.length > 0 && (
-            <VoiceList
+            <ChoiceList
               lines={[null, ...voices].map((voice) => ({
                 key: voice?.id ?? 'phone',
                 name: nameOf(voice),

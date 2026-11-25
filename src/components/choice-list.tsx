@@ -8,9 +8,9 @@ import {
   weight,
 } from '@expo/ui/jetpack-compose/modifiers';
 
-import { useColors } from '@/components/colors';
+import { useColors } from './colors';
 
-type VoiceLine = {
+type ChoiceLine = {
   key: string;
   name: string;
   note: string | null;
@@ -18,7 +18,7 @@ type VoiceLine = {
   onPress: () => void;
 };
 
-export function VoiceList({ lines }: { lines: readonly VoiceLine[] }) {
+export function ChoiceList({ lines }: { lines: readonly ChoiceLine[] }) {
   const colors = useColors();
   return (
     <Host matchContents={{ vertical: true }}>
