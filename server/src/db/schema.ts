@@ -214,6 +214,11 @@ export const videoBackups = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId] })],
 );
 
+export const videoRemovals = sqliteTable('video_removals', {
+  seq: integer('seq').primaryKey({ autoIncrement: true }),
+  key: text('key').notNull().unique(),
+});
+
 export const videoKeepers = sqliteTable(
   'video_keepers',
   {
