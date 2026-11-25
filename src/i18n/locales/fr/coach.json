@@ -1,0 +1,28 @@
+{
+  "deeper": "Plus bas",
+  "go": "Partez",
+  "workoutDone": "{{done}}. Séance terminée.",
+  "setDoneRest": "{{done}}, série faite. Repos.",
+  "next": "{{done}}. Ensuite, {{what}}.",
+  "setDoneNext": "{{done}}, série faite. Ensuite, {{what}}. {{place}}.",
+  "withCue": "{{cue}}. {{text}}",
+  "outOfFrame": {
+    "head": "Ta tête sort du cadre",
+    "hands": "Tes mains sortent du cadre",
+    "hips": "Tes hanches sortent du cadre",
+    "feet": "Tes pieds sortent du cadre"
+  },
+  "keepGoing_one": "{{count}}, continue",
+  "keepGoing_many": "{{count}}, continue",
+  "keepGoing_other": "{{count}}, continue",
+  "setDoneRestFor_one": "{{done}}, série faite. Repos {{count}} seconde.",
+  "setDoneRestFor_many": "{{done}}, série faite. Repos {{count}} secondes.",
+  "setDoneRestFor_other": "{{done}}, série faite. Repos {{count}} secondes.",
+  "nextSeconds_one": "{{exercise}} {{count}} seconde",
+  "nextSeconds_many": "{{exercise}} {{count}} secondes",
+  "nextSeconds_other": "{{exercise}} {{count}} secondes",
+  "seconds_one": "{{count}} seconde",
+  "seconds_many": "{{count}} secondes",
+  "seconds_other": "{{count}} secondes",
+  "noVoice": "Ce téléphone n’a pas de voix pour cette langue, donc le coach affiche seulement des sous-titres."
+}

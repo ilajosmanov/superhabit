@@ -1,31 +1,31 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { FeedbackSheet } from '@/components/feedback-sheet';
 import { TextButton } from '@/components/text-button';
 
-const WORDS = {
-  kicker: 'SOMETHING BROKE',
-  title: 'What were you doing?',
-  lede: 'It goes with the error report, so we can find what broke.',
-  placeholder: 'I tapped…',
-};
-
 export function CrashFeedback() {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
+  const { t } = useTranslation();
   return (
     <>
       <TextButton
         wide
-        label={sent ? 'Thanks for your feedback' : 'Send feedback'}
+        label={sent ? t('crash.thanks') : t('crash.send')}
         disabled={sent}
         onPress={() => setOpen(true)}
       />
       <FeedbackSheet
         open={open}
         onClose={() => setOpen(false)}
-        words={WORDS}
-        note="The error report, app version and phone model go with it."
+        words={{
+          kicker: t('crash.kicker'),
+          title: t('crash.question'),
+          lede: t('crash.lede'),
+          placeholder: t('crash.placeholder'),
+        }}
+        note={t('crash.note')}
         draft={(message) => ({ source: 'crash', message, afterError: true })}
         onSent={() => setSent(true)}
       />

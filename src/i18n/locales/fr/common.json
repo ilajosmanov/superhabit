@@ -1,0 +1,93 @@
+{
+  "tabs": {
+    "home": "Accueil",
+    "challenges": "Défis",
+    "league": "Ligue",
+    "profile": "Profil"
+  },
+  "screens": {
+    "home": "Accueil",
+    "challenges": "Défis",
+    "league": "Ligue",
+    "leagueLabel": "LIGUE",
+    "firstTrainIntro": "Fais une série, et la case du jour passe à l’ambre. Les jours d’affilée forment ta série."
+  },
+  "actions": {
+    "cancel": "Annuler",
+    "tryAgain": "Réessayer",
+    "retry": "Réessayer",
+    "retrying": "Nouvel essai…",
+    "send": "Envoyer",
+    "notNow": "Pas maintenant",
+    "close": "Fermer"
+  },
+  "toggle": {
+    "on": "Activé",
+    "off": "Désactivé"
+  },
+  "saveFailed": {
+    "title": "Enregistrement impossible",
+    "text": "Le téléphone manque peut-être d’espace. Libère de la place et réessaie."
+  },
+  "feedback": {
+    "sent": "Merci, avis envoyé",
+    "couldNotSendAnswers": "Envoi impossible. Tes réponses sont toujours là.",
+    "couldNotSendMessage": "Envoi impossible. Ce que tu as écrit est toujours là.",
+    "sendAgain": "Réessayer l’envoi",
+    "send": "Envoyer un avis",
+    "anythingElse": "AUTRE CHOSE",
+    "optional": "FACULTATIF",
+    "anythingElseLabel": "Autre chose ? Facultatif",
+    "yours": "Ton avis"
+  },
+  "startup": {
+    "warmingUp": "Échauffement",
+    "couldNotOpen": "Impossible d’ouvrir tes données"
+  },
+  "crash": {
+    "title": "On a lâché la barre",
+    "text": "Quelque chose a cassé de notre côté, pas du tien. Tes séries sont en sécurité sur ce téléphone.",
+    "kicker": "QUELQUE CHOSE A CASSÉ",
+    "question": "Que faisais-tu ?",
+    "lede": "Ça part avec le rapport d’erreur, pour qu’on trouve ce qui a cassé.",
+    "placeholder": "J’ai touché…",
+    "thanks": "Merci pour ton avis",
+    "send": "Envoyer un avis",
+    "note": "Le rapport d’erreur, la version de l’app et le modèle du téléphone sont joints."
+  },
+  "pro": {
+    "onYearly": "Tu as l’abonnement annuel",
+    "onPro": "Tu as Pro"
+  },
+  "failure": {
+    "offline": "Pas d’internet. Connecte-toi et réessaie.",
+    "failed": "Impossible de joindre RepRepGo. Réessaie.",
+    "signedOut": "Ta session a pris fin. Reconnecte-toi ; ce qui n’est pas encore envoyé reste sur ce téléphone."
+  },
+  "date": {
+    "weekdays": {
+      "0": "DIM",
+      "1": "LUN",
+      "2": "MAR",
+      "3": "MER",
+      "4": "JEU",
+      "5": "VEN",
+      "6": "SAM"
+    },
+    "months": {
+      "0": "JANV",
+      "1": "FÉVR",
+      "2": "MARS",
+      "3": "AVR",
+      "4": "MAI",
+      "5": "JUIN",
+      "6": "JUIL",
+      "7": "AOÛT",
+      "8": "SEPT",
+      "9": "OCT",
+      "10": "NOV",
+      "11": "DÉC"
+    },
+    "label": "{{weekday}} {{date}} {{month}}"
+  }
+}

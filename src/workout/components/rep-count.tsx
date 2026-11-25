@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import { t } from 'i18next';
 
 const SIZES = {
   lg: { numeral: 'text-9xl', target: 'pb-2.5 text-3xl' },
@@ -28,7 +29,14 @@ export function RepCount({
     <View
       accessible
       accessibilityLabel={
-        Number.isFinite(target) ? `${reps} of ${target} ${unit}` : `${reps} ${unit}`
+        Number.isFinite(target)
+          ? t('workout:count.ofTarget', {
+              reps,
+              target,
+              unit:
+                unit === 'seconds' ? t('workout:count.unitSeconds') : t('workout:count.unitReps'),
+            })
+          : t(`workout:count.${unit}`, { count: reps })
       }
       className="flex-row items-end gap-1.5"
     >

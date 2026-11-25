@@ -1,10 +1,11 @@
 import { AppState } from 'react-native';
 import { assign, fromCallback, fromPromise, setup, type SnapshotFrom } from 'xstate';
 import { z } from 'zod';
+import { t } from 'i18next';
 
 import { call, Refused, thrown, whyCallFailed, type CallFailure } from '@/account/call';
 import { resultSeen, seeResult } from './store';
-import { capitalise } from '@/lib/text';
+import { dateLocale } from '@/lib/day';
 
 const league = z.enum(['bronze', 'silver', 'gold']);
 export type League = z.infer<typeof league>;
@@ -222,14 +223,13 @@ export const BELOW: Record<League, League | null> = {
   gold: 'silver',
 };
 
-const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
-const ordinal = (n: number) =>
-  n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'));
+export const leagueName = (league: League) => t(`league:names.${league}`);
+const ordinal = (n: number) => t('league:place', { count: n, ordinal: true });
 
 const behind = (place: number, gap: number) =>
   gap > 0
-    ? `${ordinal(place)} is ${points(gap)} behind you.`
-    : `${ordinal(place)} is level with you.`;
+    ? t('league:behind', { place: ordinal(place), count: gap })
+    : t('league:level', { place: ordinal(place) });
 
 export const unseenClose = ({ last }: Board, seen: string | null) =>
   last && last.week !== seen ? last : null;
@@ -243,30 +243,40 @@ export function standing(board: Board) {
   const you = rows.find((row) => row.you);
   const n = rows.length;
   if (you?.move === 'down' && below) {
-    return `You'd drop to ${capitalise(below)}. ${points(rows[n - zone - 1].points - you.points + 1)} gets you clear.`;
+    return t('league:dropTo', {
+      league: leagueName(below),
+      count: rows[n - zone - 1].points - you.points + 1,
+    });
   }
   if (!you || !scored(board)) {
-    return last
-      ? 'A new week. Everyone on your board starts at 0.'
-      : 'Every rep and second the camera counts scores points.';
+    return last ? t('league:newWeek') : t('league:everyRep');
   }
   const { rank, points: mine } = you;
   if (above && you.move === 'up') {
     const next = rows.findLastIndex((row) => row.move === 'up') + 1;
-    const moving = `You'd move up to ${capitalise(above)}.`;
-    return rows[next] ? `${moving} ${behind(next + 1, mine - rows[next].points)}` : moving;
+    return rows[next]
+      ? t('league:moveUpBehind', {
+          league: leagueName(above),
+          behind: behind(next + 1, mine - rows[next].points),
+        })
+      : t('league:moveUp', { league: leagueName(above) });
   }
   if (above) {
     const movers = Math.max(zone, 1);
     const line = rank <= movers ? 0 : rows[movers - 1].points;
-    return `${points(Math.max(1, line - mine + 1))} from moving up to ${capitalise(above)}.`;
+    return t('league:fromMoving', {
+      count: Math.max(1, line - mine + 1),
+      league: leagueName(above),
+    });
   }
   if (rank === 1) {
     const second = rows[1];
-    return `You lead Gold, the top league.${second ? ` ${behind(2, mine - second.points)}` : ''}`;
+    return second
+      ? t('league:leadGoldBehind', { behind: behind(2, mine - second.points) })
+      : t('league:leadGold');
   }
   const lead = zone > 0 ? mine - rows[n - zone].points : 0;
-  return lead > 0 ? `Safe in Gold. The drop line is ${points(lead)} below you.` : 'Safe in Gold.';
+  return lead > 0 ? t('league:safeGoldLead', { count: lead }) : t('league:safeGold');
 }
 
 const SHOWN = 10;
@@ -294,39 +304,52 @@ export const weekDay = (endsAt: number, now: number) =>
   Math.min(6, Math.max(0, Math.floor((now - (endsAt - 7 * DAY)) / DAY)));
 
 export function lastWeekWords(league: League, last: NonNullable<Board['last']>) {
-  const now = capitalise(league);
+  const now = leagueName(league);
   const was = LEAGUES.indexOf(last.league);
   const is = LEAGUES.indexOf(league);
   const above = ABOVE[league];
   const below = BELOW[league];
-  const title = is > was ? `Up to ${now}` : is < was ? `Back to ${now}` : `${now} again`;
+  const title =
+    is > was
+      ? t('league:upTo', { league: now })
+      : is < was
+        ? t('league:backTo', { league: now })
+        : t('league:again', { league: now });
   const asks = !above
-    ? 'Gold is the top league: stay out of the bottom places to keep it.'
+    ? t('league:asksGold')
     : !below
-      ? `Nobody drops from Bronze. The top places move up to ${capitalise(above)}.`
-      : `The top places move up to ${capitalise(above)}; the bottom ones drop to ${capitalise(below)}.`;
+      ? t('league:asksBronze', { above: leagueName(above) })
+      : t('league:asksMiddle', { above: leagueName(above), below: leagueName(below) });
   return {
     title,
-    finished: `${ordinal(last.rank)} · ${points(last.points)}`.toUpperCase(),
-    text: `A new board, everyone at 0. ${asks}`,
+    finished: t('league:finished', {
+      place: ordinal(last.rank),
+      count: last.points,
+    }).toLocaleUpperCase(),
+    text: t('league:newBoard', { asks }),
   };
 }
 
 const HOUR = 60 * 60 * 1000;
-const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 'S'}`;
 
 export function endsIn(endsAt: number, now: number) {
-  if (endsAt <= now) return 'THIS WEEK HAS ENDED';
+  if (endsAt <= now) return t('league:ended');
   const hours = Math.ceil((endsAt - now) / HOUR);
   return hours < 24
-    ? `ENDS IN ${plural(hours, 'HOUR')}`
-    : `ENDS IN ${plural(Math.ceil(hours / 24), 'DAY')}`;
+    ? t('league:endsHours', { count: hours })
+    : t('league:endsDays', { count: Math.ceil(hours / 24) });
 }
 
 export const weekLetters = (endsAt: number) =>
   Array.from({ length: 7 }, (_, i) =>
-    new Date(endsAt - (7 - i) * DAY + DAY / 2).toLocaleDateString([], { weekday: 'narrow' }),
+    new Date(endsAt - (7 - i) * DAY + DAY / 2).toLocaleDateString(dateLocale(), {
+      weekday: 'narrow',
+    }),
   );
 
 export const closesAt = (endsAt: number) =>
-  new Date(endsAt).toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+  new Date(endsAt).toLocaleString(dateLocale(), {
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  });

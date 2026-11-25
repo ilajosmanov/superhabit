@@ -1,16 +1,18 @@
 import { useMachine } from '@xstate/react';
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
-import { FAILURE_TEXT } from '@/account/call';
+import { failureText } from '@/account/call';
 import { keepVideoBackup, type CloudVideos } from '@/account/store';
 import { backups } from '@/account/video-backup';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { useColors } from '@/components/colors';
 import { SwitchRow } from '@/components/switch-row';
 import { TextButton } from '@/components/text-button';
+import { dateLocale } from '@/lib/day';
 
 const dateWords = (at: number) =>
-  new Date(at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+  new Date(at).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 
 export function VideoBackupCard({
   paid,
@@ -30,27 +32,23 @@ export function VideoBackupCard({
     <View className="gap-3 border-t border-line pt-4">
       {paid && !signedIn ? (
         <View className="gap-1">
-          <Text className="font-sans text-base text-chalk">Back up videos</Text>
-          <Text className="font-sans text-sm text-muted">
-            Sign in with Google to back up videos.
-          </Text>
+          <Text className="font-sans text-base text-chalk">{t('account:backup.title')}</Text>
+          <Text className="font-sans text-sm text-muted">{t('account:backup.signIn')}</Text>
         </View>
       ) : paid ? (
         <>
           <SwitchRow
-            label="Back up videos"
-            note={
-              backup.on
-                ? 'On every phone you use, each video goes to your cloud. Once it is there, it can leave the phone to free space and plays from the cloud.'
-                : 'Videos stay only on the phone that filmed them, for 30 days.'
-            }
+            label={t('account:backup.title')}
+            note={backup.on ? t('account:backup.on') : t('account:backup.off')}
             value={backup.on}
             onChange={(on) => keepVideoBackup({ ...backup, on })}
           />
           {backup.on && (
             <SwitchRow
-              label="Use mobile data"
-              note={backup.mobileData ? 'Backs up on any connection.' : 'Backs up on Wi-Fi only.'}
+              label={t('account:backup.mobileData')}
+              note={
+                backup.mobileData ? t('account:backup.anyConnection') : t('account:backup.wifiOnly')
+              }
               value={backup.mobileData}
               onChange={(mobileData) => keepVideoBackup({ ...backup, mobileData })}
             />
@@ -58,23 +56,22 @@ export function VideoBackupCard({
         </>
       ) : (
         <View className="gap-1">
-          <Text className="font-sans text-base text-chalk">Backed-up videos</Text>
+          <Text className="font-sans text-base text-chalk">{t('account:backup.backedUp')}</Text>
           <Text className="font-sans text-sm text-muted">
             {deleteOn === null
-              ? 'Pro has ended, so your backed-up videos are deleted 30 days after it ended.'
-              : `Pro has ended, so your backed-up videos are deleted on ${dateWords(deleteOn)}.`}{' '}
-            Get Pro again to keep them.
+              ? t('account:backup.ended')
+              : t('account:backup.endedOn', { date: dateWords(deleteOn) })}
           </Text>
         </View>
       )}
       {count > 0 && (
         <View className="items-start gap-1">
           <Text className="font-sans text-sm text-muted">
-            {count === 1 ? '1 video' : `${count} videos`} in your cloud.
+            {t('account:backup.count', { count })}
           </Text>
           {signedIn && (
             <TextButton
-              label="Delete backed-up videos"
+              label={t('account:backup.delete')}
               icon="cloud_off"
               color={colors.warn}
               disabled={!state.matches('idle')}
@@ -85,15 +82,19 @@ export function VideoBackupCard({
       )}
       {(state.matches('asking') || state.matches('deleting') || state.matches('failed')) && (
         <ConfirmDialog
-          title="Delete backed-up videos?"
+          title={t('account:backup.deleteTitle')}
           text={[
-            "Every video in your cloud goes, and backup turns off. Videos that aren't on this phone anymore are gone for good.",
-            state.context.error && FAILURE_TEXT[state.context.error],
+            t('account:backup.deleteText'),
+            state.context.error && failureText(state.context.error),
           ]
             .filter(Boolean)
             .join('\n\n')}
-          action={state.matches('asking') ? 'Delete' : 'Deleting…'}
-          cancel="Keep them"
+          action={
+            state.matches('asking')
+              ? t('account:backup.deleteAction')
+              : t('account:backup.deleting')
+          }
+          cancel={t('account:backup.keep')}
           disabled={!state.matches('asking')}
           onConfirm={() => send({ type: 'delete' })}
           onCancel={() => send({ type: 'cancel' })}

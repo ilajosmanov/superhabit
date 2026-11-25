@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
+import { t } from 'i18next';
 
 import { OVER_VIDEO, Screens, useReel } from './reel-player';
 import { SessionViewer } from './session-viewer';
@@ -70,7 +71,7 @@ function Loop({
       {children(clips[spot.clip])}
       <IconButton
         icon="open_in_full"
-        label="Watch the session full screen"
+        label={t('challenges:misc.watchFull')}
         size={18}
         color={dark.chalk}
         fill={OVER_VIDEO}

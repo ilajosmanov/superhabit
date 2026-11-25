@@ -1,4 +1,5 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { type At, type Draft } from '@/challenges/builder';
 import { ribbon, summary } from '@/challenges/builder-view';
@@ -12,15 +13,16 @@ export function BuilderRibbon({ draft, onOpen }: { draft: Draft; onOpen: (at: At
   const colors = useColors();
   const items = ribbon(draft);
   const { sets, moves } = summary(draft);
-  const phone =
-    moves === 0 ? 'PHONE STAYS' : moves === 1 ? 'PHONE MOVES ONCE' : `PHONE MOVES ${moves}×`;
+  const way = moves === 0 ? 'stays' : moves === 1 ? 'movesOnce' : 'moves';
+  const phone = t(`challenges:ribbon.${way}`, { count: moves });
+  const spoken = t(`challenges:ribbon.spoken.${way}`, { count: moves });
   return (
     <View className="gap-2.5">
-      <Text className={label}>THE DAY, SET BY SET</Text>
+      <Text className={label}>{t('challenges:ribbon.title')}</Text>
       <View
         style={{ marginHorizontal: -GUTTER, marginVertical: -8 }}
         accessible
-        accessibilityLabel={`The day: ${sets} ${sets === 1 ? 'set' : 'sets'}, ${phone.toLowerCase()}`}
+        accessibilityLabel={t('challenges:ribbon.label', { count: sets, phone: spoken })}
       >
         <ScrollView
           horizontal
@@ -62,12 +64,8 @@ export function BuilderRibbon({ draft, onOpen }: { draft: Draft; onOpen: (at: At
         </ScrollView>
       </View>
       <View className="flex-row justify-between">
-        <Text className={label}>
-          {sets} {sets === 1 ? 'SET' : 'SETS'} · {phone}
-        </Text>
-        <Text className={label}>
-          {draft.days} {draft.days === 1 ? 'DAY' : 'DAYS'}
-        </Text>
+        <Text className={label}>{t('challenges:ribbon.sets', { count: sets, phone })}</Text>
+        <Text className={label}>{t('challenges:ribbon.days', { count: draft.days })}</Text>
       </View>
     </View>
   );

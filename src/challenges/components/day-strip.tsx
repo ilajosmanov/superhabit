@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { t } from 'i18next';
 
 import { dayWord, type RunView } from '@/challenges/run-view';
 import { addDays, dayLabel } from '@/lib/day';
@@ -53,7 +54,13 @@ export function DayStrip({
   });
 
   const today = run.day - 1;
-  const label = `${selected === today ? 'TODAY' : `DAY ${selected + 1}`} · ${dayLabel(addDays(run.from, selected))}`;
+  const label = t('challenges:strip.label', {
+    when:
+      selected === today
+        ? t('challenges:joined.today')
+        : t('challenges:joined.day', { day: selected + 1 }),
+    date: dayLabel(addDays(run.from, selected)),
+  });
   const word = dayWord(run, selected);
   const tried = (run.progress[selected] ?? 0) > 0;
   return (
@@ -71,8 +78,8 @@ export function DayStrip({
         <View
           accessible
           accessibilityRole="adjustable"
-          accessibilityLabel="Days of this challenge"
-          accessibilityValue={{ text: `${label}, ${word}` }}
+          accessibilityLabel={t('challenges:strip.days')}
+          accessibilityValue={{ text: t('challenges:strip.value', { label, word }) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={({ nativeEvent }) => {
             last.current = selected;

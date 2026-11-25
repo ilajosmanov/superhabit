@@ -1,32 +1,33 @@
 import type { AndroidSymbol } from 'expo-symbols';
 import { Linking, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { SERVER_URL } from '@/account/server';
 import { Icon } from '@/components/icon';
 import { useColors } from '@/components/colors';
 
-export const SHARING_FACTS = [
+export const sharingFacts = (): readonly { icon: AndroidSymbol; title: string; text: string }[] => [
   {
     icon: 'scatter_plot',
-    title: 'What you share',
-    text: 'The points the camera tracks on your body, rep by rep. Workouts already on this phone count too, unless you said Not now.',
+    title: t('account:facts.shareTitle'),
+    text: t('account:facts.shareText'),
   },
   {
     icon: 'videocam_off',
-    title: 'What it never uses',
-    text: 'Videos and photos of you. Backing up videos is a separate choice on Pro.',
+    title: t('account:facts.neverTitle'),
+    text: t('account:facts.neverText'),
   },
   {
     icon: 'toggle_off',
-    title: 'Yours to stop',
-    text: "Turn it off in your profile. What you've shared is deleted as soon as this phone is online.",
+    title: t('account:facts.stopTitle'),
+    text: t('account:facts.stopText'),
   },
-] as const satisfies readonly { icon: AndroidSymbol; title: string; text: string }[];
+];
 
-export const ADS_CHOICE = {
-  label: 'Help us find people like you',
-  note: 'Tell Meta, which runs Facebook and Instagram, that you installed RepRepGo and if you subscribe, so we can see which ads work. No workouts, no body data.',
-};
+export const adsChoice = () => ({
+  label: t('account:facts.adsLabel'),
+  note: t('account:facts.adsNote'),
+});
 
 export const openPrivacyPolicy = () => void Linking.openURL(`${SERVER_URL}/privacy`);
 

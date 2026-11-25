@@ -1,0 +1,52 @@
+{
+  "status": {
+    "atRisk": "Do any set today to keep it.",
+    "done": "Today counts. See you tomorrow.",
+    "slipped": "Yesterday slipped. Any set today starts again.",
+    "start": "Any set today starts your streak.",
+    "rest": "Rest day. Your streak is protected."
+  },
+  "restStart": "Rest day. Your next workout starts your streak.",
+  "gridLabel": "Last 13 weeks of your streak, a square per day",
+  "done": "{{day}} · DONE",
+  "key": {
+    "alive": "DONE",
+    "rest": "REST",
+    "frozen": "FROZEN",
+    "missed": "MISSED"
+  },
+  "bothHeld": "Both held",
+  "earnFirst_one": "{{count}} day in a row earns one",
+  "earnFirst_other": "{{count}} days in a row earns one",
+  "earnMore_one": "{{count}} more day earns one",
+  "earnMore_other": "{{count}} more days earns one",
+  "label_one": "{{count}} day in your streak",
+  "label_other": "{{count}} days in your streak",
+  "labelBest_one": "{{count}} day in your streak, best {{best}}",
+  "labelBest_other": "{{count}} days in your streak, best {{best}}",
+  "dayStreak": "DAY STREAK",
+  "dayStreakBest": "DAY STREAK · BEST {{best}}",
+  "freezes": "FREEZES",
+  "held": "{{held}} of {{hold}} freezes held",
+  "wouldHaveKept_one": "A freeze would have kept your {{count}} day.",
+  "wouldHaveKept_other": "A freeze would have kept your {{count}} days.",
+  "saveIt": "Save your streak on a missed day.",
+  "proLabel": "Freezes, Pro. {{hint}}",
+  "pro": "PRO",
+  "day": {
+    "today": "TODAY · {{day}}",
+    "rest": "{{day}} · REST DAY",
+    "frozen": "{{day}} · FROZEN",
+    "missed": "{{day}} · MISSED"
+  },
+  "nudge": {
+    "0": "The couch is winning today. One set and it loses.",
+    "1": "Your muscles are bored. Give them one set.",
+    "2": "Zero reps so far. Every legend starts with one."
+  },
+  "empty": {
+    "rest": "Rest day. Take it easy.",
+    "frozen": "No sets. A freeze kept your streak going.",
+    "none": "No sets on this day."
+  }
+}

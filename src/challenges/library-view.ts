@@ -1,11 +1,14 @@
+import i18next, { t } from 'i18next';
 import { countsToLimit } from './builder';
 import { toEntry, type CatalogEntry } from './catalog';
 import { ONE_GO, oneGo } from './one-go';
 import { isHold } from './hold';
 import { counting, runCalendar, versionOf, type DayResult, type Version } from './progress';
+import { shownName } from './shown-name';
 import { doneToday, restingToday, type RunView } from './run-view';
 import { OURS, SUGGESTED_CHALLENGES } from './suggested';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { equal } from '@/lib/equal';
 import { capitalise } from '@/lib/text';
 import type * as schema from '@/storage/schema';
@@ -54,16 +57,29 @@ export type Joined = ActiveRun & {
 export type Unavailable = { challengeId: string; runId: string; name: string; challenge: null };
 export type Yours = ActiveRun | Unavailable;
 
+const rowName = (row: Library['versions'][number]) =>
+  shownName(row.name, readChallengePlan(row.plan, row.days, row.dailyTotal));
+
 export function readVersion(row: Library['versions'][number]): Readable | null {
   const kept = parsed.get(row);
-  if (kept !== undefined) return kept;
+  if (kept && kept.language === i18next.language) return kept.version;
   const plan = readChallengePlan(row.plan, row.days, row.dailyTotal);
-  const { id, name, days, dailyTotal, restartOnMiss } = row;
-  const version = plan && { id, name, days, dailyTotal, restartOnMiss, ...plan };
-  parsed.set(row, version);
+  const { id, days, dailyTotal, restartOnMiss } = row;
+  const version = plan && {
+    id,
+    name: shownName(row.name, plan),
+    days,
+    dailyTotal,
+    restartOnMiss,
+    ...plan,
+  };
+  parsed.set(row, { language: i18next.language, version });
   return version;
 }
-const parsed = new WeakMap<Library['versions'][number], Readable | null>();
+const parsed = new WeakMap<
+  Library['versions'][number],
+  { language: string; version: Readable | null }
+>();
 
 function amountsOn(
   versions: readonly Readable[],
@@ -123,7 +139,7 @@ function yours(
   const { challenge, found, version, versions, input } = at;
   if (challenge.retiredAt !== null) return null;
   if (!version) {
-    const name = found?.row.name ?? '';
+    const name = found ? rowName(found.row) : '';
     return run.endedOn ? null : { challengeId: challenge.id, runId: run.id, name, challenge: null };
   }
   const { days, state } = runCalendar(
@@ -159,19 +175,22 @@ function runById(library: Library, runId: string, today: Day, during?: During) {
 const order = (entry: Yours) =>
   !entry.challenge ? 2 : doneToday(entry.run) || restingToday(entry.run) ? 1 : 0;
 
-let last: readonly Yours[] = [];
+let last: { language: string; runs: readonly Yours[] } = { language: '', runs: [] };
 
-export function yourRuns(library: Library, today: Day) {
+export function yourRuns(library: Library, today: Day, language = i18next.language) {
   const stored = read(library);
-  const was = new Map(last.map((entry) => [entry.runId, entry]));
-  last = library.runs
+  const was = new Map(
+    last.language === language ? last.runs.map((entry) => [entry.runId, entry]) : [],
+  );
+  const runs = library.runs
     .flatMap((run) => yours(stored, run, today) ?? [])
     .map((entry) => {
       const kept = was.get(entry.runId);
       return kept && equal(kept, entry) ? kept : entry;
     })
     .sort((a, b) => order(a) - order(b));
-  return last;
+  last = { language, runs };
+  return runs;
 }
 
 const current = (library: Library, challenge: Library['challenges'][number]) => {
@@ -207,7 +226,10 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
       ? (going.at(-1) ?? null)
       : (going.find((entry) => entry.runId === runId) ?? null);
   const challenge = mine ? mine.challenge : current(library, row);
-  const length = challenge?.days === 1 ? 'ONE GO' : `${challenge?.days} DAYS · DAY 1 IS TODAY`;
+  const length =
+    challenge?.days === 1
+      ? t('challenges:status.oneGo')
+      : t('challenges:status.days', { count: challenge?.days ?? 0 });
   const archived = row.retiredAt !== null;
   let joined: Joined | null = null;
   if (mine?.challenge) {
@@ -223,10 +245,11 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
       };
     }
   }
+  const published = library.versions.find(({ id }) => id === row.currentVersionId);
   return {
     name: mine?.challenge
       ? mine.challenge.name
-      : (mine?.name ?? library.versions.find(({ id }) => id === row.currentVersionId)?.name ?? ''),
+      : (mine?.name ?? (published ? rowName(published) : '')),
     challenge,
     current: current(library, row),
     guidance: SUGGESTED_CHALLENGES.find(({ versionId }) => versionId === challenge?.id),
@@ -237,7 +260,11 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
     archivable: row.owner !== OURS && !archived,
     editable: row.owner !== OURS && !archived && challenge !== null,
     suggested: row.owner === OURS,
-    status: archived ? 'ARCHIVED' : `${row.owner === OURS ? 'SUGGESTED · ' : ''}${length}`,
+    status: archived
+      ? t('challenges:status.archived')
+      : row.owner === OURS
+        ? t('challenges:status.suggested', { length })
+        : length,
   };
 }
 
@@ -308,7 +335,7 @@ export function dayLog(library: Library, day: Day, today: Day): LogRow[] {
       const exercise = exercises.at(0);
       return {
         ...base,
-        name: exercise ? capitalise(EXERCISES[exercise].name) : '',
+        name: exercise ? capitalise(exerciseName(exercise)) : '',
         free: true,
         runDay: null,
         steps: exercise ? expand(sessionOn(oneGo(exercise), 1)) : null,
@@ -319,7 +346,7 @@ export function dayLog(library: Library, day: Day, today: Day): LogRow[] {
     const number = calendar?.days.find((d) => d.day === day)?.number;
     return {
       ...base,
-      name: tried?.row.name ?? '',
+      name: tried ? rowName(tried.row) : '',
       free: false,
       runDay: number && tried?.version ? { number, of: tried.version.days } : null,
       steps: tried?.version ? expand(recordedSession(tried.version, sets, number ?? 0)) : null,

@@ -10,6 +10,7 @@ import {
 import type { AndroidSymbol } from 'expo-symbols';
 import type { ReactElement } from 'react';
 import { View, type ViewStyle } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { useColors } from './colors';
 
@@ -47,6 +48,7 @@ export function IconButton({
     }
 )) {
   const colors = useColors();
+  const { t } = useTranslation();
   const color = given ?? colors.chalk;
   const side = diameter ?? 44;
   return (
@@ -62,7 +64,10 @@ export function IconButton({
           accessibilityLabel(label),
           ...(checked === undefined
             ? []
-            : [accessibilityValue(checked ? 'On' : 'Off'), accessibilityAddTraits(['isToggle'])]),
+            : [
+                accessibilityValue(checked ? t('toggle.on') : t('toggle.off')),
+                accessibilityAddTraits(['isToggle']),
+              ]),
           off(disabled),
         ]}
       >

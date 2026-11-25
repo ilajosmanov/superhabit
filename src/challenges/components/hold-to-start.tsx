@@ -5,6 +5,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { t } from 'i18next';
 
 import { lit } from '@/theme';
 import { useColors } from '@/components/colors';
@@ -25,7 +26,7 @@ export function HoldToStart({ onStart, again = false }: { onStart: () => void; a
     <View className="overflow-hidden rounded-full">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={again ? 'Go again' : 'Start'}
+        accessibilityLabel={again ? t('challenges:misc.goAgain') : t('challenges:misc.start')}
         accessibilityActions={[{ name: 'activate' }]}
         onAccessibilityAction={start}
         delayLongPress={HOLD_MS}
@@ -52,7 +53,7 @@ export function HoldToStart({ onStart, again = false }: { onStart: () => void; a
           ]}
         />
         <Text className="font-sans text-lg font-semibold tracking-tight text-ink">
-          {again ? 'Hold to go again' : 'Hold to start'}
+          {again ? t('challenges:misc.holdAgain') : t('challenges:misc.holdStart')}
         </Text>
       </Pressable>
     </View>

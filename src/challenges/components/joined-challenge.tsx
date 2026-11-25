@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { DayStrip } from './day-strip';
 import { HowItCounts } from './how-it-counts';
@@ -39,7 +40,7 @@ export function JoinedChallenge({ joined: { challenge, run, amounts } }: { joine
       <View className="-mt-5 flex-row items-center gap-2">
         {!resting && !doneToday(run) && <View className="size-1.5 rounded-full bg-accent" />}
         <Text className="font-label text-xs tracking-widest text-muted">
-          {`DAY ${run.day} OF ${run.days} · ${status}`}
+          {t('challenges:joined.status', { day: run.day, days: run.days, status })}
         </Text>
       </View>
 
@@ -47,10 +48,10 @@ export function JoinedChallenge({ joined: { challenge, run, amounts } }: { joine
 
       {!session ? (
         <View className="gap-2 rounded-3xl bg-surface p-6">
-          <Text className="font-sans text-3xl font-light text-chalk">Rest day</Text>
-          <Text className="font-sans text-base text-soft">
-            No workout is due for this challenge. Your next training day continues the plan.
+          <Text className="font-sans text-3xl font-light text-chalk">
+            {t('challenges:joined.restDay')}
           </Text>
+          <Text className="font-sans text-base text-soft">{t('challenges:joined.restNote')}</Text>
         </View>
       ) : (
         <SessionPlan
@@ -64,7 +65,15 @@ export function JoinedChallenge({ joined: { challenge, run, amounts } }: { joine
       {day && steps && (
         <WatchDay
           key={day.sets.map(({ id }) => id).join()}
-          label={`${selected === today ? 'TODAY' : `DAY ${selected + 1}`} · ${shown.dailyTotal ? 'EVERY TRY' : 'THE TRY THAT COUNTS'}`}
+          label={t(
+            shown.dailyTotal ? 'challenges:joined.everyTry' : 'challenges:joined.countingTry',
+            {
+              when:
+                selected === today
+                  ? t('challenges:joined.today')
+                  : t('challenges:joined.day', { day: selected + 1 }),
+            },
+          )}
           sets={sets}
           done={day.done}
           steps={steps}

@@ -2,6 +2,7 @@ import type { PoseDetection } from 'reprepgo-pose';
 
 import { settle, type Framing } from './framing';
 import { repPhrase, startPhrase } from '@/workout/coach/phrase';
+import { exerciseText } from '@/workout/exercise-words';
 import { done, type FlatSteps } from '@/workout/plan/plan';
 import type { Attempt } from '@/workout/plan/results';
 import {
@@ -107,7 +108,7 @@ export function countFrame(c: Counting, result: PoseDetection) {
     (!done(goal, next) ? repPhrase(prev, next, rep?.cues) : null) ??
     (started(c) ? null : startPhrase(prev.phase, next.phase));
   if (text) say.push(text);
-  else if (next.told && next.told !== prev.told) say.push(next.told);
+  else if (next.told && next.told !== prev.told) say.push(exerciseText(next.told));
 
   const parts = next.phase === 'waiting' ? outOfFrame(result.landmarks, EXERCISES[id].parts) : null;
   const framing = settle(c, parts, t);

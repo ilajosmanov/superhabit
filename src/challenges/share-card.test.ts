@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 
-import { cardText } from './share-card';
+import { cardText, fittedSize } from './share-card';
 
 vi.mock('@shopify/react-native-skia', () => ({
   Skia: {
@@ -42,5 +42,15 @@ describe('the stats card in words', () => {
       streak: null,
     });
     expect(cardText({ ...SET, count: 50, hold: true })).toMatchObject({ unit: 'SEC' });
+  });
+});
+
+describe('fitting longer words on the card', () => {
+  it('keeps the size when the words fit', () => {
+    expect(fittedSize(4, 30, 40)).toBe(4);
+  });
+
+  it('shrinks the size so the words just fit their room', () => {
+    expect(fittedSize(4, 80, 40)).toBe(2);
   });
 });

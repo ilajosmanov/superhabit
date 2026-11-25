@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useToday } from '@/components/today';
 import { DayLog } from '@/challenges/components/day-log';
@@ -17,6 +18,7 @@ import type { Day } from '@/lib/day';
 
 export default function HomeScreen() {
   const library = useLibrary();
+  const { t } = useTranslation();
   const today = useToday();
   const streak = useStreak();
   const first = weeks(today)[0][0];
@@ -29,9 +31,7 @@ export default function HomeScreen() {
   const plan = todayPlan(useYourRuns());
   const over = plan.rows.length > 0 && plan.left === 0 && plan.outdated.length === 0;
   const none = plan.rows.length === 0 && plan.outdated.length === 0 && !plan.tomorrow;
-  const intro = !streak.trained
-    ? "Do any set, and that day's square turns amber. Days in a row are your streak."
-    : undefined;
+  const intro = !streak.trained ? t('screens.firstTrainIntro') : undefined;
   const random = () => {
     setPicked(null);
     surprise.pick();
@@ -39,7 +39,7 @@ export default function HomeScreen() {
   return (
     <Screen
       label="REPREPGO"
-      title={over || none ? undefined : 'Home'}
+      title={over || none ? undefined : t('screens.home')}
       intro={intro}
       action={<SurpriseButton onPress={random} edge />}
     >

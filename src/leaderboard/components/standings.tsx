@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/react-native';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { Avatar } from '@/components/avatar';
 import { Icon } from '@/components/icon';
@@ -7,17 +8,21 @@ import {
   ABOVE,
   BELOW,
   LEAGUES,
+  leagueName,
   shownRows,
   type Board,
   type League,
   type Row,
 } from '@/leaderboard/leaderboard';
-import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
 
 function spokenMove({ league, move }: Row) {
   const to = move === 'up' ? ABOVE[league] : move === 'down' ? BELOW[league] : null;
-  return to ? `, ${move === 'up' ? 'moving up' : 'dropping'} to ${capitalise(to)}` : '';
+  return to
+    ? t(move === 'up' ? 'league:standings.movingUp' : 'league:standings.dropping', {
+        league: leagueName(to),
+      })
+    : '';
 }
 
 function Medal({ league, you }: { league: Row['league']; you: boolean }) {
@@ -37,7 +42,17 @@ function Place({ row, top, hidden }: { row: Row; top: number; hidden: boolean })
   return (
     <View
       accessible
-      accessibilityLabel={`${points > 0 ? `${rank} in ` : ''}${capitalise(row.league)}. ${you ? (hidden ? 'You, hidden from others' : 'You') : (name ?? 'Hidden athlete')}, ${points} points${spokenMove(row)}`}
+      accessibilityLabel={t(points > 0 ? 'league:standings.ranked' : 'league:standings.unranked', {
+        rank,
+        league: leagueName(row.league),
+        who: you
+          ? hidden
+            ? t('league:standings.youHidden')
+            : t('league:standings.you')
+          : (name ?? t('league:standings.hiddenAthlete')),
+        count: points,
+        move: spokenMove(row),
+      })}
       className={`h-13 flex-row items-center gap-3.5 ${you ? '-mx-3 rounded-xl bg-surface px-3' : ''}`}
     >
       <Text className={`w-7 font-sans text-xl font-extralight ${you ? 'text-mark' : 'text-soft'}`}>
@@ -60,7 +75,7 @@ function Place({ row, top, hidden }: { row: Row; top: number; hidden: boolean })
               numberOfLines={1}
               className={`font-sans text-base ${name ? 'text-chalk' : 'text-muted'}`}
             >
-              {name ?? 'Hidden athlete'}
+              {name ?? t('league:standings.hiddenAthlete')}
             </Text>
           </Sentry.Mask>
           {you && hidden && <Icon name="visibility_off" size={14} color={colors.faint} />}
@@ -91,11 +106,13 @@ function More({ count, league }: { count: number; league: League }) {
   return (
     <View
       accessible
-      accessibilityLabel={`${count} more in ${capitalise(league)}`}
+      accessibilityLabel={t('league:standings.more', { count, league: leagueName(league) })}
       style={styles.more}
     >
       <Text className="w-7 font-sans text-xl text-faint">⋮</Text>
-      <Text className="font-label text-xs tracking-widest text-muted">{count} MORE</Text>
+      <Text className="font-label text-xs tracking-widest text-muted">
+        {t('league:standings.moreCaps', { count })}
+      </Text>
     </View>
   );
 }
@@ -116,7 +133,10 @@ export function Standings({ board, hidden }: { board: Board; hidden: boolean }) 
         <View key={league}>
           <View
             accessible
-            accessibilityLabel={`${capitalise(league)}, ${size} ${size === 1 ? 'person' : 'people'}`}
+            accessibilityLabel={t('league:standings.size', {
+              league: leagueName(league),
+              count: size,
+            })}
             style={[styles.line, i > 0 && styles.between, { backgroundColor: colors.line }]}
           />
           {shownRows(rows).map((item, at) =>

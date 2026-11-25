@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { t } from 'i18next';
 
 import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
@@ -26,17 +27,17 @@ function Scene({ label, children }: { label: string; children: ReactNode }) {
 
 const LADDER = [12, 14, 16, 18, 20];
 const CIRCUIT = [
-  { name: 'Push-ups', goal: 'x12' },
-  { name: 'Squats', goal: 'x20' },
-  { name: 'Plank', goal: '30 s' },
-];
+  { name: 'pushUps', goal: 'x12' },
+  { name: 'squats', goal: 'x20' },
+  { name: 'plank', goal: '30 s' },
+] as const;
 
 function BuildScene() {
   return (
-    <Scene label="A circuit you built: push-ups, squats and a plank, three rounds, two more reps each day">
+    <Scene label={t('account:scenes.buildLabel')}>
       <View className="absolute inset-x-0 bottom-6 h-px bg-edge" />
       <Text className="absolute top-4 left-5 font-label text-xs tracking-widest text-muted">
-        +2 A DAY
+        {t('account:scenes.aDay')}
       </Text>
       <View className="absolute bottom-6 left-5 flex-row items-end gap-2">
         {LADDER.map((n, i) => (
@@ -52,12 +53,14 @@ function BuildScene() {
         style={{ transform: [{ rotate: '-3deg' }], boxShadow: '0 6px 18px rgba(0,0,0,0.3)' }}
       >
         <View className="gap-0.5">
-          <Text className="font-label text-xs tracking-widest text-soft">3 ROUNDS</Text>
-          <Text className="font-sans text-sm text-chalk">Morning circuit</Text>
+          <Text className="font-label text-xs tracking-widest text-soft">
+            {t('account:scenes.rounds')}
+          </Text>
+          <Text className="font-sans text-sm text-chalk">{t('account:scenes.circuit')}</Text>
         </View>
         {CIRCUIT.map(({ name, goal }) => (
           <View key={name} className="flex-row justify-between border-t border-line pt-0.5">
-            <Text className="font-sans text-xs text-chalk">{name}</Text>
+            <Text className="font-sans text-xs text-chalk">{t(`account:scenes.${name}`)}</Text>
             <Text className="font-label text-xs text-soft">{goal}</Text>
           </View>
         ))}
@@ -85,10 +88,12 @@ const DAYS = [
 function FreezeScene() {
   const colors = useColors();
   return (
-    <Scene label="A streak of 13 days in a row, one missed day kept by a freeze">
+    <Scene label={t('account:scenes.freezeLabel')}>
       <View className="absolute top-3 left-5 flex-row items-baseline gap-2.5">
         <Text className="font-sans text-6xl font-extralight tracking-tighter text-chalk">13</Text>
-        <Text className="font-label text-xs tracking-widest text-muted">DAYS IN A ROW</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">
+          {t('account:scenes.inARow')}
+        </Text>
       </View>
       <View className="absolute inset-x-5 bottom-5 gap-1.5">
         <View className="flex-row gap-1">
@@ -96,7 +101,7 @@ function FreezeScene() {
             <View key={i} className="flex-1 items-center">
               {day === 'kept' && (
                 <Text className="w-28 text-center font-label text-xs tracking-widest text-chalk">
-                  MISSED · KEPT
+                  {t('account:scenes.missedKept')}
                 </Text>
               )}
             </View>
@@ -131,9 +136,13 @@ function Phone({ tilt, side }: { tilt: number; side: 'left' | 'right' }) {
       className={`absolute top-5 h-36 w-24 gap-1 rounded-2xl border border-edge bg-ground p-2 pt-3 ${side === 'left' ? 'left-6' : 'right-6'}`}
       style={{ transform: [{ rotate: `${tilt}deg` }] }}
     >
-      <Text className="font-label text-xs tracking-widest text-muted">THIS WEEK</Text>
+      <Text className="font-label text-xs tracking-widest text-muted">
+        {t('account:scenes.thisWeek')}
+      </Text>
       <Text className="font-sans text-4xl font-extralight tracking-tighter text-chalk">128</Text>
-      <Text className="font-label text-xs tracking-widest text-muted">PUSH-UPS</Text>
+      <Text className="font-label text-xs tracking-widest text-muted">
+        {t('account:scenes.pushUpsCaps')}
+      </Text>
       <View className="mt-1 flex-row flex-wrap gap-0.5">
         {WEEKS.map((day, i) => (
           <View
@@ -153,7 +162,7 @@ function Phone({ tilt, side }: { tilt: number; side: 'left' | 'right' }) {
 function SyncScene() {
   const colors = useColors();
   return (
-    <Scene label="Two phones showing the same week of push-ups, kept in step">
+    <Scene label={t('account:scenes.syncLabel')}>
       <Phone tilt={-4} side="left" />
       <Phone tilt={4} side="right" />
       <View className="absolute inset-x-0 top-5 items-center">

@@ -1,4 +1,5 @@
 import { useNavigation, useIsFocused } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 import { SignInCard } from '@/account/components/sign-in-card';
 import { useSurprise } from '@/challenges/components/surprise-sheet';
@@ -11,13 +12,14 @@ import { Later } from '@/components/later';
 
 function Leaderboard() {
   const navigation = useNavigation();
+  const { t } = useTranslation();
   const { account } = useAccount();
   const streak = useStreak();
   const surprise = useSurprise();
   const leave = useLeave();
   if (account.anonymous || account.signedOut) {
     return (
-      <Screen label="LEAGUE" title="League">
+      <Screen label={t('screens.leagueLabel')} title={t('screens.league')}>
         <SignInCard signedOut={account.signedOut === true} onReplace={leave.replace} />
       </Screen>
     );

@@ -1,0 +1,262 @@
+{
+  "store": {
+    "ios": "App Store",
+    "android": "Google Play Store"
+  },
+  "storeName": {
+    "ios": "App Store",
+    "android": "Google Play"
+  },
+  "consent": {
+    "offline": "Zum Speichern deiner Auswahl brauchst du Internet. Nichts verlässt dieses Handy, bevor du entscheidest.",
+    "saving": "Wird gespeichert…",
+    "both": "Beides einschalten",
+    "one": "Einschalten",
+    "save": "Auswahl speichern",
+    "kicker": "OPTIONALE EXTRAS",
+    "titleBoth": "Zwei Wege zu helfen",
+    "titleOne": "Trainiere den Coach mit uns",
+    "ledeWorkout": "Dein Training wurde anhand der Punkte gezählt, die die Kamera an deinem Körper verfolgt. Jede Option bleibt aus, bis du sie einschaltest.",
+    "train": "Den Coach trainieren",
+    "trainNote": "Teile die Punkte, die die Kamera an deinem Körper verfolgt, um den Zähler zu verbessern. Niemals Video.",
+    "privacy": "Datenschutzerklärung",
+    "lede_one": "Deine {{count}} Wiederholung wurde anhand der Punkte gezählt, die die Kamera an deinem Körper verfolgt. Jede Option bleibt aus, bis du sie einschaltest.",
+    "lede_other": "Deine {{count}} Wiederholungen wurden anhand der Punkte gezählt, die die Kamera an deinem Körper verfolgt. Jede Option bleibt aus, bis du sie einschaltest."
+  },
+  "facts": {
+    "shareTitle": "Was du teilst",
+    "shareText": "Die Punkte, die die Kamera an deinem Körper verfolgt, Wiederholung für Wiederholung. Trainings, die schon auf diesem Handy sind, zählen auch, außer du hast Jetzt nicht gesagt.",
+    "neverTitle": "Was nie verwendet wird",
+    "neverText": "Videos und Fotos von dir. Das Sichern von Videos ist eine eigene Option in Pro.",
+    "stopTitle": "Du kannst es stoppen",
+    "stopText": "Schalte es in deinem Profil aus. Was du geteilt hast, wird gelöscht, sobald dieses Handy online ist.",
+    "adsLabel": "Hilf uns, Leute wie dich zu finden",
+    "adsNote": "Teile Meta, dem Betreiber von Facebook und Instagram, mit, dass du RepRepGo installiert hast und ob du ein Abo abschließt, damit wir sehen, welche Werbung funktioniert. Keine Trainings, keine Körperdaten."
+  },
+  "plans": {
+    "name": {
+      "yearly": "Jährlich",
+      "monthly": "Monatlich"
+    },
+    "period": {
+      "yearly": "pro Jahr",
+      "monthly": "pro Monat"
+    },
+    "label": "Plan",
+    "loading": "{{plan}}, Preis wird geladen",
+    "unavailable": "{{plan}}, Preis nicht verfügbar",
+    "perMonth": "{{price}}/MON.",
+    "noTrial": "KEIN TESTZEITRAUM",
+    "radio": "{{plan}}, {{price}} {{period}}, {{sub}}",
+    "charge": {
+      "yearly": "{{price}} heute, danach jedes Jahr, bis du kündigst.",
+      "monthly": "{{price}} heute, danach jeden Monat, bis du kündigst."
+    },
+    "today": "HEUTE",
+    "todayWhat": "Alles aus Pro, nichts zu zahlen",
+    "day": "TAG {{day}}",
+    "then": {
+      "yearly": "{{price}} für das Jahr, danach jedes Jahr, bis du kündigst",
+      "monthly": "{{price}} für den Monat, danach jeden Monat, bis du kündigst"
+    },
+    "howFree": "So laufen die Gratistage",
+    "daysFree_one": "{{count}} TAG GRATIS",
+    "daysFree_other": "{{count}} TAGE GRATIS"
+  },
+  "paywall": {
+    "sync": "Sync zwischen Handys",
+    "build": "Jede Challenge, die du baust",
+    "freeze": "Serien-Freezes",
+    "syncCaption": "Deine Challenges, Trainings und Videos auf jedem Handy, auf dem du dich anmeldest. Gratis bleiben sie auf diesem Handy.",
+    "syncSignedOut": "Melde dich mit Google an, und deine Challenges, Trainings und Videos sind auf jedem Handy.",
+    "builderTitle": "Baue so viele, wie du willst",
+    "builderCaption": "Zirkel, Leitern und Teile, so viele du willst. Gratis sind zwei gleichzeitig möglich.",
+    "freezesTitle": "Behalte deine Serie trotz eines verpassten Tages",
+    "freezesCaption": "Deine Serie verdient Freezes, während er wächst. Ein verpasster Tag verbraucht einen, und die Serie läuft weiter.",
+    "profileTitle": "Mehr für deine Trainingstage",
+    "switchTitle": "Zu jährlich wechseln",
+    "switchName": "Jährlich ersetzt monatlich",
+    "switchText": "Ab sofort, und der Rest dieses Monats wird dem Jahr gutgeschrieben.",
+    "problem": {
+      "offline": "Du bist offline. Die Preise kommen vom {{store}}, sobald du wieder online bist.",
+      "store": "Der {{store}} hat nicht geantwortet. Versuch es gleich noch einmal.",
+      "declined": "Die Zahlung ist nicht durchgegangen. Es wurde nichts berechnet.",
+      "pending": "Deine Zahlung wird noch bearbeitet. Pro wird danach aktiviert.",
+      "unconfirmed": "Deine Zahlung ist durchgegangen, aber Pro ist noch nicht aktiv. Tippe auf Wiederherstellen.",
+      "unavailable": "Pro braucht die {{storeName}}-App.",
+      "nothingToRestore": "Auf diesem {{storeName}}-Konto gibt es kein Pro zum Wiederherstellen."
+    },
+    "tryAgain": "Erneut versuchen",
+    "waiting": "Warte auf den {{store}}…",
+    "switchFor": {
+      "yearly": "Wechseln für {{price}} pro Jahr",
+      "monthly": "Wechseln für {{price}} pro Monat"
+    },
+    "switch": "Wechseln",
+    "subscribe": "Abonnieren",
+    "subscribeFor": {
+      "yearly": "Abonnieren für {{price}} pro Jahr",
+      "monthly": "Abonnieren für {{price}} pro Monat"
+    },
+    "freeThen": {
+      "yearly_one": "{{count}} Tag gratis, danach {{price}} pro Jahr. Jederzeit im {{store}} kündbar.",
+      "yearly_other": "{{count}} Tage gratis, danach {{price}} pro Jahr. Jederzeit im {{store}} kündbar.",
+      "monthly_one": "{{count}} Tag gratis, danach {{price}} pro Monat. Jederzeit im {{store}} kündbar.",
+      "monthly_other": "{{count}} Tage gratis, danach {{price}} pro Monat. Jederzeit im {{store}} kündbar."
+    },
+    "cancelAnyTime": "Jederzeit im {{store}} kündbar, mit zwei Fingertipps.",
+    "restoring": "Wird wiederhergestellt…",
+    "restore": "Wiederherstellen",
+    "terms": "AGB",
+    "privacy": "Datenschutz",
+    "kicker": "REPREPGO PRO",
+    "also": "AUSSERDEM IN PRO",
+    "startFree_one": "{{count}} Tag gratis starten",
+    "startFree_other": "{{count}} Tage gratis starten"
+  },
+  "proCard": {
+    "pro": "PRO",
+    "onPro": "Du hast Pro.",
+    "trialEndsToday": "GRATIS-TEST · ENDET HEUTE",
+    "trialRenewsToday": "Dein Gratis-Test endet heute; danach verlängert er sich, außer du kündigst.",
+    "trialRenewsOn": "Dein Gratis-Test endet am {{date}}; danach verlängert er sich, außer du kündigst.",
+    "trialEndsTodayLine": "Dein Gratis-Test endet heute, und Pro mit ihm.",
+    "trialEndsOn": "Dein Gratis-Test endet am {{date}}, und Pro mit ihm.",
+    "plan": {
+      "yearly": "JÄHRLICH",
+      "monthly": "MONATLICH"
+    },
+    "renewsOn": "Verlängert sich am {{date}}.",
+    "endsOn": "Endet am {{date}}.",
+    "cancelNote": "Jederzeit im {{store}} kündbar; Pro bleibt bis dahin.",
+    "staysNote": "Pro bleibt bis dahin.",
+    "pitch": "Sync von Challenges, Trainings und Videos zwischen Handys, jede Challenge, die du baust, und Serien-Freezes.",
+    "plans": "Jährlich oder monatlich.",
+    "title": "REPREPGO PRO",
+    "see": "Pro ansehen",
+    "switch": "Zu jährlich wechseln",
+    "manage": "Im {{store}} verwalten",
+    "trialLeft_one": "GRATIS-TEST · NOCH {{count}} TAG",
+    "trialLeft_other": "GRATIS-TEST · NOCH {{count}} TAGE"
+  },
+  "scenes": {
+    "buildLabel": "Ein Zirkel, den du gebaut hast: Liegestütze, Kniebeugen und Plank, drei Runden, jeden Tag zwei Wiederholungen mehr",
+    "aDay": "+2 PRO TAG",
+    "rounds": "3 RUNDEN",
+    "circuit": "Morgenzirkel",
+    "pushUps": "Liegestütze",
+    "squats": "Kniebeugen",
+    "plank": "Plank",
+    "freezeLabel": "Eine Serie von 13 Tagen in Folge, ein verpasster Tag von einem Freeze gerettet",
+    "inARow": "TAGE IN FOLGE",
+    "missedKept": "VERPASST · GERETTET",
+    "thisWeek": "DIESE WOCHE",
+    "pushUpsCaps": "LIEGESTÜTZE",
+    "syncLabel": "Zwei Handys mit derselben Woche Liegestütze, synchron gehalten"
+  },
+  "feedback": {
+    "kicker": "FEEDBACK GEBEN",
+    "title": "Was sollen wir verbessern?",
+    "lede": "Etwas kaputt, fehlt etwas oder passt es genau? Sag es mit deinen Worten.",
+    "placeholder": "Ich wünschte, es…",
+    "open": "Feedback geben",
+    "note": "Deine App-Version und dein Handymodell werden mitgeschickt."
+  },
+  "signIn": {
+    "signedOut": "Abgemeldet. Alles bleibt auf diesem Handy; melde dich an, um wieder zu synchronisieren.",
+    "pitch": "Dein Fortschritt lebt auf diesem Handy. Melde dich mit Google an, um der Liga beizutreten; mit Pro folgt er dir auf jedes Handy.",
+    "offline": "Kein Internet. Die Anmeldung braucht es.",
+    "failed": "Anmeldung fehlgeschlagen. Versuch es noch einmal.",
+    "asTitle": "Als {{name}} anmelden?",
+    "asText": "Die Trainings und Challenges von {{name}} werden von diesem Handy entfernt. Was noch nicht synchronisiert ist, geht verloren; der Rest kommt mit Pro zu diesem Konto zurück.",
+    "signIn": "Anmelden",
+    "keep": "Behalten",
+    "google": "Weiter mit Google",
+    "signingIn": "Anmeldung läuft…"
+  },
+  "backup": {
+    "title": "Videos sichern",
+    "signIn": "Melde dich mit Google an, um Videos zu sichern.",
+    "on": "Auf jedem Handy, das du nutzt, geht jedes Video in deine Cloud. Sobald es dort ist, kann es vom Handy verschwinden, um Platz zu schaffen, und wird aus der Cloud abgespielt.",
+    "off": "Videos bleiben 30 Tage nur auf dem Handy, das sie gefilmt hat.",
+    "mobileData": "Mobile Daten nutzen",
+    "anyConnection": "Sichert bei jeder Verbindung.",
+    "wifiOnly": "Sichert nur über WLAN.",
+    "backedUp": "Gesicherte Videos",
+    "ended": "Pro ist abgelaufen, deshalb werden deine gesicherten Videos 30 Tage danach gelöscht. Hol dir Pro wieder, um sie zu behalten.",
+    "endedOn": "Pro ist abgelaufen, deshalb werden deine gesicherten Videos am {{date}} gelöscht. Hol dir Pro wieder, um sie zu behalten.",
+    "delete": "Gesicherte Videos löschen",
+    "deleteTitle": "Gesicherte Videos löschen?",
+    "deleteText": "Alle Videos in deiner Cloud werden gelöscht, und die Sicherung wird ausgeschaltet. Videos, die nicht mehr auf diesem Handy sind, sind für immer weg.",
+    "deleteAction": "Löschen",
+    "deleting": "Wird gelöscht…",
+    "keep": "Behalten",
+    "count_one": "{{count}} Video in deiner Cloud.",
+    "count_other": "{{count}} Videos in deiner Cloud."
+  },
+  "profile": {
+    "label": "REPREPGO",
+    "title": "Profil",
+    "signedOut": "ABGEMELDET",
+    "signedIn": "MIT GOOGLE ANGEMELDET",
+    "train": "Den Coach trainieren",
+    "trainOn": "Die Punkte deiner Wiederholungen helfen ihm, die Technik besser zu erkennen.",
+    "trainOff": "Die Punkte deiner Wiederholungen bleiben auf diesem Handy.",
+    "deletionCode": "Dein Löschcode",
+    "deletionNote": "Gib diesen Code auf {{page}} ein, um deine geteilten Daten über das Web zu löschen.",
+    "shareCode": "Code teilen",
+    "theme": "Design",
+    "themeSystem": "Folgt deinem Handy. Trainings und Videos bleiben dunkel.",
+    "themeFixed": "Trainings und Videos bleiben dunkel.",
+    "themes": {
+      "system": "System",
+      "light": "Hell",
+      "dark": "Dunkel"
+    },
+    "language": "Sprache",
+    "languagePhone": "Sprache des Handys",
+    "languageLabel": "Sprache: {{language}}. Ändern",
+    "privacy": "Datenschutzerklärung",
+    "signOut": "Abmelden",
+    "deleteData": "Meine Daten löschen",
+    "remove": "Von diesem Handy entfernen",
+    "deleteAccount": "Konto löschen",
+    "trainTitle": "Den Coach trainieren?",
+    "fact": "{{title}}: {{text}}",
+    "countMeIn": "Ich bin dabei",
+    "adsTitle": "{{label}}?",
+    "adsText": "{{note}}\n\nDu kannst es hier jederzeit ausschalten.",
+    "turnOn": "Einschalten",
+    "signOutTitle": "Abmelden?",
+    "signOutText": "Alles bleibt auf diesem Handy. Die Synchronisierung stoppt, bis du dich wieder anmeldest.",
+    "signingOut": "Abmeldung läuft…",
+    "deleteDataTitle": "Deine Daten löschen?",
+    "removeTitle": "Von diesem Handy entfernen?",
+    "deleteAccountTitle": "Dein Konto löschen?",
+    "goneLocal": "Deine Trainings, Challenges und Videos werden von diesem Handy gelöscht. Das lässt sich nicht rückgängig machen.",
+    "goneRemove": "Deine Trainings, Challenges und Videos werden von diesem Handy gelöscht. Dein Konto bleibt: Mit Pro bringt die Anmeldung zurück, was synchronisiert und gesichert ist. Alles andere ist für immer weg.",
+    "goneAll": "Deine Trainings, Challenges und Videos werden von diesem Handy gelöscht, und alles, was wir über dich speichern, wird von unserem Server gelöscht. Das lässt sich nicht rückgängig machen.",
+    "cancelPro": "Löschen kündigt Pro nicht: Kündige es zuerst im {{store}}, sonst verlängert es sich weiter.",
+    "unsentNo": "Du hast Den Coach trainieren ausgeschaltet, und unser Server weiß es noch nicht: Melde dich zuerst an, sonst bleibt geteilt, was du geteilt hast.",
+    "deleting": "Wird gelöscht…",
+    "removeAction": "Entfernen",
+    "deleteAction": "Löschen",
+    "keep": "Behalten"
+  },
+  "voice": {
+    "title": "Stimme des Coachs",
+    "phone": "Telefonstimme",
+    "none": "Keine Stimme für diese Sprache",
+    "label": "Stimme des Coachs: {{voice}}. Ändern",
+    "numbered": "Stimme {{number}}",
+    "tiers": {
+      "premium": "Premium",
+      "enhanced": "Erweitert",
+      "standard": "Standard"
+    },
+    "play": "{{voice}} anhören",
+    "playing": "Spielt · zum Stoppen tippen",
+    "moreIos": "Bessere Stimmen lädst du unter Einstellungen > Bedienungshilfen > Gesprochene Inhalte > Stimmen.",
+    "moreAndroid": "Mehr Stimmen"
+  }
+}

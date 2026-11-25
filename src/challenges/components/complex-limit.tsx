@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { t } from 'i18next';
 
 import { FREE_COMPLEX_CHALLENGES } from '@/challenges/builder';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -7,11 +8,11 @@ export function ComplexLimit({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   return (
     <ConfirmDialog
-      title={`${FREE_COMPLEX_CHALLENGES} complex challenges is the free limit`}
-      text="Archive one in My challenges to build another with more exercises, parts or a ladder, or keep them all with Pro. One exercise with rests stays free, growing or not, and so do ours with your numbers."
-      action="See Pro"
+      title={t('challenges:shapes.limitTitle', { count: FREE_COMPLEX_CHALLENGES })}
+      text={t('challenges:shapes.limitDialog')}
+      action={t('challenges:shapes.seePro')}
       warn={false}
-      cancel="Not now"
+      cancel={t('actions.notNow')}
       onConfirm={() => {
         onClose();
         router.push({ pathname: '/pro', params: { from: 'builder' } });

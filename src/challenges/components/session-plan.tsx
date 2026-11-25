@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { Numeral } from './numeral';
 import { isHold } from '@/challenges/hold';
@@ -6,6 +7,7 @@ import { numeralLabels, type PlanRow, type PlanView } from '@/challenges/plan-vi
 import { Icon } from '@/components/icon';
 import { ExerciseFigure } from '@/components/illustrations';
 import { EXERCISES, orientation } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
 import type { Goal } from '@/workout/plan/plan';
@@ -37,7 +39,7 @@ const plan = StyleSheet.create({
   goal: { width: 96, flexShrink: 0, alignItems: 'flex-end', gap: 4 },
 });
 
-const amount = (goal: Goal) => (goal.type === 'max' ? 'Max' : String(goal.n));
+const amount = (goal: Goal) => (goal.type === 'max' ? t('challenges:session.max') : String(goal.n));
 
 type DayDone = { done: readonly number[]; next: number };
 
@@ -101,7 +103,10 @@ export function SessionPlan({
                 </Text>
                 {here && rounds > 1 && (
                   <Text className="font-label text-xs tracking-widest text-mark">
-                    {`ROUND ${Math.floor(next / rows.length) + 1} OF ${rounds}`}
+                    {t('challenges:session.roundOf', {
+                      round: Math.floor(next / rows.length) + 1,
+                      rounds,
+                    })}
                   </Text>
                 )}
               </View>
@@ -149,22 +154,42 @@ function Move({ row }: { row: PlanRow }) {
 
 function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: boolean }) {
   const colors = useColors();
-  const name = capitalise(EXERCISES[row.exercise].name);
-  const unit = isHold(row.exercise) ? 'SEC' : 'REPS';
-  const spoken = row.preview
-    ? `${row.preview.amount} ${isHold(row.exercise) ? 'seconds' : 'reps'}${row.preview.note ? `, ${row.preview.note}` : ''}`
+  const name = capitalise(exerciseName(row.exercise));
+  const hold = isHold(row.exercise);
+  const unit = hold ? t('challenges:session.sec') : t('challenges:session.reps');
+  const preview =
+    row.preview &&
+    t(hold ? 'challenges:session.amountSeconds' : 'challenges:session.amountReps', {
+      amount: row.preview.amount,
+    });
+  const goal = preview
+    ? row.preview?.note
+      ? t('challenges:session.withNote', { what: preview, note: row.preview.note })
+      : preview
     : row.goal.type === 'max'
-      ? `as ${isHold(row.exercise) ? 'long' : 'many'} as you can`
-      : `${row.goal.n} ${isHold(row.exercise) ? 'seconds' : 'reps'}`;
+      ? hold
+        ? t('challenges:session.asLong')
+        : t('challenges:session.asMany')
+      : t(hold ? 'challenges:session.seconds' : 'challenges:session.reps', { count: row.goal.n });
+  const spoken = got && got.length > 1 ? t('challenges:session.aRound', { what: goal }) : goal;
   const total = Math.floor(got?.reduce((sum, n) => sum + n, 0) ?? 0);
   const tally =
     row.goal.type === 'max' ? String(total) : `${total}/${row.goal.n * (got?.length ?? 0)}`;
   return (
     <View
       accessible
-      accessibilityLabel={`${name}, ${spoken}${got && got.length > 1 ? ' a round' : ''}${
-        got ? `, ${total} ${isHold(row.exercise) ? 'seconds' : 'reps'} done` : ''
-      }${live ? ', up next' : ''}`}
+      accessibilityLabel={[
+        name,
+        spoken,
+        ...(got
+          ? [
+              t(hold ? 'challenges:session.doneSeconds' : 'challenges:session.doneReps', {
+                count: total,
+              }),
+            ]
+          : []),
+        ...(live ? [t('challenges:session.upNext')] : []),
+      ].join(', ')}
       style={[plan.row, { borderColor: colors.line }]}
     >
       <View
@@ -195,7 +220,8 @@ function Row({ row, got, live }: { row: PlanRow; got?: readonly number[]; live: 
           </View>
         ) : (
           <Text className="font-label text-xs tracking-widest text-muted">
-            {row.preview?.note ?? (isHold(row.exercise) ? 'TIMED HOLD' : 'CLEAN REPS')}
+            {row.preview?.note ??
+              (hold ? t('challenges:session.timedHold') : t('challenges:session.cleanReps'))}
           </Text>
         )}
       </View>

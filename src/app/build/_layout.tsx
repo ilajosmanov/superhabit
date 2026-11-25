@@ -1,6 +1,7 @@
 import { Redirect, Stack, useGlobalSearchParams, useNavigation } from 'expo-router';
 import { CommonActions } from 'expo-router/react-navigation';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import {
   countsToLimit,
@@ -31,6 +32,7 @@ export default function BuildLayout() {
   }>();
   const [{ shape, exercises, copy, id }] = useState(params);
   const colors = useColors();
+  const { t } = useTranslation('challenges');
   const navigation = useNavigation();
   const library = useLibrary();
   const day = useToday();
@@ -62,7 +64,7 @@ export default function BuildLayout() {
     return stack({
       initial: fromShape(fresh, picked),
       from: day,
-      action: 'Create challenge',
+      action: t('build.create'),
       taken: others,
       onSave: (draft) => {
         if (overFreeLimit(others, draft.parts)) return 'limit';
@@ -80,7 +82,7 @@ export default function BuildLayout() {
     return stack({
       initial: fromChallenge(ours),
       from: day,
-      action: 'Join',
+      action: t('build.join'),
       taken: others,
       onSave: (draft) => {
         if (sameAs(draft, ours)) {
@@ -99,7 +101,7 @@ export default function BuildLayout() {
   return stack({
     initial: fromChallenge(now),
     from: (!now.schedule && page.joined?.run.from) || day,
-    action: 'Save',
+    action: t('build.save'),
     taken: countsToLimit(now.parts) ? null : others,
     restLocked: !now.schedule,
     onSave: (draft) =>

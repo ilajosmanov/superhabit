@@ -1,8 +1,10 @@
 import { Pressable, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { useColors } from '@/components/colors';
 import { ExerciseFigure } from '@/components/illustrations';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 
 export function ExerciseTile({
@@ -17,11 +19,11 @@ export function ExerciseTile({
   onPress: () => void;
 }) {
   const colors = useColors();
-  const name = capitalise(EXERCISES[exercise].name);
+  const name = capitalise(exerciseName(exercise));
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={order ? `${name}, picked ${order}` : name}
+      accessibilityLabel={order ? t('challenges:misc.picked', { name, order }) : name}
       accessibilityState={order === undefined ? undefined : { selected: order > 0 }}
       onPress={onPress}
       android_ripple={{ color: colors.line }}

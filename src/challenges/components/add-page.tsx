@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import {
   addRest,
@@ -15,6 +16,7 @@ import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
 import { Segments } from '@/components/segments';
 import { EXERCISES, orientation, type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 
 import { ExerciseTile } from './exercise-tile';
@@ -48,10 +50,9 @@ function Exercises({
     <>
       {groups.map((group, g) => {
         const sideways = orientation(EXERCISES[group[0]].placement) === 'landscape';
-        const heading =
-          g === 0
-            ? `PHONE STAYS ${sideways ? 'SIDEWAYS' : 'UPRIGHT'}`
-            : `PHONE MOVES ${sideways ? 'SIDEWAYS' : 'UPRIGHT'}`;
+        const heading = t(
+          `challenges:add.${g === 0 ? 'stays' : 'moves'}.${sideways ? 'sideways' : 'upright'}`,
+        );
         return (
           <View key={g} className="gap-2">
             <View className="flex-row items-center gap-1.5">
@@ -108,8 +109,8 @@ export function AddPage({
     return !row
       ? ''
       : row.exercise === 'rest'
-        ? 'the rest'
-        : capitalise(EXERCISES[row.exercise].name);
+        ? t('challenges:add.theRest')
+        : capitalise(exerciseName(row.exercise));
   };
 
   if (adding.kind === 'swap') {
@@ -119,9 +120,9 @@ export function AddPage({
       <>
         <View className="gap-1">
           <Text className="font-sans text-[22px] tracking-tight text-chalk">
-            Swap {EXERCISES[row.exercise].name} for
+            {t('challenges:add.swapFor', { name: exerciseName(row.exercise) })}
           </Text>
-          <Text className={mono}>KEEPS ITS NUMBER WHEN THE UNIT MATCHES</Text>
+          <Text className={mono}>{t('challenges:add.keepsNumber')}</Text>
         </View>
         <Exercises
           choices={exerciseChoices(draft, { part: adding.at.part, index: adding.at.step }).filter(
@@ -139,7 +140,9 @@ export function AddPage({
     if (!shape)
       return (
         <>
-          <Text className="font-sans text-[22px] tracking-tight text-chalk">A new part</Text>
+          <Text className="font-sans text-[22px] tracking-tight text-chalk">
+            {t('challenges:add.newPart')}
+          </Text>
           <ShapeTiles
             onPick={(shape) => onAdding({ kind: 'part', shape, picked: [] })}
             except={buildUpFits(draft) ? undefined : 'buildup'}
@@ -160,7 +163,9 @@ export function AddPage({
   const { seam } = adding;
   const steps = draft.parts[seam.part]?.steps ?? [];
   const title =
-    seam.index > 0 ? `Add after ${nameAt(seam.part, seam.index - 1)}` : 'Add at the start';
+    seam.index > 0
+      ? t('challenges:add.after', { name: nameAt(seam.part, seam.index - 1) })
+      : t('challenges:add.atStart');
   const restOk = restAllowed(draft, seam);
   const split = splitAt(draft, seam);
   const rest = steps.slice(seam.index).find((s) => s.exercise !== 'rest');
@@ -169,13 +174,20 @@ export function AddPage({
       <View className="gap-1">
         <Text className="font-sans text-[22px] tracking-tight text-chalk">{title}</Text>
         <Text className={mono}>
-          PART {seam.part + 1} · EVERY {draft.parts[seam.part]?.ladder ? 'RUNG' : 'ROUND'}
+          {t(
+            draft.parts[seam.part]?.ladder
+              ? 'challenges:add.everyRung'
+              : 'challenges:add.everyRound',
+            {
+              number: seam.part + 1,
+            },
+          )}
         </Text>
       </View>
 
       {restOk && (
         <View className="gap-2">
-          <Text className={mono}>REST · SECONDS</Text>
+          <Text className={mono}>{t('challenges:add.restSeconds')}</Text>
           <Segments
             choices={RESTS}
             value={null}
@@ -200,9 +212,12 @@ export function AddPage({
             <Icon name="call_split" size={22} color={colors.soft} />
           </View>
           <View className="flex-1 gap-0.5">
-            <Text className="font-sans text-base text-chalk">New part from here</Text>
+            <Text className="font-sans text-base text-chalk">{t('challenges:add.split')}</Text>
             <Text className="font-sans text-sm text-muted">
-              {capitalise(EXERCISES[rest.exercise].name)} and after become part {seam.part + 2}
+              {t('challenges:add.splitNote', {
+                name: capitalise(exerciseName(rest.exercise)),
+                number: seam.part + 2,
+              })}
             </Text>
           </View>
         </Pressable>

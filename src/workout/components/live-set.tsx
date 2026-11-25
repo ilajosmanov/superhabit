@@ -1,8 +1,10 @@
 import { useSelector } from '@xstate/react';
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { useSession } from './session-state';
 
+import { exerciseText } from '@/workout/exercise-words';
 import { heldSeconds } from '@/workout/session/session-view';
 
 import { EXERCISES, type BodyPart } from '@/exercises/registry';
@@ -13,7 +15,7 @@ import { PrimaryButton } from '@/components/primary-button';
 import { depthText, type Gauge } from '@/lib/depth';
 import { DepthGauge } from './depth-gauge';
 import { Header, type PlatterProps } from './platter-header';
-import { PART_LABEL } from './position-check';
+import { partLabel } from './position-check';
 import { RepCount } from './rep-count';
 
 function Segments({
@@ -52,7 +54,7 @@ function Segments({
           maxFontSizeMultiplier={1.3}
           className="font-label text-xs font-medium tracking-widest text-muted"
         >
-          OF {target}
+          {t('workout:count.ofTargetShort', { target })}
         </Text>
       )}
     </View>
@@ -62,9 +64,11 @@ function Segments({
 function NoRepCard({ cue, depth, gauge }: { cue: string | null; depth: number; gauge: Gauge }) {
   return (
     <View accessibilityLiveRegion="polite" className="gap-1 rounded-2xl bg-warn/16 px-3 py-2.5">
-      <Text className="font-sans text-lg leading-tight text-chalk">{cue ?? 'No rep'}</Text>
+      <Text className="font-sans text-lg leading-tight text-chalk">
+        {cue ? exerciseText(cue) : t('workout:live.noRep')}
+      </Text>
       <Text className="font-label text-xs font-medium tracking-wider text-warn">
-        NO-REP · {depthText(depth)}/{depthText(gauge.down)}
+        {t('workout:live.noRepShort', { depth: depthText(depth), target: depthText(gauge.down) })}
       </Text>
     </View>
   );
@@ -73,14 +77,14 @@ function NoRepCard({ cue, depth, gauge }: { cue: string | null; depth: number; g
 function LostCard({ ready, missing }: { ready: string; missing: readonly BodyPart[] }) {
   return (
     <View accessibilityLiveRegion="polite" className="gap-1 rounded-2xl bg-chalk/8 px-3 py-2.5">
-      <Text className="font-sans text-lg leading-tight text-chalk">{ready} to keep counting</Text>
+      <Text className="font-sans text-lg leading-tight text-chalk">
+        {t('workout:live.keepCounting', { ready })}
+      </Text>
       {missing.length > 0 && (
         <Text className="font-label text-xs font-medium tracking-wider text-soft">
-          {missing
-            .map((part) => PART_LABEL[part])
-            .join(', ')
-            .toUpperCase()}{' '}
-          OUT OF FRAME
+          {t('workout:live.outOfFrame', {
+            parts: missing.map(partLabel).join(', ').toUpperCase(),
+          })}
         </Text>
       )}
     </View>
@@ -144,7 +148,7 @@ export function LiveSet(props: PlatterProps) {
         </>
       )}
       <View className={`flex-row gap-2 ${landscape ? '' : 'mt-1'}`}>
-        <IconButton icon="pause" label="Pause" fill={CHIP_FILL} onPress={onPause} />
+        <IconButton icon="pause" label={t('workout:pause')} fill={CHIP_FILL} onPress={onPause} />
         <EndSetButton view={view} onPress={onEndSet} className={`flex-1 ${height}`} />
       </View>
     </>
@@ -183,10 +187,10 @@ function EndSetButton({
   const heldS = useSelector(useSession(), heldSeconds);
   const label =
     view.unit === 'seconds'
-      ? `End set · ${heldS}s`
+      ? t('workout:live.endSetSeconds', { count: heldS })
       : view.waiting
-        ? `End set · ${view.reps}`
-        : 'End set';
+        ? t('workout:live.endSetReps', { count: view.reps })
+        : t('workout:live.endSet');
   return view.waiting ? (
     <PrimaryButton onPress={onPress} label={label} className={className} />
   ) : (

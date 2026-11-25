@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { Platform, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { ChallengePreview } from '@/challenges/components/challenge-preview';
 import { ArchiveButton, useArchive } from '@/challenges/components/archive-button';
@@ -11,6 +12,7 @@ import { saveFailed } from '@/components/save-failed';
 import { join } from '@/challenges/library';
 import { useLibrary } from '@/challenges/library-live';
 import { challengePage } from '@/challenges/library-view';
+import { suggestedAbout } from '@/i18n/suggested-words';
 import { doneToday, restingToday } from '@/challenges/run-view';
 import { IconButton } from '@/components/icon-button';
 import { sfSymbol } from '@/components/icon';
@@ -21,6 +23,7 @@ import { useColors } from '@/components/colors';
 
 export default function ChallengeDetailScreen() {
   const colors = useColors();
+  const { t } = useTranslation('challenges');
   const { id, run } = useLocalSearchParams<{ id: string; run?: string }>();
   const router = useRouter();
   const library = useLibrary();
@@ -28,7 +31,7 @@ export default function ChallengeDetailScreen() {
   const started = useRef<string | null>(null);
   const page = challengePage(library, id, day, run);
   const archiving = useArchive(id);
-  if (!page) return <Screen title="Not found" />;
+  if (!page) return <Screen title={t('page.notFound')} />;
 
   const { challenge, joined, runId } = page;
   const edit = () => router.push({ pathname: '/build', params: { id } });
@@ -44,7 +47,7 @@ export default function ChallengeDetailScreen() {
                         ? [
                             {
                               type: 'button' as const,
-                              label: 'Edit challenge',
+                              label: t('page.edit'),
                               icon: { type: 'sfSymbol' as const, name: sfSymbol('edit') },
                               onPress: edit,
                             },
@@ -52,7 +55,7 @@ export default function ChallengeDetailScreen() {
                         : []),
                       {
                         type: 'button' as const,
-                        label: 'Archive challenge',
+                        label: t('page.archive'),
                         icon: { type: 'sfSymbol' as const, name: sfSymbol('archive') },
                         onPress: archiving.ask,
                       },
@@ -64,7 +67,7 @@ export default function ChallengeDetailScreen() {
                   ? () => (
                       <View className="flex-row items-center">
                         {page.editable && (
-                          <IconButton icon="edit" label="Edit challenge" onPress={edit} />
+                          <IconButton icon="edit" label={t('page.edit')} onPress={edit} />
                         )}
                         <ArchiveButton onPress={archiving.ask} />
                       </View>
@@ -80,16 +83,14 @@ export default function ChallengeDetailScreen() {
     return (
       <Screen title={page.name}>
         {toolbar}
-        <Text className="-mt-5 font-label text-xs tracking-widest text-muted">ARCHIVED</Text>
-        <Text className="font-sans text-base text-soft">
-          Your workouts are kept. To do this challenge again, create a new one.
+        <Text className="-mt-5 font-label text-xs tracking-widest text-muted">
+          {t('page.archived')}
         </Text>
+        <Text className="font-sans text-base text-soft">{t('page.archivedText')}</Text>
         {challenge ? (
           <ChallengePreview challenge={challenge} />
         ) : (
-          <Text className="font-sans text-base text-muted">
-            Update the app to view its details.
-          </Text>
+          <Text className="font-sans text-base text-muted">{t('page.updateToView')}</Text>
         )}
       </Screen>
     );
@@ -99,7 +100,7 @@ export default function ChallengeDetailScreen() {
       <Screen title={page.name} footer={runId && <LeaveButton runId={runId} />}>
         {toolbar}
         <Text className="-mt-5 font-label text-xs tracking-widest text-muted">
-          UPDATE THE APP TO DO THIS CHALLENGE
+          {t('page.updateToDo')}
         </Text>
       </Screen>
     );
@@ -112,7 +113,7 @@ export default function ChallengeDetailScreen() {
           {!joined && page.suggested && (
             <IconButton
               icon="tune"
-              label="Customize"
+              label={t('page.customize')}
               fill={colors.line}
               diameter={60}
               onPress={() => router.push({ pathname: '/build', params: { copy: id } })}
@@ -122,7 +123,7 @@ export default function ChallengeDetailScreen() {
           <View className="flex-1">
             {joined && restingToday(joined.run) ? (
               <View className="h-15 items-center justify-center">
-                <Text className="font-sans text-base text-muted">Rest day · no workout due</Text>
+                <Text className="font-sans text-base text-muted">{t('page.restDay')}</Text>
               </View>
             ) : joined ? (
               <HoldToStart
@@ -133,7 +134,7 @@ export default function ChallengeDetailScreen() {
               />
             ) : (
               <PrimaryButton
-                label={page.ranBefore ? 'Start again' : 'Join'}
+                label={page.ranBefore ? t('page.startAgain') : t('page.join')}
                 onPress={() => {
                   const pending = started.current;
                   if (pending && !library.runs.some((r) => r.id === pending)) return;
@@ -159,9 +160,11 @@ export default function ChallengeDetailScreen() {
           {page.guidance && (
             <View className="gap-2">
               <Text className="font-label text-xs tracking-widest text-muted">
-                {page.guidance.group.toUpperCase()}
+                {t(`groups.${page.guidance.group}`).toLocaleUpperCase()}
               </Text>
-              <Text className="font-sans text-base text-muted">{page.guidance.description}</Text>
+              <Text className="font-sans text-base text-muted">
+                {suggestedAbout(page.guidance.challenge.name, page.guidance.description)}
+              </Text>
             </View>
           )}
           <ChallengePreview challenge={challenge} />

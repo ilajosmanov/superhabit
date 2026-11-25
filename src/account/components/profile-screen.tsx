@@ -1,16 +1,18 @@
 import * as Sentry from '@sentry/react-native';
 import { useMachine } from '@xstate/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Share, Text, View } from 'react-native';
+import { t } from 'i18next';
 
-import { FAILURE_TEXT } from '@/account/call';
-import { ADS_CHOICE, openPrivacyPolicy, SHARING_FACTS } from '@/account/components/sharing-facts';
+import { failureText } from '@/account/call';
+import { adsChoice, openPrivacyPolicy, sharingFacts } from '@/account/components/sharing-facts';
 import { adsAsked } from '@/account/install-facts';
 import { adsShown, me, sharingShown } from '@/account/me';
 import type { CloudVideos, Pro } from '@/account/store';
 import { Avatar } from '@/components/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { ProCard, STORE } from './pro-card';
+import { ProCard, store } from './pro-card';
+import { LanguageRow } from './language-row';
 import { ProfileFeedback } from './profile-feedback';
 import { SignInCard } from './sign-in-card';
 import { VideoBackupCard } from './video-backup-card';
@@ -23,8 +25,8 @@ import { TextButton } from '@/components/text-button';
 import { LOCAL_ID, type Account } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
 import { THEME_CHOICES, themeChoice, type ThemeChoice } from '@/storage/theme-choice';
-import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
+import type { Language } from '@/i18n/resources';
 
 const DELETE_PAGE = `${SERVER_URL.replace(/^https?:\/\//, '')}/delete`;
 
@@ -36,6 +38,9 @@ export function ProfileScreen({
   videos,
   leave,
   onTheme,
+  language,
+  onLanguage,
+  voice,
 }: {
   account: Account;
   sharing: Sharing | null;
@@ -44,6 +49,9 @@ export function ProfileScreen({
   videos: CloudVideos;
   leave: { deleted: () => void; replace: (next: Account) => void };
   onTheme: (choice: ThemeChoice) => void;
+  language: Language | null;
+  onLanguage: (choice: Language | null) => void;
+  voice: ReactNode;
 }) {
   const colors = useColors();
   const [state, send] = useMachine(me.provide({ actions: { deleted: leave.deleted } }));
@@ -54,7 +62,7 @@ export function ProfileScreen({
   const removing = !anonymous && account.signedOut === true;
   const [theme, setTheme] = useState(themeChoice);
   return (
-    <Screen label="REPREPGO" title="Profile">
+    <Screen label={t('account:profile.label')} title={t('account:profile.title')}>
       {anonymous ? (
         <SignInCard signedOut={false} onReplace={leave.replace} />
       ) : (
@@ -68,7 +76,7 @@ export function ProfileScreen({
                 </Text>
               </Sentry.Mask>
               <Text className="font-label text-xs tracking-widest text-muted">
-                {account.signedOut ? 'SIGNED OUT' : 'SIGNED IN WITH GOOGLE'}
+                {account.signedOut ? t('account:profile.signedOut') : t('account:profile.signedIn')}
               </Text>
             </View>
           </View>
@@ -83,37 +91,35 @@ export function ProfileScreen({
       />
       <View className="gap-3 border-t border-line pt-4">
         <SwitchRow
-          label="Train the coach"
-          note={
-            sharing
-              ? 'The points of your reps help it see form better.'
-              : 'The points of your reps stay on this phone.'
-          }
+          label={t('account:profile.train')}
+          note={sharing ? t('account:profile.trainOn') : t('account:profile.trainOff')}
           value={sharing}
           onChange={(on) => send({ type: 'share', kind: 'traces', on })}
           disabled={!state.matches('idle')}
         />
         {adsAsked && (
           <SwitchRow
-            {...ADS_CHOICE}
+            {...adsChoice()}
             value={ads}
             onChange={(on) => send({ type: 'share', kind: 'ads', on })}
             disabled={!state.matches('idle')}
           />
         )}
-        {state.matches('idle') && error && <Problem text={FAILURE_TEXT[error]} />}
+        {state.matches('idle') && error && <Problem text={failureText(error)} />}
       </View>
       {anonymous && account.id !== LOCAL_ID && (
         <View className="items-start gap-2 border-t border-line pt-4">
-          <Text className="font-sans text-base text-chalk">Your deletion code</Text>
+          <Text className="font-sans text-base text-chalk">
+            {t('account:profile.deletionCode')}
+          </Text>
           <Text selectable className="font-label text-sm text-chalk">
             {account.id}
           </Text>
           <Text className="font-sans text-sm text-muted">
-            Use this code at {DELETE_PAGE} to delete your shared data from the web.
+            {t('account:profile.deletionNote', { page: DELETE_PAGE })}
           </Text>
           <TextButton
-            label="Share code"
+            label={t('account:profile.shareCode')}
             icon="share"
             onPress={() => void Share.share({ message: account.id })}
           />
@@ -121,27 +127,35 @@ export function ProfileScreen({
       )}
       <View className="gap-3 border-t border-line pt-4">
         <View className="gap-1">
-          <Text className="font-sans text-base text-chalk">Theme</Text>
+          <Text className="font-sans text-base text-chalk">{t('account:profile.theme')}</Text>
           <Text className="font-sans text-sm text-muted">
-            {theme === 'system' ? 'Follows your phone. ' : ''}Workouts and videos stay dark.
+            {theme === 'system'
+              ? t('account:profile.themeSystem')
+              : t('account:profile.themeFixed')}
           </Text>
         </View>
         <Segments
           choices={THEME_CHOICES}
           value={theme}
-          label={capitalise}
+          label={(choice) => t(`account:profile.themes.${choice}`)}
           onChange={(choice) => {
             setTheme(choice);
             onTheme(choice);
           }}
         />
       </View>
+      <LanguageRow chosen={language} onChoose={onLanguage} />
+      {voice}
       <View className="items-start border-t border-line pt-2">
         <ProfileFeedback />
-        <TextButton label="Privacy policy" icon="policy" onPress={openPrivacyPolicy} />
+        <TextButton
+          label={t('account:profile.privacy')}
+          icon="policy"
+          onPress={openPrivacyPolicy}
+        />
         {!anonymous && !account.signedOut && (
           <TextButton
-            label="Sign out"
+            label={t('account:profile.signOut')}
             icon="logout"
             disabled={!state.matches('idle')}
             onPress={() => send({ type: 'askSignOut' })}
@@ -149,7 +163,11 @@ export function ProfileScreen({
         )}
         <TextButton
           label={
-            anonymous ? 'Delete my data' : removing ? 'Remove from this phone' : 'Delete account'
+            anonymous
+              ? t('account:profile.deleteData')
+              : removing
+                ? t('account:profile.remove')
+                : t('account:profile.deleteAccount')
           }
           icon="delete"
           color={colors.warn}
@@ -161,14 +179,16 @@ export function ProfileScreen({
         <ConfirmDialog
           {...(state.context.change.kind === 'traces'
             ? {
-                title: 'Train the coach?',
-                text: SHARING_FACTS.map(({ title, text }) => `${title}: ${text}`).join('\n\n'),
-                action: 'Count me in',
+                title: t('account:profile.trainTitle'),
+                text: sharingFacts()
+                  .map(({ title, text }) => t('account:profile.fact', { title, text }))
+                  .join('\n\n'),
+                action: t('account:profile.countMeIn'),
               }
             : {
-                title: `${ADS_CHOICE.label}?`,
-                text: `${ADS_CHOICE.note}\n\nTurn it off here at any time.`,
-                action: 'Turn on',
+                title: t('account:profile.adsTitle', { label: adsChoice().label }),
+                text: t('account:profile.adsText', { note: adsChoice().note }),
+                action: t('account:profile.turnOn'),
               })}
           warn={false}
           onConfirm={() => send({ type: 'agree' })}
@@ -177,14 +197,15 @@ export function ProfileScreen({
       )}
       {state.matches('signingOut') && (
         <ConfirmDialog
-          title="Sign out?"
-          text={[
-            'Everything stays on this phone. Syncing stops until you sign in again.',
-            error && FAILURE_TEXT[error],
-          ]
+          title={t('account:profile.signOutTitle')}
+          text={[t('account:profile.signOutText'), error && failureText(error)]
             .filter(Boolean)
             .join('\n\n')}
-          action={state.can({ type: 'signOut' }) ? 'Sign out' : 'Signing out…'}
+          action={
+            state.can({ type: 'signOut' })
+              ? t('account:profile.signOut')
+              : t('account:profile.signingOut')
+          }
           warn={false}
           disabled={!state.can({ type: 'signOut' })}
           onConfirm={() => send({ type: 'signOut' })}
@@ -195,35 +216,31 @@ export function ProfileScreen({
         <ConfirmDialog
           title={
             anonymous
-              ? 'Delete your data?'
+              ? t('account:profile.deleteDataTitle')
               : state.context.removing
-                ? 'Remove from this phone?'
-                : 'Delete your account?'
+                ? t('account:profile.removeTitle')
+                : t('account:profile.deleteAccountTitle')
           }
           text={[
             account.id === LOCAL_ID
-              ? "Your workouts, challenges and videos go from this phone. It can't be undone."
+              ? t('account:profile.goneLocal')
               : state.context.removing
-                ? "Your workouts, challenges and videos go from this phone. Your account stays: on Pro, signing in brings back what's synced and backed up. Anything else is gone for good."
-                : "Your workouts, challenges and videos go from this phone, and everything we hold about you goes from our server. It can't be undone.",
-            !state.context.removing &&
-              pro &&
-              `Deleting doesn't cancel Pro: cancel it in ${STORE} first, or it keeps renewing.`,
-            state.context.removing &&
-              unsentNo &&
-              "You turned Train the coach off, and our server hasn't heard yet: sign in first, or what you shared stays shared.",
-            error && FAILURE_TEXT[error],
+                ? t('account:profile.goneRemove')
+                : t('account:profile.goneAll'),
+            !state.context.removing && pro && t('account:profile.cancelPro', { store: store() }),
+            state.context.removing && unsentNo && t('account:profile.unsentNo'),
+            error && failureText(error),
           ]
             .filter(Boolean)
             .join('\n\n')}
           action={
             !state.can({ type: 'delete' })
-              ? 'Deleting…'
+              ? t('account:profile.deleting')
               : state.context.removing
-                ? 'Remove'
-                : 'Delete'
+                ? t('account:profile.removeAction')
+                : t('account:profile.deleteAction')
           }
-          cancel="Keep it"
+          cancel={t('account:profile.keep')}
           disabled={!state.can({ type: 'delete' })}
           onConfirm={() => send({ type: 'delete' })}
           onCancel={() => send({ type: 'cancel' })}

@@ -4,6 +4,7 @@ import * as Sharing from 'expo-sharing';
 import { AccessibilityInfo } from 'react-native';
 import { isInstalled, shareToReel, shareToStory } from 'reprepgo-instagram-share';
 import { assign, fromPromise, setup } from 'xstate';
+import { t } from 'i18next';
 
 import { makeSticker, type CardStats } from './share-card';
 import { isCloud, NoRoom, shareableCopy } from '@/account/cloud-video';
@@ -25,13 +26,7 @@ class NotDownloaded extends Error {}
 const kindOf = (error: unknown): ShareProblem =>
   error instanceof NoRoom ? 'space' : error instanceof NotDownloaded ? 'download' : 'make';
 
-const ANNOUNCED: Record<ShareProblem, string> = {
-  gone: 'This video is no longer on your phone.',
-  make: "Couldn't make the card. Try again.",
-  download: "Couldn't get this video. Check your connection and try again.",
-  space:
-    'Your phone is out of space, so this video could not be shared. Free up some space and try again.',
-};
+const announced = (problem: ShareProblem) => t(`challenges:share.${problem}`);
 
 const make = fromPromise<Made, Request>(async ({ input: { path, target, stats } }) => {
   const uri = await shareableCopy(path).catch((error: unknown) => {
@@ -60,7 +55,7 @@ const send = fromPromise<void, Made & { target: ShareTarget }>(
     if (!(await Sharing.isAvailableAsync())) return;
     await Sharing.shareAsync(uri, {
       mimeType: uri.endsWith('.mov') ? 'video/quicktime' : 'video/mp4',
-      dialogTitle: 'Send this set',
+      dialogTitle: t('challenges:share.sendSet'),
     });
   },
 );
@@ -103,7 +98,7 @@ export const shareClip = setup<
             guard: ({ event }) => !isCloud(event.path) && !new File(event.path).exists,
             actions: [
               assign({ problem: ({ event }) => ({ kind: 'gone', path: event.path }) }),
-              () => announce(ANNOUNCED.gone),
+              () => announce(announced('gone')),
             ],
           },
           {
@@ -129,7 +124,7 @@ export const shareClip = setup<
               problem: ({ context, event }) =>
                 context.request && { kind: kindOf(event.error), path: context.request.path },
             }),
-            ({ event }) => announce(ANNOUNCED[kindOf(event.error)]),
+            ({ event }) => announce(announced(kindOf(event.error))),
           ],
         },
       },

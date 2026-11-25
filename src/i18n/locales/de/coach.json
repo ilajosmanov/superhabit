@@ -1,0 +1,24 @@
+{
+  "deeper": "Tiefer",
+  "go": "Los",
+  "workoutDone": "{{done}}. Training geschafft.",
+  "setDoneRest": "{{done}}, Satz geschafft. Pause.",
+  "next": "{{done}}. Als Nächstes {{what}}.",
+  "setDoneNext": "{{done}}, Satz geschafft. Als Nächstes {{what}}. {{place}}.",
+  "withCue": "{{cue}}. {{text}}",
+  "outOfFrame": {
+    "head": "Dein Kopf ist nicht im Bild",
+    "hands": "Deine Hände sind nicht im Bild",
+    "hips": "Deine Hüfte ist nicht im Bild",
+    "feet": "Deine Füße sind nicht im Bild"
+  },
+  "keepGoing_one": "{{count}}, weiter so",
+  "keepGoing_other": "{{count}}, weiter so",
+  "setDoneRestFor_one": "{{done}}, Satz geschafft. {{count}} Sekunde Pause.",
+  "setDoneRestFor_other": "{{done}}, Satz geschafft. {{count}} Sekunden Pause.",
+  "nextSeconds_one": "{{exercise}} {{count}} Sekunde",
+  "nextSeconds_other": "{{exercise}} {{count}} Sekunden",
+  "seconds_one": "{{count}} Sekunde",
+  "seconds_other": "{{count}} Sekunden",
+  "noVoice": "Dieses Handy hat keine Stimme für diese Sprache, deshalb zeigt der Coach nur Untertitel."
+}

@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { EXERCISES, orientation, type ExerciseId, type Placement } from '@/exercises/registry';
 import { sessionOn, type Challenge, type Ladder, type Part } from '@/workout/plan/plan';
 import { rungCount } from '@/workout/plan/resolve';
@@ -5,11 +6,7 @@ import { firstTrainingDay } from '@/workout/plan/schedule';
 
 type ViewDraft = Pick<Challenge, 'parts' | 'days' | 'schedule'>;
 
-export const SHAPE_LABEL: Record<Ladder['shape'], string> = {
-  up: 'UP',
-  updown: 'UP & DOWN',
-  down: 'DOWN',
-};
+export const shapeLabel = (shape: Ladder['shape']) => t(`challenges:shape.${shape}`);
 export type RibbonItem =
   | { kind: 'set'; at: { part: number; step: number }; round: number; exercise: ExerciseId }
   | { kind: 'rest' }
@@ -59,8 +56,13 @@ export function partPlacement(d: ViewDraft, p: number): Placement | 'moves' {
 
 export function phoneWay(d: ViewDraft, p: number): string {
   const placement = partPlacement(d, p);
-  if (placement === 'moves') return `MOVES EVERY ${d.parts[p].ladder ? 'RUNG' : 'ROUND'}`;
-  return orientation(placement) === 'landscape' ? 'SIDEWAYS' : 'UPRIGHT';
+  if (placement === 'moves')
+    return d.parts[p].ladder
+      ? t('challenges:phone.movesEveryRung')
+      : t('challenges:phone.movesEveryRound');
+  return orientation(placement) === 'landscape'
+    ? t('challenges:phone.sideways')
+    : t('challenges:phone.upright');
 }
 
 export function summary(d: ViewDraft): { sets: number; moves: number } {

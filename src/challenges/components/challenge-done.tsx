@@ -1,5 +1,6 @@
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { t } from 'i18next';
 
 import { Numeral } from './numeral';
 import { OVER_VIDEO } from './reel-player';
@@ -15,7 +16,8 @@ import { reelOf, type Clip } from '@/challenges/reel';
 import { mss } from '@/lib/duration';
 import { ExerciseFigure } from '@/components/illustrations';
 import { PrimaryButton } from '@/components/primary-button';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { Night, useColors } from '@/components/colors';
 import { expand, sessionOn, type Challenge } from '@/workout/plan/plan';
 import { setAmounts, shareDone } from '@/workout/plan/results';
@@ -49,11 +51,16 @@ export function ChallengeDone({
     : onlyHolds
       ? {
           n: Math.floor(view.results.reduce((n, set) => n + set.heldMs, 0) / 1000),
-          labels: ['SECONDS', 'HELD'],
+          labels: [t('challenges:done.seconds'), t('challenges:done.held')],
         }
-      : { n: view.results.reduce((n, set) => n + set.reps, 0), labels: ['CLEAN', 'REPS'] };
+      : {
+          n: view.results.reduce((n, set) => n + set.reps, 0),
+          labels: [t('challenges:done.clean'), t('challenges:done.reps')],
+        };
   const share = shareDone(steps, view.results);
-  const dayLabels = run ? [`DAY ${run.day} OF ${run.days}`, dayWord(run, run.day - 1)] : ['ONE GO'];
+  const dayLabels = run
+    ? [t('challenges:done.dayOf', { day: run.day, days: run.days }), dayWord(run, run.day - 1)]
+    : [t('challenges:done.oneGo')];
 
   return (
     <View
@@ -91,7 +98,7 @@ export function ChallengeDone({
           }}
         />
         <View className="flex-1">
-          <PrimaryButton onPress={onClose} label="Done" />
+          <PrimaryButton onPress={onClose} label={t('challenges:done.done')} />
         </View>
       </View>
     </View>
@@ -125,7 +132,11 @@ function Hero({
       </Text>
       {playing && (
         <Text numberOfLines={1} className="font-label text-xs tracking-widest text-soft uppercase">
-          {`Set ${playing.set + 1} of ${view.sets} · ${EXERCISES[playing.result.exercise].name}`}
+          {t('challenges:done.playing', {
+            set: playing.set + 1,
+            sets: view.sets,
+            name: exerciseName(playing.result.exercise),
+          })}
         </Text>
       )}
     </View>
@@ -172,8 +183,12 @@ function Numbers({ view, onlyHolds }: { view: SessionView; onlyHolds: boolean })
     .filter((set) => onlyHolds || !isHold(set.exercise))
     .reduce((n, set) => n + set.noReps, 0);
   const numbers = [
-    { n: mss(view.elapsedS), label: 'TIME' },
-    { n: String(misses), label: onlyHolds ? 'BREAKS' : 'NO-REPS', warn: misses > 0 },
+    { n: mss(view.elapsedS), label: t('challenges:done.time') },
+    {
+      n: String(misses),
+      label: t(onlyHolds ? 'challenges:done.breaks' : 'challenges:done.noReps'),
+      warn: misses > 0,
+    },
   ];
   return (
     <View className="flex-row gap-3">

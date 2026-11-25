@@ -1,0 +1,52 @@
+{
+  "status": {
+    "atRisk": "Mach heute irgendeinen Satz, um sie zu halten.",
+    "done": "Heute zählt. Bis morgen.",
+    "slipped": "Gestern ist ausgefallen. Ein Satz heute startet neu.",
+    "start": "Ein Satz heute startet deine Serie.",
+    "rest": "Ruhetag. Deine Serie ist geschützt."
+  },
+  "restStart": "Ruhetag. Dein nächstes Training startet deine Serie.",
+  "gridLabel": "Die letzten 13 Wochen deiner Serie, ein Feld pro Tag",
+  "done": "{{day}} · ERLEDIGT",
+  "key": {
+    "alive": "ERLEDIGT",
+    "rest": "RUHE",
+    "frozen": "EINGEFROREN",
+    "missed": "VERPASST"
+  },
+  "bothHeld": "Beide vorhanden",
+  "dayStreak": "TAGE IN FOLGE",
+  "dayStreakBest": "TAGE IN FOLGE · BESTWERT {{best}}",
+  "freezes": "FREEZES",
+  "held": "{{held}} von {{hold}} Freezes vorhanden",
+  "saveIt": "Rette deine Serie an einem verpassten Tag.",
+  "proLabel": "Freezes, Pro. {{hint}}",
+  "pro": "PRO",
+  "day": {
+    "today": "HEUTE · {{day}}",
+    "rest": "{{day}} · RUHETAG",
+    "frozen": "{{day}} · EINGEFROREN",
+    "missed": "{{day}} · VERPASST"
+  },
+  "nudge": {
+    "0": "Heute gewinnt das Sofa. Ein Satz und es verliert.",
+    "1": "Deine Muskeln langweilen sich. Gib ihnen einen Satz.",
+    "2": "Noch null Wiederholungen. Jede Legende fängt mit einer an."
+  },
+  "empty": {
+    "rest": "Ruhetag. Lass es locker angehen.",
+    "frozen": "Keine Sätze. Ein Freeze hat deine Serie gehalten.",
+    "none": "Keine Sätze an diesem Tag."
+  },
+  "earnFirst_one": "{{count}} Tag in Folge bringt eins",
+  "earnFirst_other": "{{count}} Tage in Folge bringen eins",
+  "earnMore_one": "Noch {{count}} Tag bringt eins",
+  "earnMore_other": "Noch {{count}} Tage bringen eins",
+  "label_one": "{{count}} Tag in deiner Serie",
+  "label_other": "{{count}} Tage in deiner Serie",
+  "labelBest_one": "{{count}} Tag in deiner Serie, Bestwert {{best}}",
+  "labelBest_other": "{{count}} Tage in deiner Serie, Bestwert {{best}}",
+  "wouldHaveKept_one": "Ein Freeze hätte deinen {{count}} Tag gerettet.",
+  "wouldHaveKept_other": "Ein Freeze hätte deine {{count}} Tage gerettet."
+}

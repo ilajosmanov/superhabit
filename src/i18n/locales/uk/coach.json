@@ -1,0 +1,32 @@
+{
+  "deeper": "Глибше",
+  "go": "Старт",
+  "workoutDone": "{{done}}. Тренування завершено.",
+  "setDoneRest": "{{done}}, підхід готовий. Відпочинок.",
+  "next": "{{done}}. Далі {{what}}.",
+  "setDoneNext": "{{done}}, підхід готовий. Далі {{what}}. {{place}}.",
+  "withCue": "{{cue}}. {{text}}",
+  "outOfFrame": {
+    "head": "Голова поза кадром",
+    "hands": "Руки поза кадром",
+    "hips": "Стегна поза кадром",
+    "feet": "Ноги поза кадром"
+  },
+  "keepGoing_one": "{{count}}, далі",
+  "keepGoing_few": "{{count}}, далі",
+  "keepGoing_many": "{{count}}, далі",
+  "keepGoing_other": "{{count}}, далі",
+  "setDoneRestFor_one": "{{done}}, підхід готовий. Відпочинок {{count}} секунда.",
+  "setDoneRestFor_few": "{{done}}, підхід готовий. Відпочинок {{count}} секунди.",
+  "setDoneRestFor_many": "{{done}}, підхід готовий. Відпочинок {{count}} секунд.",
+  "setDoneRestFor_other": "{{done}}, підхід готовий. Відпочинок {{count}} секунди.",
+  "nextSeconds_one": "{{exercise}} {{count}} секунда",
+  "nextSeconds_few": "{{exercise}} {{count}} секунди",
+  "nextSeconds_many": "{{exercise}} {{count}} секунд",
+  "nextSeconds_other": "{{exercise}} {{count}} секунди",
+  "seconds_one": "{{count}} секунда",
+  "seconds_few": "{{count}} секунди",
+  "seconds_many": "{{count}} секунд",
+  "seconds_other": "{{count}} секунди",
+  "noVoice": "На цьому телефоні немає голосу для цієї мови, тож тренер показує лише субтитри."
+}

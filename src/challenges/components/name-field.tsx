@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { TextInput, View, type TextInputInstance } from 'react-native';
+import { t } from 'i18next';
 
 import { IconButton } from '@/components/icon-button';
 import { useColors } from '@/components/colors';
@@ -23,7 +24,7 @@ export function NameField({
       <View className="flex-row items-center gap-3">
         <TextInput
           ref={field}
-          accessibilityLabel="Challenge name"
+          accessibilityLabel={t('challenges:misc.nameLabel')}
           value={shown}
           onChangeText={(typed) => {
             const text = typed.replace(/\s*\n\s*/g, ' ');
@@ -53,7 +54,7 @@ export function NameField({
         />
         <IconButton
           icon="edit"
-          label="Edit name"
+          label={t('challenges:misc.editName')}
           color={focused ? colors.mark : colors.muted}
           onPress={() => field.current?.focus()}
           edge

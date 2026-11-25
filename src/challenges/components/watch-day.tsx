@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { SessionViewer } from './session-viewer';
 import { SetSheet } from './set-sheet';
 import { SwipeRow } from './swipe-row';
+import { exerciseName } from '@/workout/exercise-words';
 import { isHold } from '@/challenges/hold';
 import { noVideoWords } from '@/challenges/no-video';
 import type { TrackedSets } from '@/challenges/plan-view';
@@ -13,7 +15,6 @@ import { IconButton } from '@/components/icon-button';
 import { useToday } from '@/components/today';
 import { useAccount } from '@/account/account-live';
 import { ExerciseFigure } from '@/components/illustrations';
-import { EXERCISES } from '@/exercises/registry';
 import { clockAt } from '@/lib/day';
 import { capitalise } from '@/lib/text';
 import { useColors } from '@/components/colors';
@@ -86,15 +87,15 @@ export function WatchDay({
             const rows = setDetails(ids);
             const first = rows.at(0);
             if (!first) return;
-            const round = set.rounds > 1 ? ` · ROUND ${set.round}` : '';
+            const round = set.rounds > 1 ? t('challenges:watch.round', { round: set.round }) : '';
             const when =
               rows.length > 1
-                ? `${rows.length} TRIES`
+                ? t('challenges:watch.tries', { count: rows.length })
                 : clockAt(first.startedAt, first.tzOffsetMin);
             setCloseUp({
               set,
               kept: rows,
-              kicker: `SET ${i + 1}${round} · ${when}`,
+              kicker: t('challenges:watch.kicker', { n: i + 1, round, when }),
               onPlay: play,
               noVideo,
             });
@@ -157,16 +158,29 @@ function Frame({
   noVideo?: string;
 }) {
   const colors = useColors();
-  const { name } = EXERCISES[set.exercise];
-  const amount = `${Math.floor(got)} ${isHold(set.exercise) ? 'S' : got === 1 ? 'REP' : 'REPS'}`;
-  const round = set.rounds > 1 ? ` · ROUND ${set.round}` : '';
+  const name = exerciseName(set.exercise);
+  const hold = isHold(set.exercise);
+  const count = Math.floor(got);
+  const amount = t(hold ? 'challenges:watch.seconds' : 'challenges:watch.reps', { count });
+  const spoken = t(hold ? 'challenges:watch.spokenSeconds' : 'challenges:watch.spokenReps', {
+    count,
+  });
+  const round = set.rounds > 1 ? t('challenges:watch.round', { round: set.round }) : '';
   return (
     <View style={{ width: CARD }}>
       <Pressable
         accessibilityRole={onPress && 'button'}
-        accessibilityLabel={`Set ${n}, ${name}${round.toLowerCase()}, ${amount.toLowerCase()}`}
+        accessibilityLabel={t(
+          set.rounds > 1 ? 'challenges:watch.labelRound' : 'challenges:watch.label',
+          {
+            n,
+            name,
+            round: set.round,
+            amount: spoken,
+          },
+        )}
         accessibilityHint={
-          onPress && (isHold(set.exercise) ? 'Shows time held and breaks' : 'Shows each rep')
+          onPress && t(hold ? 'challenges:watch.hintHold' : 'challenges:watch.hintReps')
         }
         disabled={!onPress}
         onPress={onPress}
@@ -175,7 +189,7 @@ function Frame({
         <View className="h-48 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface">
           <ExerciseFigure exercise={set.exercise} size={112} weight={0.9} color={colors.faint} />
           <Text className="absolute left-3 top-3 font-label text-xs tracking-widest text-muted">
-            {`SET ${n}`}
+            {t('challenges:watch.set', { n })}
           </Text>
           {noVideo && (
             <View className="absolute inset-x-3 bottom-3 flex-row items-center gap-1.5">
@@ -188,7 +202,9 @@ function Frame({
           <Text numberOfLines={1} className="font-sans text-base text-chalk">
             {capitalise(name)}
           </Text>
-          <Text className="font-label text-xs tracking-widest text-muted">{`${amount}${round}`}</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">
+            {t('challenges:watch.amount', { amount, round })}
+          </Text>
         </View>
       </Pressable>
       {onPlay && (
@@ -196,7 +212,7 @@ function Frame({
           <View style={{ position: 'absolute', right: 6, bottom: 6 }}>
             <IconButton
               icon="play_arrow"
-              label={`Play set ${n}`}
+              label={t('challenges:watch.play', { n })}
               size={18}
               fill={colors.ground}
               diameter={36}

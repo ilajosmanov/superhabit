@@ -1,5 +1,6 @@
 import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { t } from 'i18next';
 
 import { ExerciseStack, StepsButton } from './exercise-stack';
 import { Icon } from '@/components/icon';
@@ -71,7 +72,12 @@ export function JoinedCard({
   const body = (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`${entry.name}, day ${run.day} of ${run.days}, ${status.toLowerCase()}`}
+      accessibilityLabel={t('challenges:misc.joinedLabel', {
+        name: entry.name,
+        day: run.day,
+        days: run.days,
+        status: status.toLowerCase(),
+      })}
       android_ripple={{ color: colors.line }}
       className="gap-5 p-5 ios:active:opacity-70"
     >

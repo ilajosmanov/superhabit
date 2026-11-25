@@ -1,4 +1,4 @@
 import { Alert } from 'react-native';
+import { t } from 'i18next';
 
-export const saveFailed = () =>
-  Alert.alert("Couldn't save", 'The phone may be out of space. Free some up and try again.');
+export const saveFailed = () => Alert.alert(t('saveFailed.title'), t('saveFailed.text'));

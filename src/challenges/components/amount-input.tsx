@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
+import { t } from 'i18next';
 
 import { useColors } from '@/components/colors';
 import { MAX_GOAL } from '@/workout/plan/plan';
@@ -32,7 +33,7 @@ export function AmountInput({
   const [seen, setSeen] = useState(value);
   const top = offersMax ? max + step : max;
   const at = value === 'max' ? top : Math.min(max, Math.max(min, value));
-  const shown = value === 'max' ? 'Max' : String(value);
+  const shown = value === 'max' ? t('challenges:misc.max') : String(value);
   if (seen !== value) {
     setSeen(value);
     if (typing !== null) setTyping(shown);
@@ -41,7 +42,9 @@ export function AmountInput({
   function selectStop(next: number) {
     const n = min + Math.round((next - min) / step) * step;
     const amount = n > max ? 'max' : n;
-    setTyping((current) => (current === null ? null : amount === 'max' ? 'Max' : String(amount)));
+    setTyping((current) =>
+      current === null ? null : amount === 'max' ? t('challenges:misc.max') : String(amount),
+    );
     if (amount === value) return false;
     onChange(amount);
     return true;

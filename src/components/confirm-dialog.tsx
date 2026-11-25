@@ -4,6 +4,7 @@ import {
   Text as ComposeText,
   TextButton as ComposeTextButton,
 } from '@expo/ui/jetpack-compose';
+import { useTranslation } from 'react-i18next';
 
 import { COMPOSE_LABEL } from '@/theme';
 import { useColors } from './colors';
@@ -13,7 +14,7 @@ export function ConfirmDialog({
   text,
   action,
   warn = true,
-  cancel = 'Cancel',
+  cancel,
   disabled = false,
   onConfirm,
   onCancel,
@@ -30,6 +31,7 @@ export function ConfirmDialog({
   onDismiss?: () => void;
 }) {
   const colors = useColors();
+  const { t } = useTranslation();
   return (
     <Host matchContents style={{ position: 'absolute' }}>
       <AlertDialog
@@ -59,7 +61,7 @@ export function ConfirmDialog({
         <AlertDialog.DismissButton>
           <ComposeTextButton onClick={onCancel} enabled={!disabled}>
             <ComposeText color={disabled ? colors.muted : colors.chalk} style={COMPOSE_LABEL}>
-              {cancel}
+              {cancel ?? t('actions.cancel')}
             </ComposeText>
           </ComposeTextButton>
         </AlertDialog.DismissButton>

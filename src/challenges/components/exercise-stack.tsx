@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { Sheet } from '@/components/sheet';
 import { IconButton } from '@/components/icon-button';
 import { ExerciseFigure } from '@/components/illustrations';
 import { useColors } from '@/components/colors';
 import type { CatalogEntry } from '@/challenges/catalog';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 
 const MAX_TILES = 5;
@@ -50,7 +52,7 @@ export function StepsButton({ entry }: { entry: CatalogEntry }) {
     <>
       <IconButton
         icon="info"
-        label={`All steps of ${entry.name}`}
+        label={t('challenges:misc.allSteps', { name: entry.name })}
         size={20}
         color={colors.muted}
         onPress={() => setOpen(true)}
@@ -61,7 +63,9 @@ export function StepsButton({ entry }: { entry: CatalogEntry }) {
         <View className="gap-2">
           <Text className="font-label text-xs tracking-widest text-muted">
             {entry.schedule ??
-              (entry.days === 1 ? 'ONE SESSION' : `EVERY DAY · ${entry.days} DAYS`)}
+              (entry.days === 1
+                ? t('challenges:misc.oneSession')
+                : t('challenges:misc.everyDayFor', { count: entry.days }))}
           </Text>
           <Text
             accessibilityRole="header"
@@ -77,7 +81,7 @@ export function StepsButton({ entry }: { entry: CatalogEntry }) {
 }
 
 export function ExerciseStack({ exercises: all }: { exercises: readonly ExerciseId[] }) {
-  const exercises = [...new Map(all.map((id) => [EXERCISES[id].name, id])).values()];
+  const exercises = [...new Map(all.map((id) => [exerciseName(id), id])).values()];
   const shown = exercises.length > MAX_TILES + 1 ? exercises.slice(0, MAX_TILES) : exercises;
   const extra = exercises.length - shown.length;
   const colors = useColors();
@@ -86,7 +90,7 @@ export function ExerciseStack({ exercises: all }: { exercises: readonly Exercise
   return (
     <View
       accessible
-      accessibilityLabel={exercises.map((id) => capitalise(EXERCISES[id].name)).join(', ')}
+      accessibilityLabel={exercises.map((id) => capitalise(exerciseName(id))).join(', ')}
       style={stack.row}
     >
       {shown.map((exercise, i) => (

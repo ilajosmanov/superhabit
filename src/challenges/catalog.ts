@@ -1,6 +1,8 @@
+import i18next, { t } from 'i18next';
 import { planView, restLabel } from './plan-view';
 import { SUGGESTED_CHALLENGES, SUGGESTED_GROUPS } from './suggested';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 
 import { expand, sessionOn, goalLabel, type Challenge } from '@/workout/plan/plan';
@@ -17,11 +19,11 @@ export type CatalogEntry = {
   note?: string;
 };
 
-const entries = new WeakMap<Challenge, CatalogEntry>();
+const entries = new WeakMap<Challenge, { language: string; entry: CatalogEntry }>();
 
 export function toEntry(id: string, challenge: Challenge): CatalogEntry {
   const kept = entries.get(challenge);
-  if (kept?.id === id) return kept;
+  if (kept?.entry.id === id && kept.language === i18next.language) return kept.entry;
   const { name, days, schedule } = challenge;
   const session = sessionOn(challenge, firstTrainingDay(challenge));
   const steps: CatalogStep[] = [];
@@ -29,7 +31,7 @@ export function toEntry(id: string, challenge: Challenge): CatalogEntry {
   const preview = planView(challenge);
   for (const [i, block] of session.entries()) {
     let row = 0;
-    if (block.rounds > 1) note.push(`${block.rounds} ROUNDS`);
+    if (block.rounds > 1) note.push(t('challenges:catalog.rounds', { count: block.rounds }));
     for (const { exercise, goal } of block.steps) {
       if (exercise === 'rest') {
         note.push(restLabel(goal));
@@ -37,24 +39,31 @@ export function toEntry(id: string, challenge: Challenge): CatalogEntry {
       }
       const authored = preview.parts[i].rows[row++].preview;
       const label = authored
-        ? `${goal.type === 'reps' ? '×' : ''}${authored.amount}${goal.type === 'seconds' ? 'S' : ''}`
+        ? goal.type === 'reps'
+          ? t('challenges:catalog.amountReps', { amount: authored.amount })
+          : goal.type === 'seconds'
+            ? t('challenges:catalog.amountSeconds', { amount: authored.amount })
+            : authored.amount
         : goalLabel(goal);
       steps.push({
         exercise,
-        name: capitalise(EXERCISES[exercise].name),
+        name: capitalise(exerciseName(exercise)),
         goal: [label, authored?.note].filter(Boolean).join(' · '),
       });
     }
   }
   const sets = days === 1 ? expand(session).filter((step) => step.exercise !== 'rest') : [];
   const repsOnly = sets.every((step) => step.goal.type === 'reps');
+  const amount = repsOnly
+    ? sets.reduce((sum, step) => sum + (step.goal.type === 'reps' ? step.goal.n : 0), 0)
+    : sets.length;
   const workload =
     sets.length > 0
       ? {
-          amount: repsOnly
-            ? sets.reduce((sum, step) => sum + (step.goal.type === 'reps' ? step.goal.n : 0), 0)
-            : sets.length,
-          unit: repsOnly ? 'REPS' : sets.length === 1 ? 'SET' : 'SETS',
+          amount,
+          unit: repsOnly
+            ? t('challenges:catalog.unitReps', { count: amount })
+            : t('challenges:catalog.unitSets', { count: amount }),
         }
       : undefined;
   const entry = {
@@ -66,7 +75,7 @@ export function toEntry(id: string, challenge: Challenge): CatalogEntry {
     steps,
     ...(note.length > 0 && { note: [...new Set(note)].join(' · ') }),
   };
-  entries.set(challenge, entry);
+  entries.set(challenge, { language: i18next.language, entry });
   return entry;
 }
 

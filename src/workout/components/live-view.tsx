@@ -1,4 +1,5 @@
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { Caption, Clock, CloseButton, Frame, MuteButton } from './controls';
 import { Countdown } from './countdown';
@@ -11,7 +12,7 @@ export function LiveView(props: PlatterProps) {
   if (countdown !== null)
     return <Countdown view={{ ...view, countdown }} landscape={landscape} onPause={onPause} />;
   const paused = view.stage === 'paused';
-  const close = <CloseButton onPress={onPause} label="Pause. Pauses first; then resume or end" />;
+  const close = <CloseButton onPress={onPause} label={t('workout:pauseLabel')} />;
   const clock = (
     <Clock
       recording={view.recording}
@@ -45,10 +46,10 @@ export function LiveView(props: PlatterProps) {
                 accessibilityRole="header"
                 className="font-sans text-6xl font-extralight leading-numeral tracking-tight text-chalk"
               >
-                Paused
+                {t('workout:live.paused')}
               </Text>
               <Text className="font-label text-xs font-medium tracking-widest text-soft">
-                NOT COUNTING
+                {t('workout:live.notCounting')}
               </Text>
             </View>
           )}

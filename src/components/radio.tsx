@@ -1,7 +1,7 @@
 import { Host, RadioButton } from '@expo/ui/jetpack-compose';
 import { View } from 'react-native';
 
-import { useColors } from '@/components/colors';
+import { useColors } from './colors';
 
 export function Radio({ selected }: { selected: boolean }) {
   const colors = useColors();

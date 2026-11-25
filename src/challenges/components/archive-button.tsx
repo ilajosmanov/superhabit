@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
+import { t } from 'i18next';
 
 import { archive } from '@/challenges/library';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -13,9 +14,9 @@ export function useArchive(challengeId: string): { ask: () => void; dialog: Reac
     ask: () => setAsking(true),
     dialog: asking && (
       <ConfirmDialog
-        title="Archive this challenge?"
-        text="This can’t be undone. To do it again, you’ll need to create a new challenge."
-        action="Archive"
+        title={t('challenges:misc.archiveTitle')}
+        text={t('challenges:misc.archiveText')}
+        action={t('challenges:misc.archive')}
         onConfirm={() => {
           setAsking(false);
           if (!archive(challengeId)) return saveFailed();
@@ -28,5 +29,12 @@ export function useArchive(challengeId: string): { ask: () => void; dialog: Reac
 }
 
 export function ArchiveButton({ onPress }: { onPress: () => void }) {
-  return <IconButton label="Archive challenge" icon="archive" onPress={onPress} edge />;
+  return (
+    <IconButton
+      label={t('challenges:misc.archiveChallenge')}
+      icon="archive"
+      onPress={onPress}
+      edge
+    />
+  );
 }

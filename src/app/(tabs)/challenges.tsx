@@ -1,4 +1,5 @@
 import { useIsFocused } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { catalog } from '@/challenges/library-view';
 import { useLibrary, useYourRuns } from '@/challenges/library-live';
 import {
@@ -15,10 +16,11 @@ import { Later } from '@/components/later';
 // when there is a history screen.
 function ChallengesScreen() {
   const library = useLibrary();
+  const { t } = useTranslation();
   const running = useYourRuns();
   const filter = useCatalogFilter(catalog(library, running));
   return (
-    <Screen label="REPREPGO" title="Challenges" pin={1} scroll={filter.scroll}>
+    <Screen label="REPREPGO" title={t('screens.challenges')} pin={1} scroll={filter.scroll}>
       <YourChallenges joined={running} />
       <CatalogFilters filter={filter} style={FILTERS_STYLE} />
       <Catalog filter={filter} />

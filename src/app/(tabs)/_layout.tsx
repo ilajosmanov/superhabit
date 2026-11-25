@@ -5,6 +5,7 @@ import {
   type AndroidSymbol,
   type SFSymbol,
 } from 'expo-symbols';
+import { useTranslation } from 'react-i18next';
 import { Platform, type ImageSourcePropType } from 'react-native';
 import { createActor, fromPromise } from 'xstate';
 
@@ -19,26 +20,26 @@ const items: {
   name: string;
   icon: AndroidSymbol;
   sf: { default: SFSymbol; selected: SFSymbol };
-  label: string;
+  label: 'home' | 'challenges' | 'league' | 'profile';
 }[] = [
-  { name: 'index', icon: 'home', sf: { default: 'house', selected: 'house.fill' }, label: 'Home' },
+  { name: 'index', icon: 'home', sf: { default: 'house', selected: 'house.fill' }, label: 'home' },
   {
     name: 'challenges',
     icon: 'flag',
     sf: { default: 'flag', selected: 'flag.fill' },
-    label: 'Challenges',
+    label: 'challenges',
   },
   {
     name: 'leaderboard',
     icon: 'leaderboard',
     sf: { default: 'chart.bar', selected: 'chart.bar.fill' },
-    label: 'League',
+    label: 'league',
   },
   {
     name: 'me',
     icon: 'person',
     sf: { default: 'person', selected: 'person.fill' },
-    label: 'Profile',
+    label: 'profile',
   },
 ];
 
@@ -54,6 +55,7 @@ const drawn = createActor(
 
 export default function TabsLayout() {
   const colors = useColors();
+  const { t } = useTranslation();
   const icons = useSelector(drawn, ({ output }) => output);
   return (
     <NativeTabs
@@ -75,7 +77,7 @@ export default function TabsLayout() {
       {items.map((item, key) => (
         <NativeTabs.Trigger key={key} name={item.name}>
           <NativeTabs.Trigger.Icon src={icons?.[key] ?? undefined} sf={item.sf} />
-          <NativeTabs.Trigger.Label>{item.label}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{t(`tabs.${item.label}`)}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       ))}
     </NativeTabs>

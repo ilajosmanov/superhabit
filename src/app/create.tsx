@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { toEntry } from '@/challenges/catalog';
 import { ChallengeCard } from '@/challenges/components/catalog';
@@ -11,9 +12,10 @@ import { Screen } from '@/components/screen';
 export default function CreateScreen() {
   const { from } = useLocalSearchParams<{ from?: string }>();
   const taken = useComplexTaken();
+  const { t } = useTranslation('challenges');
   if (from === 'ours') {
     return (
-      <Screen title="From ours" intro="Copy one of ours, then make it yours.">
+      <Screen title={t('create.fromOurs')} intro={t('create.fromOursIntro')}>
         <View className="gap-2.5">
           {SUGGESTED_CHALLENGES.map(({ id, challenge }) => (
             <ChallengeCard
@@ -27,10 +29,7 @@ export default function CreateScreen() {
     );
   }
   return (
-    <Screen
-      title="New challenge"
-      intro="Pick a shape to start from. Every number and exercise stays yours to change."
-    >
+    <Screen title={t('create.title')} intro={t('create.intro')}>
       <ShapePicker
         ours={SUGGESTED_CHALLENGES.map(({ challenge }) => challenge.name)}
         taken={taken}

@@ -3,17 +3,22 @@ import type { Feedback } from '@/components/feedback';
 export const REACTIONS = ['Bad', 'Okay', 'Good'] as const;
 export type Reaction = (typeof REACTIONS)[number];
 
-export function countAnswers(reps: boolean, holds: boolean): string[] {
-  return [
-    'Right',
-    ...(reps ? ['Missed reps', 'Extra reps'] : []),
-    ...(holds ? ['Time too short', 'Time too long'] : []),
-    'Not sure',
-  ];
+export type Answer =
+  | 'Right'
+  | 'Missed reps'
+  | 'Extra reps'
+  | 'Time too short'
+  | 'Time too long'
+  | 'Not sure';
+
+export function countAnswers(reps: boolean, holds: boolean): Answer[] {
+  const counted: Answer[] = reps ? ['Missed reps', 'Extra reps'] : [];
+  const timed: Answer[] = holds ? ['Time too short', 'Time too long'] : [];
+  return ['Right', ...counted, ...timed, 'Not sure'];
 }
 
-export function pickAccuracy(answers: string[], picked: string[], answer: string): string[] {
-  const alone = (a: string) => a === 'Right' || a === 'Not sure';
+export function pickAccuracy(answers: Answer[], picked: Answer[], answer: Answer): Answer[] {
+  const alone = (a: Answer) => a === 'Right' || a === 'Not sure';
   const next = picked.includes(answer)
     ? picked.filter((a) => a !== answer)
     : alone(answer)

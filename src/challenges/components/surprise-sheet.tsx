@@ -1,13 +1,15 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
+import { exerciseWords } from '@/workout/exercise-words';
 import { Sheet } from '@/components/sheet';
 import { isHold } from '@/challenges/hold';
 import { ONE_GO } from '@/challenges/one-go';
 import { ExerciseFigure } from '@/components/illustrations';
 import { PrimaryButton } from '@/components/primary-button';
-import { EXERCISES, type ExerciseId } from '@/exercises/registry';
+import { type ExerciseId } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 
 function SurpriseSheet({
@@ -21,11 +23,13 @@ function SurpriseSheet({
   onDismiss: () => void;
   onStart: () => void;
 }) {
-  const exercise = EXERCISES[id];
+  const exercise = exerciseWords(id);
   return (
     <Sheet open={open} onDismiss={onDismiss}>
       <View className="gap-4">
-        <Text className="font-label text-xs tracking-widest text-muted">SURPRISE · ONE GO</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">
+          {t('challenges:misc.surpriseKicker')}
+        </Text>
         <View className="flex-row items-center gap-4">
           <View className="size-16 items-center justify-center rounded-2xl border border-edge bg-ground">
             <ExerciseFigure exercise={id} size={36} />
@@ -40,19 +44,17 @@ function SurpriseSheet({
       </View>
 
       <Text className="font-sans text-base leading-normal text-soft">
-        {isHold(id)
-          ? 'One hold, as long as you can. The camera times it.'
-          : 'One set, as many clean reps as you can. The camera counts them.'}{' '}
-        Just this once: nothing to keep up tomorrow.
+        {isHold(id) ? t('challenges:misc.surpriseHold') : t('challenges:misc.surpriseReps')}{' '}
+        {t('challenges:misc.justOnce')}
       </Text>
 
       <Text className="font-label text-xs tracking-widest text-muted">
-        {exercise.place.toUpperCase()}
+        {exercise.place.toLocaleUpperCase()}
       </Text>
 
       <PrimaryButton
-        label="Start"
-        accessibilityLabel={`Start ${exercise.name}`}
+        label={t('challenges:misc.start')}
+        accessibilityLabel={t('challenges:misc.startExercise', { exercise: exercise.name })}
         onPress={onStart}
       />
     </Sheet>

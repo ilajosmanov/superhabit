@@ -1,0 +1,16 @@
+{
+  "name": "reprepgo-tts-voices",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lists the Android speech voices that are installed and play offline (Expo module).",
+  "license": "UNLICENSED",
+  "main": "src/tts-voices.ts",
+  "types": "src/tts-voices.ts",
+  "exports": {
+    ".": "./src/tts-voices.ts",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "expo": "*"
+  }
+}

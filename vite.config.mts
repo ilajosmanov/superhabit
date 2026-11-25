@@ -66,6 +66,7 @@ const EXERCISES_BANS = [
   '@/components/**',
   '@/theme',
   '@/storage/**',
+  '@/i18n/**',
 ];
 const POSE_TYPES_ONLY = {
   name: 'reprepgo-pose',
@@ -276,7 +277,25 @@ export default defineConfig({
           '@/components/**',
           '@/theme',
           '@/storage/**',
+          '@/i18n/**',
         ],
+      ),
+      layer(
+        ['src/i18n/**'],
+        [
+          'react-native',
+          '@/app/**',
+          '@/bootstrap/**',
+          '@/account/**',
+          '@/leaderboard/**',
+          '@/challenges/**',
+          '@/streak/**',
+          '@/workout/**',
+          '@/exercises/**',
+          '@/components/**',
+          '@/theme',
+        ],
+        [NO_EFFECTS],
       ),
       layer(
         ['src/storage/**'],
@@ -292,6 +311,7 @@ export default defineConfig({
           '@/exercises/**',
           '@/components/**',
           '@/theme',
+          '@/i18n/**',
         ],
         [NO_EFFECTS],
       ),
@@ -330,6 +350,12 @@ export default defineConfig({
       '@sentry/react-native': fileURLToPath(
         new URL('./src/components/__fixtures__/sentry-react-native.ts', import.meta.url),
       ),
+      'reprepgo-tts-voices': fileURLToPath(
+        new URL('./src/workout/__fixtures__/tts-voices.ts', import.meta.url),
+      ),
+      'expo-sqlite/kv-store': fileURLToPath(
+        new URL('./src/storage/__fixtures__/kv-store.ts', import.meta.url),
+      ),
     },
     env: { TZ: 'Europe/Tallinn' },
     clearMocks: true,
@@ -340,6 +366,7 @@ export default defineConfig({
           name: 'unit',
           include: ['src/**/*.test.ts', 'server/src/**/*.test.ts'],
           exclude: ['**/*.integration.test.ts'],
+          setupFiles: ['src/i18n/__fixtures__/english.ts'],
           sequence: { groupOrder: 1 },
         },
       },

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
+import { t } from 'i18next';
 
 import type { SessionLayout } from '@/workout/session/session-view';
 
@@ -22,7 +23,9 @@ export type PlatterProps = {
 };
 
 export const setLabel = ({ name, set, sets }: SessionLayout) =>
-  `${name.toUpperCase()}${sets > 1 ? ` · ${set} OF ${sets}` : ''}`;
+  sets > 1
+    ? t('workout:set.header', { exercise: name.toUpperCase(), set, sets })
+    : name.toUpperCase();
 
 export function Header({
   view,
@@ -43,7 +46,7 @@ export function Header({
         {landscape && (
           <Chip
             icon={view.muted ? 'volume_off' : 'volume_up'}
-            label="Voice coach"
+            label={t('workout:voiceCoach')}
             checked={!view.muted}
             onPress={onToggleVoice}
           />

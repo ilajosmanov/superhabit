@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { t } from 'i18next';
 
+import { exerciseText } from '@/workout/exercise-words';
 import { useColors } from '@/components/colors';
 import { haptic } from '@/components/haptics';
 import { depthText, past, type Gauge } from '@/lib/depth';
@@ -66,7 +68,18 @@ export function RepChart({
               <Pressable
                 key={i}
                 accessibilityRole="button"
-                accessibilityLabel={`Rep ${i + 1}, ${depth === null ? '' : `${depthText(depth)}, `}${counted ? 'counted' : `not counted${cue ? `: ${cue}` : ''}`}`}
+                accessibilityLabel={t('challenges:misc.repLabel', {
+                  n: i + 1,
+                  depth:
+                    depth === null
+                      ? ''
+                      : t('challenges:misc.repDepth', { depth: depthText(depth) }),
+                  result: counted
+                    ? t('challenges:misc.counted')
+                    : cue
+                      ? t('challenges:misc.notCountedCue', { cue: exerciseText(cue) })
+                      : t('challenges:misc.notCounted'),
+                })}
                 accessibilityState={{ selected: selected === i }}
                 onPress={() => {
                   if (selected !== i) haptic('select');

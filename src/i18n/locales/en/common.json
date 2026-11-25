@@ -1,0 +1,93 @@
+{
+  "tabs": {
+    "home": "Home",
+    "challenges": "Challenges",
+    "league": "League",
+    "profile": "Profile"
+  },
+  "screens": {
+    "home": "Home",
+    "challenges": "Challenges",
+    "league": "League",
+    "leagueLabel": "LEAGUE",
+    "firstTrainIntro": "Do any set, and that day's square turns amber. Days in a row are your streak."
+  },
+  "actions": {
+    "cancel": "Cancel",
+    "tryAgain": "Try again",
+    "retry": "Retry",
+    "retrying": "Trying again…",
+    "send": "Send",
+    "notNow": "Not now",
+    "close": "Close"
+  },
+  "toggle": {
+    "on": "On",
+    "off": "Off"
+  },
+  "saveFailed": {
+    "title": "Couldn't save",
+    "text": "The phone may be out of space. Free some up and try again."
+  },
+  "feedback": {
+    "sent": "Thanks, feedback sent",
+    "couldNotSendAnswers": "Couldn’t send. Your answers are still here.",
+    "couldNotSendMessage": "Couldn’t send. What you wrote is still here.",
+    "sendAgain": "Try sending again",
+    "send": "Send feedback",
+    "anythingElse": "ANYTHING ELSE",
+    "optional": "OPTIONAL",
+    "anythingElseLabel": "Anything else? Optional",
+    "yours": "Your feedback"
+  },
+  "startup": {
+    "warmingUp": "Warming up",
+    "couldNotOpen": "Couldn't open your data"
+  },
+  "crash": {
+    "title": "We dropped the bar",
+    "text": "Something broke on our side, not yours. Your sets are safe on this phone.",
+    "kicker": "SOMETHING BROKE",
+    "question": "What were you doing?",
+    "lede": "It goes with the error report, so we can find what broke.",
+    "placeholder": "I tapped…",
+    "thanks": "Thanks for your feedback",
+    "send": "Send feedback",
+    "note": "The error report, app version and phone model go with it."
+  },
+  "pro": {
+    "onYearly": "You're on yearly",
+    "onPro": "You're on Pro"
+  },
+  "failure": {
+    "offline": "No internet. Connect and try again.",
+    "failed": "Couldn't reach RepRepGo. Try again.",
+    "signedOut": "You've been signed out. Sign in again; what isn't sent yet stays on this phone."
+  },
+  "date": {
+    "weekdays": {
+      "0": "SUN",
+      "1": "MON",
+      "2": "TUE",
+      "3": "WED",
+      "4": "THU",
+      "5": "FRI",
+      "6": "SAT"
+    },
+    "months": {
+      "0": "JAN",
+      "1": "FEB",
+      "2": "MAR",
+      "3": "APR",
+      "4": "MAY",
+      "5": "JUN",
+      "6": "JUL",
+      "7": "AUG",
+      "8": "SEP",
+      "9": "OCT",
+      "10": "NOV",
+      "11": "DEC"
+    },
+    "label": "{{weekday}} {{date}} {{month}}"
+  }
+}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { ExerciseRow } from './exercise-row';
 import { SessionViewer } from './session-viewer';
@@ -74,15 +75,25 @@ export function DayLog({
 }
 
 function Row({ row, onPress, noVideo }: { row: LogRow; onPress?: () => void; noVideo?: string }) {
-  const when = `${clockAt(row.startedAt, row.tzOffsetMin)}${row.free ? ' · ONE GO' : row.runDay ? ` · DAY ${row.runDay.number} OF ${row.runDay.of}` : ''}`;
-  const note = noVideo ? `${when} · ${noVideo}` : when;
+  const time = clockAt(row.startedAt, row.tzOffsetMin);
+  const when = row.free
+    ? t('challenges:log.oneGo', { time })
+    : row.runDay
+      ? t('challenges:log.dayOf', { time, day: row.runDay.number, days: row.runDay.of })
+      : time;
+  const note = noVideo ? t('challenges:log.noVideo', { when, noVideo }) : when;
   const amount = row.held ? mss(Math.floor(row.heldMs / 1000)) : String(row.reps);
-  const unit = row.held ? 'HELD' : 'REPS';
+  const unit = t(row.held ? 'challenges:log.held' : 'challenges:log.reps');
   return (
     <ExerciseRow
       accessibilityRole={onPress && 'button'}
-      accessibilityLabel={`${row.name}, ${note.toLowerCase()}, ${amount} ${unit.toLowerCase()}`}
-      accessibilityHint={onPress && 'Plays its sets'}
+      accessibilityLabel={t('challenges:log.label', {
+        name: row.name,
+        note: note.toLocaleLowerCase(),
+        amount,
+        unit: t(row.held ? 'challenges:log.spokenHeld' : 'challenges:log.spokenReps'),
+      })}
+      accessibilityHint={onPress && t('challenges:log.plays')}
       disabled={!onPress}
       onPress={onPress}
       name={row.name}

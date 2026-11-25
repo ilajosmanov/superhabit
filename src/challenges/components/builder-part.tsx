@@ -1,11 +1,13 @@
 import { Pressable, Text, View } from 'react-native';
+import { t } from 'i18next';
 
 import { defaultsOf, differs, type At, type Draft, type Seam } from '@/challenges/builder';
-import { climbEnd, partPlacement, phoneWay, SHAPE_LABEL } from '@/challenges/builder-view';
+import { climbEnd, partPlacement, phoneWay, shapeLabel } from '@/challenges/builder-view';
 import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
 import { ExerciseFigure } from '@/components/illustrations';
 import { EXERCISES, orientation } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 import type { PartExercise } from '@/workout/plan/plan';
 import { rungCount } from '@/workout/plan/resolve';
@@ -13,16 +15,22 @@ import { rungCount } from '@/workout/plan/resolve';
 const mono = 'font-label text-xs tracking-widest text-muted';
 
 function goalOf({ exercise, goal, test }: PartExercise, draft: Draft, exception: boolean) {
-  const unit = EXERCISES[exercise].kind === 'hold' ? 'SECONDS' : 'REPS';
-  const tags = [test ? 'LAST DAY: MAX' : null, exception ? 'EXCEPTION' : null];
+  const unit =
+    EXERCISES[exercise].kind === 'hold' ? t('challenges:part.seconds') : t('challenges:part.reps');
+  const tags = [
+    test ? t('challenges:part.lastDayMax') : null,
+    exception ? t('challenges:part.exception') : null,
+  ];
   const note = (...more: (string | null)[]) =>
     [...more, ...tags].filter(Boolean).join(' · ') || null;
-  if (goal.type === 'max') return { big: 'Max', unit, note: note() };
+  if (goal.type === 'max') return { big: t('challenges:part.max'), unit, note: note() };
   const grows =
-    goal.last !== undefined ? `${goal.last} BY DAY ${climbEnd(draft, test === true)}` : null;
+    goal.last !== undefined
+      ? t('challenges:part.growsBy', { to: goal.last, day: climbEnd(draft, test === true) })
+      : null;
   return {
     big: String(goal.n),
-    unit: goal.climb === undefined ? unit : `+${goal.climb} A RUNG`,
+    unit: goal.climb === undefined ? unit : t('challenges:part.climb', { climb: goal.climb }),
     note: note(grows),
   };
 }
@@ -71,20 +79,21 @@ export function BuilderPart({
   const sideways = placement !== 'moves' && orientation(placement) === 'landscape';
   const repeats = part.ladder ? rungCount(part.ladder) : part.rounds;
   const several = part.steps.filter((s) => s.exercise !== 'rest').length > 1;
-  const each = part.ladder ? 'RUNG' : several ? 'ROUND' : 'SET';
-  const word = `${each}${repeats === 1 ? '' : 'S'}`;
+  const each = part.ladder ? 'rung' : several ? 'round' : 'set';
+  const word = t(`challenges:part.repeats.${each}`, { count: repeats });
   const steps = part.steps;
   const nameOf = (i: number) => {
     const row = steps[i];
-    return row.exercise === 'rest' ? 'the rest' : EXERCISES[row.exercise].name;
+    return row.exercise === 'rest' ? t('challenges:part.theRest') : exerciseName(row.exercise);
   };
   return (
     <View className="rounded-3xl bg-surface px-4 pb-5 pt-1">
       <View className="min-h-16 flex-row items-center justify-between gap-3 py-2">
         <View className="flex-1 gap-1.5">
           <Text className={mono} style={{ color: colors.chalk }}>
-            PART {p + 1}
-            {defaultsOf(part).grows ? ' · BUILD UP' : ''}
+            {defaultsOf(part).grows
+              ? t('challenges:part.titleBuildUp', { number: p + 1 })
+              : t('challenges:part.title', { number: p + 1 })}
           </Text>
           <View className="flex-row items-center gap-1.5">
             <Icon
@@ -103,7 +112,14 @@ export function BuilderPart({
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${part.ladder ? `Ladder ${SHAPE_LABEL[part.ladder.shape].toLowerCase()}, ${repeats} rungs` : `${repeats} ${word.toLowerCase()}`}. Change`}
+          accessibilityLabel={
+            part.ladder
+              ? t('challenges:part.ladderLabel', {
+                  shape: shapeLabel(part.ladder.shape).toLowerCase(),
+                  count: repeats,
+                })
+              : t('challenges:part.repeatsLabel', { count: repeats, word: word.toLowerCase() })
+          }
           onPress={() => onRounds(p)}
           className="h-12 flex-row items-center gap-2 pl-2"
         >
@@ -117,14 +133,14 @@ export function BuilderPart({
       </View>
 
       <SeamKnob
-        label={`Add before ${nameOf(0)}`}
+        label={t('challenges:part.addBefore', { name: nameOf(0) })}
         onPress={onSeam ? () => onSeam({ part: p, index: 0 }) : undefined}
       />
       {steps.map((row, i) => {
         const at = { part: p, step: i };
         const seam = (
           <SeamKnob
-            label={`Add after ${nameOf(i)}`}
+            label={t('challenges:part.addAfter', { name: nameOf(i) })}
             onPress={onSeam ? () => onSeam({ part: p, index: i + 1 }) : undefined}
           />
         );
@@ -135,7 +151,14 @@ export function BuilderPart({
             <View key={`rest-${i}`}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Rest ${secs} seconds${between ? ` between ${each.toLowerCase()}s` : ''}. Change`}
+                accessibilityLabel={
+                  between
+                    ? t('challenges:part.restBetweenLabel', {
+                        count: secs,
+                        units: t(`challenges:rounds.units.${each}`).toLowerCase(),
+                      })
+                    : t('challenges:part.restLabel', { count: secs })
+                }
                 onPress={() => (between ? onRounds(p) : onRest(at))}
                 className="min-h-[52px] flex-row items-center gap-3.5"
               >
@@ -146,15 +169,21 @@ export function BuilderPart({
                   />
                 </View>
                 <View className="flex-1 gap-1">
-                  <Text className="font-sans text-[15px] text-soft">Rest</Text>
-                  {between && <Text className={mono}>BETWEEN {each}S</Text>}
+                  <Text className="font-sans text-[15px] text-soft">
+                    {t('challenges:part.rest')}
+                  </Text>
+                  {between && (
+                    <Text className={mono}>{t(`challenges:rounds.restBetween.${each}`)}</Text>
+                  )}
                 </View>
                 <View
                   className="h-9 flex-row items-center gap-1.5 rounded-full border px-3"
                   style={{ borderColor: colors.edge, backgroundColor: colors.line }}
                 >
                   <Icon name="schedule" size={16} color={colors.soft} />
-                  <Text className="font-sans text-[15px] text-chalk">{secs}s</Text>
+                  <Text className="font-sans text-[15px] text-chalk">
+                    {t('challenges:part.restSeconds', { count: secs })}
+                  </Text>
                 </View>
               </Pressable>
               {seam}
@@ -162,12 +191,21 @@ export function BuilderPart({
           );
         }
         const { big, unit, note } = goalOf(row, draft, differs(draft, at));
-        const name = capitalise(EXERCISES[row.exercise].name);
+        const name = capitalise(exerciseName(row.exercise));
         return (
           <View key={`set-${i}`}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${name}, ${big} ${unit.toLowerCase()}${note ? `, ${note.toLowerCase()}` : ''}. Edit`}
+              accessibilityLabel={
+                note
+                  ? t('challenges:part.rowLabelNote', {
+                      name,
+                      amount: big,
+                      unit: unit.toLowerCase(),
+                      note: note.toLowerCase(),
+                    })
+                  : t('challenges:part.rowLabel', { name, amount: big, unit: unit.toLowerCase() })
+              }
               onPress={() => onRow(at)}
               className="min-h-[76px] flex-row items-center gap-3.5"
             >

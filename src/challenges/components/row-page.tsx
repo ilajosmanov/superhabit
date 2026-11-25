@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import {
   canGrow,
@@ -18,20 +19,14 @@ import {
   type At,
   type Draft,
 } from '@/challenges/builder';
-import {
-  climbEnd,
-  growthBars,
-  ladderTable,
-  phoneWay,
-  SHAPE_LABEL,
-} from '@/challenges/builder-view';
+import { climbEnd, growthBars, ladderTable, phoneWay, shapeLabel } from '@/challenges/builder-view';
 import { useColors } from '@/components/colors';
 import { haptic } from '@/components/haptics';
 import { ExerciseFigure } from '@/components/illustrations';
 import { Segments } from '@/components/segments';
 import { SwitchRow } from '@/components/switch-row';
 import { TonalButton } from '@/components/tonal-button';
-import { EXERCISES } from '@/exercises/registry';
+import { exerciseName } from '@/workout/exercise-words';
 import { capitalise } from '@/lib/text';
 import { MAX, type PartGoal } from '@/workout/plan/plan';
 import { firstTrainingDay } from '@/workout/plan/schedule';
@@ -60,6 +55,7 @@ export function RowPage({
   kindLocked?: boolean;
 }) {
   const colors = useColors();
+  const { t } = useTranslation('challenges');
   const [end, setEnd] = useState<'from' | 'to'>('to');
   const part = draft.parts[at.part];
   const row = part?.steps[at.step];
@@ -67,23 +63,25 @@ export function RowPage({
 
   const { exercise, goal } = row;
   const unit = unitOf(exercise);
-  const unitWord = unit === 'seconds' ? 'SECONDS' : 'REPS';
-  const name = capitalise(EXERCISES[exercise].name);
+  const unitWord = unit === 'seconds' ? t('row.seconds') : t('row.reps');
+  const name = capitalise(exerciseName(exercise));
   const ladder = part.ladder;
   const numeric = goal.type === 'max' ? null : goal;
   const climbing = numeric?.climb !== undefined ? numeric : null;
   const growing = numeric?.last !== undefined;
   const repeats = !!ladder || part.rounds > 1;
   const each = ladder
-    ? 'RUNG'
+    ? t('row.rung')
     : part.steps.filter((s) => s.exercise !== 'rest').length > 1
-      ? 'ROUND'
-      : 'SET';
-  const phone = ` · PHONE ${phoneWay(draft, at.part)}`;
+      ? t('row.round')
+      : t('row.set');
+  const phone = t('row.phone', { way: phoneWay(draft, at.part) });
   const where =
     draft.parts.length === 1 && part.steps.length === 1 && !repeats
-      ? `THE WHOLE CHALLENGE${phone}`
-      : `PART ${at.part + 1}${ladder ? ` · LADDER ${SHAPE_LABEL[ladder.shape]}` : ''}${phone}`;
+      ? t('row.whole', { phone })
+      : ladder
+        ? t('row.partLadder', { number: at.part + 1, shape: shapeLabel(ladder.shape), phone })
+        : t('row.part', { number: at.part + 1, phone });
   const goalTo = (next: PartGoal) => onChange((d) => setGoal(d, at, next));
   const flips = (on: boolean) => !!setClimbs(draft, at, on).parts[at.part]?.ladder !== !!ladder;
 
@@ -100,7 +98,12 @@ export function RowPage({
   const peak = Math.max(1, ...bars.map((b) => (typeof b === 'number' ? b : 0)));
   const firstDay = firstTrainingDay(draft);
   const lastDay = climbEnd(draft, row.test === true);
-  const which = climbing ? 'FIRST RUNG' : unit === 'seconds' ? 'SECONDS' : 'CLEAN REPS';
+  const which = climbing
+    ? t('row.firstRung')
+    : unit === 'seconds'
+      ? t('row.seconds')
+      : t('row.cleanReps');
+  const atDay = end === 'from' ? firstDay : lastDay;
 
   return (
     <>
@@ -111,7 +114,7 @@ export function RowPage({
           </View>
           <Text className="flex-1 font-sans text-[22px] tracking-tight text-chalk">{name}</Text>
           <TonalButton
-            label="Swap"
+            label={t('row.swap')}
             icon="swap_horiz"
             disabled={!onSwap}
             onPress={() => onSwap?.()}
@@ -120,18 +123,18 @@ export function RowPage({
         <Text className={mono}>{where}</Text>
         {differs(draft, at) && (
           <Text className={mono} style={{ color: colors.mark }}>
-            EXCEPTION · PART {at.part + 1} SETS OTHERWISE
+            {t('row.exception', { number: at.part + 1 })}
           </Text>
         )}
       </View>
 
       {repeats && !draft.dailyTotal && (
         <View className="gap-2">
-          <Text className={mono}>EACH {each}</Text>
+          <Text className={mono}>{t('row.each', { each })}</Text>
           <Segments
             choices={EACH}
             value={climbing ? 'climbs' : 'same'}
-            label={(k) => (k === 'climbs' ? 'Climbs' : 'Same')}
+            label={(k) => (k === 'climbs' ? t('row.climbs') : t('row.same'))}
             disabled={kindLocked ? EACH.filter((k) => flips(k === 'climbs')) : []}
             onChange={(k) => onChange((d) => setClimbs(d, at, k === 'climbs'))}
           />
@@ -140,11 +143,11 @@ export function RowPage({
 
       {(growing || canGrow(draft, at)) && (
         <View className="gap-2">
-          <Text className={mono}>OVER THE DAYS</Text>
+          <Text className={mono}>{t('row.overDays')}</Text>
           <Segments
             choices={DAYS}
             value={growing ? 'buildup' : 'steady'}
-            label={(k) => (k === 'buildup' ? 'Build up' : 'Steady')}
+            label={(k) => (k === 'buildup' ? t('row.buildUp') : t('row.steady'))}
             onChange={(k) => {
               setEnd('to');
               onChange((d) => setGrowing(d, at, k === 'buildup'));
@@ -152,8 +155,13 @@ export function RowPage({
           />
           <Text className="font-sans text-sm leading-normal text-muted">
             {growing && numeric
-              ? `${climbing ? 'The first rung' : 'Day ' + firstDay} starts at ${numeric.n}${climbing ? ` on day ${firstDay}` : ''} and reaches ${numeric.last} by day ${lastDay}.${climbing ? ' The climb stays.' : ''}`
-              : 'The same numbers every day.'}
+              ? t(climbing ? 'row.growsRung' : 'row.growsDay', {
+                  from: numeric.n,
+                  to: numeric.last,
+                  first: firstDay,
+                  last: lastDay,
+                })
+              : t('row.sameEveryDay')}
           </Text>
         </View>
       )}
@@ -169,7 +177,7 @@ export function RowPage({
                 key={side}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={`Day ${day}: ${n}`}
+                accessibilityLabel={t('row.dayValue', { day, value: n })}
                 onPress={() => {
                   if (on) return;
                   haptic('select');
@@ -184,7 +192,7 @@ export function RowPage({
                 >
                   {n}
                 </Text>
-                <Text className={mono}>{`DAY ${day}`}</Text>
+                <Text className={mono}>{t('row.day', { day })}</Text>
               </Pressable>
             );
           })}
@@ -197,16 +205,25 @@ export function RowPage({
         labels={[
           which,
           growing
-            ? `ON DAY ${end === 'from' ? firstDay : lastDay}`
+            ? t('row.onDay', { day: atDay })
             : draft.dailyTotal
-              ? 'A DAY'
+              ? t('row.aDay')
               : climbing
                 ? unitWord
                 : repeats
-                  ? `EVERY ${each}`
-                  : 'EVERY DAY',
+                  ? t('row.every', { each })
+                  : t('row.everyDay'),
         ]}
-        name={`${name} ${climbing ? 'first rung ' : ''}${growing ? `on day ${end === 'from' ? firstDay : lastDay}` : 'each time'}`}
+        name={t(
+          climbing
+            ? growing
+              ? 'row.nameFirstRungOnDay'
+              : 'row.nameFirstRungEach'
+            : growing
+              ? 'row.nameOnDay'
+              : 'row.nameEach',
+          { name, day: atDay },
+        )}
         onChange={(amount) => {
           if (amount === 'max') return goalTo(MAX);
           if (growing) return onChange((d) => setGrowthEnd(d, at, end, amount));
@@ -219,28 +236,32 @@ export function RowPage({
           <AmountInput
             value={climbing.climb ?? 1}
             range={CLIMB_RANGE[unit]}
-            labels={['CLIMB A RUNG', unitWord]}
-            name={`${name} climb a rung`}
+            labels={[t('row.climbARung'), unitWord]}
+            name={t('row.nameClimb', { name })}
             onChange={(amount) => {
               if (amount !== 'max') onChange((d) => setClimb(d, at, amount));
             }}
           />
           <View
             accessible
-            accessibilityLabel={`${name} per rung: ${climbValues.join(', ')}`}
+            accessibilityLabel={t('row.perRung', { name, values: climbValues.join(', ') })}
             className="gap-2.5"
           >
-            <Text className={mono}>EVERY RUNG{growing ? ` ON DAY ${firstDay}` : ''}</Text>
+            <Text className={mono}>
+              {growing ? t('row.everyRungOnDay', { day: firstDay }) : t('row.everyRung')}
+            </Text>
             <View className="flex-row flex-wrap" style={{ gap: 6 }}>
               {climbValues.map((v, i) => (
                 <Text key={i} className="min-w-7 font-label text-sm text-soft">
-                  {v === 'max' ? 'MAX' : v}
+                  {v === 'max' ? t('row.max') : v}
                 </Text>
               ))}
             </View>
             <Text className={mono} style={{ color: colors.chalk }}>
-              {climbValues.reduce<number>((sum, v) => sum + (v === 'max' ? 0 : v), 0)} {unitWord} IN
-              THE PART
+              {t('row.inPart', {
+                total: climbValues.reduce<number>((sum, v) => sum + (v === 'max' ? 0 : v), 0),
+                unit: unitWord,
+              })}
             </Text>
           </View>
         </>
@@ -248,12 +269,8 @@ export function RowPage({
 
       {(dailyTotalAllowed(draft) || draft.dailyTotal) && (
         <SwitchRow
-          label="Split across the day"
-          note={
-            draft.dailyTotal
-              ? 'As many goes as you like before midnight; they add up.'
-              : 'Off: the whole number in one go.'
-          }
+          label={t('row.split')}
+          note={draft.dailyTotal ? t('row.splitOn') : t('row.splitOff')}
           value={draft.dailyTotal}
           onChange={(on) => onChange((d) => setDailyTotal(d, on))}
         />
@@ -261,12 +278,8 @@ export function RowPage({
 
       {!draft.dailyTotal && canTest(draft, at) && (
         <SwitchRow
-          label="Last day: as many as you can"
-          note={
-            row.test
-              ? 'The last training day is a test: no target, your count is the result.'
-              : 'The last day has a target like every other day.'
-          }
+          label={t('row.lastDayMax')}
+          note={row.test ? t('row.testOn') : t('row.testOff')}
           value={row.test === true}
           onChange={(on) => onChange((d) => setTest(d, at, on))}
         />
@@ -276,7 +289,13 @@ export function RowPage({
         <View className="gap-2.5">
           <View
             accessible
-            accessibilityLabel={`${name} a day from ${bars.find((b) => typeof b === 'number')} on day ${firstDay} to ${numeric?.last} on day ${lastDay}`}
+            accessibilityLabel={t('row.bars', {
+              name,
+              from: bars.find((b) => typeof b === 'number'),
+              first: firstDay,
+              to: numeric?.last,
+              last: lastDay,
+            })}
             className="h-24 flex-row items-end border-b border-line"
             style={{ gap: bars.length > 60 ? 0 : bars.length > 30 ? 1 : 3 }}
           >
@@ -304,13 +323,13 @@ export function RowPage({
             ))}
           </View>
           <View className="flex-row justify-between">
-            <Text className={mono}>DAY 1</Text>
+            <Text className={mono}>{t('row.day', { day: 1 })}</Text>
             {row.test && (
               <Text className={mono} style={{ color: colors.chalk }}>
-                TEST DAY {climbEnd(draft, false)}
+                {t('row.testDay', { day: climbEnd(draft, false) })}
               </Text>
             )}
-            <Text className={mono}>DAY {draft.days}</Text>
+            <Text className={mono}>{t('row.day', { day: draft.days })}</Text>
           </View>
         </View>
       )}
