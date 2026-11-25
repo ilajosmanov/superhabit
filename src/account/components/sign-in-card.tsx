@@ -26,7 +26,13 @@ export function SignInCard({
   );
 }
 
-export function SignInButton({ onReplace }: { onReplace: (next: Account) => void }) {
+export function SignInButton({
+  onReplace,
+  light = false,
+}: {
+  onReplace: (next: Account) => void;
+  light?: boolean;
+}) {
   const colors = useColors();
   const [state, send] = useMachine(
     signIn.provide({
@@ -45,7 +51,7 @@ export function SignInButton({ onReplace }: { onReplace: (next: Account) => void
           </Text>
         </View>
       )}
-      <GoogleButton busy={busy} onPress={() => send({ type: 'press' })} />
+      <GoogleButton busy={busy} light={light} onPress={() => send({ type: 'press' })} />
       {state.matches('asking') && asking && (
         <ConfirmDialog
           title={t('account:signIn.asTitle', { name: asking.next.name })}
@@ -60,11 +66,25 @@ export function SignInButton({ onReplace }: { onReplace: (next: Account) => void
   );
 }
 
-function GoogleButton({ busy, onPress }: { busy: boolean; onPress: () => void }) {
+const GOOGLE = {
+  light: { fill: '#FFFFFF', stroke: '#747775', label: '#1F1F1F', ripple: 'rgba(31,31,31,0.08)' },
+  dark: { fill: '#131314', stroke: '#8E918F', label: '#E3E3E3', ripple: 'rgba(227,227,227,0.12)' },
+} as const;
+
+function GoogleButton({
+  busy,
+  light,
+  onPress,
+}: {
+  busy: boolean;
+  light: boolean;
+  onPress: () => void;
+}) {
+  const look = light ? GOOGLE.light : GOOGLE.dark;
   return (
     <View
       className="h-15 overflow-hidden rounded-full"
-      style={{ borderWidth: 1, borderColor: '#8E918F', opacity: busy ? 0.7 : 1 }}
+      style={{ borderWidth: 1, borderColor: look.stroke, opacity: busy ? 0.7 : 1 }}
     >
       <Pressable
         accessibilityRole="button"
@@ -72,12 +92,12 @@ function GoogleButton({ busy, onPress }: { busy: boolean; onPress: () => void })
         accessibilityState={{ busy, disabled: busy }}
         disabled={busy}
         onPress={onPress}
-        android_ripple={{ color: 'rgba(227,227,227,0.12)' }}
+        android_ripple={{ color: look.ripple }}
         className="flex-1 flex-row items-center justify-center gap-3 ios:active:opacity-70"
-        style={{ backgroundColor: '#131314' }}
+        style={{ backgroundColor: look.fill }}
       >
-        {busy ? <ActivityIndicator size="small" color="#E3E3E3" /> : <GoogleMark />}
-        <Text style={{ fontFamily: 'Roboto', fontWeight: '500', fontSize: 17, color: '#E3E3E3' }}>
+        {busy ? <ActivityIndicator size="small" color={look.label} /> : <GoogleMark />}
+        <Text style={{ fontFamily: 'Roboto', fontWeight: '500', fontSize: 17, color: look.label }}>
           {busy ? t('account:signIn.signingIn') : t('account:signIn.google')}
         </Text>
       </Pressable>

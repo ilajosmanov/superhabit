@@ -60,7 +60,7 @@ function Place({ row, top, hidden }: { row: Row; top: number; hidden: boolean })
       </Text>
       <View>
         {name ? (
-          <Avatar name={name} image={image} size="small" lit={you} />
+          <Avatar name={name} image={image} small lit={you} />
         ) : (
           <View className="size-8 items-center justify-center rounded-full border border-line">
             <Icon name="visibility_off" size={16} color={colors.faint} />

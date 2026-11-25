@@ -123,7 +123,7 @@ function RootLayout() {
           </View>
         ) : null}
 
-        <StatusBar style={colors.ground === dark.ground ? 'light' : 'dark'} />
+        <StatusBar style="auto" />
       </SnackbarProvider>
     </GestureHandlerRootView>
   );

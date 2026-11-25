@@ -29,6 +29,7 @@ import type { Sharing } from '@/storage/consent';
 import { themeChoice, type ThemeChoice } from '@/storage/theme-choice';
 import { useColors } from '@/components/colors';
 import type { Language } from '@/i18n/resources';
+import { dark } from '@/theme';
 
 const DELETE_PAGE = `${SERVER_URL.replace(/^https?:\/\//, '')}/delete`;
 
@@ -63,14 +64,15 @@ export function ProfileScreen({
   const [picking, setPicking] = useState(false);
   const [showingCode, setShowingCode] = useState(false);
   const signedIn = !anonymous && !account.signedOut;
-  const busy = !state.matches('idle');
+  const busy = !state.matches('idle') || picking || showingCode;
+  const onLight = useColors().ground !== dark.ground;
   return (
     <Screen label={t('account:profile.label')}>
       <View className="items-center gap-3 pt-2">
         <Avatar
           name={anonymous ? '?' : account.name}
           image={anonymous ? null : account.image}
-          size="large"
+          large
         />
         <View className="items-center gap-1.5">
           <Sentry.Mask>
@@ -92,7 +94,7 @@ export function ProfileScreen({
       </View>
       {!signedIn && (
         <View className="-mt-4">
-          <SignInButton onReplace={leave.replace} />
+          <SignInButton light={onLight} onReplace={leave.replace} />
         </View>
       )}
       <ProGroup pro={pro} />
