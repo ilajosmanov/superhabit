@@ -39,7 +39,10 @@ const burpees = {
       ...squats,
       plan: {
         ...squats.plan,
-        steps: [{ exercise: 'burpee', amount: 10, growTo: null, test: false }],
+        steps: [
+          ...squats.plan.steps,
+          { exercise: 'burpee', amount: 10, growTo: null, test: false },
+        ],
       },
     },
   ],

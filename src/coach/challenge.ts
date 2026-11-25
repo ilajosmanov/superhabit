@@ -162,7 +162,13 @@ const suggestionWith = (text: Text) =>
       plan: z
         .union([rounds, ladder])
         .describe('What one day asks for: rounds of the same steps, or a ladder that climbs.'),
-      rest: z.int().min(0).max(REST_MAX).describe('Seconds of rest after each round or rung.'),
+      rest: z
+        .int()
+        .min(0)
+        .max(REST_MAX)
+        .describe(
+          'Seconds of rest after each round but the last when there are 2 or more rounds, or after each rung of a ladder but the last. A challenge of one round has no rest.',
+        ),
       why: text(90).describe(
         'One short sentence of at most 90 characters: what changes compared with their last 30 days.',
       ),

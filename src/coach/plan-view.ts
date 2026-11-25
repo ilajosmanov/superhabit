@@ -1,4 +1,5 @@
 import type { Suggestion } from './challenge';
+import type { Report } from './report';
 import { rungCount } from '@/workout/plan/resolve';
 
 export function planNote({ plan }: Suggestion, daysAWeek: number) {
@@ -22,6 +23,21 @@ export function picking(
     open,
     picked: open.filter((i) => !off.includes(i)),
     anyAdded: open.length < count,
+  };
+}
+
+export type Unticked = { plan: string; off: readonly number[] };
+
+const planOf = ({ writtenOn, review, next }: Report) => JSON.stringify([writtenOn, review, next]);
+
+export const untickedIn = (unticked: Unticked | null, report: Report) =>
+  unticked?.plan === planOf(report) ? unticked.off : [];
+
+export function flipIn(unticked: Unticked | null, report: Report, suggestion: number): Unticked {
+  const off = untickedIn(unticked, report);
+  return {
+    plan: planOf(report),
+    off: off.includes(suggestion) ? off.filter((one) => one !== suggestion) : [...off, suggestion],
   };
 }
 

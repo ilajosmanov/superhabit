@@ -79,14 +79,18 @@ export function AllTimeLocked({ onPro }: { onPro: () => void }) {
 }
 
 export function AllTime({
+  hidden,
   onReview,
   onPro,
 }: {
+  hidden: boolean;
   onReview: (id: string) => void;
   onPro: () => void;
 }) {
   const [state, send] = useMachine(look, { input: { load: allTime } });
+  const [range, setRange] = useState<Range>('6 months');
   const { look: shown, problem } = state.context;
+  if (hidden) return null;
   if (state.matches('stuck'))
     return (
       <View className="items-start gap-2">
@@ -106,19 +110,22 @@ export function AllTime({
         <Waiting exercise="situp" text="Reading your months" />
       </View>
     );
-  return <Progress history={shown.history} onReview={onReview} />;
+  return <Progress history={shown.history} range={range} onRange={setRange} onReview={onReview} />;
 }
 
 export function Progress({
   history,
+  range,
+  onRange,
   onReview,
 }: {
   history: History;
+  range: Range;
+  onRange: (range: Range) => void;
   onReview: (id: string) => void;
 }) {
   const colors = useColors();
   const current = useToday().slice(0, 7);
-  const [range, setRange] = useState<Range>('6 months');
   const shown = rangeOf(history, range, current);
   const then = shown.before;
   const spokes = shown.now && then ? historySpokes(shown.now, then) : [];
@@ -136,7 +143,7 @@ export function Progress({
             onPress={() => {
               if (one === range) return;
               haptic('select');
-              setRange(one);
+              onRange(one);
             }}
           />
         ))}

@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/cloudflare';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { TODAY, TWO_MONTHS } from './__fixtures__/two-months';
@@ -25,7 +26,7 @@ const review = {
     line('plank', 'You hold longer every week.', 'best'),
   ],
   same: [line('squat', 'You did 25 in every set.', 'none')],
-  weaker: [line('lunge', '8 of your 12 lunge sets stopped short.', 'missed')],
+  weaker: [line('lunge', 'Most of your lunge sets stopped short.', 'missed')],
   focus: 'Lighter lunges',
   remember: 'Lunges felt too hard. Push-ups and plank keep going up.',
 };
@@ -52,7 +53,30 @@ const bridges = {
   },
   why: 'Something new for your legs, at an easy start.',
 };
-const lighter = { suggestions: [lunges, bridges] };
+const basics = {
+  ...lunges,
+  name: 'Basics, tested',
+  plan: {
+    shape: 'rounds',
+    rounds: 3,
+    steps: [
+      { exercise: 'squat', amount: 25, growTo: null, test: true },
+      { exercise: 'pushup', amount: 12, growTo: null, test: true },
+    ],
+  },
+  why: 'Squats hold at 25 and push-ups at 12, with a test on the last day.',
+};
+const plank = {
+  ...lunges,
+  name: 'Plank, held',
+  plan: {
+    shape: 'rounds',
+    rounds: 1,
+    steps: [{ exercise: 'plank', amount: 45, growTo: null, test: false }],
+  },
+  why: 'Your plank holds at 45 seconds.',
+};
+const lighter = { suggestions: [basics, lunges, bridges, plank] };
 const longerPlank = {
   suggestions: [
     {
@@ -78,12 +102,19 @@ const text = (answer: object) => [
   },
 ];
 const thinkingOnly = [{ id: 'rs_test', type: 'reasoning', summary: [] }];
+const timedOut = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
 
-function gateway(outputs: unknown[][]) {
+vi.mock('@sentry/cloudflare', async (original) => ({
+  ...(await original<typeof Sentry>()),
+  captureException: vi.fn(),
+}));
+
+function gateway(outputs: (unknown[] | DOMException)[]) {
   const asked: { input: { content: { text: string }[] }[] }[] = [];
   const fetch = vi.fn(async (_: unknown, init?: RequestInit) => {
     asked.push(JSON.parse(typeof init?.body === 'string' ? init.body : ''));
     const output = outputs.shift();
+    if (output === timedOut) throw timedOut;
     return Response.json({
       id: 'resp_test',
       object: 'response',
@@ -137,6 +168,24 @@ describe('asking the model', () => {
     expect(asked).toHaveLength(3);
   });
 
+  it('keeps an answer that only missed a wish when a later ask times out, and still reports the time-out', async () => {
+    const thin = { suggestions: [lunges] };
+    const plan = gateway([text(thin), timedOut]);
+    expect(await writeNext(plan.model, request)).toEqual(thin);
+    expect(plan.asked).toHaveLength(2);
+    expect(Sentry.captureException).toHaveBeenCalledWith(timedOut, expect.anything());
+
+    const recites = { ...review, summary: 'You trained on 17 days, up from 13.' };
+    const look = gateway([text(recites), text(recites), timedOut]);
+    expect(await writeReview(look.model, { month, before: null })).toEqual(recites);
+    expect(look.asked).toHaveLength(3);
+  });
+
+  it('fails on a time-out when no answer has passed yet', async () => {
+    const { model } = gateway([text(longerPlank), timedOut]);
+    await expect(writeNext(model, request)).rejects.toBe(timedOut);
+  });
+
   it('tells the plan, and not the look back, the goal each exercise last reached', async () => {
     const { model, asked } = gateway([text(review), text(lighter)]);
     await writeReview(model, { month, before: null });
@@ -174,7 +223,7 @@ describe('asking the model', () => {
     const { model, asked } = gateway([text({ suggestions: [lunges] }), text(lighter)]);
     expect(await writeNext(model, request)).toEqual(lighter);
     expect(asked[1].input[2].content[0].text).toContain(
-      'of their 20 minutes: bring the day to at least 10 with more rounds of what they keep',
+      'under the 600 of "workoutSeconds": bring the day near their 20 minutes with more of squat (up to 90 more reps a day)',
     );
   });
 
@@ -224,6 +273,18 @@ describe('asking the model', () => {
     expect(groups.squat).toEqual(['same']);
     expect(groups.pushup).toEqual(['stronger']);
     expect(groups.lunge).toContain('weaker');
+  });
+
+  it('asks again for a look back that recites two numbers under one chart, and keeps it on the third ask', async () => {
+    const recites = { ...review, summary: 'You trained on 17 days, up from 13.' };
+    const once = gateway([text(recites), text(review)]);
+    expect(await writeReview(once.model, { month, before: null })).toEqual(review);
+    expect(once.asked[1].input[2].content[0].text).toContain(
+      '"You trained on 17 days, up from 13." has 2 numbers (17, 13), at most one: keep the one that matters and say the rest in words',
+    );
+    const always = gateway([text(recites), text(recites), text(recites)]);
+    expect(await writeReview(always.model, { month, before: null })).toEqual(recites);
+    expect(always.asked).toHaveLength(3);
   });
 
   it('asks again for a summary that runs past its 110 characters, instead of letting the model be cut off mid-sentence', async () => {

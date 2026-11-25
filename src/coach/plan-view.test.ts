@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { FULL_NEXT, MINIMAL_NEXT } from './__fixtures__/reports';
-import { addedText, addLabel, picking, planNote } from './plan-view';
+import { FOUR, FULL, FULL_NEXT, MINIMAL_NEXT } from './__fixtures__/reports';
+import { addedText, addLabel, flipIn, picking, planNote, untickedIn } from './plan-view';
 
 const nth = (suggestions: typeof FULL_NEXT.suggestions, i: number) => {
   const found = suggestions[i];
@@ -27,6 +27,27 @@ describe('picking', () => {
       picked: [],
       anyAdded: true,
     });
+  });
+});
+
+describe('untickedIn', () => {
+  it('keeps the ticks for the plan they were taken off, even read again', () => {
+    const unticked = flipIn(flipIn(null, FULL, 1), FULL, 2);
+    expect(untickedIn(unticked, FULL)).toEqual([1, 2]);
+    expect(untickedIn(unticked, structuredClone(FULL))).toEqual([1, 2]);
+    expect(untickedIn(flipIn(unticked, FULL, 1), FULL)).toEqual([2]);
+  });
+
+  it('ticks every suggestion again in another review whose plan is the same', () => {
+    const later = { ...FULL, writtenOn: '2026-12-23', review: { ...FULL.review, focus: 'Later' } };
+    expect(untickedIn(flipIn(null, FULL, 0), later)).toEqual([]);
+  });
+
+  it('ticks every suggestion again once a different plan is shown', () => {
+    const unticked = flipIn(null, FULL, 1);
+    expect(untickedIn(null, FULL)).toEqual([]);
+    expect(untickedIn(unticked, FOUR)).toEqual([]);
+    expect(untickedIn(flipIn(unticked, FOUR, 0), FOUR)).toEqual([0]);
   });
 });
 

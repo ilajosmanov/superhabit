@@ -1,6 +1,6 @@
 import { useMachine } from '@xstate/react';
 import { useRef, useState, type ReactNode } from 'react';
-import { Text, View, type ScrollViewInstance } from 'react-native';
+import { StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { AllTime, AllTimeLocked } from './all-time';
 import {
@@ -19,7 +19,7 @@ import { useEntryFor, useKeptReport } from '@/coach/coach-live';
 import { look, pastReview, thisMonth } from '@/coach/look';
 import { MIN_TRAINED_DAYS, type Month } from '@/coach/month';
 import { daysSentence } from '@/coach/month-view';
-import { addedText } from '@/coach/plan-view';
+import { addedText, flipIn, untickedIn, type Unticked } from '@/coach/plan-view';
 import type { Report } from '@/coach/report';
 import type { Untrained } from '@/coach/shape';
 import type { Kept } from '@/coach/store';
@@ -102,17 +102,9 @@ export function Start({
   );
 }
 
-export function Paged({
-  month,
-  all,
-  initial = 'This month',
-}: {
-  month: ReactNode;
-  all: ReactNode;
-  initial?: Period;
-}) {
-  const [period, setPeriod] = useState<Period>(initial);
-  const [opened, setOpened] = useState(initial === 'All time');
+export function Paged({ month, all }: { month: ReactNode; all: (hidden: boolean) => ReactNode }) {
+  const [period, setPeriod] = useState<Period>('This month');
+  const [opened, setOpened] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
   return (
     <Screen
@@ -129,10 +121,8 @@ export function Paged({
         />
       }
     >
-      <View className="gap-12" style={{ display: period === 'This month' ? 'flex' : 'none' }}>
-        {month}
-      </View>
-      {opened && <View style={{ display: period === 'All time' ? 'flex' : 'none' }}>{all}</View>}
+      {period === 'This month' && <View className="gap-12">{month}</View>}
+      {opened && all(period !== 'All time')}
     </Screen>
   );
 }
@@ -184,7 +174,7 @@ function FreeCoach({ nav }: { nav: CoachNav }) {
     return (
       <Paged
         month={<FreeMonth month={shown.month} onPro={nav.onPro} />}
-        all={<AllTimeLocked onPro={nav.onPro} />}
+        all={(hidden) => !hidden && <AllTimeLocked onPro={nav.onPro} />}
       />
     );
   if (shown) return <Stuck problem="failed" onRetry={() => send({ type: 'retry' })} />;
@@ -221,10 +211,12 @@ function ProCoach({ write, nav }: { write: boolean; nav: CoachNav }) {
   const snackbar = useSnackbar();
   const entryFor = useEntryFor();
   const [state, send] = useMachine(coach, { input: { write, entryFor } });
+  const [unticked, setUnticked] = useState<Unticked | null>(null);
   const { answers, problem, left } = state.context;
   const said = problem && problemText(problem, left);
   const asking = state.matches({ open: 'asking' });
   const building = state.matches('building') || state.matches('unbuilt');
+  const covered = asking || building;
 
   if (state.matches('locked')) return <FreeCoach nav={nav} />;
   if (state.matches({ open: 'waiting' }) || state.matches('failing'))
@@ -232,8 +224,12 @@ function ProCoach({ write, nav }: { write: boolean; nav: CoachNav }) {
   if (state.matches('writing') || state.matches('unwritten')) return <Writing />;
   if (kept && (asking || building || state.matches({ open: 'shown' })))
     return (
-      <>
-        <View className="flex-1" style={{ display: asking || building ? 'none' : 'flex' }}>
+      <View className="flex-1">
+        <View
+          className="flex-1"
+          importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+          accessibilityElementsHidden={covered}
+        >
           <Paged
             month={
               <ReviewMonth
@@ -241,6 +237,8 @@ function ProCoach({ write, nav }: { write: boolean; nav: CoachNav }) {
                 started={kept.started}
                 nav={{
                   ...nav,
+                  off: untickedIn(unticked, kept.report),
+                  onFlip: (i) => setUnticked((was) => flipIn(was, kept.report, i)),
                   onAsk: () => send({ type: 'ask' }),
                   onAdd: (picked) => {
                     const { added, failed } = addPicked(kept.report, picked, today);
@@ -250,20 +248,25 @@ function ProCoach({ write, nav }: { write: boolean; nav: CoachNav }) {
                 }}
               />
             }
-            all={<AllTime onReview={nav.onReview} onPro={nav.onPro} />}
+            all={(hidden) => <AllTime hidden={hidden} onReview={nav.onReview} onPro={nav.onPro} />}
           />
         </View>
-        {asking && (
-          <Questions
-            answers={answers ?? FIRST_ANSWERS}
-            problem={said}
-            onAnswer={(next) => send({ type: 'answer', answers: next })}
-            onBuild={() => send({ type: 'build' })}
-            onBack={() => send({ type: 'back' })}
-          />
+        {covered && (
+          <View style={StyleSheet.absoluteFill}>
+            {asking ? (
+              <Questions
+                answers={answers ?? FIRST_ANSWERS}
+                problem={said}
+                onAnswer={(next) => send({ type: 'answer', answers: next })}
+                onBuild={() => send({ type: 'build' })}
+                onBack={() => send({ type: 'back' })}
+              />
+            ) : (
+              <Building />
+            )}
+          </View>
         )}
-        {building && <Building />}
-      </>
+      </View>
     );
   if (building) return <Building />;
   if (state.matches('stuck'))

@@ -362,17 +362,19 @@ export const REQUESTS = new Map<string, Case>([
   ...SIMULATED.map(({ description, request }): [string, Case] => [description, request]),
 ]);
 
+export const checksOf = (request: Case) => ({
+  'numbers from the data': check(request, inventedNumbers),
+  'one number a text': check(request, (_, review) => recitedNumbers(review)),
+  'no exercise dropped': check(request, (asked, _, next) => exerciseDropped(asked, next)),
+  'uses the time': check(request, (asked, _, next) => timeUnused(asked, next)),
+  'main training carried forward': check(request, (asked, _, next) =>
+    mainTrainingDropped(asked, next),
+  ),
+});
+
 export default (): TestCase[] =>
   [...REQUESTS].map(([description, request]) => {
-    const checks: Record<string, AssertionValueFunction> = {
-      'numbers from the data': check(request, inventedNumbers),
-      'one number a text': check(request, (_, review) => recitedNumbers(review)),
-      'no exercise dropped': check(request, (asked, _, next) => exerciseDropped(asked, next)),
-      'uses the time': check(request, (asked, _, next) => timeUnused(asked, next)),
-      'main training carried forward': check(request, (asked, _, next) =>
-        mainTrainingDropped(asked, next),
-      ),
-    };
+    const checks: Record<string, AssertionValueFunction> = checksOf(request);
     return {
       description,
       vars: { case: description },

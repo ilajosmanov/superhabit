@@ -39,6 +39,7 @@ export type ExerciseDigest = Omit<Numbers, 'days'> &
     failedReps: number;
     lastRepsSlower: number | null;
     asked: Asked | null;
+    lastGoal: number | null;
   };
 
 export type Digest = Omit<Month, 'exercises'> & {
@@ -200,7 +201,7 @@ function exerciseDigest(
   exercise: ExerciseId,
   now: Work[],
   before: Work[],
-  asked: Asked | null,
+  counted: Work[],
 ): ExerciseDigest {
   const slower = now.flatMap((set) => (set.slower === null ? [] : [set.slower]));
   const trained = daysOf(now);
@@ -221,7 +222,8 @@ function exerciseDigest(
     days: trained,
     failedReps: now.reduce((total, { failed }) => total + failed, 0),
     lastRepsSlower: slower.length ? Math.round(median(slower) * 100) / 100 : null,
-    asked,
+    asked: askedOf(counted).get(exercise) ?? null,
+    lastGoal: daysOf(counted).findLast(({ goalSet }) => goalSet !== null)?.goalSet ?? null,
   };
 }
 
@@ -273,14 +275,13 @@ export function digest(training: Training, today: string): Digest {
   });
   const challenges = runs.map(({ challenge }) => challenge);
 
-  const askedOfExercise = (exercise: ExerciseId) => {
+  const countedOf = (exercise: ExerciseId) => {
     const having = runs.filter(({ challenge }) => exercise in challenge.asked);
     const regular = having.filter(({ trainedIn }) => trainedIn > ONE_OFF);
     const counted = new Set((regular.length ? regular : having).map(({ id }) => id));
-    const sets = now.filter(
+    return now.filter(
       (set) => set.exercise === exercise && set.runId !== null && counted.has(set.runId),
     );
-    return askedOf(sets).get(exercise) ?? null;
   };
 
   const exercises = [...new Set([...now, ...before].map(({ exercise }) => exercise))];
@@ -302,7 +303,7 @@ export function digest(training: Training, today: string): Digest {
     },
     challenges,
     exercises: exercises.map((exercise) =>
-      exerciseDigest(exercise, of(now, exercise), of(before, exercise), askedOfExercise(exercise)),
+      exerciseDigest(exercise, of(now, exercise), of(before, exercise), countedOf(exercise)),
     ),
   };
 }

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { shortDate } from './charts';
@@ -47,6 +46,8 @@ export type PlanActions = {
   onChange: (suggestion: number) => void;
   onAsk: () => void;
   onChallenges: () => void;
+  off: readonly number[];
+  onFlip: (suggestion: number) => void;
 };
 
 const exercisesOf = ({ plan }: Suggestion) => [
@@ -167,7 +168,7 @@ export function Plan({
   actions?: PlanActions;
 }) {
   const colors = useColors();
-  const [off, setOff] = useState<readonly number[]>([]);
+  const off = actions?.off ?? [];
   const { next, review } = report;
   const choosing = actions && started;
   const { open, picked, anyAdded } = picking(next?.suggestions.length ?? 0, started ?? {}, off);
@@ -199,9 +200,7 @@ export function Plan({
                     ? () => (challengeId ? actions.onOpen(challengeId) : actions.onChange(i))
                     : undefined
                 }
-                onFlip={() =>
-                  setOff((was) => (was.includes(i) ? was.filter((one) => one !== i) : [...was, i]))
-                }
+                onFlip={() => actions?.onFlip(i)}
               />
             );
           })}

@@ -101,16 +101,19 @@ reached or short (a test has none), missed goals with holds floored and daily to
 challenge felt, why it was left (a quit after `today` does not count), and what it asked at most on its first day and the days trained, taken from the goals
 the sets were done against). Each exercise also gets `asked`: the most its challenges asked in one set and in one day of
 the 30 days, adding up challenges done on the same day (a workout tried again that day counts once) and leaving out a
-one-off (a challenge trained on one or two days) when another challenge has it; a daily total asks a day, not a set. Each exercise's sets are kept in two kinds: `goalSet`,
+one-off (a challenge trained on one or two days) when another challenge has it; a daily total asks a day, not a set.
+Its `lastGoal` is the goal it last reached in those same challenges, so a one-off or a set outside any challenge does not
+move where it starts again. Each exercise's sets are kept in two kinds: `goalSet`,
 the most done in a set that stopped at its goal (or a daily total's try), which says "at least this many", and
 `limitSet`, the most done to the limit (a test, or a set that fell short), for both 30 days. The model is never shown
-`best`, which mixes the two (`told` in `src/coach/prompt.ts`), nor, in the look back, an exercise's `asked`, which made
-a smaller goal reached read as weaker (`toldReview`); the phone keeps `best` in `Month`. It asks `gpt-6-luna` through
+`best`, which mixes the two (`told` in `src/coach/prompt.ts`), nor, in the look back, an exercise's `asked` and
+`lastGoal`, which made a smaller goal reached read as weaker (`toldReview`); the phone keeps `best` in `Month`. It asks `gpt-6-luna` through
 opencode's gateway for the wording (`REVIEW_INSTRUCTIONS`). The AI SDK checks the answer against `reviewOf` from the
 app's `src/coach/review.ts` (every exercise trained in the 30 days in one group and none trained only before, the
 verdict the tests or sets allow, which the request also names per exercise as `groups` (two tests decide only when the last is in the 30 days, against the latest test before them, or else the first in them), weaker only after a missed goal
 or a test below a set before, charts with something to draw, each text short enough for the line under its chart) and
-the plain words in `src/coach/rules.ts`. Text lengths are checked by us, not sent to the model as a schema limit: the
+the plain words in `src/coach/texts.ts`; a text under a chart with more than one number (a date, a year or a time such as
+1:20 counting as one or none) is asked again with the numbers named and kept on the third ask (`recited`). Text lengths are checked by us, not sent to the model as a schema limit: the
 gateway's strict decoding cut a summary off mid-sentence at its limit. They hold only for what the model writes: reading
 a kept report (`readReport` in `src/coach/report.ts`) checks only what the screen needs, so a longer text written before
 still shows. It answers the new report with `next: null`, 402 without Pro, 409 `{ trainedDays, needed }` under 3 trained
@@ -120,7 +123,8 @@ days, and 429 `{ error, limit: 'daily' }` after 5 written reviews that UTC day, 
 the latest review's date, with that review's weekdays, so the challenges fit the review on screen, and asks for
 `{ suggestions }` (`NEXT_INSTRUCTIONS`) with the review's focus, groups and note. The answer is checked against `nextOf`
 from `src/coach/next.ts` (plans the builder takes, on their days a week, nothing they avoid) and the rules that protect
-the person in `src/coach/rules.ts`, counted on the training days the phone will give each challenge. `tooMuch` is never
+the person in `src/coach/rules.ts` (its ceilings in `src/coach/ceilings.ts`), counted on the training days the phone
+will give each challenge. `tooMuch` is never
 waived: plain words; up to four challenges of 30 days each, done on the same days; each exercise measured from its
 `asked` (a daily total's set from its biggest try), no step more than a fifth above it (rounded down), in one set or in a
 day, the day counted over all the challenges on the same day; after a test of the 30 days a set up to two thirds of the
@@ -128,18 +132,57 @@ latest test (rounded up), with the day rising by as much, to at least that set; 
 sets, and with nothing to measure (a new exercise) a set of at most 15 reps or 30 seconds; all challenges together asking
 less than a challenge left as too hard asked, unless one they did not leave asked as much, and no more than one that
 felt mostly hard; at most one exercise not in the month; the longest day of all challenges together within a quarter
-over their minutes; one set of the builder's smallest amount always fits. `tooLittle` is asked for, then waived on the
+over their minutes, counting the rests the workout player gives (after every round or rung but the last, so a challenge
+of one round has none; `sessionsOf` in `src/coach/amounts.ts` measures the player's own `expand`), the
+refusal giving the seconds to cut and, for each such challenge whose rest can give them, how much less rest a round;
+one set of the builder's smallest amount always fits. `tooLittle` is asked for, then waived on the
 last ask: no day total below half its `asked` day, with the goal "stronger" no biggest set under half a test of the 30
 days, and no exercise whose goals were all reached starting below the goal of the last day it was trained with less in
-the day too, each unless the month gives a reason (left as too hard, hurt or for lack of time, felt mostly hard, or a
-workout longer than their minutes); and no plan under half their minutes that brings in nothing new, has fewer than four
-challenges and leaves an exercise they do not avoid to add, unless the goal is a habit. The suggestions and the answers they were written for are kept on
+the day too, each unless the month gives a reason (a challenge with it left as too hard or because it hurt, read from
+its plan as well as its sets, one left for lack of time, one that asked it and felt mostly hard, or a workout longer
+than their minutes); no plan under its least, half their minutes or half of what their limits can fill with exercise
+and normal rests when that is less, unless the goal is a habit. Towards that least a rest counts for at most `NORMAL_REST` (90 seconds, `src/coach/rules.ts`): a longer
+rest is allowed but adds nothing, so a person whose limits leave only a few minutes of exercise gets a shorter plan, not
+one padded with rest. The refusal names only the ways out the other rules allow (exercises of the month with room under
+their `most` day and how much, none from a challenge they left because it hurt; one new exercise while the plan has none
+and fewer than four challenges; for a challenge of two or more rounds, the rest after each round that would reach the
+least while it stays within 90 seconds; never smaller sets in more rounds, which add only rest) and says so when a
+challenge of one round has a rest, which never counts; their main
+training (the challenge with the most workouts, unless they left it or it felt mostly hard, with only the exercises of it
+they trained, and without those they avoid or left a challenge with because it hurt or was too hard) carried forward as one challenge with all its exercises and at least its rounds (a
+ladder's rungs count as rounds), none of its amounts more than a
+fifth lower (nor below where that exercise must start), ending with a test for "stronger"; every exercise trained on 3
+or more days of the 30 in some challenge, unless they avoid it or left a challenge with it because it hurt or was too hard
+(not for being too easy, boring or out of time); and no number in a name or
+why that is in neither the month, the numbers the request names, nor the challenges (a date or a year is not a
+number). The request names the numbers of these rules, all worked out together in `limitsOf` in `src/coach/rules.ts`
+and read by the refusals, so the model is not left to work them out and no two of them cross: for each exercise of the
+month `limits` (the `most` one set and one day may ask, the `least` its biggest set, its biggest day and its first
+day's biggest set may be, or null; the first day's only while that day adds up to less than its `asked` day), the same
+in `untrained` for an exercise a challenge of theirs asked for that they never trained, `workoutSeconds` (the `least`
+and `most` seconds of the longest day, and an `aim` halfway between the least and the most, or what their limits can
+fill when that is less, which the model otherwise lands just under the least; the `least` is half their minutes, or
+half of what their limits can fill when that is less, null for a habit; what the limits can fill is each exercise they
+may do, and the one new exercise with the most, at its `most` day in sets as big as its `most` set, with a 90-second
+rest between them, in no more sets than the builder's smallest set fits into that day, so a least is never only reached at every
+ceiling; and the least is never more than the plan below reaches), `main` (its name, the exercises it carries
+`with`, the `rounds` it keeps, the `least` of each in one set and a day unless that is over the exercise's `most`, and
+whether it ends with a `test`, or null), and `keep` (the exercises a challenge must have). A plan on every one of these
+floors (main training in its own shape, a ladder as a ladder whose top rung is its set floor, the rest packed by rounds
+into at most four challenges) is checked against the answer's schema (`nextOf`) and every rule, the waived ones too
+but the least; when it fails, main training's rounds give way first (`rounds` null), then every floor (all `least` null,
+`main` with no `least`), then main training itself, since a ceiling always wins. That plan, filled toward the ceilings
+with the other exercises they may do and rests up to 90 seconds, as far as every rule still accepts it, is the proof
+that the least can be reached (`witness`, which the invariant test in `src/coach/prompt.test.ts` runs through the same
+checks for every eval month and `src/coach/__fixtures__/crossed.ts`). The suggestions and the answers they were written for are kept on
 that review (`next`), replacing any earlier ones, and the report comes back with them. It answers 402 without Pro, 409
 when the account has no review the app can read, and 429 `{ error, limit: 'daily' }` after 5 asks for that review,
 refused ones included; a new review starts the count again.
 
 Both steps share `writeReview`/`writeNext` in `src/coach/write.ts`: a refused answer is asked again with the
-reasons, up to three asks of up to 30 s each, so the phone's two-minute wait (`WRITING_TIMEOUT` in
+reasons, up to three asks of up to 30 s each (when an ask fails at the gateway, a time-out or an error, after an answer
+that passed every rule that is never waived, that answer is kept and the failure still goes to Sentry; with none kept
+the failure fails the request), so the phone's two-minute wait (`WRITING_TIMEOUT` in
 `src/coach/report.ts`) keeps half a minute to spare, then the route answers 204 and keeps nothing new. Each review is a row of `coach_reviews` (date, numbers,
 review, `next`, `next_asked`). The next review is told what the last one kept (`before`: its date, focus and
 `remember` note, and its suggestions with the answers they were written for, or null), read leniently so a report
@@ -161,13 +204,29 @@ of the last month it was trained, so a smaller goal reached does not show as a d
 `evals/coach-cases.ts` (seven made-up people and six months of two simulated people who trained what the coach
 suggested, each with a profile). A case fails when either step comes back with nothing after three asks, or when a
 heuristic in `evals/checks.ts` objects: a number in the text that is not in the training or the suggestions, more than
-one number in a text the person reads under a chart, an exercise trained on 3 or more days that is in no suggestion (unless avoided or left), all suggestions
-together under half their minutes (not for "habit"), or no suggestion that carries their most trained challenge forward
-(its exercises together, no amount more than a small step lower, a test at the end for "stronger"; not needed when they
-left it or it felt mostly hard). Each result's metadata holds the time, asks, tokens, gateway cost and refusals of each
+one number in a text the person reads under a chart (the coach asks again for such a text, `recited` in
+`src/coach/texts.ts`, and keeps it on the third ask), an exercise trained on 3 or more days that is in no suggestion (unless avoided or left because it hurt or was too hard), all suggestions
+together under the request's `workoutSeconds` least, counted with the player's rests and each rest at most 90 seconds by
+the check's own count (not for "habit"; a least over half their minutes fails as well), or no suggestion that carries their most trained challenge forward
+(the exercises of it they trained together, without those avoided or left because they hurt or were too hard; at least
+the rounds the request tells, a ladder's rungs counted; no amount more than a small step lower, unless the request let
+that amount go; a test at the end for "stronger"; not needed when they left it or it felt mostly hard). Each result's metadata holds the time, asks, tokens, gateway cost and refusals of each
 step. It calls the model with the `OPENCODE_API_KEY` from the repo-root `.env`; a full run costs about two cents. Change
 the instructions in `src/coach/prompt.ts` only with a run before and after. `vp exec promptfoo view` shows the answers
 side by side.
+
+`evals/cost.test.ts` measures what the coach costs: the eval cases (review, then plan, graded with the eval's checks;
+`COACH_COST_EVAL_RUNS` times, 1 by default), a review of each saved month in `COACH_COST_PLANS` (a JSON list of
+`{ name, reviewOn, training, profile, before, review }`) and `COACH_COST_RUNS` plans of each from its saved review (8 by
+default). `COACH_COST_EFFORT` sets the model's reasoning effort (unset keeps the production one), and `COACH_COST_MAX_OUTPUT` its output token cap; a comma-separated list
+(`none,low,medium`) sends each request at every level back to back, in an order that rotates from one request to the
+next, so the provider's speed at the moment is shared by all levels. Two requests run at once, to keep clear of the
+gateway's token rate limit. It writes every ask (level; seconds; input, cached, output and reasoning tokens; gateway
+cost; the refusal sent back; a rate-limited call's error) and each final answer to `asks.json`, and to `summary.txt` a
+table per level (gateway dollars, seconds of the asks, asks, output and reasoning tokens per answer, nulls, eval cases
+passed per run, rate-limited calls and answers lost to them, which are left out of the figures) followed by the details
+of each level, in `COACH_COST_OUT`, both written again after each request so a stopped run keeps what it measured. It skips unless both are set, so `vp test run` never calls the model. From the repo
+root: `bash -ac '. ./.env && COACH_COST_PLANS=<file> COACH_COST_OUT=<dir> vp test run server/evals/cost.test.ts'`.
 
 ## Deploy
 

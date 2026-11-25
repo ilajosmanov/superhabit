@@ -19,7 +19,8 @@ import {
   type NextRequest,
   type ReviewRequest,
 } from './prompt';
-import { reviewProblems, tooLittle, tooMuch } from './rules';
+import { tooLittle, tooMuch } from './rules';
+import { recited, reviewProblems } from './texts';
 import { nextOf } from '@/coach/next';
 import { WRITING_TIMEOUT } from '@/coach/report';
 import { reviewOf } from '@/coach/review';
@@ -75,9 +76,11 @@ async function ask<T>(
       kept = output;
       refused = [refusal(more)];
     } catch (error) {
-      if (!NoObjectGeneratedError.isInstance(error) && !NoOutputGeneratedError.isInstance(error))
-        throw error;
+      const refusedAnswer =
+        NoObjectGeneratedError.isInstance(error) || NoOutputGeneratedError.isInstance(error);
+      if (!refusedAnswer && kept === null) throw error;
       Sentry.captureException(error, { tags: { 'coach.attempt': attempt } });
+      if (!refusedAnswer) return kept;
       refused = [refusal(issuesOf(error))];
     }
   }
@@ -90,6 +93,7 @@ export const writeReview = (model: LanguageModel, request: ReviewRequest) =>
     REVIEW_INSTRUCTIONS,
     toldReview(request),
     reviewOf(request.month).superRefine(refusing(reviewProblems)),
+    recited,
   );
 
 export const writeNext = (model: LanguageModel, request: NextRequest) =>

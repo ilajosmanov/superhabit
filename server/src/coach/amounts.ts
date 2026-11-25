@@ -1,15 +1,26 @@
 import type { ExerciseId } from '@/exercises/registry';
-import { readChallengePlan, sessionOn, type Block, type Challenge } from '@/workout/plan/plan';
+import {
+  expand,
+  readChallengePlan,
+  sessionOn,
+  type Block,
+  type Challenge,
+  type Session,
+  type Step,
+} from '@/workout/plan/plan';
 
 export type Amounts = { set: number; day: number };
 
 type Planned = Pick<Challenge, 'days' | 'parts' | 'schedule'>;
 type Day = readonly Block[];
 
+const played = (session: Session): Day =>
+  expand(session).map((step) => ({ rounds: 1, steps: [step] }));
+
 export const sessionsOf = ({ days, parts, schedule }: Planned) =>
   Array.from({ length: days }, (_, i) => i + 1)
     .filter((day) => schedule?.[day - 1] !== 'rest')
-    .map((day) => sessionOn({ days, parts, schedule }, day));
+    .map((day) => played(sessionOn({ days, parts, schedule }, day)));
 
 export function together(challenges: Planned[]): Day[] {
   const each = challenges.map(sessionsOf);
@@ -36,24 +47,21 @@ export function amountsOf(days: Day[]) {
   return most;
 }
 
-const SECONDS_A_REP = 3;
+export const SECONDS_A_REP = 3;
 
-export const longestSeconds = (days: Day[]) =>
+const stepSeconds = ({ exercise, goal }: Step, restAtMost: number) => {
+  if (goal.type === 'max') return 0;
+  if (exercise === 'rest') return Math.min(goal.n, restAtMost);
+  return (goal.type === 'reps' ? SECONDS_A_REP : 1) * goal.n;
+};
+
+export const longestSeconds = (days: Day[], restAtMost = Infinity) =>
   Math.max(
     0,
     ...days.map((session) =>
       session.reduce(
         (total, { rounds, steps }) =>
-          total +
-          rounds *
-            steps.reduce(
-              (one, { exercise, goal }) =>
-                goal.type === 'max'
-                  ? one
-                  : one +
-                    (exercise !== 'rest' && goal.type === 'reps' ? SECONDS_A_REP : 1) * goal.n,
-              0,
-            ),
+          total + rounds * steps.reduce((one, step) => one + stepSeconds(step, restAtMost), 0),
         0,
       ),
     ),

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
+import { EASY_SET, EASY_SETS } from './ceilings';
 import type { Digest, ExerciseDigest } from './digest';
-import { EASY_SET, EASY_SETS, lastGoal } from './rules';
+import { NORMAL_REST, toldLimits } from './rules';
 import { RANGE } from '@/challenges/builder';
 import type { Profile } from '@/coach/profile';
 import { groupsFor, type Review } from '@/coach/review';
@@ -43,23 +44,30 @@ const apart = ({ best: _best, bestBefore: _bestBefore, days, ...numbers }: Exerc
   days: days.map(({ best: _best, ...day }) => day),
 });
 
-export const told = (request: NextRequest) => ({
-  ...request,
-  month: {
-    ...request.month,
-    exercises: request.month.exercises.map((numbers) => ({
-      ...apart(numbers),
-      lastGoal: lastGoal(numbers),
-    })),
-  },
-});
+export function told(request: NextRequest) {
+  const { workout, main, keep, limits, untrained } = toldLimits(request);
+  return {
+    ...request,
+    workoutSeconds: workout,
+    main,
+    keep,
+    untrained: Object.fromEntries(untrained.map((exercise) => [exercise, limits(exercise)])),
+    month: {
+      ...request.month,
+      exercises: request.month.exercises.map((numbers) => ({
+        ...apart(numbers),
+        limits: limits(numbers.exercise),
+      })),
+    },
+  };
+}
 
 export const toldReview = (request: ReviewRequest) => ({
   ...request,
   month: {
     ...request.month,
     exercises: request.month.exercises.map((numbers) => {
-      const { asked: _asked, ...shown } = apart(numbers);
+      const { asked: _asked, lastGoal: _lastGoal, ...shown } = apart(numbers);
       return { ...shown, groups: groupsFor(numbers, request.month.from) };
     }),
   },
@@ -117,13 +125,15 @@ ${MONTH}
 
 How to suggest challenges:
 - Every challenge lasts 30 days, so the plan covers their whole next month. Give 1 to 4.
-- Keep every exercise they trained on 3 or more days in the last 30 (count its "days"), unless it is in "avoid" or they left a challenge with it. Their main training is the challenge with the most "workouts" (on a tie the later one): unless they left it or it felt mostly hard, carry it forward as one challenge with all its exercises and at least its rounds. Other exercises may have a challenge of their own. An exercise may be in more than one challenge.
+- Every exercise in "keep" needs a challenge: a plan that leaves one out is refused. "main" is their main training, the challenge with the most "workouts", or null when they left it or it felt mostly hard. Carry it forward as one challenge with every exercise in its "with" and, when "rounds" is not null, at least that many rounds (a ladder's rungs count as rounds). In that challenge each exercise of its "least" asks at least that "set" in one set and that "day" in a day, so cut no amount by more than a small step, even for an exercise "review" calls weaker, and with "test" true the challenge ends with a test. Other exercises may have a challenge of their own. An exercise may be in more than one challenge.
 - Any plan may add one exercise that is not in the month, in a challenge of its own, at an easy start.
-- Every challenge is done on the same training days, so all of them together are one workout. It must fit their minutes: count about 3 seconds a rep, the seconds of every hold, and the rests after every round. For example 3 rounds of 15 squats and 8 push-ups with 60 seconds of rest take 3 × (45 + 24 + 60) seconds, about 6 minutes. Before you answer, add up the minutes of all your challenges together. Unless the goal is "habit", a plan under half their minutes is refused: add more within the limits below, with more rounds of what they keep, an exercise they trained in the 30 days before, or the new exercise at its easy start.
-- Set each exercise's amount from what the month shows. Start where they are now: its "lastGoal", the goal they last reached, not where their old challenge began. After a test in the last 30 days, sets grow over the month to about two thirds of the latest test, or keep their goal when it is already higher. When they fell short of goals often, ask what they managed. When they reached every goal but it felt hard (felt, lastRepsSlower), keep the amount. When they reached every goal otherwise, grow by up to a fifth over the month. With the goal "stronger", every exercise ends with a test on the last day.
-- Limits, refused when broken. Measure every exercise from its "asked". One set may ask at most a fifth above its "set" (above its "goalSet" when there is no "set"), and its total for a day at most a fifth above its "day" (rounded down): the total is its amount times the rounds, over all its steps in all your challenges on the same day. After a test in the last 30 days, one set may instead ask up to two thirds of the latest test (rounded up), and the day's total rises by as much as the set did, to at least that one set. With no "asked", no "goalSet" and no test, as for a new exercise, a set starts easy: at most ${EASY_SET * RANGE.reps.min} reps or ${EASY_SET * RANGE.seconds.min} seconds. With no "asked", a day holds at most ${EASY_SETS} sets as big as one set may be. One set of ${RANGE.reps.min} reps or ${RANGE.seconds.min} seconds always fits. growTo and the top rung count. With the goal "stronger", the biggest set after a test may not be under half that test, unless the month gives one of the reasons for less named next. An exercise whose goals they all reached may not start below the "goalSet" of its last day with less in the day too, unless the month gives one of the reasons for less named next.
-- For an exercise of a challenge they left as too hard, all your challenges together must ask less than that challenge's "asked", in one set and in a day, unless a challenge with it they did not leave asked as much. When a challenge felt mostly hard, all your challenges together may ask no more of its exercises than its "asked", even when the exercise's own "asked" is higher. Never drop an exercise far below what they do: asking less than half its "day" in all your challenges together is refused unless the month gives a reason, which is a challenge with that exercise left as too_hard or because it hurt, or one that felt mostly hard, any challenge left for lack of time, or a workout of that challenge longer than their minutes.
-- Every exercise "review" lists as weaker gets a challenge they can finish, unless it is in "avoid" or they left a challenge with it: a plan that leaves one out is refused.
+- Every challenge is done on the same training days, so all of them together are one workout. Count about 3 seconds a rep, the seconds of every hold, and the rests the app gives: one after every round but the last, and one after every rung of a ladder but the last, so a challenge of one round has no rest. For example 3 rounds of 15 squats and 8 push-ups with 60 seconds of rest take 3 × (45 + 24) + 2 × 60 = 327 seconds: two rests, not three. Their longest day is measured, with every growTo reached. "workoutSeconds" gives the most seconds it may take and the least, null when nothing holds them to one: a plan outside them is refused. Towards "least" and "aim" a rest counts for at most ${NORMAL_REST} seconds: a longer rest is allowed but adds nothing, so reach them with exercise, not rest. Your count is rough, so plan for about its "aim", never just past "least". Before you answer, add up the seconds of all your challenges on that day. When it falls short, add within the limits: more of an exercise whose "most" "day" leaves room, the new exercise at its easy start, or rest up to ${NORMAL_REST} seconds after each round.
+- Set each exercise's amount from what the month shows. Start where they are now: its "lastGoal", the goal they last reached, not where their old challenge began. After a test in the last 30 days, sets grow over the month to about its "most" "set", or keep their goal when it is already higher. When they fell short of goals often, ask what they managed. When they reached every goal but it felt hard (felt, lastRepsSlower), keep the amount. When they reached every goal otherwise, grow over the month, at most to its "most" "set". With the goal "stronger", every exercise ends with a test on the last day.
+- Limits, refused when broken. Each exercise in "month" has "limits", already worked out from its month: what was asked of it, its latest test, the challenges they left or that felt mostly hard, and any reason for less. They hold for all your challenges together, counting growTo and the top rung:
+  - "most": "set" is the biggest one set may ask, "day" the most all its sets of one day may add up to: its amount times the rounds, over all its steps in all your challenges. A set as big as "set" fits only as many rounds as "set" goes into "day": with "set" 36 and "day" 36 that is one round, so an exercise in a challenge of 3 rounds then asks at most 12 a set, or gets a challenge of its own with fewer rounds.
+  - "least", when not null: "set" is the least its biggest set may be, "day" the least its biggest day may total, and "start" the least its biggest set on the first day may be, unless that first day adds up to at least its "asked" "day".
+  - "untrained" gives the same "limits" for an exercise a challenge of theirs asked for that they never trained. Any other exercise not in "month" starts easy: one set of at most ${EASY_SET * RANGE.reps.min} reps or ${EASY_SET * RANGE.seconds.min} seconds, and at most ${EASY_SETS * EASY_SET * RANGE.reps.min} reps or ${EASY_SETS * EASY_SET * RANGE.seconds.min} seconds in a day.
+- Every exercise "review" lists as weaker gets a challenge they can finish, unless it is in "avoid" or they left a challenge with it because it hurt or was too hard: a plan that leaves one out is refused.
 - When "before" has challenges, build on what happened to them: did they start one, how far did they get, how did it feel.
 - The goal shapes them. "stronger": fewer, harder reps and longer holds. "endurance": more reps or rounds at an easy pace with short rests. "habit": short and easy enough to do on every training day; keep the amounts where they are.
 - You plan one training day. The app spreads each challenge over the 30 days by itself and makes the other days rest days.
@@ -134,4 +144,4 @@ How to suggest challenges:
   - "ladder" is one round per rung: rung r asks for first + climb × (r − 1). "up" climbs to the top, "down" comes down from it, "updown" does both.
 - Reps go from ${RANGE.reps.min} to ${RANGE.reps.max}, holds from ${RANGE.seconds.min} to ${RANGE.seconds.max} seconds.
 
-How to word them: "name" is two or three words, such as "Lunges first". "why" is one short line on what changes against their last 30 days, such as "Squats grow from 25 to 30. Push-ups hold at 12."`;
+How to word them: "name" is two or three words, such as "Lunges first". "why" is one short line on what changes against their last 30 days, such as "Squats grow from 25 to 30. Push-ups hold at 12.", with only numbers from their month or the challenge: never minutes or totals you worked out.`;
