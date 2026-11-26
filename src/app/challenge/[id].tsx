@@ -11,7 +11,7 @@ import { saveFailed } from '@/components/save-failed';
 import { join } from '@/challenges/library';
 import { useLibrary } from '@/challenges/library-live';
 import { challengePage } from '@/challenges/library-view';
-import { doneToday, restingToday } from '@/challenges/run-view';
+import { doneToday, restingToday, startsLine } from '@/challenges/run-view';
 import { IconButton } from '@/components/icon-button';
 import { sfSymbol } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
@@ -120,7 +120,13 @@ export default function ChallengeDetailScreen() {
           )}
           {joined && <LeaveButton runId={joined.runId} />}
           <View className="flex-1">
-            {joined && restingToday(joined.run) ? (
+            {joined?.run.startsIn ? (
+              <View className="h-15 items-center justify-center">
+                <Text className="font-sans text-base text-muted">
+                  {startsLine(joined.run.startsIn)}
+                </Text>
+              </View>
+            ) : joined && restingToday(joined.run) ? (
               <View className="h-15 items-center justify-center">
                 <Text className="font-sans text-base text-muted">Rest day · no workout due</Text>
               </View>

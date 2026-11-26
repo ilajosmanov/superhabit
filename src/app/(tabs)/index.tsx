@@ -28,7 +28,7 @@ export default function HomeScreen() {
   const shown = picked !== null && picked >= first && picked <= today ? picked : today;
   const kind = streak.kind(shown);
   const rows = dayLog(library, shown, today);
-  const plan = todayPlan(useYourRuns(), today);
+  const plan = todayPlan(useYourRuns());
   const shows = homeShows(plan);
   const intro = !streak.trained
     ? "Do any set, and that day's square turns amber. Days in a row are your streak."

@@ -30,7 +30,7 @@ export function SwitchRow({
         <Text className="font-sans text-sm text-muted">{note}</Text>
       </View>
       <View onStartShouldSetResponder={() => true}>
-        <Host matchContents>
+        <Host ignoreSafeArea="all" matchContents>
           <Toggle
             label={label}
             isOn={value}

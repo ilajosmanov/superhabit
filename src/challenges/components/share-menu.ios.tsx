@@ -31,7 +31,7 @@ export function ShareMenu({
   onPick: (target: ShareTarget) => void;
 }) {
   return (
-    <Host matchContents style={{ minWidth: SIDE, minHeight: SIDE }}>
+    <Host ignoreSafeArea="all" matchContents style={{ minWidth: SIDE, minHeight: SIDE }}>
       <Menu
         label={
           <RNHostView matchContents>

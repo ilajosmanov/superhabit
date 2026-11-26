@@ -38,7 +38,7 @@ function playing(arenaId: string, startsOn: string, days: number) {
   keepArenaRuns([{ arenaId, startsOn, challenge }]);
 }
 
-const home = () => todayPlan(yourRuns(library(), today()), today());
+const home = () => todayPlan(yourRuns(library(), today()));
 
 beforeAll(migrateDatabase);
 beforeEach(() => {

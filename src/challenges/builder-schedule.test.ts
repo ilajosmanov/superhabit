@@ -79,8 +79,8 @@ describe('calendar and day-by-day previews', () => {
     expect(restOnWeekday(d, 2, start, true)).toBe(d);
     const resting = restOnWeekday(setDays(d, 2), 2, start, true);
     expect(setDays(resting, 1)).toBe(resting);
-    for (const days of [0, 366, 2.5, NaN, Infinity]) expect(setDays(d, days)).toBe(d);
-    expect(setDays(d, 365).days).toBe(365);
+    for (const days of [0, 31, 366, 2.5, NaN, Infinity]) expect(setDays(d, days)).toBe(d);
+    expect(setDays(d, 30).days).toBe(30);
   });
 
   it('grows across training days and tests on the final training day before closing recovery', () => {

@@ -25,7 +25,7 @@ export function AmountSlider({
   const colors = useColors();
   const last = useRef<number | null>(null);
   return (
-    <Host matchContents={{ vertical: true }}>
+    <Host ignoreSafeArea="all" matchContents={{ vertical: true }}>
       <Slider
         value={value}
         min={min}

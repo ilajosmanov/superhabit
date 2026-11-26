@@ -502,8 +502,8 @@ export const draftOf = (report: Report, suggestion: number, start: Day): Draft |
     : null;
 };
 
-export function startDraft(suggestion: number, draft: Draft): string | null {
-  const made = create(toChallenge(draft), 'coach');
+export function startDraft(suggestion: number, draft: Draft, start?: Day): string | null {
+  const made = create(toChallenge(draft), 'coach', start);
   if (made) keepStarted(suggestion, made);
   return made;
 }

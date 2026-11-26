@@ -7,7 +7,6 @@ import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import {
   defineChallenge,
   validateChallenge,
-  MAX_DAYS,
   MAX_GOAL,
   trainingDaysNeeded,
   type Challenge,
@@ -29,6 +28,7 @@ export const RANGE = {
   seconds: { min: 10, max: 300, step: 10 },
 } as const;
 export const DAY_CHOICES = [7, 14, 21, 30] as const;
+export const RUN_MAX = 30;
 // shortcut: 20 rounds (or rungs) holds the longest of ours; widen it (or type rounds) if people ask for more.
 export const ROUNDS_MAX = 20;
 export const unitOf = (exercise: ExerciseId) => (isHold(exercise) ? 'seconds' : 'reps');
@@ -625,7 +625,7 @@ function withSchedule(
 const weekOf = (d: Draft): readonly ScheduledDay[] =>
   d.week ?? Array.from({ length: 7 }, (_, i) => d.schedule?.[i] ?? 'training');
 export function setDays(d: Draft, days: number): Draft {
-  if (days === d.days || !Number.isInteger(days) || days < 1 || days > MAX_DAYS) return d;
+  if (days === d.days || !Number.isInteger(days) || days < 1 || days > RUN_MAX) return d;
   const week = weekOf(d);
   const schedule = Array.from({ length: days }, (_, i) => d.schedule?.[i] ?? week[i % 7]);
   return accept(d, withSchedule({ ...d, days }, schedule, week));
@@ -652,6 +652,16 @@ export function restOnDay(d: Draft, day: number, on: boolean): Draft {
     i === day ? (on ? 'rest' : 'training') : (d.schedule?.[i] ?? 'training'),
   );
   return accept(d, withSchedule(d, schedule, weekOf(d)));
+}
+const WEEK: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
+export function moveStart(d: Draft, from: Day, to: Day): Draft {
+  const resting = restWeekdays(d, from);
+  if (from === to || !resting.includes(true)) return d;
+  const cleared = WEEK.reduce((moved, weekday) => restOnWeekday(moved, weekday, to, false), d);
+  return WEEK.reduce(
+    (moved, weekday) => (resting[weekday] ? restOnWeekday(moved, weekday, to, true) : moved),
+    cleared,
+  );
 }
 export function restWeekdays(d: Draft, start: Day): readonly boolean[] {
   const offset = weekdayOffset(start);

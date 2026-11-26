@@ -74,7 +74,7 @@ export function JoinedCard({
   const body = (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`${entry.name}${fromCoach ? ', from your coach' : ''}, day ${run.day} of ${run.days}, ${status.toLowerCase()}`}
+      accessibilityLabel={`${entry.name}${fromCoach ? ', from your coach' : ''}${run.startsIn ? '' : `, day ${run.day} of ${run.days}`}, ${status.toLowerCase()}`}
       android_ripple={{ color: colors.line }}
       className="gap-5 p-5 ios:active:opacity-70"
     >
@@ -104,9 +104,11 @@ export function JoinedCard({
             maxFontSizeMultiplier={1}
             className="font-sans text-8xl font-extralight leading-numeral tracking-tighter text-chalk"
           >
-            {run.day}
+            {run.startsIn ?? run.day}
           </Text>
-          <Text className="font-label text-xs tracking-widest text-muted">OF {run.days}</Text>
+          <Text className="font-label text-xs tracking-widest text-muted">
+            {run.startsIn ? (run.startsIn === 1 ? 'DAY TO GO' : 'DAYS TO GO') : `OF ${run.days}`}
+          </Text>
         </View>
       </View>
 

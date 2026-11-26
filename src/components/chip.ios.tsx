@@ -30,7 +30,7 @@ export function Chip({
 }) {
   const colors = useColors();
   return (
-    <Host matchContents>
+    <Host ignoreSafeArea="all" matchContents>
       <Button
         label={count === undefined ? label : `${label}  ${count}`}
         onPress={onPress}
@@ -59,7 +59,7 @@ export function ActionChip({
 }) {
   const colors = useColors();
   return (
-    <Host matchContents>
+    <Host ignoreSafeArea="all" matchContents>
       <Button
         label={label}
         systemImage={sfSymbol(icon)}

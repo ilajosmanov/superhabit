@@ -40,6 +40,8 @@ export function ChallengeBuilder() {
     locked,
     fixed,
     onSave,
+    startable,
+    moveStart,
   } = useBuild();
   const router = useRouter();
   const colors = useColors();
@@ -58,7 +60,7 @@ export function ChallengeBuilder() {
           label={action}
           onPress={() => {
             if (saved.current) return;
-            const go = onSave(draft);
+            const go = onSave(draft, from);
             if (go === 'limit') return refuse();
             if (!go) return saveFailed();
             saved.current = true;
@@ -128,7 +130,13 @@ export function ChallengeBuilder() {
         )}
       </View>
 
-      <BuilderDays draft={draft} from={from} restLocked={restLocked} onChange={setDraft} />
+      <BuilderDays
+        draft={draft}
+        from={from}
+        restLocked={restLocked}
+        onStart={startable ? moveStart : undefined}
+        onChange={setDraft}
+      />
 
       <SwitchRow
         label="Start over if I miss a day"

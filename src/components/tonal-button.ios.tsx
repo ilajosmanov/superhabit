@@ -1,4 +1,4 @@
-import { Button, Host } from '@expo/ui/swift-ui';
+import { Button, Host, Label } from '@expo/ui/swift-ui';
 import {
   buttonStyle,
   controlSize,
@@ -28,10 +28,8 @@ export function TonalButton({
 }) {
   const colors = useColors();
   return (
-    <Host matchContents={wide ? { vertical: true } : true}>
+    <Host ignoreSafeArea="all" matchContents={wide ? { vertical: true } : true}>
       <Button
-        label={label}
-        systemImage={icon && sfSymbol(icon)}
         onPress={onPress}
         modifiers={[
           buttonStyle('bordered'),
@@ -39,10 +37,15 @@ export function TonalButton({
           tint(colors.line),
           foregroundStyle(disabled ? colors.muted : colors.chalk),
           font({ family: 'Geist', size: 17, weight: 'medium' }),
-          ...(wide ? [frame({ maxWidth: 10_000 })] : []),
           off(disabled),
         ]}
-      />
+      >
+        <Label
+          title={label}
+          systemImage={icon && sfSymbol(icon)}
+          modifiers={wide ? [frame({ maxWidth: 10_000 })] : []}
+        />
+      </Button>
     </Host>
   );
 }

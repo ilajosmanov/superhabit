@@ -267,6 +267,21 @@ describe('scheduled recovery', () => {
     });
   });
 
+  it('waits for a run that starts later: nothing due before its first day, then day 1', () => {
+    const start = addDays(today(), 3);
+    create(squats(7), undefined, start);
+    const [run] = library().runs;
+    expect(run.startedOn).toBe(start);
+    const [waiting] = yourRuns(library(), today());
+    expect(waiting.challenge && waiting.run).toMatchObject({ day: 0, startsIn: 3 });
+    expect(todayPlan([waiting]).rows).toEqual([]);
+    expect(sessionChallenge(library(), run.id, today()).challenge).toBeNull();
+    const [started] = yourRuns(library(), start);
+    expect(started.challenge && started.run).toMatchObject({ day: 1 });
+    expect(started.challenge && started.run.startsIn).toBeUndefined();
+    expect(sessionChallenge(library(), run.id, start).challenge).not.toBeNull();
+  });
+
   it('requires every active challenge to rest, including two overlapping schedules', () => {
     create(scheduled());
     create({ ...squats(7), schedule: weeklySchedule(7, [1, 4]) });
@@ -420,7 +435,7 @@ describe('writes', () => {
         ]),
       );
     expect(origins()).toEqual({ [yoursId]: null, [coachId]: 'coach' });
-    expect(todayPlan(yourRuns(library(), today()), today()).rows.map((row) => row.origin)).toEqual([
+    expect(todayPlan(yourRuns(library(), today())).rows.map((row) => row.origin)).toEqual([
       null,
       'coach',
     ]);

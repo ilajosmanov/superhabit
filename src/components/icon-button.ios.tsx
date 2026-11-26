@@ -51,6 +51,7 @@ export function IconButton({
   const side = diameter ?? 44;
   return (
     <Host
+      ignoreSafeArea="all"
       matchContents
       style={[{ minWidth: side, minHeight: side }, edge ? { marginRight: -10 } : null, style]}
     >

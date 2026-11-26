@@ -37,6 +37,7 @@ export function TextButton({
   const color = disabled ? colors.muted : (given ?? colors.chalk);
   return (
     <Host
+      ignoreSafeArea="all"
       matchContents={wide ? { vertical: true } : true}
       style={[{ minHeight: wide ? 48 : 44 }, style]}
     >

@@ -16,7 +16,7 @@ export function Segments<T extends string | number>({
 }) {
   const selected = choices.find((choice) => choice === value) ?? null;
   return (
-    <Host matchContents={{ vertical: true }}>
+    <Host ignoreSafeArea="all" matchContents={{ vertical: true }}>
       <Picker<T | null>
         selection={selected}
         onSelectionChange={(choice) => {

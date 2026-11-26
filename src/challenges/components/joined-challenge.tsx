@@ -45,7 +45,10 @@ export function JoinedChallenge({
       <View className="-mt-5 flex-row items-center gap-2">
         {!resting && !doneToday(run) && <View className="size-1.5 rounded-full bg-accent" />}
         <Text className="font-label text-xs tracking-widest text-muted">
-          {line ?? `DAY ${run.day} OF ${run.days} · ${status}`}
+          {line ??
+            (run.startsIn
+              ? `${run.days} DAYS · ${status}`
+              : `DAY ${run.day} OF ${run.days} · ${status}`)}
         </Text>
       </View>
 
