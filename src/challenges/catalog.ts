@@ -17,6 +17,14 @@ export type CatalogEntry = {
   note?: string;
 };
 
+const MAX_TILES = 5;
+
+export function stackTiles(all: readonly ExerciseId[]) {
+  const exercises = [...new Map(all.map((id) => [EXERCISES[id].name, id])).values()];
+  const shown = exercises.slice(0, MAX_TILES);
+  return { exercises, shown, extra: exercises.length - shown.length };
+}
+
 const entries = new WeakMap<Challenge, CatalogEntry>();
 
 export function toEntry(id: string, challenge: Challenge): CatalogEntry {

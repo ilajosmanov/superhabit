@@ -7,8 +7,8 @@ import { SurpriseButton } from '@/challenges/components/surprise-button';
 import { useSurprise } from '@/challenges/components/surprise-sheet';
 import { useLibrary, useYourRuns } from '@/challenges/library-live';
 import { dayLog } from '@/challenges/library-view';
-import { AllDone, NothingPlanned, TodayList } from '@/challenges/components/today-plan';
-import { todayPlan } from '@/challenges/today-plan';
+import { AllDone, NothingPlanned, TodayList, Tomorrow } from '@/challenges/components/today-plan';
+import { homeShows, todayPlan } from '@/challenges/today-plan';
 import { CoachButton } from '@/coach/components/coach-button';
 import { Screen } from '@/components/screen';
 import { StreakPanel } from '@/streak/components/streak-panel';
@@ -28,9 +28,8 @@ export default function HomeScreen() {
   const shown = picked !== null && picked >= first && picked <= today ? picked : today;
   const kind = streak.kind(shown);
   const rows = dayLog(library, shown, today);
-  const plan = todayPlan(useYourRuns());
-  const over = plan.rows.length > 0 && plan.left === 0 && plan.outdated.length === 0;
-  const none = plan.rows.length === 0 && plan.outdated.length === 0 && !plan.tomorrow;
+  const plan = todayPlan(useYourRuns(), today);
+  const shows = homeShows(plan);
   const intro = !streak.trained
     ? "Do any set, and that day's square turns amber. Days in a row are your streak."
     : undefined;
@@ -41,7 +40,7 @@ export default function HomeScreen() {
   return (
     <Screen
       label="REPREPGO"
-      title={over || none ? undefined : 'Home'}
+      title={shows === 'done' || shows === 'nothing' ? undefined : 'Home'}
       intro={intro}
       action={
         <View className="flex-row">
@@ -50,10 +49,12 @@ export default function HomeScreen() {
         </View>
       }
     >
-      {over ? (
+      {shows === 'done' ? (
         <AllDone plan={plan} intro={intro} />
-      ) : none ? (
+      ) : shows === 'nothing' ? (
         <NothingPlanned />
+      ) : shows === 'tomorrow' ? (
+        <Tomorrow plan={plan} />
       ) : (
         <TodayList plan={plan} />
       )}

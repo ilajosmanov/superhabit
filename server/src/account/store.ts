@@ -6,18 +6,22 @@ import {
   exists,
   getTableName,
   gt,
-  inArray,
   isNull,
   lt,
   notExists,
   or,
   sql,
 } from 'drizzle-orm';
-import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
+import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 
+import type { Day } from '@/lib/day';
+
+import { awaitingVerdict, leaveAll } from '../arenas/store';
 import { consentsInForce } from '../consents/store';
-import type { Db } from '../db/db';
+import { inList, type Db } from '../db/db';
 import {
+  arenaPeople,
+  arenas,
   challenges,
   challengeVersions,
   changes,
@@ -25,10 +29,12 @@ import {
   coachReviews,
   consents,
   deletions,
+  nicknames,
   proUntil,
   runs,
   session,
   sets,
+  stakeRefunds,
   streakEvents,
   syncUsage,
   traces,
@@ -62,17 +68,25 @@ export async function me(db: Db, userId: string) {
   };
 }
 
-const deletingAccount = (db: Db, userId: string) =>
-  [
-    db.insert(deletions).values({ userId, requestedAt: Date.now() }).onConflictDoNothing(),
-    db
-      .update(coachJobs)
-      .set({ status: 'failed', finishedAt: Date.now() })
-      .where(and(eq(coachJobs.userId, userId), eq(coachJobs.status, 'running'))),
-    db.delete(user).where(eq(user.id, userId)),
-  ] as const;
+const stoppingCoach = (db: Db, userId: string) =>
+  db
+    .update(coachJobs)
+    .set({ status: 'failed', finishedAt: Date.now() })
+    .where(and(eq(coachJobs.userId, userId), eq(coachJobs.status, 'running')));
 
-export const deleteAccount = (db: Db, userId: string) => db.batch(deletingAccount(db, userId));
+export async function deleteAccount(db: Db, userId: string, today: Day) {
+  const [asked] = await db
+    .insert(deletions)
+    .values({ userId, requestedAt: Date.now(), leavesOn: today })
+    .onConflictDoUpdate({
+      target: deletions.userId,
+      set: { leavesOn: sql`coalesce(${deletions.leavesOn}, excluded.leaves_on)` },
+    })
+    .returning({ leavesOn: deletions.leavesOn });
+  await stoppingCoach(db, userId);
+  await leaveAll(db, userId, asked?.leavesOn ?? today, Date.now());
+  await db.delete(user).where(eq(user.id, userId));
+}
 
 const MOVED = [
   challenges,
@@ -140,7 +154,9 @@ export async function mergeAccount(db: Db, anonId: string, googleId: string) {
       sql`update ${consents} set withdrawn_at = ${now} where ${ofAnon} and withdrawn_at is null and ${anonLives} and exists (select 1 from ${consents} as google where google.user_id = ${googleId} and google.kind = ${consents}.kind and google.withdrawn_at is null)`,
     ),
     move(consents),
-    ...deletingAccount(db, anonId),
+    stoppingCoach(db, anonId),
+    db.insert(deletions).values({ userId: anonId, requestedAt: now }).onConflictDoNothing(),
+    db.delete(user).where(eq(user.id, anonId)),
   ]);
   const left = await db.get<Record<string, number>>(
     sql`select ${sql.join(
@@ -159,13 +175,13 @@ export async function mergeAccount(db: Db, anonId: string, googleId: string) {
   }
 }
 
-export async function deleteByCode(db: Db, code: string) {
+export async function deleteByCode(db: Db, code: string, today: Day) {
   const [found] = await db
     .select({ id: user.id })
     .from(user)
     .where(and(eq(user.id, code), eq(user.isAnonymous, true)));
   if (!found) return false;
-  await deleteAccount(db, found.id);
+  await deleteAccount(db, found.id, today);
   return true;
 }
 
@@ -189,7 +205,8 @@ export async function deleteExpiredAnonymous(db: Db, now: number) {
       ),
     )
     .limit(EXPIRED_PER_RUN);
-  for (const { id } of expired) await deleteAccount(db, id);
+  const today = new Date(now).toISOString().slice(0, 10);
+  for (const { id } of expired) await deleteAccount(db, id, today);
 }
 
 const LEFT = [
@@ -205,21 +222,44 @@ const LEFT = [
   coachJobs,
   proUntil,
   syncUsage,
+  stakeRefunds,
 ] as const;
 const PURGE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-export function purgeDeleted(db: Db) {
+export async function purgeDeleted(db: Db) {
   const now = Date.now();
-  const deleted = db
-    .select({ userId: deletions.userId })
-    .from(deletions)
-    .where(or(isNull(deletions.purgedAt), gt(deletions.requestedAt, now - PURGE_WINDOW_MS)));
-  const purge = (table: (typeof LEFT)[number]) =>
-    db.delete(table).where(inArray(table.userId, deleted));
+  const gone = and(
+    or(isNull(deletions.purgedAt), gt(deletions.requestedAt, now - PURGE_WINDOW_MS)),
+    notExists(db.select().from(user).where(eq(user.id, deletions.userId))),
+  );
+  const asked = await db.select({ userId: deletions.userId }).from(deletions).where(gone);
+  const askedIds = asked.map((d) => d.userId);
+  const waiting = new Set(await awaitingVerdict(db, askedIds, now));
+  const ids = askedIds.filter((id) => !waiting.has(id));
+  if (ids.length === 0) return;
+  const deleted = (column: SQLiteColumn) => inList(column, ids);
+  const purge = (table: (typeof LEFT)[number]) => db.delete(table).where(deleted(table.userId));
+  const tombstone = (column: SQLiteColumn) =>
+    sql`coalesce((select 'deleted:' || key from ${nicknames} where ${nicknames.userId} = ${column}), 'deleted:' || lower(hex(randomblob(8))))`;
   const [first, ...rest] = LEFT;
-  return db.batch([
+  await db.batch([
+    db
+      .update(arenaPeople)
+      .set({ userId: tombstone(arenaPeople.userId) })
+      .where(deleted(arenaPeople.userId)),
+    db
+      .update(arenas)
+      .set({ ownerId: tombstone(arenas.ownerId) })
+      .where(deleted(arenas.ownerId)),
+    db
+      .update(nicknames)
+      .set({ userId: sql`'deleted:' || ${nicknames.key}` })
+      .where(deleted(nicknames.userId)),
     purge(first),
     ...rest.map(purge),
-    db.update(deletions).set({ purgedAt: now }).where(isNull(deletions.purgedAt)),
+    db
+      .update(deletions)
+      .set({ purgedAt: now })
+      .where(and(isNull(deletions.purgedAt), deleted(deletions.userId))),
   ]);
 }

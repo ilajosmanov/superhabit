@@ -1,8 +1,14 @@
 import { createActor, fromCallback, fromPromise, SimulatedClock } from 'xstate';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vite-plus/test';
 
 import { keepSynced } from './keep-synced';
+import { arenaChallenge } from '@/arenas/arena-view';
+import { card, overview } from '@/arenas/__fixtures__/arenas';
+import { keepArenaRuns } from '@/challenges/library';
 import type { Account } from '@/storage/account';
+import { db, migrateDatabase } from '@/storage/__fixtures__/database';
+import { runs } from '@/storage/schema';
+import { modules } from '@/workout/__fixtures__/session';
 
 const writes = vi.hoisted(() => ({ heard: (_change: { tableName: string }) => {} }));
 vi.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => {} }) }));
@@ -25,12 +31,33 @@ const stages = vi.hoisted(() => ({
   shareTraces: vi.fn(async () => {}),
   freeUpSpace: vi.fn(),
   deleteOldVideos: vi.fn(),
+  call: vi.fn(async (_path: string): Promise<unknown> => null),
 }));
+vi.mock('@/account/call', () => ({
+  call: stages.call,
+  Refused: class extends Error {},
+  thrown: () => null,
+  whyCallFailed: fromPromise(async () => 'failed'),
+}));
+vi.mock('@/account/server', () => ({ SessionGone: class extends Error {} }));
+vi.mock('expo-file-system', () => modules['expo-file-system']);
+vi.mock('reprepgo-gzip-file', () => modules['reprepgo-gzip-file']);
+vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
+vi.mock('expo', () => ({
+  uuid: {
+    v4: () => crypto.randomUUID(),
+    v5: (name: string, namespace: string) => `${namespace}:${name}`,
+    namespace: { url: 'url' },
+  },
+}));
+vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.0.0' } } }));
 vi.mock('@/account/sync', () => ({ syncRound: stages.syncRound }));
 vi.mock('@/account/purchases', () => ({ askStoreAgain: stages.askStoreAgain }));
 vi.mock('@/account/share-traces', () => ({ shareTraces: stages.shareTraces }));
 vi.mock('@/account/consent', () => ({ sharingNow: () => false }));
 vi.mock('@/account/store', () => ({
+  sessionNow: () => `${fake.kept.id}:0`,
+  cookieCrossed: () => false,
   isPaid: () => fake.paid,
   videoBackup: () => ({ on: fake.backupOn, mobileData: false }),
 }));
@@ -52,9 +79,10 @@ const fake = vi.hoisted(() => {
   const kept: Account = { id: 'ann', name: 'Ann', image: null, signedOut: false };
   return { kept, paid: false, room: true, backupOn: false };
 });
-vi.mock('@/storage/account', () => ({ account: () => fake.kept }));
+vi.mock('@/storage/account', () => ({ account: () => fake.kept, userId: () => fake.kept.id }));
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+beforeAll(migrateDatabase);
 function start(...outcomes: ('ok' | 'offline' | 'held' | 'heldOffline')[]) {
   const clock = new SimulatedClock();
   const rounds: boolean[] = [];
@@ -259,6 +287,76 @@ describe('keeping the account synced', () => {
     ).start();
     await vi.waitFor(() => expect(stages.shareTraces).toHaveBeenCalled());
     expect(stages.askStoreAgain).toHaveBeenCalledWith('ann:1');
+    actor.stop();
+  });
+
+  it('after a round, closes arena runs you lost and picks up ones joined elsewhere; a failed read fails no round', async () => {
+    const PLAN = [{ steps: [{ exercise: 'squat', goal: { type: 'reps', n: 10 } }], rounds: 1 }];
+    const arena = { name: 'Lost', plan: PLAN, days: 7, dailyTotal: false, startsOn: '2026-12-01' };
+    const challenge = arenaChallenge(arena);
+    if (!challenge) throw new Error('the plan should run as an arena');
+    keepArenaRuns([{ arenaId: 'lost', startsOn: arena.startsOn, challenge }]);
+    const joined = card({ id: 'joined', plan: PLAN, days: 7 });
+    stages.call.mockImplementation(async (path) => {
+      if (path !== '/arenas') throw new Error(`unexpected ${path}`);
+      return overview({ mine: [joined] });
+    });
+    stages.shareTraces.mockClear();
+    const actor = createActor(
+      keepSynced.provide({ actors: { listen: fromCallback(() => {}) } }),
+    ).start();
+    await vi.waitFor(() => expect(stages.shareTraces).toHaveBeenCalled());
+    actor.stop();
+    const open = db()
+      .select()
+      .from(runs)
+      .all()
+      .filter((run) => run.groupChallengeId !== null && run.endedOn === null)
+      .map((run) => run.groupChallengeId);
+    expect(open).toEqual(['joined']);
+
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    stages.call.mockClear().mockRejectedValueOnce(new TypeError('Network request failed'));
+    stages.shareTraces.mockClear();
+    const offline = createActor(
+      keepSynced.provide({ actors: { listen: fromCallback(() => {}) } }),
+    ).start();
+    await vi.waitFor(() => expect(stages.shareTraces).toHaveBeenCalled());
+    expect(stages.call).toHaveBeenCalledWith('/arenas', undefined);
+    offline.stop();
+
+    stages.call.mockClear();
+    stages.shareTraces.mockClear();
+    fake.kept = { ...fake.kept, anonymous: true };
+    const anonymous = createActor(
+      keepSynced.provide({ actors: { listen: fromCallback(() => {}) } }),
+    ).start();
+    await vi.waitFor(() => expect(stages.shareTraces).toHaveBeenCalled());
+    expect(stages.call).not.toHaveBeenCalled();
+    anonymous.stop();
+    fake.kept = { ...fake.kept, anonymous: false };
+  });
+
+  it('pulls again when the phone reaches a new day, so the next cycle of a repeating arena shows', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 30, 23, 59, 30) });
+    onTestFinished(() => void vi.useRealTimers());
+    const rounds: boolean[] = [];
+    const actor = createActor(
+      keepSynced.provide({
+        actors: {
+          round: fromPromise<boolean, boolean>(async ({ input }) => {
+            rounds.push(input);
+            return false;
+          }),
+        },
+      }),
+    ).start();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(rounds).toEqual([true]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(rounds).toEqual([true, true]);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(rounds).toEqual([true, true]);
     actor.stop();
   });
 

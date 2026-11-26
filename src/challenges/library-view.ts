@@ -43,6 +43,7 @@ type DayAmounts = {
 type ActiveRun = {
   challengeId: string;
   runId: string;
+  arenaId: string | null;
   origin: Library['challenges'][number]['origin'];
   challenge: Readable;
   run: RunView;
@@ -52,7 +53,13 @@ type ActiveRun = {
 export type Joined = ActiveRun & {
   amounts: readonly DayAmounts[];
 };
-export type Unavailable = { challengeId: string; runId: string; name: string; challenge: null };
+export type Unavailable = {
+  challengeId: string;
+  runId: string;
+  arenaId: string | null;
+  name: string;
+  challenge: null;
+};
 export type Yours = ActiveRun | Unavailable;
 
 export function readVersion(row: Library['versions'][number]): Readable | null {
@@ -121,11 +128,14 @@ function yours(
 ): Yours | null {
   const at = runInput({ library, ...stored }, run, during?.versionId);
   if (!at) return null;
+  const arenaId = run.groupChallengeId;
   const { challenge, found, version, versions, input } = at;
   if (challenge.retiredAt !== null) return null;
   if (!version) {
     const name = found?.row.name ?? '';
-    return run.endedOn ? null : { challengeId: challenge.id, runId: run.id, name, challenge: null };
+    return run.endedOn
+      ? null
+      : { challengeId: challenge.id, runId: run.id, arenaId, name, challenge: null };
   }
   const { days, state } = runCalendar(
     during ? counting({ ...input, version }, during.workoutId) : { ...input, version },
@@ -137,6 +147,7 @@ function yours(
   return {
     challengeId: challenge.id,
     runId: run.id,
+    arenaId,
     origin: challenge.origin,
     challenge: version,
     run: {
@@ -181,15 +192,40 @@ const current = (library: Library, challenge: Library['challenges'][number]) => 
   return row ? readVersion(row) : null;
 };
 
-export function complexOnes(library: Library) {
+const arenaCopies = (library: Library) =>
+  new Set(library.runs.flatMap((run) => (run.groupChallengeId ? [run.challengeId] : [])));
+
+export function ownChallenges(library: Library) {
+  const copies = arenaCopies(library);
   return library.challenges.flatMap((row) => {
-    const version = row.owner !== OURS && row.retiredAt === null && current(library, row);
-    return version && countsToLimit(version.parts) ? [row.id] : [];
+    const version =
+      row.owner !== OURS && row.retiredAt === null && !copies.has(row.id) && current(library, row);
+    return version ? [{ id: row.id, version }] : [];
   });
 }
 
+export function readyMade(library: Library) {
+  return SUGGESTED_CHALLENGES.flatMap(({ id }) => {
+    const row = library.challenges.find((c) => c.id === id);
+    const version = row && row.retiredAt === null && current(library, row);
+    return version ? [{ id, version }] : [];
+  });
+}
+
+export const complexOnes = (library: Library) =>
+  ownChallenges(library).flatMap(({ id, version }) => (countsToLimit(version.parts) ? [id] : []));
+
+export function arenaRun(library: Library, arenaId: string, today: Day) {
+  const cycles = library.runs
+    .filter((one) => one.groupChallengeId === arenaId && !(one.endedOn && one.endedOn <= today))
+    .sort((a, b) => a.startedOn.localeCompare(b.startedOn));
+  const run = cycles.findLast((one) => one.startedOn <= today) ?? cycles[0];
+  return run ? (challengePage(library, run.challengeId, today, run.id)?.joined ?? null) : null;
+}
+
 export function catalog(library: Library, running: readonly Yours[]): CatalogEntry[] {
-  const made = library.challenges.filter(({ owner }) => owner !== OURS);
+  const copies = arenaCopies(library);
+  const made = library.challenges.filter(({ owner, id }) => owner !== OURS && !copies.has(id));
   return [...SUGGESTED_CHALLENGES, ...made].flatMap(({ id }) => {
     const row = library.challenges.find((c) => c.id === id);
     const version = row && row.retiredAt === null && current(library, row);

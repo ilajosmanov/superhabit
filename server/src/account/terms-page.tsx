@@ -1,6 +1,6 @@
 import { DOCTYPE, STYLE } from './privacy-page';
 
-const TERMS_VERSION = '2026-11-25';
+const TERMS_VERSION = '2026-11-26';
 
 const LAST_UPDATED = new Date(`${TERMS_VERSION}T00:00:00Z`).toLocaleDateString('en-GB', {
   day: 'numeric',
@@ -65,8 +65,8 @@ export function TermsPage() {
               <p>
                 Pro adds sync across phones: what your account holds comes back on any phone you
                 sign in on with the same Google account. Without Pro your workouts still go to your
-                account but don’t come back to another phone. Pro also adds unlimited complex
-                challenges and streak freezes.
+                account, for arenas and karma, but don’t come back to another phone. Pro also adds
+                unlimited complex challenges and streak freezes.
               </p>
               <ul>
                 <li>
@@ -98,8 +98,9 @@ export function TermsPage() {
               <h2>Play fair</h2>
               <p>
                 Count only reps you really do. Don’t automate the app, fake movement, attack or
-                overload our servers, or use challenge names to harass anyone. We may remove
-                challenges or accounts that break these rules.
+                overload our servers, or use nicknames, arena or challenge names to harass anyone.
+                We may rename nicknames, and remove karma, arenas, challenges or accounts that break
+                these rules.
               </p>
             </section>
 

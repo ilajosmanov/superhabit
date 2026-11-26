@@ -10,6 +10,7 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   add: 'plus',
   all_inclusive: 'infinity',
   archive: 'archivebox',
+  arrow_back: 'arrow.left',
   arrow_downward: 'arrow.down',
   arrow_forward: 'arrow.right',
   arrow_upward: 'arrow.up',
@@ -19,6 +20,7 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   campaign: 'megaphone',
   chat_bubble: 'bubble.left',
   check: 'checkmark',
+  check_circle: 'checkmark.circle',
   chevron_right: 'chevron.right',
   close: 'xmark',
   cloud_off: 'icloud.slash',
@@ -29,11 +31,18 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   download: 'arrow.down.circle',
   edit: 'pencil',
   error: 'exclamationmark.circle',
+  event: 'calendar',
+  event_busy: 'calendar.badge.exclamationmark',
   event_repeat: 'calendar.badge.clock',
   flag: 'flag',
+  group: 'person.2',
+  heart_broken: 'heart.slash',
   help: 'questionmark.circle',
+  history: 'clock.arrow.circlepath',
   home: 'house',
+  hourglass_top: 'hourglass',
   info: 'info.circle',
+  link: 'link',
   key: 'key',
   language: 'globe',
   lock: 'lock',
@@ -43,9 +52,12 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   open_in_full: 'arrow.up.left.and.arrow.down.right',
   open_in_new: 'arrow.up.right.square',
   pause: 'pause',
+  payments: 'banknote',
   person: 'person',
+  pets: 'pawprint',
   play_arrow: 'play',
   policy: 'checkmark.shield',
+  public: 'globe',
   radio_button_checked: 'checkmark.circle.fill',
   radio_button_unchecked: 'circle',
   record_voice_over: 'person.wave.2',
@@ -62,9 +74,11 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   stay_current_landscape: 'iphone.landscape',
   stay_current_portrait: 'iphone',
   swap_horiz: 'arrow.left.arrow.right',
+  swords: 'flag.2.crossed',
   toggle_off: 'switch.2',
   trending_up: 'chart.line.uptrend.xyaxis',
   tune: 'slider.horizontal.3',
+  undo: 'arrow.uturn.backward',
   videocam: 'video',
   videocam_off: 'video.slash',
   visibility_off: 'eye.slash',
@@ -79,7 +93,10 @@ const FILLED = {
   font: MaterialSymbols_400Regular_Filled,
 };
 
-const SF_FILLED: Partial<Record<AndroidSymbol, SFSymbol>> = { workspace_premium: 'medal.fill' };
+const SF_FILLED: Partial<Record<AndroidSymbol, SFSymbol>> = {
+  check_circle: 'checkmark.circle.fill',
+  workspace_premium: 'medal.fill',
+};
 
 export const sfSymbol = (name: AndroidSymbol): SFSymbol => SF[name] ?? 'circle';
 

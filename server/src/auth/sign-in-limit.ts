@@ -10,7 +10,7 @@ import {
 
 import type { Route } from '../env';
 
-const callerOf = (ip: string) => {
+export const callerOf = (ip: string) => {
   if (distinctRemoteAddr(ip) !== 'IPv6') return ip;
   const binary = convertIPv6ToBinary(ip);
   if (isIPv4MappedIPv6(binary)) {

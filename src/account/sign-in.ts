@@ -9,7 +9,14 @@ import { assign, fromPromise, setup } from 'xstate';
 import { appOrigin, authClient, cookieTurn } from './auth-client';
 import { endSession } from './session';
 import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from './server';
-import { accountOf, keepSignIn, markSignedOut, replacing } from './store';
+import {
+  accountOf,
+  crossCookie,
+  keepSignIn,
+  markSignedOut,
+  replacing,
+  uncrossCookie,
+} from './store';
 import { syncTurn } from './sync';
 import { account, LOCAL_ID, type Account } from '@/storage/account';
 
@@ -53,12 +60,21 @@ async function signInWithGoogle(): Promise<'kept' | 'cancelled' | Asking> {
     cookieTurn(async () => {
       if ((await mergeable()) === 'takenOver') return 'kept' as const;
       const cookie = await authClient.getCookie();
-      const { data, error } = await authClient.signIn.social({
-        provider: 'google',
-        idToken: { token },
-        fetchOptions: { headers: cookie ? { cookie, 'expo-origin': appOrigin() } : {} },
-      });
-      if (error || !data || !('user' in data)) throw new Error(error?.message ?? 'no session');
+      crossCookie();
+      const { data, error } = await authClient.signIn
+        .social({
+          provider: 'google',
+          idToken: { token },
+          fetchOptions: { headers: cookie ? { cookie, 'expo-origin': appOrigin() } : {} },
+        })
+        .catch((thrown: unknown) => {
+          uncrossCookie();
+          throw thrown;
+        });
+      if (error || !data || !('user' in data)) {
+        uncrossCookie();
+        throw new Error(error?.message ?? 'no session');
+      }
       const next = accountOf(data.user);
       const theirs = replacing(next);
       if (theirs !== null) return { next, replacing: theirs };
@@ -70,7 +86,7 @@ async function signInWithGoogle(): Promise<'kept' | 'cancelled' | Asking> {
 
 const signingIn = fromPromise(() => signInWithGoogle());
 const reachable = fromPromise(async () => (await getNetworkStateAsync()).isInternetReachable);
-const forgetting = fromPromise(() => endSession());
+const forgetting = fromPromise(() => endSession().finally(uncrossCookie));
 
 export const signIn = setup<
   {

@@ -14,3 +14,7 @@ export type Bindings = Env & {
 export type Route = { Bindings: Bindings };
 
 export type SignedInRoute = Route & { Variables: { db: Db; userId: string; anonymous: boolean } };
+
+export type ReaderRoute = Route & {
+  Variables: { db: Db; reader: { userId: string; anonymous: boolean } | null };
+};

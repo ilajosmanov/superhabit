@@ -1,6 +1,7 @@
 import { getNetworkStateAsync } from 'expo-network';
 import { fromPromise } from 'xstate';
 
+import { PHONE_DATE, today } from '@/lib/day';
 import { authClient, TIMEOUT_MS } from './auth-client';
 import { SERVER_URL, SessionGone } from './server';
 import { markSignedOut, sessionNow } from './store';
@@ -27,7 +28,11 @@ export async function call<T>(
   const session = sessionNow();
   const signal =
     init?.signal && AbortSignal.any([init.signal, AbortSignal.timeout(init.timeout ?? TIMEOUT_MS)]);
-  const { data, error } = await authClient.$fetch<T>(`${SERVER_URL}${path}`, { ...init, signal });
+  const { data, error } = await authClient.$fetch<T>(`${SERVER_URL}${path}`, {
+    ...init,
+    signal,
+    headers: { [PHONE_DATE]: today() },
+  });
   if (error?.status === 401) throw sessionEnded(session);
   if (error) throw new Refused(error.status, error.message ?? `${path}: ${error.status}`, error);
   return data;

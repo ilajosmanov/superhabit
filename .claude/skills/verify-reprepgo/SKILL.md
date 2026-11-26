@@ -17,7 +17,7 @@ Every Bash call that touches `adb` or the phone needs `dangerouslyDisableSandbox
 2. Is the dev app installed? `adb shell pm list packages --user 0 | grep app.reprepgo.dev`. If not, **stop and ask**: the owner installs builds themselves. Never install over the store app `app.reprepgo` and never drive it: it holds production data.
 3. If Metro is already on 8081, it is the owner's: `phone.sh doctor` prints the checkout it serves. When that is the checkout under test, drive against it and do not stop it. When it is another worktree (the owner often runs one), you would be testing that worktree's code: ask the owner, and stop it only on their say. Otherwise start it from the checkout under test as a background task: `vp exec expo start --port 8081 > <scratchpad>/metro.log 2>&1`, record its PID, then `adb reverse tcp:8081 tcp:8081`. A native build (`vp run android --device RFGL349HSXR`) is only for native or app.json changes, and only when the owner asked.
 4. Open the app: `.claude/skills/verify-reprepgo/phone.sh open` (bare `reprepgo://` opens Home).
-5. Ready means usable: `phone.sh ui ready` lists `'Home'`, `'Challenges'`, `'Arenas'`, `'Profile'` and no red box (`Unable to load script`). The first bundle after a Metro start takes 20–60 s; re-run `ui` instead of sleeping longer.
+5. Ready means usable: `phone.sh ui ready` lists `'Home'`, `'Challenges'`, `'Arena'`, `'Profile'` and no red box (`Unable to load script`). The first bundle after a Metro start takes 20–60 s; re-run `ui` instead of sleeping longer.
 
 Teardown: stop only the Metro PID you started; `adb reverse --remove tcp:8081` only if you added it and the owner's Metro is not running. Leave the app installed and its data in place.
 

@@ -394,7 +394,7 @@ describe('traces: the phone shares a set', () => {
       .bind(DAY, you)
       .run();
     expect((await upload(phone, 's-more', trace('s-more'))).status).toBe(204);
-  }, 20_000);
+  });
 
   it('warns from the hourly Cron when the database or the traces near what they should hold', async () => {
     const { cookie: phone, id: you } = await someone();
@@ -451,5 +451,5 @@ describe('traces: the phone shares a set', () => {
     const passed = await passedBeforeLimit(send, 60);
     expect(passed).toBeGreaterThanOrEqual(60);
     expect(passed).toBeLessThanOrEqual(120);
-  }, 20_000);
+  });
 });

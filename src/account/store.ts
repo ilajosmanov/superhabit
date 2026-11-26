@@ -197,10 +197,22 @@ export function replacing(next: Account): string | null {
 }
 
 let signIns = 0;
+let crossed = false;
+
+export const crossCookie = () => {
+  crossed = true;
+};
+
+export const uncrossCookie = () => {
+  crossed = false;
+  signIns += 1;
+};
+
+export const cookieCrossed = () => crossed;
 
 export async function keepSignIn(next: Account) {
   await adopt(account()?.id ?? LOCAL_ID, next);
-  signIns += 1;
+  uncrossCookie();
 }
 
 export const sessionNow = () => `${account()?.id}:${signIns}`;

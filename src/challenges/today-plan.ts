@@ -1,4 +1,5 @@
 import type { ExerciseId } from '@/exercises/registry';
+import { addDays, type Day } from '@/lib/day';
 import { mss } from '@/lib/duration';
 import { expand } from '@/workout/plan/plan';
 import type { Goal, Session } from '@/workout/plan/prescription';
@@ -10,6 +11,7 @@ import { todayState, todayWord } from './run-view';
 export type TodayRow = {
   runId: string;
   challengeId: string;
+  arenaId: string | null;
   name: string;
   origin: Joined['origin'];
   exercises: readonly ExerciseId[];
@@ -71,7 +73,7 @@ export type TodayPlan = {
 
 const kept = new WeakMap<Yours, TodayRow>();
 
-export function todayPlan(yours: readonly Yours[]): TodayPlan {
+export function todayPlan(yours: readonly Yours[], today: Day): TodayPlan {
   const order = { started: 0, due: 1, done: 2, rest: 3 };
   const entries = yours
     .flatMap((entry) => {
@@ -84,6 +86,7 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
       const row: TodayRow = kept.get(entry) ?? {
         runId: entry.runId,
         challengeId: entry.challengeId,
+        arenaId: entry.arenaId,
         name: challenge.name,
         origin: entry.origin,
         exercises: planView(shown).exercises,
@@ -100,7 +103,9 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
     .sort((a, b) => order[a.row.state] - order[b.row.state]);
   const rows = entries.filter(({ run }) => run.day > 0).map(({ row }) => row);
   const left = rows.filter(({ state }) => state === 'started' || state === 'due').length;
-  const following = entries.filter(({ run }) => run.day < run.days);
+  const following = entries.filter(
+    ({ run }) => run.day < run.days && (run.day > 0 || run.from === addDays(today, 1)),
+  );
   const training = following.filter(({ run }) => !run.restDays?.includes(run.day));
   return {
     rows,
@@ -121,3 +126,14 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
     outdated: yours.filter((entry): entry is Unavailable => !entry.challenge),
   };
 }
+
+export const homeShows = ({ rows, left, outdated, tomorrow }: TodayPlan) =>
+  outdated.length > 0
+    ? 'today'
+    : rows.length === 0
+      ? tomorrow
+        ? 'tomorrow'
+        : 'nothing'
+      : left === 0
+        ? 'done'
+        : 'today';
