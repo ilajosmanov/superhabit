@@ -21,7 +21,9 @@ export function takeNumber(uri: string) {
 export const playSource = (uri: string): VideoSource =>
   isCloud(uri) ? { uri, headers: { cookie: cookieNow() }, useCaching: true } : uri;
 
-export class NoRoom extends Error {}
+export class NoRoom extends Error {
+  override name = 'NoRoom';
+}
 
 const NEARLY_FULL = 50 * 1024 ** 2;
 

@@ -48,7 +48,8 @@ modules/pose/       the native pose detector (a Nitro module)
   and returns numbers, so plain tests cover it. From the pose module it may import
   only _types_ and the joint names (`reprepgo-pose/joints`: plain constants, no native code).
 - **`lib/` is the floor:** every layer may use it, it imports nothing of ours and no framework. One focus
-  per file, named for it (`text.ts`, not `utils.ts`).
+  per file, named for it (`text.ts`, not `utils.ts`). The one exception is `lib/log.ts`, which imports Sentry
+  so that every layer, storage included, logs the same way.
 - **Storage knows how, a feature knows what.** `storage/` holds the tables and opens the database; it
   holds no feature rules and shows nothing. A feature's model (`challenges/library.ts`) says what is kept
   and the rules for changing it, and its screens decide how to tell you a write failed.
@@ -175,6 +176,19 @@ is guarded. Signs of one:
 Fake only the boundaries we don't own (native modules, the file system, the camera), keep them dumb, and
 let the real logic run between them. `workout/session/session.test.ts` does this: it fakes the landmarker, speech, file
 system and video output, and runs the real machine, counters and camcorder.
+
+## Logging
+
+Log a failure through `lib/log.ts`; lint bans `console`. `warn(area, what, error?, details?)` is for a
+failure the app handles (offline, a refused call, a file it could not delete): it prints one readable line
+in dev and sends a Sentry log in the store app, searchable by `area`, `error_type` and `error_message`.
+`fail(...)` is for one that should never happen (the detector or camera dying): it also opens a Sentry issue.
+
+- `what` says what did not happen, in words: `[arenas] not loaded: SessionGone: a sign-in is still
+  switching accounts`, not `[arenas] [Error]`.
+- An error class sets its `name` and is thrown with a message that says why. The minifier renames classes
+  in the store app, so the `name` is what Sentry shows.
+- `details` are snake_case facts with no personal data: no account ids, names, emails or tokens.
 
 ## Shortcuts
 

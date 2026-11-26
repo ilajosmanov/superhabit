@@ -23,6 +23,7 @@ import { keepFreezes } from '@/streak/store';
 import { today, type Day } from '@/lib/day';
 import { recovery } from '@/workout/recovery';
 import { deleteOldVideos, deleteOrphanVideos, findOpenWorkout } from '@/workout/store';
+import { warn } from '@/lib/log';
 
 type Context = {
   error: string;
@@ -93,17 +94,17 @@ export const startup = setup<
       try {
         keepFreezes(context.today);
       } catch (error) {
-        console.warn('[streak] could not keep freezes', error);
+        warn('streak', 'could not keep freezes', error);
       }
       try {
         deleteOldVideos(context.today, keepsOldVideo(false));
       } catch (error) {
-        console.warn('[videos] could not delete old videos', error);
+        warn('videos', 'could not delete old videos', error);
       }
       try {
         sweepSharedClips();
       } catch (error) {
-        console.warn('[videos] could not delete old shared clips', error);
+        warn('videos', 'could not delete old shared clips', error);
       }
     },
   },

@@ -39,6 +39,7 @@ import { workoutLog } from '@/workout/log';
 import { pauseReplay, resumeReplay } from '@/components/usage';
 import type { LogTarget } from '@/workout/store';
 import { done, expand, sessionOn, type Challenge } from '@/workout/plan/plan';
+import { fail } from '@/lib/log';
 
 type Events =
   | { type: 'ready'; landmarker: PoseLandmarker }
@@ -147,7 +148,7 @@ const landmarker = fromCallback<Events>(({ sendBack }) => {
         : { ...result, landmarks: [], worldLandmarks: [], cameraLandmarks: [] },
     });
   instance.onFailed = (message) => {
-    console.error('[pose] the detector could not start', message);
+    fail('pose', 'the detector could not start', message);
     sendBack({ type: 'trackingFailed' });
   };
   sendBack({ type: 'ready', landmarker: instance });

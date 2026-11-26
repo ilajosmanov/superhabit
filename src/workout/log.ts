@@ -3,6 +3,7 @@ import { fromCallback } from 'xstate';
 import { report } from '@/components/usage';
 import { discardWorkout, logSet, saveWorkout, workoutStart, type LogTarget } from './store';
 import type { StepResult } from '@/workout/plan/results';
+import { warn } from '@/lib/log';
 
 export type LogEvent = { type: 'set'; set: StepResult } | { type: 'done' } | { type: 'discard' };
 export type LogInput = { workoutId: string; target: LogTarget; start: Date };
@@ -20,7 +21,7 @@ export const workoutLog = fromCallback<LogEvent, LogInput>(
         change();
         return true;
       } catch (error) {
-        console.warn('[log] write failed', error);
+        warn('log', 'write failed', error);
         return false;
       }
     };

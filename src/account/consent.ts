@@ -17,6 +17,7 @@ import { account, inAccountFolder, LOCAL_ID } from '@/storage/account';
 import { answerNow, answerOf, POLICY_VERSION, type Sharing } from '@/storage/consent';
 import { settleUnasked, unaskedTraces } from '@/storage/set-files';
 import { oneAtATime } from '@/lib/one-at-a-time';
+import { warn } from '@/lib/log';
 
 export const shares = (answer: Sharing | null) => answerOf(answer) === true;
 
@@ -60,7 +61,7 @@ const settle = () => inAccountFolder(() => settleUnasked(answerNow()));
 const grant = () =>
   inOrder('traces', async (newer) => {
     await becomeAnonymous();
-    if (account()?.signedOut) throw new SessionGone();
+    if (account()?.signedOut) throw new SessionGone('signed out');
     if (answerNow() === false) await settle();
     const owner = account()?.id;
     await tell('traces', true);
@@ -68,9 +69,7 @@ const grant = () =>
     if (newer()) return queueWithdrawal('traces', POLICY_VERSION);
     keepGrant('traces', POLICY_VERSION);
     report({ name: 'consent_answered', granted: true });
-    await settle().catch((error: unknown) =>
-      console.warn('[consent] shared traces not moved yet', error),
-    );
+    await settle().catch((error: unknown) => warn('consent', 'shared traces not moved yet', error));
   });
 
 function decline() {
@@ -78,9 +77,9 @@ function decline() {
   report({ name: 'consent_answered', granted: false });
   return inOrder('traces', async () => {
     await settle().catch((error: unknown) =>
-      console.warn('[consent] declined traces not moved yet', error),
+      warn('consent', 'declined traces not moved yet', error),
     );
-    await withdraw().catch((error: unknown) => console.warn('[consent] withdrawal queued', error));
+    await withdraw().catch((error: unknown) => warn('consent', 'withdrawal queued', error));
   });
 }
 

@@ -13,6 +13,7 @@ import {
 
 import { sweepTraceWrites, writeTrace } from './recorder-file';
 import type { TakeEvent } from './camcorder';
+import { warn } from '@/lib/log';
 
 type Stretch = NonNullable<TraceHeader['stretches']>[number];
 type Window = { setId: string; exercise: ExerciseId; camera: 'front' | 'back' };
@@ -120,7 +121,7 @@ export const recorder = fromCallback<RecorderEvent>(({ receive }) => {
       try {
         trace.add(toFrame(result, t, phase, waiting));
       } catch (error) {
-        console.warn('[recorder] could not keep a frame; the set keeps no trace', error);
+        warn('recorder', 'could not keep a frame; the set keeps no trace', error);
         lose();
         return;
       }

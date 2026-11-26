@@ -9,6 +9,7 @@ import { markSignedOut, sessionNow } from './store';
 export class Refused extends Error {
   status: number;
   body: unknown;
+  override name = 'Refused';
   constructor(status: number, message: string, body: unknown = null) {
     super(message);
     this.status = status;
@@ -40,7 +41,7 @@ export async function call<T>(
 
 export function sessionEnded(session: string) {
   if (session === sessionNow()) markSignedOut();
-  return new SessionGone();
+  return new SessionGone('the server no longer knows this session');
 }
 
 export type CallFailure = 'offline' | 'failed' | 'signedOut';

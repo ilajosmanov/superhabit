@@ -4,6 +4,7 @@ import { live, transact } from '@/storage/changes';
 import { account } from '@/storage/account';
 import { db } from '@/storage/database';
 import { settings } from '@/storage/schema';
+import { warn } from '@/lib/log';
 
 const SEASON = 'arena_season_seen';
 const WELCOME = 'arena_welcome_seen';
@@ -35,7 +36,7 @@ function remember(key: string, value: string) {
     );
     return true;
   } catch (error) {
-    console.warn('[arenas] setting not saved', key, error);
+    warn('arenas', 'setting not saved', error, { key });
     return false;
   }
 }
@@ -70,6 +71,6 @@ export function saveAnswer(screen: string, value: unknown) {
             .run(),
     );
   } catch (error) {
-    console.warn('[arenas] answer not saved', error);
+    warn('arenas', 'answer not saved', error);
   }
 }

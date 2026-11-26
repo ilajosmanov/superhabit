@@ -5,6 +5,7 @@ import { authClient, cookieTurn, TIMEOUT_MS } from './auth-client';
 import { accountOf, keepAccount, keepSignIn, markSignedOut, sessionNow } from './store';
 import { syncTurn } from './sync';
 import { account, LOCAL_ID } from '@/storage/account';
+import { warn } from '@/lib/log';
 
 export const checkSession = fromPromise(async ({ signal }): Promise<'ok' | 'gone' | 'unknown'> => {
   const kept = account();
@@ -41,7 +42,7 @@ export const endSession = () =>
   cookieTurn(async () => {
     const results = await Promise.allSettled([authClient.signOut(), GoogleOneTapSignIn.signOut()]);
     for (const result of results) {
-      if (result.status === 'rejected') console.warn('[account] sign-out failed', result.reason);
+      if (result.status === 'rejected') warn('account', 'sign-out failed', result.reason);
     }
   });
 

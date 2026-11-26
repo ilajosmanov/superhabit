@@ -15,6 +15,7 @@ import { account, LOCAL_ID } from '@/storage/account';
 import { live } from '@/storage/changes';
 import { installId } from '@/storage/install';
 import { oneAtATime } from '@/lib/one-at-a-time';
+import { warn } from '@/lib/log';
 
 const extra = Constants.expoConfig?.extra;
 const key: unknown = extra?.revenueCat;
@@ -209,7 +210,7 @@ export const keepPurchases = fromCallback(() => {
   let listening = false;
   let wanted: string | undefined;
   const fail = (error: unknown) => {
-    if (!stopped) console.warn('[purchases]', error);
+    if (!stopped) warn('purchases', 'RevenueCat call failed', error);
   };
   const hear = (info: CustomerInfo) => {
     if (!stopped && sdkAccount === account()?.id) apply(info, update());

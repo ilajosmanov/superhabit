@@ -18,6 +18,7 @@ import {
   storedPlan,
   type Challenge,
 } from '@/workout/plan/plan';
+import { warn } from '@/lib/log';
 
 export const challengeRows = () => db().query.challenges.findMany();
 export const versionRows = () => db().query.challengeVersions.findMany();
@@ -65,7 +66,7 @@ function write(change: (tx: Transaction) => string): string | null {
   try {
     return transact(change);
   } catch (error) {
-    console.warn('[library] write failed', error);
+    warn('library', 'write failed', error);
     return null;
   }
 }

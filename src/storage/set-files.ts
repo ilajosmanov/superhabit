@@ -2,6 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 
 import { userId } from './account';
 import { keepOutOfBackup } from './backup';
+import { warn } from '@/lib/log';
 
 const accountFolder = () => new Directory(Paths.document, userId());
 const traces = () => new Directory(accountFolder(), 'traces');
@@ -113,7 +114,7 @@ function remove(file: File) {
     file.delete();
     return true;
   } catch (error) {
-    console.warn('[camcorder] could not delete a recording', error);
+    warn('camcorder', 'could not delete a recording', error);
     return false;
   }
 }
@@ -156,7 +157,7 @@ export function listVideos() {
         : [];
     });
   } catch (error) {
-    console.warn('[videos] could not list videos', error);
+    warn('videos', 'could not list videos', error);
     return [];
   }
 }
@@ -242,6 +243,6 @@ export function sweepTraceTemps(writing: ReadonlyMap<string, unknown>) {
           new File(folder, file.name).delete();
     }
   } catch (error) {
-    console.warn('[recorder] could not sweep temporary files', error);
+    warn('recorder', 'could not sweep temporary files', error);
   }
 }

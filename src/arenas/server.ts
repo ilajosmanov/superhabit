@@ -44,13 +44,17 @@ const detailKept = (id: string) => kept(detail, `detail:${id}`, true);
 const inviteKept = (code: string) => kept(invite, `invite:${code}`);
 const publicKept = kept(publicList, 'public');
 
-const sessionGone = () => account()?.signedOut || cookieCrossed();
+function sessionGone() {
+  if (account()?.signedOut) throw new SessionGone('signed out');
+  if (cookieCrossed()) throw new SessionGone('a sign-in is still switching accounts');
+}
 
 function sameAccount() {
-  if (sessionGone()) throw new SessionGone();
+  sessionGone();
   const session = sessionNow();
   return () => {
-    if (sessionGone() || sessionNow() !== session) throw new SessionGone();
+    sessionGone();
+    if (sessionNow() !== session) throw new SessionGone('the account changed during the call');
   };
 }
 

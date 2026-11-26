@@ -8,6 +8,7 @@ import { historySchema, type History } from './history';
 import { monthSchema, type Month } from './month';
 import { readReport, type Report } from './report';
 import { today } from '@/lib/day';
+import { warn } from '@/lib/log';
 
 export type Look =
   | { kind: 'month'; month: Month }
@@ -92,7 +93,7 @@ export const look = setup<
         onDone: { target: 'shown', actions: assign({ look: ({ event }) => event.output }) },
         onError: {
           target: 'failing',
-          actions: ({ event }) => console.warn('[coach]', event.error),
+          actions: ({ event }) => warn('coach', 'look not loaded', event.error),
         },
       },
     },

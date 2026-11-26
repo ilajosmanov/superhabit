@@ -18,6 +18,7 @@ import {
   syncCursors,
   workouts,
 } from '@/storage/schema';
+import { warn } from '@/lib/log';
 
 const BATCH = 10;
 const CURSOR = 'changes';
@@ -87,7 +88,7 @@ async function sendAll() {
         if (result?.ok) tx.delete(outbox).where(eq(outbox.id, row.id)).run();
         else {
           const reason = result?.reason ?? 'no answer';
-          console.warn('[sync] refused', row.entity, row.op, reason);
+          warn('sync', 'change refused', undefined, { entity: row.entity, op: row.op, reason });
           tx.update(outbox).set({ lastError: reason }).where(eq(outbox.id, row.id)).run();
         }
       });
@@ -210,7 +211,7 @@ export const syncRound = (pull: boolean) =>
         return false;
       });
     }
-    await hearAnswer().catch((error: unknown) => console.warn('[sync] answer not heard', error));
+    await hearAnswer().catch((error: unknown) => warn('sync', 'answer not heard', error));
     return { refusedIn, pulled };
   });
 

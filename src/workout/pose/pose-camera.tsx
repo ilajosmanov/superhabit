@@ -13,12 +13,22 @@ import {
   type CameraRef,
   type CameraVideoOutput,
 } from 'react-native-vision-camera';
+import { scheduleOnRN } from 'react-native-worklets';
 import type { PoseLandmarker } from 'reprepgo-pose';
 
 import { skeleton } from '@/components/skeleton';
 import { drawSkeleton, type Tone } from '@/components/skeleton-paint';
+import { fail } from '@/lib/log';
 
 const RELAYOUT: Record<CameraOrientation, number> = { up: 0, right: -1, down: -2, left: -3 };
+
+let frameFailureSeen = false;
+
+function frameFailed(error: string) {
+  if (frameFailureSeen) return;
+  frameFailureSeen = true;
+  fail('pose', 'frame processing failed', error);
+}
 
 export function PoseCamera({
   cameraRef,
@@ -65,7 +75,7 @@ export function PoseCamera({
           try {
             landmarker.detect(frame, camera === 'front');
           } catch (error) {
-            console.error('[pose] frame processing failed', error);
+            scheduleOnRN(frameFailed, String(error));
           }
           frame.dispose();
         });
@@ -96,7 +106,7 @@ export function PoseCamera({
         // shortcut: any camera error drops video for the rest of the session, even after a flip to a camera
         // that might bind it; reset it (and the camcorder) if that matters.
         onError={(error) => {
-          console.error('[camera]', error);
+          fail('camera', video ? 'video stopped' : 'camera failed', error);
           if (video) onVideoLost();
           else onCameraFailed();
         }}

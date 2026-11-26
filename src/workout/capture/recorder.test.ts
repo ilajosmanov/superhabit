@@ -495,7 +495,9 @@ describe('set traces', () => {
       squat();
       await flush();
       expect([...files].filter((path) => path.endsWith('.sht'))).toEqual([]);
-      expect(warn).toHaveBeenCalledExactlyOnceWith('[recorder] could not write', error);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        `[recorder] could not write: Error: ${operation} failed`,
+      );
       expect(sessionView(actor.getSnapshot()).stage).toBe('switching');
       actor.send({ type: 'next' });
       const nextId = actor.getSnapshot().context.setId;
