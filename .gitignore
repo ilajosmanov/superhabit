@@ -62,3 +62,5 @@ server/.wrangler/
 
 # Agent worktrees: full checkouts with their own builds. Listed here, not only in .git/info/exclude, because EAS Build reads only .gitignore.
 .claude/worktrees/
+
+google-play-key.json

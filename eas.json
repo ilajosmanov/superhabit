@@ -1,9 +1,22 @@
 {
   "build": {
     "production": {
-      "env": { "APP_VARIANT": "production" },
+      "env": {
+        "APP_VARIANT": "production"
+      },
       "autoIncrement": true
     }
   },
-  "cli": { "appVersionSource": "remote" }
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "serviceAccountKeyPath": "./google-play-key.json",
+        "track": "internal",
+        "releaseStatus": "completed"
+      }
+    }
+  }
 }
