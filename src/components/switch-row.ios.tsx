@@ -24,7 +24,7 @@ export function SwitchRow({
         <Text className="font-sans text-base text-chalk">{label}</Text>
         <Text className="font-sans text-sm text-muted">{note}</Text>
       </View>
-      <Host matchContents>
+      <Host ignoreSafeArea="all" matchContents>
         <Toggle
           label={label}
           isOn={value}

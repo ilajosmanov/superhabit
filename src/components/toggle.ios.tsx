@@ -16,7 +16,7 @@ export function Toggle({
 }) {
   const colors = useColors();
   return (
-    <Host matchContents>
+    <Host ignoreSafeArea="all" matchContents>
       <SwiftToggle
         label={label}
         isOn={value}

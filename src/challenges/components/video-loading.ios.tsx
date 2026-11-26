@@ -14,7 +14,7 @@ export function VideoLoading() {
       style={[StyleSheet.absoluteFill, styles.center]}
       accessibilityLabel="Loading the video"
     >
-      <Host matchContents>
+      <Host ignoreSafeArea="all" matchContents>
         <ProgressView modifiers={[tint(ON_VIDEO)]} />
       </Host>
     </Animated.View>
