@@ -80,9 +80,10 @@ export default function BuildLayout() {
       from: day,
       action: 'Create challenge',
       taken: others,
-      onSave: (draft) => {
+      startable: true,
+      onSave: (draft, start) => {
         if (overFreeLimit(others, draft.parts)) return 'limit';
-        const made = create(toChallenge(draft));
+        const made = create(toChallenge(draft), undefined, start);
         return made ? show(made) : null;
       },
     });
@@ -97,9 +98,10 @@ export default function BuildLayout() {
       from: day,
       action: 'Start',
       taken: others,
-      onSave: (changed) => {
+      startable: true,
+      onSave: (changed, start) => {
         if (overFreeLimit(others, changed.parts)) return 'limit';
-        const made = startDraft(suggestion, changed);
+        const made = startDraft(suggestion, changed, start);
         return made ? show(made) : null;
       },
     });
@@ -115,13 +117,14 @@ export default function BuildLayout() {
       from: day,
       action: 'Join',
       taken: others,
-      onSave: (draft) => {
+      startable: !running,
+      onSave: (draft, start) => {
         if (sameAs(draft, ours)) {
           if (running) return show(copy, running);
-          const run = join(copy);
+          const run = join(copy, start);
           return run ? show(copy, run) : null;
         }
-        const made = create(toChallenge(draft));
+        const made = create(toChallenge(draft), undefined, start);
         return made ? show(made) : null;
       },
     });

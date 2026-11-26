@@ -100,7 +100,7 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
     .sort((a, b) => order[a.row.state] - order[b.row.state]);
   const rows = entries.filter(({ run }) => run.day > 0).map(({ row }) => row);
   const left = rows.filter(({ state }) => state === 'started' || state === 'due').length;
-  const following = entries.filter(({ run }) => run.day < run.days);
+  const following = entries.filter(({ run }) => run.day < run.days && (run.startsIn ?? 1) === 1);
   const training = following.filter(({ run }) => !run.restDays?.includes(run.day));
   return {
     rows,

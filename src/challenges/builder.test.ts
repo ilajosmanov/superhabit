@@ -26,7 +26,9 @@ import {
   remove,
   removePart,
   restAllowed,
+  moveStart,
   restOnWeekday,
+  restWeekdays,
   roundRest,
   sameAs,
   setBuildUp,
@@ -718,6 +720,22 @@ describe('goals, rounds, ladders, and daily totals', () => {
     expect(setDays(resting, 21)).toBe(resting);
     const ladder = fromShape('ladder');
     expect(setOrder(ladder, 0, { shape: 'updown', top: 4 })).toBe(ladder);
+  });
+
+  it('keeps rest on the same weekdays when the start moves', () => {
+    const sundays = restOnWeekday(fromShape('sets'), 6, '2026-11-26', true);
+    const later = moveStart(sundays, '2026-11-26', '2026-11-30');
+    expect(restWeekdays(later, '2026-11-30')).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
+    expect(later.schedule?.[6]).toBe('rest');
+    expect(moveStart(fromShape('sets'), '2026-11-26', '2026-11-30')).toEqual(fromShape('sets'));
   });
 
   it('permits typed positive integers beyond the slider and refuses invalid units, counts, and formulas', () => {

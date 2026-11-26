@@ -39,7 +39,9 @@ export function JoinedChallenge({ joined: { challenge, run, amounts } }: { joine
       <View className="-mt-5 flex-row items-center gap-2">
         {!resting && !doneToday(run) && <View className="size-1.5 rounded-full bg-accent" />}
         <Text className="font-label text-xs tracking-widest text-muted">
-          {`DAY ${run.day} OF ${run.days} · ${status}`}
+          {run.startsIn
+            ? `${run.days} DAYS · ${status}`
+            : `DAY ${run.day} OF ${run.days} · ${status}`}
         </Text>
       </View>
 

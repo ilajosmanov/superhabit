@@ -9,7 +9,7 @@ import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { equal } from '@/lib/equal';
 import { capitalise } from '@/lib/text';
 import type * as schema from '@/storage/schema';
-import type { Day } from '@/lib/day';
+import { daysBetween, type Day } from '@/lib/day';
 import { isRestDay } from '@/workout/plan/schedule';
 import type { LoggedSet } from '@/workout/plan/logged-set';
 import type { LogTarget } from '@/workout/store';
@@ -145,6 +145,7 @@ function yours(
       days: version.days,
       from: state.from,
       progress: stretch.map(({ result }) => result.share),
+      ...(run.startedOn > today && { startsIn: daysBetween(today, run.startedOn) }),
       ...(version.schedule && {
         restDays: version.schedule.flatMap((day, i) => (day === 'rest' ? [i] : [])),
       }),
