@@ -13,8 +13,8 @@ Sentry.init({
   tracesSampleRate: 1,
   enableLogs: true,
   enableAutoConsoleLogs: false,
-  // shortcut: replays only around an error, as the plan includes 50 a month; sample sessions when replays are paid for
-  replaysSessionSampleRate: 0,
+  // shortcut: every session is replayed while users are few, lower it before sessions outgrow the plan's replay quota
+  replaysSessionSampleRate: 1,
   replaysOnErrorSampleRate: 1,
   attachScreenshot: true,
   screenshot: { maskAllText: false, maskAllImages: false },
