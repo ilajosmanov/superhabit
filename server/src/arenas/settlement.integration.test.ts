@@ -10,6 +10,7 @@ import {
   at,
   get,
   joinBy,
+  nickname,
   PLAN,
   publish,
   racing,
@@ -61,38 +62,118 @@ async function trained(who: Trainer, arenaId: string, startsOn: string, day: str
 describe('arena settlement', () => {
   afterEach(() => void vi.useRealTimers());
 
-  it('purges a deleted account only once the day before its exit is judged, so its last trained day still wins', async () => {
+  it('drops a member who deletes their account from a running arena: the stake leaves the pot and the rest play on', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
-    const [ann, bob] = await Promise.all(['kda', 'kdb'].map((x) => trainer(x)));
+    const [ann, bob, alice] = await Promise.all(['kda', 'kdb', 'kdc'].map((x) => trainer(x)));
     const startsOn = '2026-12-03';
     const arena = await read(detail, publish(ann.cookie, { startsOn, endless: true, stake: 50 }));
     at('2026-12-01T12:01:00Z');
+    for (const who of [bob, alice]) await read(detail, joinBy(who, arena.code));
+    for (const who of [ann, bob, alice]) await trained(who, arena.id, startsOn, '2026-12-03');
+    await trained(bob, arena.id, startsOn, '2026-12-04');
+
+    at('2026-12-04T21:00:00Z');
+    expect(
+      (await call('/account', { method: 'DELETE', headers: { cookie: ann.cookie } })).status,
+    ).toBe(204);
+    expect(await get(detail, bob, `/arenas/${arena.id}`)).toMatchObject({ joined: 2, pot: 100 });
+    await cron('2026-12-06T01:00:00Z');
+    const ended = await get(detail, bob, `/arenas/${arena.id}`);
+    expect(ended.people.map((p) => [p.name, p.outDay])).toEqual([
+      [bob.nickname, null],
+      [alice.nickname, 2],
+    ]);
+    expect(ended.result).toMatchObject({ cancelled: null, winners: 1, payout: 100, pot: 100 });
+  });
+
+  it('cancels a running arena on the day the second-last member deletes, and gives the one left their stake back', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-01T12:00:00Z');
+    const [ann, bob] = await Promise.all(['ola', 'olb'].map((x) => trainer(x)));
+    const startsOn = '2026-12-03';
+    const arena = await read(detail, publish(ann.cookie, { startsOn, stake: 50 }));
     await read(detail, joinBy(bob, arena.code));
     await trained(ann, arena.id, startsOn, '2026-12-03');
-    await trained(bob, arena.id, startsOn, '2026-12-03');
-    await trained(ann, arena.id, startsOn, '2026-12-04');
+    for (const day of ['2026-12-03', '2026-12-04']) await trained(bob, arena.id, startsOn, day);
 
-    at('2026-12-05T08:00:00Z');
-    const annId = await idOf(ann.cookie);
+    at('2026-12-04T21:00:00Z');
+    expect(
+      (await call('/account', { method: 'DELETE', headers: { cookie: ann.cookie } })).status,
+    ).toBe(204);
+    expect((await get(detail, bob, `/arenas/${arena.id}`)).result).toMatchObject({
+      cancelled: 'tooFew',
+      endedOn: '2026-12-04',
+      payout: 50,
+      pot: 50,
+    });
+  });
+
+  it('keeps a member who already missed a day in the pot when they delete their account, judged or not yet', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-01T12:00:00Z');
+    const [ann, bob] = await Promise.all(['moa', 'mob'].map((x) => trainer(x)));
+    const judged = await read(
+      detail,
+      publish(ann.cookie, { startsOn: '2026-12-02', days: 3, stake: 50 }),
+    );
+    const pending = await read(
+      detail,
+      publish(ann.cookie, { startsOn: '2026-12-03', days: 3, stake: 50 }),
+    );
+    for (const arena of [judged, pending]) await read(detail, joinBy(bob, arena.code));
+    for (const day of ['2026-12-02', '2026-12-03', '2026-12-04'])
+      await trained(bob, judged.id, '2026-12-02', day);
+    for (const day of ['2026-12-03', '2026-12-04', '2026-12-05'])
+      await trained(bob, pending.id, '2026-12-03', day);
+    await cron('2026-12-04T02:00:00Z');
+
+    at('2026-12-04T12:00:00Z');
+    expect(
+      (await call('/account', { method: 'DELETE', headers: { cookie: ann.cookie } })).status,
+    ).toBe(204);
+    for (const arena of [judged, pending]) {
+      expect(await get(detail, bob, `/arenas/${arena.id}`)).toMatchObject({ joined: 2, pot: 100 });
+    }
+    await cron('2026-12-08T02:00:00Z');
+    for (const arena of [judged, pending]) {
+      const ended = await get(detail, bob, `/arenas/${arena.id}`);
+      expect(ended.people.map((p) => [p.alias, p.outDay])).toEqual([
+        [true, 1],
+        [false, null],
+      ]);
+      expect(ended.result).toMatchObject({ cancelled: null, winners: 1, payout: 100, pot: 100 });
+    }
+  });
+
+  it('keeps a deleted organizer in an ended arena under an alias, with the result as it was, and frees the nickname', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-01T12:00:00Z');
+    const [ann, bob, cy] = await Promise.all(['eda', 'edb', 'edc'].map((x) => trainer(x)));
+    const startsOn = '2026-12-03';
+    const arena = await read(detail, publish(ann.cookie, { startsOn, days: 1, stake: 5 }));
+    for (const who of [bob, cy]) await read(detail, joinBy(who, arena.code));
+    for (const who of [ann, bob]) await trained(who, arena.id, startsOn, startsOn);
+    await cron('2026-12-05T02:00:00Z');
+    const before = await get(detail, bob, `/arenas/${arena.id}`);
+    expect(before.result).toMatchObject({ winners: 2, pot: 15 });
+
     expect(
       (await call('/account', { method: 'DELETE', headers: { cookie: ann.cookie } })).status,
     ).toBe(204);
     await cron('2026-12-06T00:00:00Z');
-    expect(await row('select count(*) as n from workouts where user_id = ?', annId)).toEqual({
-      n: 2,
+    const after = await get(detail, bob, `/arenas/${arena.id}`);
+    expect(after.result).toEqual(before.result);
+    expect(after.people.map((p) => [p.alias, p.organizer, p.outDay])).toEqual(
+      before.people.map((p) => [p.name === ann.nickname, p.organizer, p.outDay]),
+    );
+    expect(JSON.stringify(after)).not.toContain(ann.nickname);
+    const newcomer = await signIn({
+      sub: 'google-eda-new',
+      email: 'eda-new@example.com',
+      name: 'New',
     });
-    await cron('2026-12-06T01:00:00Z');
-    const ended = await get(detail, bob, `/arenas/${arena.id}`);
-    expect(ended.people.map((p) => [p.alias ? null : p.name, p.outDay])).toEqual([
-      [null, null],
-      [bob.nickname, 2],
-    ]);
-    expect(ended.result).toMatchObject({ cancelled: null, winners: 1, payout: 0, pot: 100 });
-    await cron('2026-12-07T00:00:00Z');
-    expect(await row('select count(*) as n from workouts where user_id = ?', annId)).toEqual({
-      n: 0,
-    });
+    expect((await nickname(newcomer, ann.nickname)).status).toBe(204);
   });
 
   it('keeps an account whose deletion failed half-way, and purges it once a retry finishes the job', async () => {
@@ -101,8 +182,8 @@ describe('arena settlement', () => {
     const [org, kim, lee] = await Promise.all(['hfa', 'hfb', 'hfc'].map((x) => trainer(x)));
     const arena = await read(detail, publish(org.cookie, { startsOn: '2026-12-03' }));
     const failed = [
-      { who: kim, step: 'update "arena_people"', outDay: 1 },
-      { who: lee, step: 'delete from "user"', outDay: 1 },
+      { who: kim, step: 'delete from "arena_people"', arenas: 1 },
+      { who: lee, step: 'delete from "user"', arenas: 0 },
     ];
     for (const { who } of failed) await read(detail, joinBy(who, arena.code));
     for (const { who } of failed) await trained(who, arena.id, '2026-12-03', '2026-12-03');
@@ -119,18 +200,18 @@ describe('arena settlement', () => {
       );
 
     await cron('2026-12-04T00:00:00Z');
-    for (const [i, { who }] of failed.entries()) {
+    for (const [i, { who, arenas }] of failed.entries()) {
       expect(await idOf(who.cookie)).toBe(ids[i]);
-      expect(await kept(ids[i])).toEqual({ workouts: 1, arenas: 1 });
+      expect(await kept(ids[i])).toEqual({ workouts: 1, arenas });
       expect(
         (await call('/account', { method: 'DELETE', headers: { cookie: who.cookie } })).status,
       ).toBe(204);
     }
     expect(
       await Promise.all(
-        ids.map((id) => row('select out_day from arena_people where user_id = ?', id)),
+        ids.map((id) => row('select count(*) as n from arena_people where user_id = ?', id)),
       ),
-    ).toEqual(failed.map(({ outDay }) => ({ out_day: outDay })));
+    ).toEqual([{ n: 0 }, { n: 0 }]);
     await cron('2026-12-06T00:00:00Z');
     for (const id of ids) expect(await kept(id)).toEqual({ workouts: 0, arenas: 0 });
   });
@@ -387,27 +468,22 @@ describe('arena settlement', () => {
     expect(await row('select 1 from arena_people where user_id = ?', ownerId)).toBeNull();
   });
 
-  it('purges only the deletions it found, so one finishing during the purge still waits for its day', async () => {
+  it('purges only the deletions it found, so one finishing during the purge keeps its data until the next', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
     const [ann, bob, cy] = await Promise.all(['rpa', 'rpb', 'rpc'].map((x) => trainer(x)));
     const startsOn = '2026-12-03';
-    const arena = await read(detail, publish(ann.cookie, { startsOn, endless: true, stake: 50 }));
-    at('2026-12-01T12:01:00Z');
+    const arena = await read(detail, publish(ann.cookie, { startsOn, stake: 50 }));
     await read(detail, joinBy(bob, arena.code));
-    await trained(ann, arena.id, startsOn, '2026-12-03');
-    await trained(bob, arena.id, startsOn, '2026-12-03');
-    await trained(ann, arena.id, startsOn, '2026-12-04');
+    for (const day of ['2026-12-03', '2026-12-04']) await trained(ann, arena.id, startsOn, day);
     const annId = await idOf(ann.cookie);
     at('2026-12-05T08:00:00Z');
     expect(
       (await call('/account', { method: 'DELETE', headers: { cookie: cy.cookie } })).status,
     ).toBe(204);
 
-    at('2026-12-06T00:00:00Z');
-    await settleArenas(open(env), Date.now());
     const raced = racing(
-      (sql) => sql.startsWith('update "arena_people" set "user_id"'),
+      (sql) => sql.startsWith('update "arena_people" set user_id'),
       () => deleteAccount(open(env), annId, utcToday()),
     );
     await purgeDeleted(open(raced));
@@ -415,12 +491,9 @@ describe('arena settlement', () => {
     expect(await row('select count(*) as n from workouts where user_id = ?', annId)).toEqual({
       n: 2,
     });
-    await cron('2026-12-06T01:00:00Z');
-    expect((await get(detail, bob, `/arenas/${arena.id}`)).result).toMatchObject({
-      cancelled: null,
-      winners: 1,
-      payout: 0,
-      pot: 100,
+    await purgeDeleted(open(env));
+    expect(await row('select count(*) as n from workouts where user_id = ?', annId)).toEqual({
+      n: 0,
     });
   });
 
@@ -434,34 +507,6 @@ describe('arena settlement', () => {
       .run();
     expect((await joinBy(kim, arena.code)).status).toBe(401);
     expect((await publish(kim.cookie, { startsOn: '2026-12-05' })).status).toBe(401);
-  });
-
-  it('takes a deleted account out on the local day it asked, also when a retry finishes the deletion a day later', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    at('2026-12-01T12:00:00Z');
-    const [org, ann, kim] = await Promise.all(['lda', 'ldb', 'ldc'].map((x) => trainer(x)));
-    const startsOn = '2026-12-03';
-    const arena = await read(detail, publish(org.cookie, { startsOn }));
-    for (const who of [ann, kim]) await read(detail, joinBy(who, arena.code));
-    for (const who of [ann, kim]) {
-      for (const day of ['2026-12-03', '2026-12-04']) await trained(who, arena.id, startsOn, day);
-    }
-    const ids = await Promise.all([ann, kim].map((who) => idOf(who.cookie)));
-    const deleting = (who: Trainer, phoneDate?: string, bindings = env) =>
-      call('/account', { method: 'DELETE', headers: { cookie: who.cookie }, phoneDate }, bindings);
-
-    at('2026-12-04T22:30:00Z');
-    expect((await deleting(ann, '2026-12-05')).status).toBe(204);
-    expect((await deleting(kim, '2026-12-05', failingAt('update "arena_people"'))).status).toBe(
-      500,
-    );
-    at('2026-12-06T00:30:00Z');
-    expect((await deleting(kim)).status).toBe(204);
-    expect(
-      await Promise.all(
-        ids.map((id) => row('select out_day from arena_people where user_id = ?', id)),
-      ),
-    ).toEqual([{ out_day: 3 }, { out_day: 3 }]);
   });
 
   it('loads no arena in a Cron run that has no day and no cancel due', async () => {
@@ -516,14 +561,13 @@ describe('arena settlement', () => {
     ).toEqual({ judged: 10, cancelled: 'tooFew' });
   });
 
-  it('marks out, never removes, a member of a started arena when a deletion asked before the start is retried', async () => {
+  it('frees the seat and the stake of a member whose deletion, asked before the start, finishes on day 1', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
-    const [org, kim] = await Promise.all(['rba', 'rbb'].map((x) => trainer(x)));
+    const [org, kim, lee] = await Promise.all(['rba', 'rbb', 'rbc'].map((x) => trainer(x)));
     const startsOn = '2026-12-03';
-    const arena = await read(detail, publish(org.cookie, { startsOn, stake: 10 }));
+    const arena = await read(detail, publish(org.cookie, { startsOn, stake: 10, size: 2 }));
     await read(detail, joinBy(kim, arena.code));
-    const kimId = await idOf(kim.cookie);
     const deleting = (bindings = env) =>
       call('/account', { method: 'DELETE', headers: { cookie: kim.cookie } }, bindings);
 
@@ -531,14 +575,31 @@ describe('arena settlement', () => {
     expect((await deleting(failingAt('delete from "arena_people"'))).status).toBe(500);
     at('2026-12-03T11:59:00Z');
     expect((await deleting()).status).toBe(204);
+    expect(await get(detail, org, `/arenas/${arena.id}`)).toMatchObject({ joined: 1, pot: 10 });
+    expect((await joinBy(lee, arena.code)).status).toBe(200);
+  });
+
+  it('frees the seat of a member who deletes once the start date has begun somewhere on Earth, as a leave does', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-01T12:00:00Z');
+    const [org, kim, lee] = await Promise.all(['swa', 'swb', 'swc'].map((x) => trainer(x)));
+    const arena = await read(
+      detail,
+      publish(org.cookie, { startsOn: '2026-12-03', stake: 5, size: 2 }),
+    );
+    await read(detail, joinBy(kim, arena.code));
+    at('2026-12-02T11:00:00Z');
     expect(
-      await row(
-        'select out_day from arena_people where arena_id = ? and user_id = ?',
-        arena.id,
-        kimId,
-      ),
-    ).toEqual({ out_day: 1 });
-    expect(await get(detail, org, `/arenas/${arena.id}`)).toMatchObject({ joined: 2, pot: 20 });
+      (
+        await call('/account', {
+          method: 'DELETE',
+          headers: { cookie: kim.cookie },
+          phoneDate: '2026-12-02',
+        })
+      ).status,
+    ).toBe(204);
+    expect(await get(detail, org, `/arenas/${arena.id}`)).toMatchObject({ joined: 1, pot: 5 });
+    expect((await joinBy(lee, arena.code)).status).toBe(200);
   });
 
   it('shows its members a running arena whose plan it cannot run, without a today', async () => {
@@ -595,10 +656,10 @@ describe('arena settlement', () => {
     ).toEqual({ judged: 3, broken: 0 });
     expect(
       await row(
-        'select (select purged_at is not null from deletions where user_id = ?) as gone, (select purged_at is not null from deletions where user_id = ?) as waiting',
+        'select (select purged_at is not null from deletions where user_id = ?) as gone, (select purged_at is not null from deletions where user_id = ?) as inBrokenArena',
         goneId,
         'ann-broken-plan',
       ),
-    ).toEqual({ gone: 1, waiting: 0 });
+    ).toEqual({ gone: 1, inBrokenArena: 1 });
   });
 });

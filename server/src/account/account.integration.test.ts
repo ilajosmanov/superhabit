@@ -91,14 +91,15 @@ describe('account', () => {
     const back = await signIn(carl);
     expect(await me(back)).toMatchObject({ name: 'Carl Ito', consents: [] });
     expect(await idOf(back)).not.toBe(deleted);
+    const nameCheck = await call('/nickname/check?name=CARL.DELETED', {
+      headers: { cookie: back },
+    });
+    expect(await nameCheck.json()).toMatchObject({ free: true });
+    expect((await nickname(back, 'carl.deleted')).status).toBe(204);
 
     expect((await rowsOf(deleted)).consents).toBe(1);
     await midnightCron();
     expect(await rowsOf(deleted)).toEqual(Object.fromEntries(accountTables.map((t) => [t, 0])));
-    const nameCheck = await call('/nickname/check?name=CARL.DELETED', {
-      headers: { cookie: back },
-    });
-    expect(await nameCheck.json()).toMatchObject({ free: false });
     expect(await env.VIDEOS.head(`videos/${deleted}/s1-0.mp4`)).toBeNull();
     expect(await me(annPhone)).toMatchObject({
       consents: [{ kind: 'video', policyVersion: '2026-02-01', grantedAt: expect.any(Number) }],

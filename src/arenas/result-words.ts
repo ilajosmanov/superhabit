@@ -93,9 +93,9 @@ const CALLED_OFF = {
     how: 'CANCELLED BEFORE THE START',
   },
   tooFew: {
-    title: 'Nobody else came',
-    text: 'An arena needs 2 people by the end of day 1. Only you had joined, so it is off.',
-    how: 'CANCELLED · NOBODY ELSE CAME',
+    title: 'Only you were left',
+    text: 'An arena needs at least 2 people. You were the only one in it, so it is off.',
+    how: 'CANCELLED · ONLY YOU WERE LEFT',
   },
 } as const;
 

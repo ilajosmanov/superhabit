@@ -637,7 +637,7 @@ describe('arenas', () => {
     expect(readChallengePlan).toHaveBeenCalledTimes(1);
   });
 
-  it("shows a deleted account's nickname to nobody, before and after the purge", async () => {
+  it('drops a deleted organizer from its running arena and shows its nickname to nobody, before and after the purge', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
     const [org, bob] = await Promise.all(['dla', 'dlb'].map((x) => trainer(x)));
@@ -653,7 +653,6 @@ describe('arenas', () => {
       if (purged) await midnightCron();
       const seen = await get(detail, bob, `/arenas/${arena.id}`);
       expect(seen.people.map((p) => [p.name, p.alias, p.organizer, p.status])).toEqual([
-        [expect.any(String), true, true, 'out'],
         [bob.nickname, false, false, 'in'],
       ]);
       expect(JSON.stringify(seen)).not.toContain(org.nickname);

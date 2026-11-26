@@ -16,7 +16,7 @@ import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import type { Day } from '@/lib/day';
 
-import { awaitingVerdict, leaveAll } from '../arenas/store';
+import { dropAll, droppingFromOpenArenas } from '../arenas/store';
 import { consentsInForce } from '../consents/store';
 import { inList, type Db } from '../db/db';
 import {
@@ -84,8 +84,11 @@ export async function deleteAccount(db: Db, userId: string, today: Day) {
     })
     .returning({ leavesOn: deletions.leavesOn });
   await stoppingCoach(db, userId);
-  await leaveAll(db, userId, asked?.leavesOn ?? today, Date.now());
-  await db.delete(user).where(eq(user.id, userId));
+  await dropAll(db, userId, asked?.leavesOn ?? today, Date.now());
+  await db.batch([
+    db.delete(nicknames).where(eq(nicknames.userId, userId)),
+    db.delete(user).where(eq(user.id, userId)),
+  ]);
 }
 
 const MOVED = [
@@ -233,28 +236,22 @@ export async function purgeDeleted(db: Db) {
     notExists(db.select().from(user).where(eq(user.id, deletions.userId))),
   );
   const asked = await db.select({ userId: deletions.userId }).from(deletions).where(gone);
-  const askedIds = asked.map((d) => d.userId);
-  const waiting = new Set(await awaitingVerdict(db, askedIds, now));
-  const ids = askedIds.filter((id) => !waiting.has(id));
+  const ids = asked.map((d) => d.userId);
   if (ids.length === 0) return;
   const deleted = (column: SQLiteColumn) => inList(column, ids);
   const purge = (table: (typeof LEFT)[number]) => db.delete(table).where(deleted(table.userId));
-  const tombstone = (column: SQLiteColumn) =>
-    sql`coalesce((select 'deleted:' || key from ${nicknames} where ${nicknames.userId} = ${column}), 'deleted:' || lower(hex(randomblob(8))))`;
+  const tombstones = JSON.stringify(
+    Object.fromEntries(ids.map((id) => [id, `deleted:${crypto.randomUUID()}`])),
+  );
   const [first, ...rest] = LEFT;
   await db.batch([
-    db
-      .update(arenaPeople)
-      .set({ userId: tombstone(arenaPeople.userId) })
-      .where(deleted(arenaPeople.userId)),
-    db
-      .update(arenas)
-      .set({ ownerId: tombstone(arenas.ownerId) })
-      .where(deleted(arenas.ownerId)),
-    db
-      .update(nicknames)
-      .set({ userId: sql`'deleted:' || ${nicknames.key}` })
-      .where(deleted(nicknames.userId)),
+    droppingFromOpenArenas(db, deleted(arenaPeople.userId)),
+    db.run(
+      sql`update ${arenaPeople} set user_id = j.value from json_each(${tombstones}) j where ${arenaPeople.userId} = j.key`,
+    ),
+    db.run(
+      sql`update ${arenas} set owner_id = j.value from json_each(${tombstones}) j where ${arenas.ownerId} = j.key`,
+    ),
     purge(first),
     ...rest.map(purge),
     db
