@@ -7,7 +7,7 @@ import { isExerciseId, type ExerciseId } from '@/exercises/registry';
 import { addDays, dateParts } from '@/lib/day';
 import type { Effort } from '@/workout/effort';
 import { reached, readGoal } from '@/workout/plan/plan';
-import { readAttempts } from '@/workout/plan/results';
+import { readAttempts, trainedSet } from '@/workout/plan/results';
 
 type Kept<T extends { $inferSelect: object }, K extends keyof T['$inferSelect']> = Pick<
   T['$inferSelect'],
@@ -73,6 +73,7 @@ type Work = {
   limit: boolean;
   missed: boolean;
   dayKey: string | null;
+  trained: boolean;
   failed: number;
   slower: number | null;
 };
@@ -129,6 +130,7 @@ function work(training: Training): Work[] {
       limit: test || (dayKey === null && missed),
       missed,
       dayKey,
+      trained: trainedSet(set),
       failed: set.noReps,
       slower: slowdown(set.attempts),
     };
@@ -137,7 +139,7 @@ function work(training: Training): Work[] {
 
 const sum = (done: Work[]) => done.reduce((total, { amount }) => total + amount, 0);
 const best = (done: Work[]) => (done.length ? Math.max(...done.map(({ amount }) => amount)) : null);
-const days = (done: Work[]) => new Set(done.map(({ day }) => day));
+const days = (done: Work[]) => new Set(done.flatMap(({ day, trained }) => (trained ? [day] : [])));
 const split = (done: Work[]) => ({
   goalSet: best(done.filter(({ limit }) => !limit)),
   limitSet: best(done.filter(({ limit }) => limit)),
@@ -238,6 +240,9 @@ export function digest(training: Training, today: string): Digest {
   const timesOn = (weekday: (typeof WEEKDAYS)[number]) =>
     weekdays.filter((other) => other === weekday).length;
 
+  const trainedWorkouts = new Set(
+    done.flatMap(({ workoutId, trained }) => (trained ? [workoutId] : [])),
+  );
   const runs = training.runs.flatMap((run) => {
     const leftOn =
       run.endReason === 'left' && run.endedOn !== null && run.endedOn <= today ? run.endedOn : null;
@@ -250,6 +255,7 @@ export function digest(training: Training, today: string): Digest {
     const latest = ran.sort((a, b) => a.day.localeCompare(b.day)).at(-1);
     const felt = (effort: Effort) =>
       ran.filter((workout) => workout.effort === effort && inWindow(workout.day)).length;
+    const counted = ran.filter(({ id, day }) => trainedWorkouts.has(id) && inWindow(day));
     const versionId = latest?.versionId ?? run.pinnedVersionId ?? run.currentVersionId;
     const version = training.versions.find(({ id }) => id === versionId);
     if (!version) return [];
@@ -263,14 +269,14 @@ export function digest(training: Training, today: string): Digest {
       dailyTotal: version.dailyTotal,
       startedOn: run.startedOn,
       trainedDays: days(sets).size,
-      workouts: ran.filter(({ day }) => inWindow(day)).length,
+      workouts: counted.length,
       felt: { easy: felt('easy'), okay: felt('okay'), hard: felt('hard') },
       leftOn,
       leftBecause: leftOn === null ? null : run.leaveReason,
       plan: version.plan,
       asked: Object.fromEntries(askedOf(sets, asked)),
     };
-    const trainedIn = new Set(ran.flatMap(({ day }) => (inWindow(day) ? [day] : []))).size;
+    const trainedIn = new Set(counted.map(({ day }) => day)).size;
     return [{ id: run.id, challenge, trainedIn }];
   });
   const challenges = runs.map(({ challenge }) => challenge);
