@@ -139,7 +139,7 @@ export function ArenaNew({
           )}
         </View>
         {picked ? (
-          <View className="gap-4 rounded-3xl border border-line bg-surface p-5">
+          <View key="picked" className="gap-4 rounded-3xl border border-line bg-surface p-5">
             <Text className="font-sans text-3xl font-light tracking-tight text-chalk">
               {picked.entry.name}
             </Text>
@@ -149,7 +149,10 @@ export function ArenaNew({
             </View>
           </View>
         ) : (
-          <View className="overflow-hidden rounded-3xl border border-dashed border-edge">
+          <View
+            key="empty"
+            className="overflow-hidden rounded-3xl border border-dashed border-edge"
+          >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Pick a challenge. Yours or a ready-made one"
@@ -202,7 +205,7 @@ export function ArenaNew({
         {cap > MIN_STAKE ? (
           <AmountInput
             value={stake}
-            range={{ min: MIN_STAKE, max: cap, step: 5 }}
+            range={{ min: MIN_STAKE, max: cap, step: 1 }}
             limit={cap}
             labels={['KARMA']}
             name="Karma everyone puts in"
