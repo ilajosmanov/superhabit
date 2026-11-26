@@ -18,6 +18,7 @@ export type Run = {
   endedOn: Day | null;
   endReason: 'left' | null;
   pinnedVersionId: string | null;
+  groupChallengeId?: string | null;
 };
 export type Version = {
   id: string;
@@ -140,7 +141,8 @@ export function runCalendar(input: ProgressInput, today: Day): { days: RunDay[];
     const result = resultOn({ ...input, workouts: workoutsByDay.get(day) ?? [] }, day);
     if (isRestDay(version, number)) result.rest = true;
     days.push({ day, number, from, result });
-    if (day < until && version.restartOnMiss && !result.done && !result.rest) {
+    const restarts = version.restartOnMiss && !run.groupChallengeId;
+    if (day < until && restarts && !result.done && !result.rest) {
       from = addDays(day, 1);
       number = 0;
     }

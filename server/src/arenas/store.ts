@@ -534,6 +534,7 @@ export async function overview(db: Db, reader: Reader, today: Day, now: number) 
     nickname,
     season: { month, droppedFrom: you.droppedFrom },
     mine: open.map((e) => cardOf(e, e.me, nicknames, evidence, today)),
+    organizing: open.some((e) => e.arena.ownerId === userId),
     listed: shown,
     finished: totalsOf(finished.map((f) => f.result)),
     results: finished.filter((f) => !f.seen).map((f) => f.result),

@@ -9,7 +9,7 @@ import { SUGGESTED_CHALLENGES } from '@/challenges/suggested';
 import { Screen } from '@/components/screen';
 
 export default function CreateScreen() {
-  const { from } = useLocalSearchParams<{ from?: string }>();
+  const { from, arena } = useLocalSearchParams<{ from?: string; arena?: string }>();
   const taken = useComplexTaken();
   if (from === 'ours') {
     return (
@@ -19,7 +19,10 @@ export default function CreateScreen() {
             <ChallengeCard
               key={id}
               entry={toEntry(id, challenge)}
-              href={{ pathname: '/build', params: { copy: id } }}
+              href={{
+                pathname: '/build',
+                params: { copy: id, ...(arena !== undefined && { arena }) },
+              }}
             />
           ))}
         </View>
@@ -34,6 +37,7 @@ export default function CreateScreen() {
       <ShapePicker
         ours={SUGGESTED_CHALLENGES.map(({ challenge }) => challenge.name)}
         taken={taken}
+        arena={arena}
       />
     </Screen>
   );

@@ -156,8 +156,9 @@ export function newSeason(overview: Overview, seen: string | null) {
   };
 }
 
+export const hasStake = (overview: Overview) => overview.reserved > 0 && overview.mine.length > 0;
+
 export function karmaStatus(overview: Overview, seasonShown: boolean) {
-  const staked = overview.mine;
   const across = seasonShown ? crossing(overview) : [];
   const month = monthOf(`${overview.season.month}-01`);
   if (across.length === 1) {
@@ -167,11 +168,9 @@ export function karmaStatus(overview: Overview, seasonShown: boolean) {
   if (across.length > 1) {
     return `${across.length} arenas cross the reset: their stakes stay staked and land in ${month}.`;
   }
-  if (overview.reserved === 0 || staked.length === 0) {
-    return `You earn ${KARMA_PER_DAY} karma each day you train, in an arena or not.`;
-  }
-  if (staked.length === 1) return `${overview.reserved} of it is staked in ${staked[0].name}.`;
-  return `${overview.reserved} of it is in ${staked.length} arenas.`;
+  return hasStake(overview)
+    ? null
+    : `You earn ${KARMA_PER_DAY} karma each day you train, in an arena or not.`;
 }
 
 const todayOrder = (card: Card) =>

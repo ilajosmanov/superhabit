@@ -38,38 +38,44 @@ export default function ChallengeDetailScreen() {
         options={
           Platform.OS === 'ios'
             ? {
-                unstable_headerRightItems: page.archivable
-                  ? () => [
-                      ...(page.editable
-                        ? [
-                            {
-                              type: 'button' as const,
-                              label: 'Edit challenge',
-                              icon: { type: 'sfSymbol' as const, name: sfSymbol('edit') },
-                              onPress: edit,
-                            },
-                          ]
-                        : []),
-                      {
-                        type: 'button' as const,
-                        label: 'Archive challenge',
-                        icon: { type: 'sfSymbol' as const, name: sfSymbol('archive') },
-                        onPress: archiving.ask,
-                      },
-                    ]
-                  : undefined,
+                unstable_headerRightItems:
+                  page.archivable || page.editable
+                    ? () => [
+                        ...(page.editable
+                          ? [
+                              {
+                                type: 'button' as const,
+                                label: 'Edit challenge',
+                                icon: { type: 'sfSymbol' as const, name: sfSymbol('edit') },
+                                onPress: edit,
+                              },
+                            ]
+                          : []),
+                        ...(page.archivable
+                          ? [
+                              {
+                                type: 'button' as const,
+                                label: 'Archive challenge',
+                                icon: { type: 'sfSymbol' as const, name: sfSymbol('archive') },
+                                onPress: archiving.ask,
+                              },
+                            ]
+                          : []),
+                      ]
+                    : undefined,
               }
             : {
-                headerRight: page.archivable
-                  ? () => (
-                      <View className="flex-row items-center">
-                        {page.editable && (
-                          <IconButton icon="edit" label="Edit challenge" onPress={edit} />
-                        )}
-                        <ArchiveButton onPress={archiving.ask} />
-                      </View>
-                    )
-                  : undefined,
+                headerRight:
+                  page.archivable || page.editable
+                    ? () => (
+                        <View className="flex-row items-center">
+                          {page.editable && (
+                            <IconButton icon="edit" label="Edit challenge" onPress={edit} />
+                          )}
+                          {page.archivable && <ArchiveButton onPress={archiving.ask} />}
+                        </View>
+                      )
+                    : undefined,
               }
         }
       />

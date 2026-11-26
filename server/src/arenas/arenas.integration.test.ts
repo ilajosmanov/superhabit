@@ -140,7 +140,11 @@ describe('arenas', () => {
     at('2026-12-01T12:00:00Z');
     const free = await trainer('fay');
     revenuecat.customers.set(await idOf(free.cookie), 'none');
+    const organizing = async () =>
+      (await read(overview, call('/arenas', { headers: { cookie: free.cookie } }))).organizing;
+    expect(await organizing()).toBe(false);
     expect((await publish(free.cookie)).status).toBe(200);
+    expect(await organizing()).toBe(true);
     const second = await publish(free.cookie);
     expect(second.status).toBe(409);
     expect(await second.json()).toEqual({ problem: 'limit' });

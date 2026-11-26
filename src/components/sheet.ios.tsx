@@ -17,6 +17,7 @@ export function Sheet({
   children,
   footer,
   pinFooter,
+  scroll = true,
   ref,
 }: {
   open: boolean;
@@ -24,6 +25,7 @@ export function Sheet({
   children: ReactNode;
   footer?: ReactNode;
   pinFooter?: boolean;
+  scroll?: boolean;
   ref?: Ref<SheetHandle>;
 }) {
   const colors = useColors();
@@ -61,15 +63,19 @@ export function Sheet({
     >
       {pinFooter === undefined ? (
         <View style={{ maxHeight: room }}>
-          <BottomSheetScrollView
-            style={{ flexGrow: 0, flexShrink: 1 }}
-            contentContainerClassName="gap-6 px-6 pb-4 pt-2"
-            keyboardShouldPersistTaps="handled"
-            nestedScrollEnabled
-            showsVerticalScrollIndicator={false}
-          >
-            {children}
-          </BottomSheetScrollView>
+          {scroll ? (
+            <BottomSheetScrollView
+              style={{ flexGrow: 0, flexShrink: 1 }}
+              contentContainerClassName="gap-6 px-6 pb-4 pt-2"
+              keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled
+              showsVerticalScrollIndicator={false}
+            >
+              {children}
+            </BottomSheetScrollView>
+          ) : (
+            children
+          )}
           {footer && <View className="px-6 pb-4 pt-2">{footer}</View>}
         </View>
       ) : (

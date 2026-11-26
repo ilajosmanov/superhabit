@@ -3,7 +3,7 @@ import { ENDLESS_DAYS, MAX_SIZE, MAX_STAKE, MIN_SIZE, MIN_STAKE, type Detail } f
 import { toEntry, type CatalogEntry } from '@/challenges/catalog';
 import type { Challenge } from '@/workout/plan/plan';
 
-export type Pickable = { entry: CatalogEntry; challenge: Challenge };
+export type Pickable = { entry: CatalogEntry; challenge: Challenge; note?: string };
 
 const fives = (n: number) => Math.floor(n / 5) * 5;
 

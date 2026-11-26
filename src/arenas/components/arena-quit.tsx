@@ -26,7 +26,6 @@ export function ArenaQuit({
         color={colors.warn}
         fill={colors.line}
         diameter={60}
-        disabled={busy}
         onPress={() => setAsking(true)}
       />
       {asking && (

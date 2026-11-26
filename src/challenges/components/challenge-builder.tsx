@@ -41,6 +41,7 @@ export function ChallengeBuilder() {
     fixed,
     onSave,
     startable,
+    forArena,
     moveStart,
   } = useBuild();
   const router = useRouter();
@@ -134,6 +135,7 @@ export function ChallengeBuilder() {
         draft={draft}
         from={from}
         restLocked={restLocked}
+        dated={!forArena}
         onStart={startable ? moveStart : undefined}
         onChange={setDraft}
       />
