@@ -13,6 +13,7 @@ import {
   consent,
   env,
   midnightCron,
+  morningCron,
   passedBeforeLimit,
   someone,
 } from '../__fixtures__/worker';
@@ -27,7 +28,7 @@ const stored = async (...setIds: string[]) =>
     .filter((key) => setIds.some((id) => key === `traces/${id}.sht`));
 const rows = async (userId: string) =>
   (await env.DB.prepare('select set_id from traces where user_id = ?').bind(userId).all()).results;
-const cron = () => midnightCron();
+const cron = () => morningCron();
 const MB = 1024 ** 2;
 const GB = 1024 ** 3;
 const DAY = 86_400_000;
@@ -36,6 +37,12 @@ const pretendShared = (userId: string, setId: string, bytes: number, uploadedAt 
     "insert into traces (user_id, set_id, write_id, bytes, uploaded_at) values (?, ?, 'pretend', ?, ?)",
   )
     .bind(userId, setId, bytes, uploadedAt)
+    .run();
+const pretendSharedMany = (userId: string, setIds: string[]) =>
+  env.DB.prepare(
+    "insert into traces (user_id, set_id, write_id, bytes, uploaded_at) select ?, value, 'pretend', 1, 0 from json_each(?)",
+  )
+    .bind(userId, JSON.stringify(setIds))
     .run();
 const holding = (sizeAfter: number): D1Database =>
   Object.assign(Object.create(env.DB), {
@@ -207,7 +214,7 @@ describe('traces: the phone shares a set', () => {
     expect(await rows(you)).toEqual([]);
   });
 
-  it('finishes a deletion that failed: the daily sweep, or before sharing is given again', async () => {
+  it('finishes a deletion that failed: the hourly sweep, or before sharing is given again', async () => {
     const { cookie: phone, id: you } = await someone();
     await share(phone, true);
     await push(phone, [done('w5', null, ['s8'])]);
@@ -237,6 +244,115 @@ describe('traces: the phone shares a set', () => {
     expect(await stored('s8')).toEqual([]);
     expect(await rows(you)).toEqual([]);
   });
+
+  it('clears many accounts with a few traces each in one run', async () => {
+    const gone = Array.from({ length: 40 }, (_, n) => `sweep-few-${n}`);
+    await Promise.all(
+      gone.flatMap((id) =>
+        [0, 1, 2].map(async (set) => {
+          await pretendShared(id, `${id}-${set}`, 1);
+          await env.TRACES.put(`traces/${id}-${set}.sht`, new Uint8Array(1));
+        }),
+      ),
+    );
+
+    await cron();
+    expect(
+      await env.DB.prepare(
+        "select count(*) as n from traces where user_id like 'sweep-few-%'",
+      ).first('n'),
+    ).toBe(0);
+    expect((await env.TRACES.list({ prefix: 'traces/sweep-few-' })).objects).toEqual([]);
+  });
+
+  it('sweeps at most 50 accounts a run, reaching every account past one that always fails', async () => {
+    const gone = Array.from({ length: 59 }, (_, n) => `sweep-gone-${n}`);
+    await Promise.all(
+      gone.map(async (id) => {
+        await pretendShared(id, `${id}-set`, 1);
+        await env.TRACES.put(`traces/${id}-set.sht`, new Uint8Array(1));
+      }),
+    );
+    await pretendShared('sweep-failing', 'sweep-failing-set', 1);
+    const failing = {
+      ...env,
+      TRACES: {
+        ...env.TRACES,
+        delete: async (keys: string | string[]) => {
+          if ([keys].flat().includes('traces/sweep-failing-set.sht')) throw new Error('R2 is down');
+          return env.TRACES.delete(keys);
+        },
+      },
+    };
+    const left = async () =>
+      (
+        await env.DB.prepare(
+          "select count(distinct user_id) as n from traces where user_id like 'sweep-%'",
+        ).first<{ n: number }>()
+      )?.n;
+
+    await morningCron(failing).catch(() => undefined);
+    expect([10, 11]).toContain(await left());
+    await expect(morningCron(failing)).rejects.toThrow('hourly Cron');
+    expect(await left()).toBe(1);
+    expect(await stored(...gone.map((id) => `${id}-set`))).toEqual([]);
+    await cron();
+    expect(await left()).toBe(0);
+  });
+
+  it('drops at most 2,700 traces a run across accounts, files and rows, and the rest on the next', async () => {
+    const setIds = Array.from({ length: 2701 }, (_, n) => `sweep-big-${n}`);
+    await pretendSharedMany('sweep-big', setIds);
+    await pretendShared('sweep-big-small', 'sweep-big-small-set', 1);
+    const keys = [...setIds, 'sweep-big-small-set'].map((setId) => `traces/${setId}.sht`);
+    for (let i = 0; i < keys.length; i += 50) {
+      await Promise.all(keys.slice(i, i + 50).map((key) => env.TRACES.put(key, new Uint8Array(1))));
+    }
+    const files = async () =>
+      (await env.TRACES.list({ prefix: 'traces/sweep-big-' })).objects.length;
+    const left = () =>
+      env.DB.prepare("select count(*) as n from traces where user_id like 'sweep-big%'").first('n');
+
+    await cron();
+    expect(await left()).toBe(2);
+    expect(await files()).toBe(2);
+    expect((await rows('sweep-big')).length).toBeGreaterThan(0);
+    await cron();
+    expect(await left()).toBe(0);
+    expect(await files()).toBe(0);
+  }, 60_000);
+
+  it('leaves the rest of a run to the next account when one fails its first delete', async () => {
+    const accounts = ['budget-a', 'budget-b'];
+    for (const id of accounts) {
+      await pretendSharedMany(
+        id,
+        Array.from({ length: 2700 }, (_, n) => `${id}-${n}`),
+      );
+    }
+    let failed = '';
+    const failingFirst = {
+      ...env,
+      TRACES: {
+        ...env.TRACES,
+        delete: async (keys: string | string[]) => {
+          const first = [keys].flat()[0] ?? '';
+          const id = accounts.find((account) => first.startsWith(`traces/${account}-`));
+          if (id && !failed) {
+            failed = id;
+            throw new Error('R2 is down');
+          }
+          return env.TRACES.delete(keys);
+        },
+      },
+    };
+
+    await expect(morningCron(failingFirst)).rejects.toThrow('hourly Cron');
+    const other = accounts.find((id) => id !== failed) ?? '';
+    expect(await rows(failed)).toHaveLength(2700);
+    expect((await rows(other)).length).toBeLessThan(2700);
+    await env.DB.prepare("delete from traces where user_id like 'budget-%'").run();
+  }, 60_000);
 
   it('deletes what was shared when sharing stops, and when the account is deleted', async () => {
     const { cookie: phone, id: you } = await someone();

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { startOver } from './start-over';
 import { cloudVideoRows, keepCloudVideo, keepVideoBackup, videoBackup } from '@/account/store';
+import { FULL } from '@/coach/__fixtures__/reports';
+import { kept, keepReport } from '@/coach/store';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
 import { account, writeAccount } from '@/storage/account';
@@ -58,7 +60,14 @@ describe('an anonymous user the server no longer has', () => {
       writeAccount(tx, { id: 'anon', name: '', image: null, anonymous: true, signedOut: true });
       tx.insert(schema.challenges)
         .values([
-          { id: 'c1', owner: 'local', visibility: 'private', currentVersionId: 'v2', retiredAt: 9 },
+          {
+            id: 'c1',
+            owner: 'local',
+            visibility: 'private',
+            currentVersionId: 'v2',
+            retiredAt: 9,
+            origin: 'coach',
+          },
           { id: 'ours', owner: 'reprepgo', visibility: 'public', currentVersionId: 'o1' },
         ])
         .run();
@@ -74,6 +83,7 @@ describe('an anonymous user the server no longer has', () => {
           startedOn: '2026-11-10',
           endedOn: '2026-11-12',
           endReason: 'left',
+          leaveReason: 'no_time',
         })
         .run();
       tx.insert(schema.workouts)
@@ -88,6 +98,7 @@ describe('an anonymous user the server no longer has', () => {
           tzOffsetMin: 120,
           tz: 'Europe/Tallinn',
           appVersion: '1.0.0',
+          effort: 'hard',
         })
         .run();
       tx.insert(schema.sets).values(set).run();
@@ -111,14 +122,23 @@ describe('an anonymous user the server no longer has', () => {
           owner: 'local',
           visibility: 'private',
           currentVersionId: 'v1',
+          origin: 'coach',
           version: version('v1', 1),
         },
       ],
       ['challenge', 'edit', { version: version('v2', 2) }],
       ['challenge', 'archive', { retiredAt: 9 }],
-      ['run', 'join', expect.objectContaining({ id: 'r1', endedOn: null, endReason: null })],
-      ['run', 'leave', { endedOn: '2026-11-12', endReason: 'left' }],
-      ['workout', 'done', { workout: expect.objectContaining({ id: 'w1', sets: [set] }) }],
+      [
+        'run',
+        'join',
+        expect.objectContaining({ id: 'r1', endedOn: null, endReason: null, leaveReason: null }),
+      ],
+      ['run', 'leave', { endedOn: '2026-11-12', endReason: 'left', leaveReason: 'no_time' }],
+      [
+        'workout',
+        'done',
+        { workout: expect.objectContaining({ id: 'w1', effort: 'hard', sets: [set] }) },
+      ],
       ['streak_event', 'add', { event: expect.objectContaining({ id: 'earned:2026-11-11' }) }],
     ]);
 
@@ -132,5 +152,11 @@ describe('an anonymous user the server no longer has', () => {
     await startOver();
     expect(cloudVideoRows()).toEqual([]);
     expect(videoBackup()).toEqual({ on: false, mobileData: false });
+  });
+
+  it("drops the coach's review, which belongs to the account it leaves", async () => {
+    keepReport(FULL);
+    await startOver();
+    expect(kept()).toBeNull();
   });
 });

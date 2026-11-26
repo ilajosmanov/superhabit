@@ -3,7 +3,7 @@ import type { VideoSource } from 'expo-video';
 
 import { cookieNow } from './auth-client';
 import { SERVER_URL } from './server';
-import { freshSharedVideo, type VideoType } from '@/storage/set-files';
+import { freshSharedVideo, takeOf, type VideoType } from '@/storage/set-files';
 
 const CLOUD = `${SERVER_URL}/videos/`;
 
@@ -11,6 +11,12 @@ export const cloudUri = (setId: string, take: number, type: VideoType) =>
   `${CLOUD}${setId}/${take}.${type}`;
 
 export const isCloud = (uri: string) => uri.startsWith(CLOUD);
+
+export function takeNumber(uri: string) {
+  if (!isCloud(uri)) return takeOf(uri)?.take ?? null;
+  const take = /^(\d+)\.(mp4|mov)$/.exec(uri.slice(uri.lastIndexOf('/') + 1));
+  return take ? Number(take[1]) : null;
+}
 
 export const playSource = (uri: string): VideoSource =>
   isCloud(uri) ? { uri, headers: { cookie: cookieNow() }, useCaching: true } : uri;

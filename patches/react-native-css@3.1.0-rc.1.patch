@@ -1,8 +1,108 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
 deleted file mode 100644
 index e04ab51af8410dc60c1b22ab75ce8ae7e1344a04..0000000000000000000000000000000000000000
+diff --git a/dist/commonjs/native/api.js b/dist/commonjs/native/api.js
+index b44d2c3c03cbc2a75657a5f0aeccc44e9486c49e..3ab2aed29742ebca3a61e25610d7ebcb8a159fbc 100644
+--- a/dist/commonjs/native/api.js
++++ b/dist/commonjs/native/api.js
+@@ -92,7 +92,13 @@ function useNativeVariable(name) {
+   const [effect] = (0, _react.useState)(() => {
+     const effect = {
+       observers: new Set(),
+-      run: () => forceUpdate(state => state + 1)
++      run: () => {
++        if (effect.committed) {
++          forceUpdate(state => state + 1);
++        } else {
++          (0, _reactivity.cleanupEffect)(effect);
++        }
++      }
+     };
+     const get = observable => observable.get(effect);
+     return Object.assign(effect, {
+@@ -100,9 +106,13 @@ function useNativeVariable(name) {
+     });
+   });
+   (0, _react.useEffect)(() => {
++    effect.committed = true;
+     // React StrictMode replays setup after cleanup without another render.
+     if (effect.observers.size === 0) forceUpdate(state => state + 1);
+-    return () => (0, _reactivity.cleanupEffect)(effect);
++    return () => {
++      effect.committed = false;
++      (0, _reactivity.cleanupEffect)(effect);
++    };
+   }, [effect]);
+   (0, _reactivity.cleanupEffect)(effect);
+   return (0, _resolve.resolveValue)([{}, "var", [name]], effect.get, {
+diff --git a/dist/commonjs/native/react/useNativeCss.js b/dist/commonjs/native/react/useNativeCss.js
+index 372e4532c4f68f54cf6d2eb9bde338620df0e7d0..99ee8238de776f40a32273aa127cac3e800aaf6f 100644
+--- a/dist/commonjs/native/react/useNativeCss.js
++++ b/dist/commonjs/native/react/useNativeCss.js
+@@ -33,7 +33,14 @@ function useNativeCss(type, originalProps, configs = [{
+      */
+     const ruleEffect = {
+       observers: new Set(),
+-      run: () => setState(state => (0, _rules.updateRules)(state))
++      run: () => {
++        if (ruleEffect.committed) {
++          setState(state => (0, _rules.updateRules)(state));
++        } else {
++          ruleEffect.missed = true;
++          (0, _reactivity.cleanupEffect)(ruleEffect);
++        }
++      }
+     };
+ 
+     /**
+@@ -44,9 +51,16 @@ function useNativeCss(type, originalProps, configs = [{
+      */
+     const styleEffect = {
+       observers: new Set(),
+-      run: () => setState(state => ({
+-        ...state
+-      }))
++      run: () => {
++        if (styleEffect.committed) {
++          setState(state => ({
++            ...state
++          }));
++        } else {
++          styleEffect.missed = true;
++          (0, _reactivity.cleanupEffect)(styleEffect);
++        }
++      }
+     };
+     const initialState = (0, _rules.updateRules)({
+       ruleEffect,
+@@ -66,9 +80,13 @@ function useNativeCss(type, originalProps, configs = [{
+   // Distinguishes a fresh mount from an effect replay (Activity, StrictMode)
+   const hasCommittedRef = (0, _react.useRef)(false);
+   (0, _react.useEffect)(() => {
++    const missedRules = state.ruleEffect.missed;
++    const missedStyles = state.styleEffect.missed;
++    state.ruleEffect.committed = state.styleEffect.committed = true;
++    state.ruleEffect.missed = state.styleEffect.missed = false;
+     // Reconnect subscriptions after React replays an effect setup.
+     if (state.ruleEffect.observers.size === 0) {
+-      if (hasCommittedRef.current || (0, _reactivity.hasChangedDependencies)(state.ruleEffect)) {
++      if (hasCommittedRef.current || missedRules || (0, _reactivity.hasChangedDependencies)(state.ruleEffect)) {
+         // Replay, or conditions changed since the initializer: recalculate.
+         state.ruleEffect.run();
+         state.styleEffect.run();
+@@ -80,8 +98,10 @@ function useNativeCss(type, originalProps, configs = [{
+         }
+       }
+     }
++    if (missedStyles) state.styleEffect.run();
+     hasCommittedRef.current = true;
+     return () => {
++      state.ruleEffect.committed = state.styleEffect.committed = false;
+       (0, _reactivity.cleanupEffect)(state.ruleEffect);
+       (0, _reactivity.cleanupEffect)(state.styleEffect);
+     };
 diff --git a/dist/commonjs/native/styles/functions/color-mix.js b/dist/commonjs/native/styles/functions/color-mix.js
-index 7c099e6560d5805c7c159fa54c07d6e48b1ab549..41eab7c9be531cfb78d6e3eaed173bcf4bb6e286 100644
+index 7c099e6560d5805c7c159fa54c07d6e48b1ab549..f3182129ae9eda2bcabb35dd9faabb29d918bec8 100644
 --- a/dist/commonjs/native/styles/functions/color-mix.js
 +++ b/dist/commonjs/native/styles/functions/color-mix.js
 @@ -13,7 +13,8 @@ const colorMix = (resolveValue, value) => {
@@ -15,8 +115,108 @@ index 7c099e6560d5805c7c159fa54c07d6e48b1ab549..41eab7c9be531cfb78d6e3eaed173bcf
    try {
      const space = args.shift();
      const leftValue = args.shift();
+diff --git a/dist/module/native/api.js b/dist/module/native/api.js
+index 985bc3f7489f3e6c6dfb2af1b4921e443e487b5d..3969c76a4531c08de204974dea94bb5886efbe7c 100644
+--- a/dist/module/native/api.js
++++ b/dist/module/native/api.js
+@@ -60,7 +60,13 @@ export function useNativeVariable(name) {
+   const [effect] = useState(() => {
+     const effect = {
+       observers: new Set(),
+-      run: () => forceUpdate(state => state + 1)
++      run: () => {
++        if (effect.committed) {
++          forceUpdate(state => state + 1);
++        } else {
++          cleanupEffect(effect);
++        }
++      }
+     };
+     const get = observable => observable.get(effect);
+     return Object.assign(effect, {
+@@ -68,9 +74,13 @@ export function useNativeVariable(name) {
+     });
+   });
+   useEffect(() => {
++    effect.committed = true;
+     // React StrictMode replays setup after cleanup without another render.
+     if (effect.observers.size === 0) forceUpdate(state => state + 1);
+-    return () => cleanupEffect(effect);
++    return () => {
++      effect.committed = false;
++      cleanupEffect(effect);
++    };
+   }, [effect]);
+   cleanupEffect(effect);
+   return resolveValue([{}, "var", [name]], effect.get, {
+diff --git a/dist/module/native/react/useNativeCss.js b/dist/module/native/react/useNativeCss.js
+index d5d358a93967885addb270d5f315ef8526e26e65..05526a9e9b179ce9e2a4b040f579895adc4cd7a5 100644
+--- a/dist/module/native/react/useNativeCss.js
++++ b/dist/module/native/react/useNativeCss.js
+@@ -27,7 +27,14 @@ export function useNativeCss(type, originalProps, configs = [{
+      */
+     const ruleEffect = {
+       observers: new Set(),
+-      run: () => setState(state => updateRules(state))
++      run: () => {
++        if (ruleEffect.committed) {
++          setState(state => updateRules(state));
++        } else {
++          ruleEffect.missed = true;
++          cleanupEffect(ruleEffect);
++        }
++      }
+     };
+ 
+     /**
+@@ -38,9 +45,16 @@ export function useNativeCss(type, originalProps, configs = [{
+      */
+     const styleEffect = {
+       observers: new Set(),
+-      run: () => setState(state => ({
+-        ...state
+-      }))
++      run: () => {
++        if (styleEffect.committed) {
++          setState(state => ({
++            ...state
++          }));
++        } else {
++          styleEffect.missed = true;
++          cleanupEffect(styleEffect);
++        }
++      }
+     };
+     const initialState = updateRules({
+       ruleEffect,
+@@ -60,9 +74,13 @@ export function useNativeCss(type, originalProps, configs = [{
+   // Distinguishes a fresh mount from an effect replay (Activity, StrictMode)
+   const hasCommittedRef = useRef(false);
+   useEffect(() => {
++    const missedRules = state.ruleEffect.missed;
++    const missedStyles = state.styleEffect.missed;
++    state.ruleEffect.committed = state.styleEffect.committed = true;
++    state.ruleEffect.missed = state.styleEffect.missed = false;
+     // Reconnect subscriptions after React replays an effect setup.
+     if (state.ruleEffect.observers.size === 0) {
+-      if (hasCommittedRef.current || hasChangedDependencies(state.ruleEffect)) {
++      if (hasCommittedRef.current || missedRules || hasChangedDependencies(state.ruleEffect)) {
+         // Replay, or conditions changed since the initializer: recalculate.
+         state.ruleEffect.run();
+         state.styleEffect.run();
+@@ -74,8 +92,10 @@ export function useNativeCss(type, originalProps, configs = [{
+         }
+       }
+     }
++    if (missedStyles) state.styleEffect.run();
+     hasCommittedRef.current = true;
+     return () => {
++      state.ruleEffect.committed = state.styleEffect.committed = false;
+       cleanupEffect(state.ruleEffect);
+       cleanupEffect(state.styleEffect);
+     };
 diff --git a/dist/module/native/styles/functions/color-mix.js b/dist/module/native/styles/functions/color-mix.js
-index 4cdd49dc3d602ea98b70e6079d111b9cc5d5ed37..d23412334f0d23d684abed38f62a3c3bc9d61ac0 100644
+index 4cdd49dc3d602ea98b70e6079d111b9cc5d5ed37..026a28e24ff97e9ee8ba7c725390f23e3f6ff6dc 100644
 --- a/dist/module/native/styles/functions/color-mix.js
 +++ b/dist/module/native/styles/functions/color-mix.js
 @@ -9,7 +9,8 @@ export const colorMix = (resolveValue, value) => {
@@ -29,6 +229,115 @@ index 4cdd49dc3d602ea98b70e6079d111b9cc5d5ed37..d23412334f0d23d684abed38f62a3c3b
    try {
      const space = args.shift();
      const leftValue = args.shift();
+diff --git a/src/native/api.tsx b/src/native/api.tsx
+index a83d997c06b7bc5ed107c017e964f15ba5cbd7d4..703be921dac6f25c51dc34bc13e1aa34222f5d21 100644
+--- a/src/native/api.tsx
++++ b/src/native/api.tsx
+@@ -101,7 +101,13 @@ export function useNativeVariable(name: string) {
+   const [effect] = useState(() => {
+     const effect: Effect = {
+       observers: new Set(),
+-      run: () => forceUpdate((state) => state + 1),
++      run: () => {
++        if (effect.committed) {
++          forceUpdate((state) => state + 1);
++        } else {
++          cleanupEffect(effect);
++        }
++      },
+     };
+ 
+     const get: Getter = (observable) => observable.get(effect);
+@@ -110,9 +116,13 @@ export function useNativeVariable(name: string) {
+   });
+ 
+   useEffect(() => {
++    effect.committed = true;
+     // React StrictMode replays setup after cleanup without another render.
+     if (effect.observers.size === 0) forceUpdate((state) => state + 1);
+-    return () => cleanupEffect(effect);
++    return () => {
++      effect.committed = false;
++      cleanupEffect(effect);
++    };
+   }, [effect]);
+   cleanupEffect(effect);
+   return resolveValue([{}, "var", [name]], effect.get, { inheritedVariables });
+diff --git a/src/native/react/useNativeCss.ts b/src/native/react/useNativeCss.ts
+index b65165e56be9cd65224058365c6851df8a763cb8..611bc373f858cf1dbee2d203bf7291d318b6f4fa 100644
+--- a/src/native/react/useNativeCss.ts
++++ b/src/native/react/useNativeCss.ts
+@@ -79,7 +79,14 @@ export function useNativeCss(
+      */
+     const ruleEffect: Effect = {
+       observers: new Set(),
+-      run: () => setState((state) => updateRules(state)),
++      run: () => {
++        if (ruleEffect.committed) {
++          setState((state) => updateRules(state));
++        } else {
++          ruleEffect.missed = true;
++          cleanupEffect(ruleEffect);
++        }
++      },
+     };
+ 
+     /**
+@@ -90,7 +97,14 @@ export function useNativeCss(
+      */
+     const styleEffect: Effect = {
+       observers: new Set(),
+-      run: () => setState((state) => ({ ...state })),
++      run: () => {
++        if (styleEffect.committed) {
++          setState((state) => ({ ...state }));
++        } else {
++          styleEffect.missed = true;
++          cleanupEffect(styleEffect);
++        }
++      },
+     };
+ 
+     const initialState = updateRules(
+@@ -119,9 +133,13 @@ export function useNativeCss(
+   const hasCommittedRef = useRef(false);
+ 
+   useEffect(() => {
++    const missedRules = state.ruleEffect.missed;
++    const missedStyles = state.styleEffect.missed;
++    state.ruleEffect.committed = state.styleEffect.committed = true;
++    state.ruleEffect.missed = state.styleEffect.missed = false;
+     // Reconnect subscriptions after React replays an effect setup.
+     if (state.ruleEffect.observers.size === 0) {
+-      if (hasCommittedRef.current || hasChangedDependencies(state.ruleEffect)) {
++      if (hasCommittedRef.current || missedRules || hasChangedDependencies(state.ruleEffect)) {
+         // Replay, or conditions changed since the initializer: recalculate.
+         state.ruleEffect.run();
+         state.styleEffect.run();
+@@ -133,8 +151,10 @@ export function useNativeCss(
+         }
+       }
+     }
++    if (missedStyles) state.styleEffect.run();
+     hasCommittedRef.current = true;
+     return () => {
++      state.ruleEffect.committed = state.styleEffect.committed = false;
+       cleanupEffect(state.ruleEffect);
+       cleanupEffect(state.styleEffect);
+     };
+diff --git a/src/native/reactivity.ts b/src/native/reactivity.ts
+index 1f63224755131c5c0b097de75f846bafb82e8dfc..e36a5b7e2a151942d349c9438b09917d3881106d 100644
+--- a/src/native/reactivity.ts
++++ b/src/native/reactivity.ts
+@@ -16,6 +16,8 @@ export type Effect = {
+   dependencies?: Observable<any, any>[];
+   /** Dependency values recorded by the last cleanupEffect() */
+   snapshots?: [Observable<any, any>, unknown][];
++  committed?: boolean;
++  missed?: boolean;
+ };
+ 
+ export type Observable<Value, Arg = Value> = {
 diff --git a/src/native/styles/functions/color-mix.ts b/src/native/styles/functions/color-mix.ts
 index c134e49757de6723a04c3f6b4084a1bb65da1004..86f0cc9a0dad5c227ac97bcb8a2de186a3f09a4f 100644
 --- a/src/native/styles/functions/color-mix.ts

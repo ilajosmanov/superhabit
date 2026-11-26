@@ -1,6 +1,6 @@
 import { DOCTYPE, STYLE } from './privacy-page';
 
-const TERMS_VERSION = '2026-11-24';
+const TERMS_VERSION = '2026-11-26';
 
 const LAST_UPDATED = new Date(`${TERMS_VERSION}T00:00:00Z`).toLocaleDateString('en-GB', {
   day: 'numeric',
@@ -66,7 +66,7 @@ export function TermsPage() {
                 Pro adds sync across phones: what your account holds comes back on any phone you
                 sign in on with the same Google account. Without Pro your workouts still go to your
                 account, for arenas and karma, but don’t come back to another phone. Pro also adds
-                unlimited complex challenges and streak freezes. Everything else stays free.
+                unlimited complex challenges and streak freezes.
               </p>
               <ul>
                 <li>

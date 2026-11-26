@@ -1,6 +1,7 @@
 import { Redirect, Stack, useGlobalSearchParams, useNavigation } from 'expo-router';
 import { CommonActions } from 'expo-router/react-navigation';
 import { useState } from 'react';
+import { Platform } from 'react-native';
 
 import {
   countsToLimit,
@@ -16,6 +17,8 @@ import { BuildFlow, useComplexTaken, type BuildSetup } from '@/challenges/compon
 import { create, edit, join } from '@/challenges/library';
 import { useLibrary } from '@/challenges/library-live';
 import { challengePage } from '@/challenges/library-view';
+import { draftOf, startDraft } from '@/coach/coach';
+import { useKeptReport } from '@/coach/coach-live';
 import { useColors } from '@/components/colors';
 import { pushedHeader } from '@/components/screen';
 import { useToday } from '@/components/today';
@@ -28,13 +31,21 @@ export default function BuildLayout() {
     exercises?: string | string[];
     copy?: string;
     id?: string;
+    coach?: string;
   }>();
-  const [{ shape, exercises, copy, id }] = useState(params);
+  const [{ shape, exercises, copy, id, coach }] = useState(params);
   const colors = useColors();
   const navigation = useNavigation();
   const library = useLibrary();
   const day = useToday();
   const others = useComplexTaken(id);
+  const kept = useKeptReport();
+  const back = {
+    type: 'button' as const,
+    label: 'Back',
+    icon: { type: 'sfSymbol' as const, name: 'chevron.backward' as const },
+    onPress: () => navigation.goBack(),
+  };
 
   const show = (challengeId: string, run?: string) => () => {
     const state = navigation.getState();
@@ -51,7 +62,12 @@ export default function BuildLayout() {
           contentStyle: { backgroundColor: colors.ground },
           animation: 'ios_from_right',
         }}
-      />
+      >
+        <Stack.Screen
+          name="index"
+          options={Platform.OS === 'ios' ? { unstable_headerLeftItems: () => [back] } : {}}
+        />
+      </Stack>
     </BuildFlow>
   );
 
@@ -67,6 +83,23 @@ export default function BuildLayout() {
       onSave: (draft) => {
         if (overFreeLimit(others, draft.parts)) return 'limit';
         const made = create(toChallenge(draft));
+        return made ? show(made) : null;
+      },
+    });
+  }
+
+  if (coach !== undefined) {
+    const suggestion = Number(coach);
+    const draft = kept && draftOf(kept.report, suggestion, day);
+    if (!draft) return <Redirect href="/" />;
+    return stack({
+      initial: draft,
+      from: day,
+      action: 'Start',
+      taken: others,
+      onSave: (changed) => {
+        if (overFreeLimit(others, changed.parts)) return 'limit';
+        const made = startDraft(suggestion, changed);
         return made ? show(made) : null;
       },
     });

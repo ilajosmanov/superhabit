@@ -33,5 +33,5 @@ Each file: an H1, one paragraph, then `Sub-features`, `How to get to it (user PO
 - [Build a challenge](./build-challenge.md) covers New challenge from a shape, copying one of ours, editing and archiving your own.
 - [Start a workout](./workout-start.md) covers Hold to start, the camera permission, the session screen, and ending or discarding a workout.
 - [Profile and Pro](./profile.md) covers sign-in, Train the coach, theme, deletion code, Sign out and the Pro paywall.
-- [Arenas](./arenas.md) covers karma and tiers, your nickname, invites by nickname, publishing, joining, leaving and results.
+- [Arenas](./arenas.md) covers karma and tiers, your nickname, public and private arenas, the welcome screen, publishing, joining, leaving and results.
 - [Watch and share a set](./watch-share.md) covers the session viewer from Home's day log and the share sheet.

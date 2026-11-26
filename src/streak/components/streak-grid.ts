@@ -1,9 +1,9 @@
-import { addDays, dayLabel, type Day } from '@/lib/day';
+import { addDays, dayLabel, GRID_WEEKS, mondayOf, type Day } from '@/lib/day';
 import type { DayKind } from '@/streak/streak';
 
 export function weeks(today: Day): Day[][] {
-  const count = 13;
-  const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
+  const count = GRID_WEEKS;
+  const monday = mondayOf(today);
   return Array.from({ length: count }, (_, week) =>
     Array.from({ length: 7 }, (_, day) => addDays(monday, (week - count + 1) * 7 + day)),
   );

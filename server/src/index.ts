@@ -7,6 +7,8 @@ import { arenaPageRoutes, arenaReadRoutes, arenaRoutes } from './arenas/routes';
 import { settleArenas } from './arenas/store';
 import { deleteExpiredAnonymous, purgeDeleted } from './account/store';
 import { authRoutes } from './auth/routes';
+import { coachRoutes } from './coach/routes';
+import { CoachJob as Job } from './coach/workflow';
 import { consentRoutes } from './consents/routes';
 import { open, type Db } from './db/db';
 import type { Bindings, Route } from './env';
@@ -32,6 +34,7 @@ const app = new Hono<Route>()
   .route('/', syncRoutes)
   .route('/', traceRoutes)
   .route('/', videoRoutes)
+  .route('/', coachRoutes)
   .route('/', nicknameRoutes)
   .route('/', arenaReadRoutes)
   .route('/', arenaRoutes)
@@ -79,28 +82,33 @@ const scheduled = async (
     settleArenas(db, due).finally(() => (midnight ? purgeDeleted(db) : undefined)),
     deleteExpiredAnonymous(db, due),
     sweepVideos(env, db),
+    sweepTraces(db, env.TRACES),
     watchStorage(env, db),
-    ...(midnight ? [sweepTraces(db, env.TRACES)] : []),
   ]);
   const failed = runs.flatMap((run) => (run.status === 'rejected' ? [run.reason] : []));
   if (failed.length > 0) throw new AggregateError(failed, 'hourly Cron');
 };
 
-export default Sentry.withSentry(
-  (env) => ({
-    dsn: env.SENTRY_DSN,
-    release: env.CF_VERSION_METADATA.id,
-    tracesSampleRate: 0.1,
-    dataCollection: {
-      userInfo: false,
-      cookies: false,
-      httpHeaders: false,
-      httpBodies: [],
-      urlQueryParams: false,
-      databaseQueryData: false,
-      stackFrameVariables: false,
-    },
-    integrations: [Sentry.cronTriggersIntegration({ monitorSlug: () => 'hourly' })],
-  }),
-  { fetch: app.fetch, scheduled } satisfies ExportedHandler<Bindings>,
-);
+const sentry = (env: Bindings) => ({
+  dsn: env.SENTRY_DSN,
+  release: env.CF_VERSION_METADATA.id,
+  tracesSampleRate: 0.1,
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: false,
+    httpBodies: [],
+    urlQueryParams: false,
+    databaseQueryData: false,
+    stackFrameVariables: false,
+  },
+  integrations: [Sentry.cronTriggersIntegration({ monitorSlug: () => 'hourly' })],
+});
+
+export const CoachJob = Sentry.instrumentWorkflowWithSentry(sentry, Job);
+export type CoachJob = Job;
+
+export default Sentry.withSentry(sentry, {
+  fetch: app.fetch,
+  scheduled,
+} satisfies ExportedHandler<Bindings>);

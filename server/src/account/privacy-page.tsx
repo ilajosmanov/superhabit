@@ -12,12 +12,7 @@ export const PRIVACY_PAGE_POLICY = [
   "base-uri 'none'",
 ].join('; ');
 
-const LAST_UPDATED = new Date(`${PRIVACY_POLICY_VERSION}T00:00:00Z`).toLocaleDateString('en-GB', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const LAST_UPDATED = '25 November 2026';
 
 export function PrivacyPage() {
   return (
@@ -243,9 +238,9 @@ export function PrivacyPage() {
               <p>European data protection law (the GDPR) asks us to say what allows each use.</p>
               <ul>
                 <li>
-                  <strong>Our agreement with you.</strong> Your account, your workouts, challenges
-                  and streak, saving them and bringing them back, videos you back up, your nickname
-                  and arenas: we need this information to provide the app you signed up for.
+                  <strong>Our agreement with you.</strong> To provide the app you signed up for, we
+                  use your account, save and restore your workouts, challenges and streak, keep the
+                  videos you choose to back up, and run your nickname and arenas.
                 </li>
                 <li>
                   <strong>Your consent.</strong> Movement data is shared, and Meta hears about your

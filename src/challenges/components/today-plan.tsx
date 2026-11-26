@@ -119,7 +119,7 @@ function Row({ row, offline }: { row: TodayRow; offline: boolean }) {
       >
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={`${row.name}, ${line}, day ${row.day} of ${row.days}`}
+          accessibilityLabel={`${row.name}${row.origin === 'coach' ? ', from your coach' : ''}, ${line}, day ${row.day} of ${row.days}`}
           android_ripple={{ color: colors.line }}
           className="gap-4 px-4 py-4 ios:active:opacity-70"
         >
@@ -149,6 +149,7 @@ function Row({ row, offline }: { row: TodayRow; offline: boolean }) {
           {open && row.bars.length > 0 && <Bars bars={row.bars} />}
           <Text className="font-label text-xs tracking-widest text-muted">
             DAY {row.day} OF {row.days}
+            {row.origin === 'coach' && ' · FROM COACH'}
           </Text>
         </Pressable>
       </Link>

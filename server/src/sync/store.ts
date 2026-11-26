@@ -80,8 +80,10 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
       .onConflictDoNothing(),
     ...logged('challenge_version', version.id),
   ];
-  const yours = <T extends typeof challenges | typeof runs>(table: T, id: string) =>
-    and(eq(table.userId, userId), eq(table.id, id));
+  const yours = <T extends typeof challenges | typeof runs | typeof workouts>(
+    table: T,
+    id: string,
+  ) => and(eq(table.userId, userId), eq(table.id, id));
 
   const statements: BatchItem<'sqlite'>[] = list.flatMap((c): BatchItem<'sqlite'>[] => {
     switch (c.op) {
@@ -94,6 +96,7 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
               id: c.entityId,
               visibility: c.payload.visibility,
               currentVersionId: c.payload.currentVersionId,
+              origin: c.payload.origin,
               receivedAt,
             })
             .onConflictDoNothing(),
@@ -162,7 +165,10 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
               receivedAt,
               proofUntil: proofUntil(workout.day, workout.tz, workout.tzOffsetMin),
             })
-            .onConflictDoNothing(),
+            .onConflictDoUpdate({
+              target: [workouts.userId, workouts.id],
+              set: { effort: sql`coalesce(excluded.effort, ${workouts.effort})` },
+            }),
           ...rows.map((set) =>
             db
               .insert(sets)
@@ -172,6 +178,11 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
           ...logged('workout', c.entityId),
         ];
       }
+      case 'effort':
+        return [
+          db.update(workouts).set(c.payload).where(yours(workouts, c.entityId)),
+          ...logged('workout', c.entityId),
+        ];
       case 'add':
         return [
           db

@@ -36,6 +36,7 @@
     { "binding": "TRACES", "bucket_name": "reprepgo-traces" },
     { "binding": "VIDEOS", "bucket_name": "reprepgo-videos" },
   ],
+  "workflows": [{ "name": "reprepgo-coach", "binding": "COACH_JOBS", "class_name": "CoachJob" }],
   "env": {
     "staging": {
       "vars": {
@@ -73,6 +74,9 @@
       "r2_buckets": [
         { "binding": "TRACES", "bucket_name": "reprepgo-staging-traces" },
         { "binding": "VIDEOS", "bucket_name": "reprepgo-staging-videos" },
+      ],
+      "workflows": [
+        { "name": "reprepgo-coach-staging", "binding": "COACH_JOBS", "class_name": "CoachJob" },
       ],
     },
   },

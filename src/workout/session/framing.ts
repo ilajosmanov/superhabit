@@ -1,6 +1,6 @@
 import type { BodyPart } from '@/exercises/registry';
 
-import { framePhrase } from '@/workout/coach/phrase';
+import { framePhrase } from '@/workout/voice/phrase';
 
 const STABLE_MS = 1000;
 export const NONE: readonly BodyPart[] = [];

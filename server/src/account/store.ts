@@ -25,6 +25,8 @@ import {
   challenges,
   challengeVersions,
   changes,
+  coachJobs,
+  coachReviews,
   consents,
   deletions,
   nicknames,
@@ -66,6 +68,12 @@ export async function me(db: Db, userId: string) {
   };
 }
 
+const stoppingCoach = (db: Db, userId: string) =>
+  db
+    .update(coachJobs)
+    .set({ status: 'failed', finishedAt: Date.now() })
+    .where(and(eq(coachJobs.userId, userId), eq(coachJobs.status, 'running')));
+
 export async function deleteAccount(db: Db, userId: string, today: Day) {
   const [asked] = await db
     .insert(deletions)
@@ -75,11 +83,21 @@ export async function deleteAccount(db: Db, userId: string, today: Day) {
       set: { leavesOn: sql`coalesce(${deletions.leavesOn}, excluded.leaves_on)` },
     })
     .returning({ leavesOn: deletions.leavesOn });
+  await stoppingCoach(db, userId);
   await leaveAll(db, userId, asked?.leavesOn ?? today, Date.now());
   await db.delete(user).where(eq(user.id, userId));
 }
 
-const MOVED = [challenges, challengeVersions, runs, workouts, sets, videos];
+const MOVED = [
+  challenges,
+  challengeVersions,
+  runs,
+  workouts,
+  sets,
+  videos,
+  coachReviews,
+  coachJobs,
+];
 
 export async function mergeAccount(db: Db, anonId: string, googleId: string) {
   const ofAnon = sql`user_id = ${anonId}`;
@@ -136,6 +154,7 @@ export async function mergeAccount(db: Db, anonId: string, googleId: string) {
       sql`update ${consents} set withdrawn_at = ${now} where ${ofAnon} and withdrawn_at is null and ${anonLives} and exists (select 1 from ${consents} as google where google.user_id = ${googleId} and google.kind = ${consents}.kind and google.withdrawn_at is null)`,
     ),
     move(consents),
+    stoppingCoach(db, anonId),
     db.insert(deletions).values({ userId: anonId, requestedAt: now }).onConflictDoNothing(),
     db.delete(user).where(eq(user.id, anonId)),
   ]);
@@ -199,6 +218,8 @@ const LEFT = [
   sets,
   streakEvents,
   changes,
+  coachReviews,
+  coachJobs,
   proUntil,
   syncUsage,
   stakeRefunds,

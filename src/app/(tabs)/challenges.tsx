@@ -8,6 +8,7 @@ import {
   useCatalogFilter,
 } from '@/challenges/components/catalog';
 import { YourChallenges } from '@/challenges/components/your-challenges';
+import { CoachButton } from '@/coach/components/coach-button';
 import { Screen } from '@/components/screen';
 import { Later } from '@/components/later';
 
@@ -18,7 +19,13 @@ function ChallengesScreen() {
   const running = useYourRuns().filter((entry) => entry.arenaId === null);
   const filter = useCatalogFilter(catalog(library, running));
   return (
-    <Screen label="REPREPGO" title="Challenges" pin={1} scroll={filter.scroll}>
+    <Screen
+      label="REPREPGO"
+      title="Challenges"
+      pin={1}
+      scroll={filter.scroll}
+      action={<CoachButton edge />}
+    >
       <YourChallenges joined={running} />
       <CatalogFilters filter={filter} style={FILTERS_STYLE} />
       <Catalog filter={filter} />

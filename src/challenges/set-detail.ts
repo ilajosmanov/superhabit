@@ -1,14 +1,8 @@
 import { past, type Gauge } from '@/lib/depth';
+import { median } from '@/lib/median';
 import type { Attempt } from '@/workout/plan/results';
 
 type Kept = { reps: number; noReps: number; heldMs: number; attempts: readonly Attempt[] };
-
-function median(values: readonly number[]) {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
 
 export function setDetail(kept: readonly Kept[], gauge: Gauge | null) {
   const attempts = kept.flatMap((set) => set.attempts);

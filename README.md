@@ -109,6 +109,7 @@ The app picks its Worker by variant (`src/account/server.ts`): the store app pro
 One git-ignored `.env` in the repo root holds local credentials. Ask the owner for the values; never commit them:
 
 - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`: deploying the Worker and migrating its database.
+- `OPENCODE_API_KEY`: the coach's model calls through opencode's gateway (a local Worker and the evals).
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: the Web OAuth client.
 - `SENTRY_AUTH_TOKEN`: source-map upload in local store builds.
 - For a local Worker only: `BETTER_AUTH_SECRET` (`openssl rand -base64 32`, separate from production), `BETTER_AUTH_URL=http://localhost:8787`.

@@ -40,7 +40,7 @@ function Session({ id, library, workoutId }: { id: string; library: Library; wor
         target={target}
         start={start}
         day={day}
-        done={(page) => <ChallengeDone {...page} day={day} run={run} />}
+        done={(page) => <ChallengeDone {...page} workoutId={workoutId} day={day} run={run} />}
         onLeave={leave}
       />
       {asking && <ConsentSheet reps={reps} onClose={() => router.back()} />}

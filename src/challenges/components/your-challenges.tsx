@@ -30,6 +30,7 @@ export function YourChallenges({ joined }: { joined: readonly Yours[] }) {
               key={entry.runId}
               run={entry.run}
               entry={toEntry(entry.challengeId, entry.challenge)}
+              fromCoach={entry.origin === 'coach'}
               style={{ width: card }}
             />
           ) : (

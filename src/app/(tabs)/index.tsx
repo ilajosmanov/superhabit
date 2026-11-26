@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { useToday } from '@/components/today';
 import { DayLog } from '@/challenges/components/day-log';
@@ -8,6 +9,7 @@ import { useLibrary, useYourRuns } from '@/challenges/library-live';
 import { dayLog } from '@/challenges/library-view';
 import { AllDone, NothingPlanned, TodayList, Tomorrow } from '@/challenges/components/today-plan';
 import { homeShows, todayPlan } from '@/challenges/today-plan';
+import { CoachButton } from '@/coach/components/coach-button';
 import { Screen } from '@/components/screen';
 import { StreakPanel } from '@/streak/components/streak-panel';
 import { dayWords, emptyDayWords, weeks } from '@/streak/components/streak-grid';
@@ -40,7 +42,12 @@ export default function HomeScreen() {
       label="REPREPGO"
       title={shows === 'done' || shows === 'nothing' ? undefined : 'Home'}
       intro={intro}
-      action={<SurpriseButton onPress={random} edge />}
+      action={
+        <View className="flex-row">
+          <CoachButton />
+          <SurpriseButton onPress={random} edge />
+        </View>
+      }
     >
       {shows === 'done' ? (
         <AllDone plan={plan} intro={intro} />

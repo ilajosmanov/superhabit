@@ -48,7 +48,7 @@ const utcToday = () => new Date().toISOString().slice(0, 10);
 
 const cron = (iso: string) => {
   at(iso);
-  return cronAt(iso);
+  return cronAt(iso)();
 };
 
 async function trained(who: Trainer, arenaId: string, startsOn: string, day: string) {

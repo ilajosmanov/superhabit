@@ -4,7 +4,7 @@ import { mss } from '@/lib/duration';
 import { expand } from '@/workout/plan/plan';
 import type { Goal, Session } from '@/workout/plan/prescription';
 import { setShare } from '@/workout/plan/results';
-import type { Unavailable, Yours } from './library-view';
+import type { Joined, Unavailable, Yours } from './library-view';
 import { planView, trackedSets } from './plan-view';
 import { todayState, todayWord } from './run-view';
 
@@ -13,6 +13,7 @@ export type TodayRow = {
   challengeId: string;
   arenaId: string | null;
   name: string;
+  origin: Joined['origin'];
   exercises: readonly ExerciseId[];
   day: number;
   days: number;
@@ -87,6 +88,7 @@ export function todayPlan(yours: readonly Yours[], today: Day): TodayPlan {
         challengeId: entry.challengeId,
         arenaId: entry.arenaId,
         name: challenge.name,
+        origin: entry.origin,
         exercises: planView(shown).exercises,
         day: run.day,
         days: run.days,

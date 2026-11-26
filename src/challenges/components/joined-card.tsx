@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 import { ExerciseStack, StepsButton } from './exercise-stack';
 import { Icon } from '@/components/icon';
 import { useColors } from '@/components/colors';
+import { ArmFigure } from '@/components/illustrations';
 import type { CatalogEntry } from '@/challenges/catalog';
 import { doneToday, restingToday, todayWord, type RunView } from '@/challenges/run-view';
 
@@ -58,10 +59,12 @@ function DayGrid({ run: { day, days, progress, restDays } }: { run: RunView }) {
 export function JoinedCard({
   run,
   entry,
+  fromCoach,
   style,
 }: {
   run: RunView;
   entry: CatalogEntry;
+  fromCoach: boolean;
   style?: ViewStyle;
 }) {
   const colors = useColors();
@@ -71,7 +74,7 @@ export function JoinedCard({
   const body = (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`${entry.name}, day ${run.day} of ${run.days}, ${status.toLowerCase()}`}
+      accessibilityLabel={`${entry.name}${fromCoach ? ', from your coach' : ''}, day ${run.day} of ${run.days}, ${status.toLowerCase()}`}
       android_ripple={{ color: colors.line }}
       className="gap-5 p-5 ios:active:opacity-70"
     >
@@ -107,8 +110,14 @@ export function JoinedCard({
         </View>
       </View>
 
-      <View className="flex-row items-center justify-between border-t border-line pt-4">
+      <View className="flex-row items-center justify-between gap-3 border-t border-line pt-4">
         <ExerciseStack exercises={entry.steps.map((step) => step.exercise)} />
+        {fromCoach && (
+          <View className="flex-1 flex-row items-center justify-end gap-1.5">
+            <ArmFigure size={16} weight={2.2} color={colors.mark} />
+            <Text className="font-label text-xs tracking-widest text-mark">FROM COACH</Text>
+          </View>
+        )}
         <StepsButton entry={entry} />
       </View>
     </Pressable>

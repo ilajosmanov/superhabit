@@ -9,6 +9,9 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
+import { LEAVE_REASONS } from '@/challenges/leave-reason';
+import { EFFORTS } from '@/workout/effort';
+
 export * from './auth-schema';
 
 export const consents = sqliteTable(
@@ -51,6 +54,7 @@ export const challenges = sqliteTable(
     visibility: text('visibility', { enum: ['private', 'public'] }).notNull(),
     currentVersionId: text('current_version_id').notNull(),
     retiredAt: integer('retired_at'),
+    origin: text('origin', { enum: ['coach'] }),
     ...received,
   },
   (t) => [primaryKey({ columns: [t.userId, t.id] })],
@@ -83,6 +87,7 @@ export const runs = sqliteTable(
     startedOn: text('started_on').notNull(),
     endedOn: text('ended_on'),
     endReason: text('end_reason', { enum: ['left'] }),
+    leaveReason: text('leave_reason', { enum: LEAVE_REASONS }),
     ...received,
   },
   (t) => [primaryKey({ columns: [t.userId, t.id] })],
@@ -101,6 +106,7 @@ export const workouts = sqliteTable(
     tz: text('tz').notNull(),
     proofUntil: integer('proof_until').notNull(),
     appVersion: text('app_version').notNull(),
+    effort: text('effort', { enum: EFFORTS }),
     ...received,
   },
   (t) => [primaryKey({ columns: [t.userId, t.id] })],
@@ -210,6 +216,11 @@ export const videoBackups = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId] })],
 );
 
+export const videoRemovals = sqliteTable('video_removals', {
+  seq: integer('seq').primaryKey({ autoIncrement: true }),
+  key: text('key').notNull().unique(),
+});
+
 export const videoKeepers = sqliteTable(
   'video_keepers',
   {
@@ -218,6 +229,39 @@ export const videoKeepers = sqliteTable(
     proEndedAt: integer('pro_ended_at'),
   },
   (t) => [primaryKey({ columns: [t.userId] })],
+);
+
+export const coachReviews = sqliteTable(
+  'coach_reviews',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: text('user_id').notNull(),
+    writtenOn: text('written_on').notNull(),
+    month: text('month', { mode: 'json' }).notNull(),
+    review: text('review', { mode: 'json' }).notNull(),
+    next: text('next', { mode: 'json' }),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('coach_reviews_created').on(t.userId, t.createdAt)],
+);
+
+export const coachJobs = sqliteTable(
+  'coach_jobs',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    kind: text('kind', { enum: ['review', 'next'] }).notNull(),
+    status: text('status', { enum: ['running', 'written', 'refused', 'failed'] }).notNull(),
+    reviewId: integer('review_id'),
+    createdAt: integer('created_at').notNull(),
+    finishedAt: integer('finished_at'),
+  },
+  (t) => [
+    index('coach_jobs_created').on(t.userId, t.createdAt),
+    uniqueIndex('coach_jobs_running_kind')
+      .on(t.userId, t.kind)
+      .where(sql`${t.status} = 'running'`),
+  ],
 );
 
 export const proUntil = sqliteTable(

@@ -19,9 +19,25 @@ export const today = (now = new Date()): Day =>
 
 export const addDays = (day: Day, n: number) => dayAt(dayNumber(day) + n);
 export const daysBetween = (from: Day, to: Day) => dayNumber(to) - dayNumber(from);
+export const mondayOf = (day: Day) =>
+  addDays(day, -((new Date(dayNumber(day) * DAY_MS).getUTCDay() + 6) % 7));
 
 const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+export const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const MONTHS = MONTH_NAMES.map((name) => name.slice(0, 3).toUpperCase());
 export function dateParts(day: Day) {
   const date = new Date(dayNumber(day) * DAY_MS);
   return {
@@ -41,3 +57,5 @@ export const nextMidnight = (now = new Date()) =>
 
 export const minutesToMidnight = (now: Date) =>
   Math.ceil((nextMidnight(now).getTime() - now.getTime()) / 60_000);
+
+export const GRID_WEEKS = 13;

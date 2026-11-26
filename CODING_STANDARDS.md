@@ -13,6 +13,8 @@ src/app/            routes: read params, compose a screen, navigate
 src/bootstrap/      the app's start: the splash, database, the kept account, seeding, recovery, sync, and today
   ↓
 src/account/        whose data it is, optional Google sign-in, sharing consent, the session with our server; its card and sheet in components/
+src/coach/          Pro's coach: the review of your last 30 days, its questions and suggested challenges; the
+                    answer's contract (review.ts, report.ts, profile.ts) is shared with the server
 src/arenas/         arenas: karma and tiers, your nickname, the arenas you are in, publishing, public and
                     private arenas, joining, results; contract.ts holds the wire schemas and rules the server shares
 src/challenges/     the challenge catalog: definitions, catalog entries, your library (challenges and runs
@@ -24,7 +26,7 @@ src/workout/        the workout feature: store, log actor and recovery
   plan/             plan model and result contracts
   session/          session machine, counting, framing and orientation
   capture/          trace recorder, camcorder and their in-flight writes
-  coach/            phrases and speech
+  voice/            phrases and speech
   components/       UI only workout uses (platters, gauge, controls)
   pose/             camera → pose detection → skeleton drawing
   ↓
@@ -53,7 +55,7 @@ modules/pose/       the native pose detector (a Nitro module)
 - **Each feature has exactly one store file for its tables:** `challenges/library.ts`, `streak/store.ts`,
   `workout/store.ts` and `account/store.ts` own their features' database access. The kept account's row
   itself is read in `storage/account.ts`, because file paths below every feature need `userId()`.
-- **Workout logic (`src/workout/*.ts`, `plan/`, `session/`, `capture/`, `coach/`) never imports its own UI**
+- **Workout logic (`src/workout/*.ts`, `plan/`, `session/`, `capture/`, `voice/`) never imports its own UI**
   (`components/`, `pose/`). UI reads the session through `sessionView`, and the machine never learns how
   it is drawn.
 - **No `../` imports.** Within a folder use `./name`; across folders use `@/…`. That keeps the layer
@@ -97,8 +99,8 @@ Ask who uses it, not what it is:
 Move a file up into a shared layer when a second user appears, not before.
 
 A `components/` folder means "UI pieces owned by the folder it sits in". A `.ts` helper next to the
-`.tsx` that uses it is fine (`pose/skeleton.ts` beside `pose/pose-camera.tsx`): ownership matters, the
-file extension does not.
+`.tsx` that uses it is fine (`challenges/components/replay-pose.ts` beside `replay-skeleton.tsx`):
+ownership matters, the file extension does not.
 
 ## Platform first
 

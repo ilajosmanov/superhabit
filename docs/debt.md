@@ -7,7 +7,7 @@ are missing.
 
 ### Integration tests, done properly
 
-The server's `*.integration.test.ts` files (auth, sync, consents, account, merge, traces, leagues,
+The server's `*.integration.test.ts` files (auth, sync, consents, account, merge, traces,
 waitlist) call the Worker's handlers in Node, on Miniflare's local D1 and R2, fresh per file
 (`server/src/__fixtures__/worker.ts`).
 They are integration tests living in the unit run: slow (one to six seconds each), and the rate-limit
@@ -26,6 +26,18 @@ Remove from this phone, account deletion, trace upload.
 
 To do: an e2e suite (Maestro or Detox) on an emulator against a local or staging Worker, starting with
 those flows.
+
+## Counting
+
+- **Plank hip height when the body is turned and the phone leans back.** `measurePlank` measures hip
+  height above the wrists along gravity. When the phone leans back, gravity has a component along the
+  camera's depth axis, so MediaPipe's depth guess leaks into that height. A Fairphone push-up set turned
+  45° with the phone leaning about 21° (set 70a9cc1c, 2026-11-23) read the feet 0.25 m below the hands,
+  with both on the floor. Hips read 0.61–0.85 forearm lengths against the 0.85 minimum, and 6 of 14 reps
+  got "Get into a plank". Once the phone stood upright, all reps counted (hips at 1.4–1.6). To do: add
+  that set to the device clips, labelled from its video, then measure hip height above the
+  hands-to-feet line instead. Both supports are on the floor, so the depth error cancels. Re-run every
+  push-up and plank clip (`TURN_MAX`'s shortcut in `positions/plank.ts` asks for this clip).
 
 ## Server limits the phone meets badly
 

@@ -1,6 +1,7 @@
 import { eq, ne } from 'drizzle-orm';
 import { uuid } from 'expo';
 
+import type { LeaveReason } from './leave-reason';
 import { OURS, SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
 import { userId } from '@/storage/account';
 import { transact } from '@/storage/changes';
@@ -86,6 +87,7 @@ function joinIn(tx: Transaction, challengeId: string) {
     startedOn: today(),
     endedOn: null,
     endReason: null,
+    leaveReason: null,
   };
   tx.insert(runs).values(run).run();
   queue.join(tx, run);
@@ -96,7 +98,7 @@ type Run = typeof runs.$inferSelect;
 type Version = typeof challengeVersions.$inferInsert;
 type NewChallenge = Pick<
   typeof challenges.$inferSelect,
-  'id' | 'owner' | 'visibility' | 'currentVersionId'
+  'id' | 'owner' | 'visibility' | 'currentVersionId' | 'origin'
 >;
 
 const queue = {
@@ -105,11 +107,17 @@ const queue = {
   leave: (
     tx: Transaction,
     runId: string,
-    { endedOn, endReason }: Pick<Run, 'endedOn' | 'endReason'>,
-  ) => enqueue(tx, { entity: 'run', entityId: runId, op: 'leave', data: { endedOn, endReason } }),
+    { endedOn, endReason, leaveReason }: Pick<Run, 'endedOn' | 'endReason' | 'leaveReason'>,
+  ) =>
+    enqueue(tx, {
+      entity: 'run',
+      entityId: runId,
+      op: 'leave',
+      data: { endedOn, endReason, leaveReason },
+    }),
   create: (tx: Transaction, row: NewChallenge, version: Version) => {
-    const { id, owner, visibility, currentVersionId } = row;
-    const data = { id, owner, visibility, currentVersionId, version };
+    const { id, owner, visibility, currentVersionId, origin } = row;
+    const data = { id, owner, visibility, currentVersionId, origin, version };
     enqueue(tx, { entity: 'challenge', entityId: id, op: 'create', data });
   },
   edit: (tx: Transaction, challengeId: string, version: Version) =>
@@ -127,7 +135,7 @@ export function queueAllLibrary(tx: Transaction) {
     if (challenge.retiredAt !== null) queue.archive(tx, challenge.id, challenge.retiredAt);
   }
   for (const run of tx.select().from(runs).all()) {
-    queue.join(tx, { ...run, endedOn: null, endReason: null });
+    queue.join(tx, { ...run, endedOn: null, endReason: null, leaveReason: null });
     if (run.endedOn !== null) queue.leave(tx, run.id, run);
   }
 }
@@ -144,15 +152,15 @@ const openArenaRuns = (tx: Transaction) =>
     .findMany({ where: { groupChallengeId: { isNotNull: true }, endedOn: { isNull: true } } })
     .sync();
 
-const endRun = (tx: Transaction, runId: string) => {
-  const end = { endedOn: today(), endReason: 'left' as const };
+const endRun = (tx: Transaction, runId: string, leaveReason: LeaveReason | null = null) => {
+  const end = { endedOn: today(), endReason: 'left' as const, leaveReason };
   tx.update(runs).set(end).where(eq(runs.id, runId)).run();
   queue.leave(tx, runId, end);
 };
 
-export const leave = (runId: string) =>
+export const leave = (runId: string, leaveReason: LeaveReason | null) =>
   write((tx) => {
-    endRun(tx, runId);
+    endRun(tx, runId, leaveReason);
     return runId;
   });
 
@@ -176,6 +184,7 @@ function startArenaRun(
     owner: userId(),
     visibility: 'private' as const,
     currentVersionId: version.id,
+    origin: null,
   };
   tx.insert(challenges).values(row).run();
   tx.insert(challengeVersions).values(version).run();
@@ -188,6 +197,7 @@ function startArenaRun(
     startedOn: startsOn,
     endedOn: null,
     endReason: null,
+    leaveReason: null,
   };
   tx.insert(runs).values(run).run();
   queue.join(tx, run);
@@ -210,7 +220,7 @@ export const keepArenaRuns = (
 
 export const leaveArena = (arenaId: string) => keepArenaRuns([], (id) => id === arenaId);
 
-export const create = (challenge: Challenge) =>
+export const create = (challenge: Challenge, origin?: 'coach') =>
   write((tx) => {
     const id = uuid.v4();
     const version = versionRow(id, uuid.v4(), 1, challenge);
@@ -219,6 +229,7 @@ export const create = (challenge: Challenge) =>
       owner: userId(),
       visibility: 'private' as const,
       currentVersionId: version.id,
+      origin: origin ?? null,
     };
     tx.insert(challenges).values(row).run();
     tx.insert(challengeVersions).values(version).run();

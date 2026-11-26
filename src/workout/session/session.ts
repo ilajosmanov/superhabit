@@ -22,8 +22,8 @@ import {
   type Counting,
   type Live,
 } from './counting';
-import { completedSetPhrase } from '@/workout/coach/phrase';
-import { speech } from '@/workout/coach/speech';
+import { completedSetPhrase } from '@/workout/voice/phrase';
+import { speech } from '@/workout/voice/speech';
 import { recorder, type RecorderEvent } from '@/workout/capture/recorder';
 import { keepAwake } from './keep-awake';
 import { orientationLock } from './orientation-lock';

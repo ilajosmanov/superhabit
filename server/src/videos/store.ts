@@ -1,8 +1,16 @@
 import { AwsV4Signer } from 'aws4fetch';
-import { and, asc, eq, gte, inArray, lt, ne, notExists, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, gte, inArray, lt, ne, notExists, type SQL, sql } from 'drizzle-orm';
 
 import type { Db } from '../db/db';
-import { sets, user, videoBackups, videoKeepers, videos } from '../db/schema';
+import {
+  changes,
+  sets,
+  user,
+  videoBackups,
+  videoKeepers,
+  videoRemovals,
+  videos,
+} from '../db/schema';
 import type { Bindings } from '../env';
 import { isPro } from '../pro/pro';
 import { logChange, videoId } from '../sync/store';
@@ -13,8 +21,8 @@ export const GRACE_MS = 30 * DAY_MS;
 export const MAX_VIDEO_BYTES = 300 * 1024 ** 2;
 const CHECK_EVERY_MS = 20 * 60 * 60_000;
 const CHECKS_PER_RUN = 50;
-const CHUNK = 30;
 const KEYS_PER_DELETE = 1000;
+const REMOVALS_PER_CRON = 5 * KEYS_PER_DELETE;
 
 export type Take = { userId: string; setId: string; take: number };
 export type Upload = Take & { type: 'mp4' | 'mov' };
@@ -65,18 +73,27 @@ export async function uploadLink(db: Db, env: Bindings, take: Upload, size: numb
 const ofTake = ({ userId, setId, take }: Take) =>
   and(eq(videos.userId, userId), eq(videos.setId, setId), eq(videos.take, take));
 
+const queueRemovals = (db: Db, rows: SQL | undefined) =>
+  db.run(
+    sql`insert or replace into ${videoRemovals} (key) select key from ${db.select({ key: videos.key }).from(videos).where(rows)}`,
+  );
+const queueUnkept = (db: Db, key: string) =>
+  db.run(
+    sql`insert or replace into ${videoRemovals} (key) select ${key} where not exists ${db.select().from(videos).where(eq(videos.key, key))}`,
+  );
+const inList = (seqs: number[]) =>
+  sql`${videoRemovals.seq} in (select value from json_each(${JSON.stringify(seqs)}))`;
+
 export async function keepVideo(db: Db, bucket: R2Bucket, take: Upload, pro: boolean) {
   const key = keyOf(take);
   const landed = await bucket.head(key);
   if (!landed) return 'missing';
-  const before = db.select({ key: videos.key }).from(videos).where(ofTake(take));
   if (!pro || landed.size > MAX_VIDEO_BYTES) {
-    const [old] = await before;
-    if (old?.key !== key) await bucket.delete(key);
+    await queueUnkept(db, key);
     return pro ? 'tooBig' : 'notPro';
   }
-  const [[old], stored] = await db.batch([
-    before,
+  const [, stored] = await db.batch([
+    queueRemovals(db, and(ofTake(take), ne(videos.key, key))),
     db
       .insert(videos)
       .select(
@@ -96,12 +113,9 @@ export async function keepVideo(db: Db, bucket: R2Bucket, take: Upload, pro: boo
         set: { type: take.type, key },
       })
       .returning({ key: videos.key }),
+    queueUnkept(db, key),
   ]);
-  if (stored.length === 0) {
-    if (old?.key !== key) await bucket.delete(key);
-    return 'backupOff';
-  }
-  if (old && old.key !== key) await bucket.delete(old.key);
+  if (stored.length === 0) return 'backupOff';
   const now = Date.now();
   await db.batch([
     db
@@ -121,63 +135,90 @@ export async function findVideo(db: Db, bucket: R2Bucket, take: Take) {
   return kept ? bucket.head(kept.key) : null;
 }
 
-// shortcut: left unhandled: an upload that lands after the delete on a still-open one-hour link and is never
-// confirmed; an unconfirmed upload under a merged anonymous account's prefix; a retry after a failed R2 delete,
-// which finds only files under the account's own prefix; another phone turning backup on and confirming a new take
-// while a delete runs; a merge that moves rows while a sweep of the anonymous account is mid-way. Each can leave a
-// file in R2 with no row, or a row with no file; list the whole bucket against D1 in the sweep if that ever shows.
+// shortcut: left unhandled: an upload that lands after the drop lists the account's folder, on a still-open one-hour
+// link, and is never confirmed; an unconfirmed upload under a merged anonymous account's prefix; a take confirmed
+// under a queued key between a drain's check and its R2 delete. Each leaves a file with no row or a row with no file;
+// list the whole bucket against D1 in the sweep if that ever shows.
 type Why = 'asked' | 'proEnded' | 'accountGone';
 
 async function uploadedKeys(bucket: R2Bucket, userId: string) {
-  const keys: string[] = [];
+  const pages: string[][] = [];
   let cursor: string | undefined;
   do {
     const page = await bucket.list({ prefix: prefixOf(userId), cursor });
-    keys.push(...page.objects.map((object) => object.key));
+    pages.push(page.objects.map((object) => object.key));
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  return keys;
+  return pages;
 }
 
 export async function dropVideos(db: Db, bucket: R2Bucket, userId: string, why: Why) {
-  if (why === 'asked') {
-    await db.batch([
-      db
-        .insert(videoBackups)
-        .values({ userId, backingUp: false })
-        .onConflictDoUpdate({ target: videoBackups.userId, set: { backingUp: false } }),
-      ...logChange(db, userId, 'video_backup', 'mine'),
-    ]);
-  }
-  const [kept, moved] = await db.batch([
-    db
-      .select({ setId: videos.setId, take: videos.take, key: videos.key })
-      .from(videos)
-      .where(eq(videos.userId, userId)),
-    db
-      .select({ key: videos.key })
-      .from(videos)
-      .where(and(ne(videos.userId, userId), keptUnder(userId))),
-  ]);
-  const othersKeep = new Set(moved.map((row) => row.key));
-  const uploaded = (await uploadedKeys(bucket, userId)).filter((key) => !othersKeep.has(key));
-  const keys = [...new Set([...kept.map((row) => row.key), ...uploaded])];
-  for (let i = 0; i < kept.length; i += CHUNK) {
-    const ids = kept.slice(i, i + CHUNK).map((row) => `${row.setId}:${row.take}`);
-    await db.batch([
-      db.delete(videos).where(and(eq(videos.userId, userId), inArray(videoId, ids))),
-      ...(why === 'accountGone' ? [] : ids.flatMap((id) => logChange(db, userId, 'video', id))),
-    ]);
-  }
-  for (let i = 0; i < keys.length; i += KEYS_PER_DELETE) {
-    await bucket.delete(keys.slice(i, i + KEYS_PER_DELETE));
-  }
+  const uploaded = await uploadedKeys(bucket, userId);
+  const theirs = eq(videos.userId, userId);
   await db.batch([
+    queueRemovals(db, theirs),
+    ...(why === 'asked'
+      ? [
+          db
+            .insert(videoBackups)
+            .values({ userId, backingUp: false })
+            .onConflictDoUpdate({ target: videoBackups.userId, set: { backingUp: false } }),
+          ...logChange(db, userId, 'video_backup', 'mine'),
+        ]
+      : []),
+    ...uploaded.map((keys) =>
+      db.run(
+        sql`insert or replace into ${videoRemovals} (key) select value from json_each(${JSON.stringify(keys)})`,
+      ),
+    ),
+    ...(why === 'accountGone'
+      ? []
+      : [
+          db
+            .delete(changes)
+            .where(
+              and(
+                eq(changes.userId, userId),
+                eq(changes.entity, 'video'),
+                inArray(changes.entityId, db.select({ id: videoId }).from(videos).where(theirs)),
+              ),
+            ),
+          db.insert(changes).select(
+            db
+              .select({
+                userId: videos.userId,
+                entity: sql<'video'>`'video'`.as('entity'),
+                entityId: videoId.as('entity_id'),
+              })
+              .from(videos)
+              .where(theirs),
+          ),
+        ]),
+    db.delete(videos).where(theirs),
     db.delete(videoKeepers).where(eq(videoKeepers.userId, userId)),
     ...(why === 'accountGone'
       ? [db.delete(videoBackups).where(eq(videoBackups.userId, userId))]
       : []),
   ]);
+}
+
+export async function removeQueued(db: Db, bucket: R2Bucket, most = KEYS_PER_DELETE) {
+  const namedByRow = exists(db.select().from(videos).where(eq(videos.key, videoRemovals.key)));
+  const queued = await db
+    .select({ seq: videoRemovals.seq, key: videoRemovals.key, kept: namedByRow })
+    .from(videoRemovals)
+    .orderBy(asc(videoRemovals.seq))
+    .limit(most);
+  for (let i = 0; i < queued.length; i += KEYS_PER_DELETE) {
+    const slice = queued.slice(i, i + KEYS_PER_DELETE);
+    const kept = slice.filter((row) => row.kept).map((row) => row.seq);
+    const files = slice.filter((row) => !row.kept);
+    if (kept.length > 0) await db.delete(videoRemovals).where(and(inList(kept), namedByRow));
+    if (files.length > 0) {
+      await bucket.delete(files.map((row) => row.key));
+      await db.delete(videoRemovals).where(inList(files.map((row) => row.seq)));
+    }
+  }
 }
 
 async function checkKeeper(env: Bindings, db: Db, bucket: R2Bucket, userId: string) {
@@ -245,5 +286,6 @@ export async function sweepVideos(env: Bindings, db: Db) {
   for (const { userId } of checks) {
     await checkKeeper(env, db, bucket, userId).catch((error: unknown) => failed.push(error));
   }
+  await removeQueued(db, bucket, REMOVALS_PER_CRON).catch((error: unknown) => failed.push(error));
   if (failed.length > 0) throw new AggregateError(failed, 'video keepers');
 }

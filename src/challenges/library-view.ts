@@ -44,6 +44,7 @@ type ActiveRun = {
   challengeId: string;
   runId: string;
   arenaId: string | null;
+  origin: Library['challenges'][number]['origin'];
   challenge: Readable;
   run: RunView;
   today: DayAmounts | null;
@@ -147,6 +148,7 @@ function yours(
     challengeId: challenge.id,
     runId: run.id,
     arenaId,
+    origin: challenge.origin,
     challenge: version,
     run: {
       id: run.id,

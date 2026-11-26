@@ -247,7 +247,11 @@ describe('sync: the outbox goes up, the account comes down', () => {
       cursor: 3,
       more: true,
     };
-    const second = { rows: [{ entity: 'challenge', row: challenge }], cursor: 4, more: false };
+    const second = {
+      rows: [{ entity: 'challenge', row: { ...challenge, origin: 'coach' } }],
+      cursor: 4,
+      more: false,
+    };
     server({ '0': first });
     await expect(sync()).rejects.toThrow();
     expect(db().select().from(schema.sets).all()).toHaveLength(1);
@@ -256,7 +260,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     server({ '3': second });
     expect(await sync()).toEqual({ refusedIn: null, pulled: true });
     expect(db().select().from(schema.challenges).all()).toEqual([
-      expect.objectContaining({ id: 'c1', owner: 'me', currentVersionId: 'v1' }),
+      expect.objectContaining({ id: 'c1', owner: 'me', currentVersionId: 'v1', origin: 'coach' }),
     ]);
     expect(db().select().from(schema.workouts).all()).toEqual([
       expect.objectContaining({ id: 'w1', status: 'done', runId: 'r1' }),
@@ -357,14 +361,47 @@ describe('sync: the outbox goes up, the account comes down', () => {
     expect(outbox()).toEqual([
       expect.objectContaining({ entityId: 'r1', lastError: 'op: Invalid' }),
     ]);
-    const left = { ...run, endedOn: '2026-11-11', endReason: 'left' };
+    const left = { ...run, endedOn: '2026-11-11', endReason: 'left', leaveReason: 'bored' };
     fake.fetch.mockResolvedValue({
       data: { rows: [{ entity: 'run', row: left }], cursor: 1, more: false },
     });
     await sync();
     expect(db().select().from(schema.runs).all()).toEqual([
-      expect.objectContaining({ endedOn: '2026-11-11' }),
+      expect.objectContaining({ endedOn: '2026-11-11', leaveReason: 'bored' }),
     ]);
+  });
+
+  it("takes another phone's effort on a workout it has, but never undoes a pick of this phone's not sent yet", async () => {
+    const effort = () =>
+      db().select({ effort: schema.workouts.effort }).from(schema.workouts).get()?.effort;
+    const pulled = (picked: string | null) => ({
+      data: {
+        rows: [{ entity: 'workout', row: { ...workout, effort: picked } }],
+        cursor: 1,
+        more: false,
+      },
+    });
+    fake.fetch.mockResolvedValue(pulled(null));
+    await sync();
+    expect(effort()).toBeNull();
+    fake.fetch.mockResolvedValue(pulled('hard'));
+    await sync();
+    expect(effort()).toBe('hard');
+    fake.fetch.mockResolvedValue(pulled(null));
+    await sync();
+    expect(effort()).toBe('hard');
+
+    fake.fetch.mockImplementation(async (url: string) => {
+      if (!url.includes('/sync?')) return offline();
+      database().transaction((tx) => {
+        tx.update(schema.workouts).set({ effort: 'easy' }).run();
+        enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'effort', data: { effort: 'easy' } });
+      });
+      return pulled('okay');
+    });
+    await sync();
+    expect(effort()).toBe('easy');
+    expect(outbox()).toEqual([expect.objectContaining({ op: 'effort', lastError: null })]);
   });
 
   it('applies an archive from another phone and never clears it on a stale pull', async () => {

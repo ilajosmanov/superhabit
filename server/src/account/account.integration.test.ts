@@ -11,6 +11,7 @@ import {
   anonymously,
   ann,
   call,
+  coachReview,
   carl,
   consent,
   dee,
@@ -72,6 +73,7 @@ describe('account', () => {
     expect([published.status, hosted.status, joined.status, left.status]).toEqual([
       200, 200, 200, 204,
     ]);
+    await coachReview(deleted);
     await midnightCron();
     for (const [table, n] of Object.entries(await rowsOf(deleted)))
       expect(n, table).toBeGreaterThan(0);
