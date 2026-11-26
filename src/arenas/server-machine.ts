@@ -5,6 +5,7 @@ import { Refused, thrown, whyCallFailed, type CallFailure } from '@/account/call
 import { everyMinute } from '@/components/today';
 import { today } from '@/lib/day';
 import { refusal, type Refusal } from './contract';
+import { warn } from '@/lib/log';
 
 export type ScreenEvents = {
   addListener: (event: 'focus' | 'blur', listener: () => void) => () => void;
@@ -89,8 +90,10 @@ export function serverScreen<Data, Command = never>(
     if (!act || command === null || data === null) throw new Error(`${name}: nothing to do`);
     return act(input.key, command, data);
   });
-  const warn = ({ event }: { event: { type: string } }) =>
-    console.warn(`[${name}]`, thrown({ event }));
+  const failed =
+    (what: string) =>
+    ({ event }: { event: { type: string } }) =>
+      warn(name, what, thrown({ event }));
   return setup<
     Context<Data, Command>,
     | { type: 'retry' }
@@ -166,7 +169,7 @@ export function serverScreen<Data, Command = never>(
                 fresh: false,
               }),
             },
-            { target: 'failing', actions: [warn, assign({ fresh: false })] },
+            { target: 'failing', actions: [failed('not loaded'), assign({ fresh: false })] },
           ],
         },
       },
@@ -245,7 +248,7 @@ export function serverScreen<Data, Command = never>(
               target: 'loading',
               actions: assign({ refused: ({ event }) => refusedFor(event.error) }),
             },
-            { target: 'unsent', actions: warn },
+            { target: 'unsent', actions: failed('not sent') },
           ],
         },
       },

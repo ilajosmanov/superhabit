@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
+import { createActor } from 'xstate';
+
 import { adopt, finishAdopting } from './adopt';
+import { accountSnapshot, cookieCrossed, crossCookie, keepSignIn, sessionNow } from './store';
 import { account, inAccountFolder, LOCAL, writeAccount } from '@/storage/account';
 import { clearDatabase } from '@/storage/clear';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
@@ -95,6 +98,19 @@ describe('the phone taking on a new account', () => {
       'documents/ann/videos/s1-1.mp4',
     ]);
     expect(db().select().from(syncCursors).all()).toEqual([]);
+  });
+
+  it('a screen that opens for the account just signed in sees its session open, so its first call is not taken for a sign-out', async () => {
+    const actor = createActor(accountSnapshot).start();
+    const opened: { crossed: boolean; session: string }[] = [];
+    actor.subscribe(({ context }) => {
+      if (context.value?.account?.id !== 'ann' || opened.length > 0) return;
+      queueMicrotask(() => opened.push({ crossed: cookieCrossed(), session: sessionNow() }));
+    });
+    crossCookie();
+    await keepSignIn(ann);
+    actor.stop();
+    expect(opened).toEqual([{ crossed: false, session: sessionNow() }]);
   });
 
   it('finishes at the next launch when the app was killed moving the files', async () => {

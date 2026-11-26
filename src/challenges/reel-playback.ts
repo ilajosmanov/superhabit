@@ -5,6 +5,7 @@ import { after, type Clip, type Spot } from './reel';
 import type { Clock } from './video-clock';
 import { appAway, type AwayEvent } from '@/workout/session/app-away';
 import { isCloud, playSource } from '@/account/cloud-video';
+import { warn } from '@/lib/log';
 
 type Player = Pick<
   VideoPlayer,
@@ -96,7 +97,7 @@ const listen = fromCallback<Events, readonly Player[], Events>(({ input: players
     player.generateThumbnailsAsync(0).then(
       ([still]) => shaped(still ? still.width / still.height : (stored ?? 'unread')),
       (error) => {
-        console.warn("[reel] could not read a take's shape", error);
+        warn('reel', "could not read a take's shape", error);
         shaped(stored ?? 'unread');
       },
     );
@@ -233,7 +234,7 @@ export const reelPlayback = setup<
     passOver: enqueueActions(({ context, event, enqueue }) => {
       const to = after(context.clips, after(context.clips, context.spot));
       enqueue(() => {
-        console.warn('[reel] a file is missing');
+        warn('reel', 'a file is missing');
         load(context, to);
         context.onProgress(share(context.clips, to, 0), false);
         context.onClock(null);
@@ -265,7 +266,7 @@ export const reelPlayback = setup<
         ),
     }),
     giveUp: ({ context: { players, onClock } }) => {
-      console.warn('[reel] no file left to play');
+      warn('reel', 'no file left to play');
       for (const player of players) player.pause();
       onClock(null);
     },
@@ -351,7 +352,7 @@ export const reelPlayback = setup<
       { guard: 'nextBroken', target: '.loading', actions: ['noteLost', 'passOver'] },
       {
         target: '.playing',
-        actions: [() => console.warn('[reel] a file is missing'), 'noteLost', 'advance', 'count'],
+        actions: [() => warn('reel', 'a file is missing'), 'noteLost', 'advance', 'count'],
       },
     ],
     loaded: { actions: 'loadedOne' },

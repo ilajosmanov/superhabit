@@ -174,6 +174,21 @@ describe('digest', () => {
     ]);
   });
 
+  it('counts the workouts of a challenge without the ones of only empty sets', () => {
+    const plan = [{ steps: [{ exercise: 'pushup', goal: reps(10) }], rounds: 1 }];
+    const tried = (done: number) => [{ exercise: 'pushup', goal: reps(10), reps: done }];
+    const [challenge] = digest(
+      ran({
+        pushups: {
+          plan,
+          on: { '2026-11-19': tried(10), '2026-11-20': tried(10), '2026-11-21': tried(0) },
+        },
+      }),
+      TODAY,
+    ).challenges;
+    expect(challenge).toMatchObject({ trainedDays: 2, workouts: 2 });
+  });
+
   it('tells what each challenge asked at most on the days the person trained it', () => {
     expect(month.challenges.map(({ name, asked }) => ({ name, asked }))).toEqual([
       {
@@ -286,6 +301,17 @@ const only = (training: Training) => {
 };
 
 describe('digest of the sets', () => {
+  it('counts a day of only empty sets as not trained, like the streak on the phone', () => {
+    const training = trained({
+      '2026-11-19': [[pushups(reps(10), 10)]],
+      '2026-11-20': [[pushups(reps(10), 0)], [plank(seconds(30), 0)]],
+      '2026-11-21': [[pushups(reps(10), 0), plank(seconds(30), 400)]],
+    });
+    const month = digest(training, TODAY);
+    expect(month.trainedOn).toEqual(['2026-11-19', '2026-11-21']);
+    expect(month.trainedDays).toBe(2);
+  });
+
   it('draws each day trained in the 30 days: its best set and every goal as reached or short, in order, a test having none', () => {
     const month = digest(
       trained({

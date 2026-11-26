@@ -19,6 +19,7 @@ import {
 } from './store';
 import { syncTurn } from './sync';
 import { account, LOCAL_ID, type Account } from '@/storage/account';
+import { warn } from '@/lib/log';
 
 export type SignInError = 'offline' | 'failed' | null;
 
@@ -123,7 +124,7 @@ export const signIn = setup<
         ],
         onError: {
           target: 'failing',
-          actions: ({ event }) => console.warn('[sign-in]', event.error),
+          actions: ({ event }) => warn('sign-in', 'Google sign-in failed', event.error),
         },
       },
     },

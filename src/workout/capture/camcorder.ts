@@ -1,6 +1,7 @@
 import { fromCallback } from 'xstate';
 
 import { removeVideo, reserveVideo } from '@/storage/set-files';
+import { warn } from '@/lib/log';
 
 const jobs = new Map<string, Set<{ discarded: boolean }>>();
 
@@ -122,7 +123,7 @@ export const camcorder = fromCallback<CamcorderEvent, CamcorderInput>(
         job = videoFile(setId, takeIndex);
       } catch (error) {
         close(false);
-        console.warn('[camcorder] recording failed', error);
+        warn('camcorder', 'recording failed', error);
         return;
       }
       const pending = unfinished.get(setId) ?? [];
@@ -155,9 +156,7 @@ export const camcorder = fromCallback<CamcorderEvent, CamcorderInput>(
       };
       const stop = () => {
         if (!recording) return;
-        void recording
-          .stopRecording()
-          .catch((error) => console.warn('[camcorder] could not stop', error));
+        void recording.stopRecording().catch((error) => warn('camcorder', 'could not stop', error));
       };
       const cut = () => {
         if (terminal() || stage === 'stopping') return;
@@ -203,7 +202,7 @@ export const camcorder = fromCallback<CamcorderEvent, CamcorderInput>(
           await recorder.startRecording(
             () => complete(true),
             (error) => {
-              console.warn('[camcorder] recording failed', error);
+              warn('camcorder', 'recording failed', error);
               complete(stoppedForSpace(error) && recording !== null);
             },
           );
@@ -218,7 +217,7 @@ export const camcorder = fromCallback<CamcorderEvent, CamcorderInput>(
           if (stopping()) stop();
           else stage = 'rolling';
         } catch (error) {
-          console.warn('[camcorder] recording failed', error);
+          warn('camcorder', 'recording failed', error);
           settle(false);
         }
       };

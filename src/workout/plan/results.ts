@@ -42,14 +42,15 @@ export type StepResult = {
   stats: string | null;
 };
 
+export const trainedSet = ({ reps, heldMs }: Pick<LoggedSet, 'reps' | 'heldMs'>) =>
+  reps > 0 || heldMs > 0;
+
 export function countedWorkouts<T extends { id: string; status: string }>(
   workouts: readonly T[],
   sets: ReadonlyMap<string, readonly Pick<LoggedSet, 'reps' | 'heldMs'>[]>,
 ): T[] {
   return workouts.filter(
-    (workout) =>
-      workout.status === 'done' &&
-      sets.get(workout.id)?.some(({ reps, heldMs }) => reps > 0 || heldMs > 0),
+    (workout) => workout.status === 'done' && sets.get(workout.id)?.some(trainedSet),
   );
 }
 

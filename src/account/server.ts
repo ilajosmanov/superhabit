@@ -12,4 +12,6 @@ export const GOOGLE_WEB_CLIENT_ID =
 export const GOOGLE_IOS_CLIENT_ID =
   '408762936395-7elgs938chpm5fiurtm07j87jdaq2r3c.apps.googleusercontent.com';
 
-export class SessionGone extends Error {}
+export class SessionGone extends Error {
+  override name = 'SessionGone';
+}

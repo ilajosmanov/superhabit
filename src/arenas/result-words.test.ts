@@ -95,7 +95,7 @@ describe('results', () => {
     });
     expect(resultWords(result({ ...off, cancelled: 'organizer' })).title).toBe('Called off');
     expect(resultWords(result({ ...off, size: 1, cancelled: 'tooFew' })).title).toBe(
-      'Nobody else came',
+      'Only you were left',
     );
     expect(historyRow(result({ ...off, cancelled: 'you' }), 'Dips').how).toBe(
       'CANCELLED · YOU CALLED IT OFF',

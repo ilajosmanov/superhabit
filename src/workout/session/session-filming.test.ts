@@ -229,8 +229,7 @@ describe('workoutSession filming', () => {
     expect(sessionView(actor.getSnapshot()).left).toBe(true);
     expect(files).toEqual(new Set([failed, other]));
     expect(warn).toHaveBeenCalledWith(
-      '[camcorder] could not delete a recording',
-      expect.any(Error),
+      expect.stringContaining('[camcorder] could not delete a recording: '),
     );
     actor.stop();
     warn.mockRestore();
@@ -360,7 +359,7 @@ describe('workoutSession filming', () => {
     ended.send({ type: 'end' });
     await flush();
     expect(sessionView(ended.getSnapshot()).results[0].takes).toHaveLength(1);
-    expect(warn).toHaveBeenCalledWith('[camcorder] recording failed', expect.any(Error));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('[camcorder] recording failed: '));
     ended.stop();
     warn.mockRestore();
   });

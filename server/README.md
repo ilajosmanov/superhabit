@@ -358,10 +358,11 @@ the merge and the Cron's purge cover both tables.
 
 Two reads need no model. `GET /coach/month?today=` gives anyone signed in, without Pro, the counted 30 days (the
 `Month` of `src/coach/month.ts`, so the phone can draw the charts the coach would): 400 on a day more than one from
-UTC, 409 `{ trainedDays, needed }` under 3 trained days. `GET /coach/history` (402 without Pro) gives `History` of
+UTC, 409 `{ trainedDays, needed }` under 3 trained days. A trained set has at least one rep or any time held
+(`trainedSet`, one rule for the phone's streak, Coach and Arenas); a workout of only empty sets trains no day. `GET /coach/history` (402 without Pro) gives `History` of
 `src/coach/history.ts`: one entry per calendar month of `workouts.day` from the first month trained through this UTC
-month, empty months as zeros (days trained, workouts with a set, reps and whole seconds held, each exercise's best
-set; a month with no set to the limit for an exercise, no test and none short of its own goal, keeps at least the mark
+month, empty months as zeros (days trained, workouts with a trained set, reps and whole seconds held, the best set of
+each exercise trained that month; a month with no set to the limit for an exercise, no test and none short of its own goal, keeps at least the mark
 of the last month it was trained, so a smaller goal reached does not show as a drop), and the kept reports the app still reads, newest first, by row id with their date, days trained and focus.
 
 `vp run eval` (from `server/`) runs the production `writeReview` and then `writeNext` on its answer

@@ -2,6 +2,7 @@ import * as Application from 'expo-application';
 import { Dimensions, Platform } from 'react-native';
 
 import { installId } from '@/storage/install';
+import { warn } from '@/lib/log';
 
 export const adsAsked = Platform.OS === 'android';
 
@@ -11,7 +12,7 @@ export async function installFacts() {
   if (Platform.OS !== 'android') throw new Error('Ads measurement is Android only');
   const [referrer, installed] = await Promise.all([
     Application.getInstallReferrerAsync().catch((error: unknown) => {
-      console.warn('[ads] no install referrer', error);
+      warn('ads', 'no install referrer', error);
       return null;
     }),
     Application.getInstallationTimeAsync(),

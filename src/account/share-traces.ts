@@ -8,6 +8,7 @@ import { sessionNow } from './store';
 import { syncTurn } from './sync';
 import { account } from '@/storage/account';
 import { makeFolder, sentFolder, traceFolder, unreadFolder } from '@/storage/set-files';
+import { warn } from '@/lib/log';
 
 async function move(file: File, to: Directory) {
   makeFolder(to);
@@ -35,7 +36,11 @@ export async function shareTraces(synced: (setId: string) => boolean) {
       });
       if (status === 204) await move(file, sent);
       else if (status === 413 || status === 422) {
-        console.warn('[traces] the server could not read', setId, body);
+        warn('traces', 'the server could not read a trace', undefined, {
+          set_id: setId,
+          status,
+          body: String(body),
+        });
         await move(file, unread);
       } else if (status === 401) throw sessionEnded(session);
       else if (status === 403) {

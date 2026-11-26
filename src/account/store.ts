@@ -18,6 +18,7 @@ import { db, type Transaction } from '@/storage/database';
 import { installId, writeInstallId } from '@/storage/install';
 import { enqueue } from '@/storage/outbox';
 import { cloudVideos, outbox, settings } from '@/storage/schema';
+import { warn } from '@/lib/log';
 
 const PAID = 'paid';
 
@@ -211,8 +212,7 @@ export const uncrossCookie = () => {
 export const cookieCrossed = () => crossed;
 
 export async function keepSignIn(next: Account) {
-  await adopt(account()?.id ?? LOCAL_ID, next);
-  uncrossCookie();
+  await adopt(account()?.id ?? LOCAL_ID, next, uncrossCookie);
 }
 
 export const sessionNow = () => `${account()?.id}:${signIns}`;
@@ -245,7 +245,7 @@ export const forgetAccount = () =>
     } catch (error) {
       // shortcut: a folder that couldn't be deleted stays; sweep folders of deleted accounts if this is
       // ever seen in logs. The database still goes: kept, a deleted account's data would sync up again.
-      console.warn('[account] could not delete the files', error);
+      warn('account', 'could not delete the files', error);
     }
     clear(null);
   });

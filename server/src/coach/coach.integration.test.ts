@@ -1224,6 +1224,8 @@ describe('coach: the numbers, without the model', () => {
         { ...squats('ch1-c', 2, 7, 'pushup'), goal: { type: 'reps', n: 15 } },
       ]),
       workout('ch1-d', '2026-11-11', []),
+      workout('ch1-h', '2026-11-12', [squats('ch1-h', 0, 0)]),
+      workout('ch1-j', '2026-11-13', [plank('ch1-j', 0, 400)]),
     ]);
     const answer = await get('/coach/history', cookie);
     expect(answer.status).toBe(200);
@@ -1255,8 +1257,8 @@ describe('coach: the numbers, without the model', () => {
         },
         {
           month: '2026-11',
-          trainedDays: 1,
-          workouts: 1,
+          trainedDays: 2,
+          workouts: 2,
           reps: 22,
           heldSeconds: 45,
           exercises: [
@@ -1271,6 +1273,55 @@ describe('coach: the numbers, without the model', () => {
 
     const free = await threeDays('ch2', false);
     expect((await get('/coach/history', free.cookie)).status).toBe(402);
+  });
+
+  it('shows a month of only empty sets as not trained, with no exercises', async () => {
+    const { cookie } = await pro('ch3');
+    await push(cookie, [
+      workout('ch3-a', '2026-09-03', [squats('ch3-a', 0, 10)]),
+      workout('ch3-b', '2026-10-06', [squats('ch3-b', 0, 0, 'lunge')]),
+    ]);
+    const { months } = await (await get('/coach/history', cookie)).json();
+    expect(months[1]).toEqual({
+      month: '2026-10',
+      trainedDays: 0,
+      workouts: 0,
+      reps: 0,
+      heldSeconds: 0,
+      exercises: [],
+    });
+  });
+
+  it('drops an earlier best after an empty set that fell short, even in a month shown as not trained', async () => {
+    const { cookie } = await pro('ch4');
+    const tried = (id: string, step: number, exercise: string, reps: number, n: number) => ({
+      ...squats(id, step, reps, exercise),
+      goal: { type: 'reps', n },
+    });
+    await push(cookie, [
+      workout('ch4-a', '2026-09-06', [
+        tried('ch4-a', 0, 'pushup', 20, 20),
+        tried('ch4-a', 1, 'squat', 20, 20),
+      ]),
+      workout('ch4-b', '2026-10-06', [tried('ch4-b', 0, 'pushup', 0, 15)]),
+      workout('ch4-c', '2026-11-06', [
+        tried('ch4-c', 0, 'pushup', 15, 15),
+        tried('ch4-c', 1, 'squat', 15, 15),
+        tried('ch4-c', 2, 'squat', 0, 15),
+      ]),
+    ]);
+    const { months } = await (await get('/coach/history', cookie)).json();
+    expect(months.map(({ exercises }: { exercises: object[] }) => exercises)).toEqual([
+      [
+        { exercise: 'pushup', unit: 'reps', best: 20 },
+        { exercise: 'squat', unit: 'reps', best: 20 },
+      ],
+      [],
+      [
+        { exercise: 'pushup', unit: 'reps', best: 15 },
+        { exercise: 'squat', unit: 'reps', best: 15 },
+      ],
+    ]);
   });
 
   it('shows a kept review again by its id, only to its owner', async () => {

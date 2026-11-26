@@ -8,6 +8,7 @@ import { assign, fromPromise, setup } from 'xstate';
 import { makeSticker, type CardStats } from './share-card';
 import { isCloud, NoRoom, shareableCopy } from '@/account/cloud-video';
 import type { ShareTarget } from './share-targets';
+import { warn } from '@/lib/log';
 
 type Share = { type: 'share'; path: string; target: ShareTarget; stats: CardStats };
 type Request = Omit<Share, 'type'>;
@@ -20,7 +21,9 @@ const META_APP_ID: string = Constants.expoConfig?.extra?.metaAppId ?? '';
 const announce = (message: string) =>
   AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
 
-class NotDownloaded extends Error {}
+class NotDownloaded extends Error {
+  override name = 'NotDownloaded';
+}
 
 const kindOf = (error: unknown): ShareProblem =>
   error instanceof NoRoom ? 'space' : error instanceof NotDownloaded ? 'download' : 'make';
@@ -45,7 +48,7 @@ async function toInstagram(uri: string, target: 'story' | 'reel', sticker: strin
   try {
     return await (target === 'story' ? shareToStory(uri, options) : shareToReel(uri, options));
   } catch (error) {
-    console.warn('[share] Instagram did not open', error);
+    warn('share', 'Instagram did not open', error);
     return 'failed';
   }
 }
@@ -55,7 +58,7 @@ const send = fromPromise<void, Made & { target: ShareTarget }>(
     if (target !== 'more') {
       const result = await toInstagram(uri, target, sticker);
       if (result === 'opened') return;
-      console.warn(`[share] Instagram ${result}, so the share sheet instead`);
+      warn('share', 'Instagram not used, so the share sheet instead', undefined, { result });
     }
     if (!(await Sharing.isAvailableAsync())) return;
     await Sharing.shareAsync(uri, {
@@ -89,8 +92,7 @@ export const shareClip = setup<
     src: 'instagram',
     onDone: { actions: assign({ instagram: ({ event }) => event.output }) },
     onError: {
-      actions: ({ event }) =>
-        console.warn('[share] could not tell if Instagram is here', event.error),
+      actions: ({ event }) => warn('share', 'could not tell if Instagram is here', event.error),
     },
   },
   initial: 'idle',
@@ -124,7 +126,7 @@ export const shareClip = setup<
         onError: {
           target: 'idle',
           actions: [
-            ({ event }) => console.warn('[share] could not make the share', event.error),
+            ({ event }) => warn('share', 'could not make the share', event.error),
             assign({
               problem: ({ context, event }) =>
                 context.request && { kind: kindOf(event.error), path: context.request.path },
@@ -144,7 +146,7 @@ export const shareClip = setup<
         onDone: 'idle',
         onError: {
           target: 'idle',
-          actions: ({ event }) => console.warn('[share] could not share a set', event.error),
+          actions: ({ event }) => warn('share', 'could not share a set', event.error),
         },
       },
     },

@@ -16,12 +16,17 @@ export type SheetHandle = { hide: () => Promise<void> };
 
 const HANDLE = 48;
 
+function OwnWindow({ children }: { children: ReactNode }) {
+  return <ScrollView.Context.Provider value={null}>{children}</ScrollView.Context.Provider>;
+}
+
 export function Sheet({
   open,
   onDismiss,
   children,
   footer,
   pinFooter,
+  scroll = true,
   ref,
 }: {
   open: boolean;
@@ -29,6 +34,7 @@ export function Sheet({
   children: ReactNode;
   footer?: ReactNode;
   pinFooter?: boolean;
+  scroll?: boolean;
   ref?: Ref<SheetHandle>;
 }) {
   const colors = useColors();
@@ -54,14 +60,18 @@ export function Sheet({
         {pinFooter === undefined ? (
           <RNHostView matchContents={{ vertical: true }}>
             <View style={{ maxHeight: room }}>
-              <ScrollView
-                nestedScrollEnabled
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                style={{ flexGrow: 0, flexShrink: 1 }}
-              >
-                <View className="gap-6 px-6 pb-4 pt-2">{children}</View>
-              </ScrollView>
+              {scroll ? (
+                <ScrollView
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  style={{ flexGrow: 0, flexShrink: 1 }}
+                >
+                  <View className="gap-6 px-6 pb-4 pt-2">{children}</View>
+                </ScrollView>
+              ) : (
+                <OwnWindow>{children}</OwnWindow>
+              )}
               {footer && <View className="px-6 pb-4 pt-2">{footer}</View>}
             </View>
           </RNHostView>

@@ -1,10 +1,11 @@
 import * as Sentry from '@sentry/cloudflare';
-import { and, eq, exists, getColumns, gt, gte, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, exists, getColumns, gte, isNull, lte, sql, type SQL } from 'drizzle-orm';
 
 import {
   FACES,
   KARMA_PER_DAY,
   firstToday,
+  lengthOf,
   MAX_LISTED,
   startOpen,
   type NewArena,
@@ -15,12 +16,14 @@ import { addDays, type Day } from '@/lib/day';
 import { readSets, type LoggedSet } from '@/workout/plan/logged-set';
 
 import { inList, type Db } from '../db/db';
+import { trainedSet } from '../sync/store';
 import { arenaPeople, arenas, deletions, runs, sets, stakeRefunds, workouts } from '../db/schema';
 import { nicknameOf, nicknamesOf } from '../nicknames/store';
 import { aliasOf } from './aliases';
 import {
   dayIn,
   inOn,
+  joiningClosedEverywhere,
   joinOpen,
   judge,
   nextDay,
@@ -79,7 +82,7 @@ export async function karmaOf(db: Db, userIds: readonly string[], today: Day) {
                 and(
                   eq(sets.userId, workouts.userId),
                   eq(sets.workoutId, workouts.id),
-                  or(gt(sets.reps, 0), gt(sets.heldMs, 0)),
+                  trainedSet,
                   onTime,
                 ),
               ),
@@ -307,29 +310,6 @@ export async function settleArenas(db: Db, now: number) {
   }
 }
 
-export async function awaitingVerdict(db: Db, userIds: readonly string[], now: number) {
-  const open = await db
-    .selectDistinct({ id: arenaPeople.arenaId })
-    .from(arenaPeople)
-    .innerJoin(arenas, eq(arenas.id, arenaPeople.arenaId))
-    .where(and(inList(arenaPeople.userId, userIds), isNull(arenas.endedOn)));
-  const asked = new Set(userIds);
-  const judged = await settle(
-    db,
-    open.map((a) => a.id),
-    now,
-  );
-  return judged.flatMap(({ arena, members }) =>
-    arena.endedOn !== null
-      ? []
-      : members
-          .filter(
-            (m) => asked.has(m.userId) && (m.outDay === null || arena.judgedThrough < m.outDay - 1),
-          )
-          .map((m) => m.userId),
-  );
-}
-
 const potOf = (members: readonly PersonRow[]) => members.reduce((sum, m) => sum + m.stake, 0);
 const runningDay = (arena: ArenaRow, today: Day) =>
   phase(arena, today) === 'running' ? dayIn(arena, today) : null;
@@ -534,6 +514,7 @@ export async function overview(db: Db, reader: Reader, today: Day, now: number) 
     nickname,
     season: { month, droppedFrom: you.droppedFrom },
     mine: open.map((e) => cardOf(e, e.me, nicknames, evidence, today)),
+    organizing: open.some((e) => e.arena.ownerId === userId),
     listed: shown,
     finished: totalsOf(finished.map((f) => f.result)),
     results: finished.filter((f) => !f.seen).map((f) => f.result),
@@ -781,17 +762,28 @@ export async function publish(
   return (await made()) ?? lost(db, userId);
 }
 
-const cancelling = (db: Db, arenaId: string, today: Day) =>
+const cancelling = (
+  db: Db,
+  arenaId: string,
+  today: Day,
+  cancelled: 'organizer' | 'tooFew' = 'organizer',
+  only = sql`1`,
+) =>
   [
     db
       .update(arenaPeople)
       .set({ payout: sql`${arenaPeople.stake}` })
-      .where(and(eq(arenaPeople.arenaId, arenaId), isNull(arenaPeople.payout), stillOpen(arenaId))),
+      .where(
+        and(eq(arenaPeople.arenaId, arenaId), isNull(arenaPeople.payout), stillOpen(arenaId), only),
+      ),
     db
       .update(arenas)
-      .set({ cancelled: 'organizer', endedOn: today, winners: 0 })
-      .where(and(eq(arenas.id, arenaId), isNull(arenas.endedOn))),
+      .set({ cancelled, endedOn: today, winners: 0 })
+      .where(and(eq(arenas.id, arenaId), isNull(arenas.endedOn), only)),
   ] as const;
+
+const alone = (arenaId: string) =>
+  sql`(select count(*) from ${arenaPeople} p where p.arena_id = ${arenaId}) < 2`;
 
 export async function cancel(
   db: Db,
@@ -819,7 +811,6 @@ export async function leave(
   today: Day | null,
   now: number,
   refund: boolean,
-  started = startedEverywhere,
 ): Promise<Refused | 'left'> {
   if (!(await isMember(db, arenaId, userId))) return refused('gone');
   const [found] = await settle(db, [arenaId], now);
@@ -829,7 +820,7 @@ export async function leave(
   const { arena } = found;
   const state = phase(arena, today);
   if (state !== 'waiting' && state !== 'running') return refused('over');
-  const waiting = state === 'waiting' && !started(arena, now);
+  const waiting = state === 'waiting' && !startedEverywhere(arena, now);
   if (refund && !waiting) return refused('started');
   const mine = and(
     eq(arenaPeople.arenaId, arenaId),
@@ -863,7 +854,73 @@ export async function leave(
   return 'left';
 }
 
-export async function leaveAll(db: Db, userId: string, today: Day, now: number) {
-  for (const id of await myOpenArenaIds(db, userId))
-    await leave(db, userId, id, today, now, false, startedSomewhere);
+export const droppingFromOpenArenas = (db: Db, people: SQL) =>
+  db
+    .delete(arenaPeople)
+    .where(
+      and(
+        people,
+        isNull(arenaPeople.outDay),
+        sql`exists (select 1 from ${arenas} a where a.id = ${arenaPeople.arenaId} and a.ended_on is null)`,
+      ),
+    );
+
+async function firstMissed(db: Db, arena: ArenaRow, userId: string, today: Day) {
+  const version = versionOf(arena);
+  if (!version) return null;
+  const last = Math.min(dayIn(arena, today) - 1, lengthOf(arena));
+  for (let day = arena.judgedThrough + 1; day <= last; day++) {
+    const evidence = await evidenceOf(db, arena.id, addDays(arena.startsOn, day - 1), [userId]);
+    if (!passed(arena, version, evidence.proofs, evidence.sets, day)) return day;
+  }
+  return null;
+}
+
+export async function dropAll(db: Db, userId: string, today: Day, now: number) {
+  const open = await db
+    .select({ arena: arenas, outDay: arenaPeople.outDay })
+    .from(arenaPeople)
+    .innerJoin(arenas, eq(arenas.id, arenaPeople.arenaId))
+    .where(and(eq(arenaPeople.userId, userId), isNull(arenas.endedOn)));
+  const arenasIn = open.map((o) => o.arena);
+  const cancelled = arenasIn.filter(
+    (arena) => arena.ownerId === userId && !startedSomewhere(arena, now),
+  );
+  const closed = arenasIn.filter(
+    (arena) => !cancelled.includes(arena) && joiningClosedEverywhere(arena, now),
+  );
+  const missed = (
+    await Promise.all(
+      open
+        .filter((o) => o.outDay === null && !cancelled.includes(o.arena))
+        .map(async (o) => ({
+          arenaId: o.arena.id,
+          day: await firstMissed(db, o.arena, userId, today),
+        })),
+    )
+  ).filter((m): m is { arenaId: string; day: number } => m.day !== null);
+  await db.batch([
+    droppingFromOpenArenas(
+      db,
+      sql`${eq(arenaPeople.userId, userId)} and not ${inList(arenaPeople.arenaId, [
+        ...cancelled.map((a) => a.id),
+        ...missed.map((m) => m.arenaId),
+      ])}`,
+    ),
+    ...missed.map(({ arenaId, day }) =>
+      db
+        .update(arenaPeople)
+        .set({ outDay: day })
+        .where(
+          and(
+            eq(arenaPeople.arenaId, arenaId),
+            eq(arenaPeople.userId, userId),
+            isNull(arenaPeople.outDay),
+            stillOpen(arenaId),
+          ),
+        ),
+    ),
+    ...cancelled.flatMap((arena) => cancelling(db, arena.id, today)),
+    ...closed.flatMap((arena) => cancelling(db, arena.id, today, 'tooFew', alone(arena.id))),
+  ]);
 }

@@ -33,6 +33,13 @@ const OPENED: Record<
   Exclude<PaywallFrom, 'switch'>,
   { title: string; scene: ProScene; caption: string; also: Perk[] }
 > = {
+  arenas: {
+    title: 'Run as many arenas as you like',
+    scene: 'arenas',
+    caption:
+      'Start a new arena while yours still runs, as many side by side as you like. Free runs one of your own at a time.',
+    also: [SYNC, BUILD],
+  },
   builder: {
     title: 'Build as many as you like',
     scene: 'build',

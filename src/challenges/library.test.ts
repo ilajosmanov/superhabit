@@ -4,12 +4,23 @@ import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { restDays } from './rest-days';
-import { archive, create, edit, join, keepArenaRuns, leave, leaveArena, seed } from './library';
+import {
+  archive,
+  create,
+  edit,
+  join,
+  keepArenaRuns,
+  leave,
+  leaveArena,
+  saveUnstarted,
+  seed,
+} from './library';
 import {
   arenaRun,
   catalog,
   challengePage,
   dayLog,
+  ownChallenges,
   sessionChallenge,
   yourRuns,
   readVersion,
@@ -23,7 +34,13 @@ import { weeklySchedule } from '@/workout/plan/schedule';
 import { aliveDays, streak } from '@/streak/streak';
 import { addDays, today } from '@/lib/day';
 import { logSet, saveWorkout, workoutStart } from '@/workout/store';
-import { defineChallenge, readChallengePlan, reps, type Challenge } from '@/workout/plan/plan';
+import {
+  defineChallenge,
+  readChallengePlan,
+  reps,
+  type Challenge,
+  type ScheduledDay,
+} from '@/workout/plan/plan';
 
 vi.mock('expo-file-system', () => modules['expo-file-system']);
 vi.mock('reprepgo-gzip-file', () => modules['reprepgo-gzip-file']);
@@ -724,13 +741,20 @@ describe('arena runs', () => {
     challenge: squats(14),
   });
 
-  it('runs an arena from its start as a private copy that only the Arenas tab shows', () => {
+  it('keeps a challenge built for an arena unstarted: pickable as yours, nothing running', () => {
+    const id = saveUnstarted(squats(14)) ?? '';
+    expect(ownChallenges(library()).map((own) => own.id)).toEqual([id]);
+    expect(yourRuns(library(), today())).toEqual([]);
+    expect(outbox().map(({ entity, op }) => `${entity} ${op}`)).toEqual(['challenge create']);
+  });
+
+  it('runs an arena on a challenge of its own, yours like any other, from its start', () => {
     const start = addDays(today(), 2);
     keepArenaRuns([arena('arena', start)]);
     keepArenaRuns([arena('arena', start)]);
     const [run] = arenaRuns();
     expect(arenaRuns()).toMatchObject([{ arena: 'arena', startedOn: start, endedOn: null }]);
-    expect(catalog(library(), []).some(({ name }) => name === 'Squats')).toBe(false);
+    expect(ownChallenges(library()).map(({ version }) => version.name)).toEqual(['Squats']);
     expect(yourRuns(library(), today()).find((entry) => entry.runId === run.id)).toMatchObject({
       run: { day: 0 },
     });
@@ -741,6 +765,77 @@ describe('arena runs', () => {
     expect(outbox().map(({ entity, op }) => `${entity} ${op}`)).toEqual([
       'challenge create',
       'run join',
+    ]);
+  });
+
+  it('runs the arena on the challenge you are running, and starts your run over on its first day', () => {
+    saveUnstarted(squats(14));
+    const mine = create({ ...squats(14), name: 'My squats', restartOnMiss: true }) ?? '';
+    const later = saveUnstarted(squats(7)) ?? '';
+    join(later, addDays(today(), 3));
+    const start = addDays(today(), 1);
+    const runs = () =>
+      library().runs.map(({ challengeId, groupChallengeId, endedOn }) => ({
+        challengeId,
+        groupChallengeId,
+        endedOn,
+      }));
+    keepArenaRuns([arena('arena', start)]);
+    expect(runs()).toEqual([
+      { challengeId: mine, groupChallengeId: null, endedOn: null },
+      { challengeId: later, groupChallengeId: null, endedOn: null },
+      { challengeId: mine, groupChallengeId: 'arena', endedOn: null },
+    ]);
+
+    vi.setSystemTime(new Date(2026, 10, 12, 12));
+    keepArenaRuns([arena('arena', start)]);
+    expect(runs()).toEqual([
+      { challengeId: mine, groupChallengeId: null, endedOn: start },
+      { challengeId: later, groupChallengeId: null, endedOn: null },
+      { challengeId: mine, groupChallengeId: 'arena', endedOn: null },
+    ]);
+    expect(library().challenges.filter(({ owner }) => owner !== OURS)).toHaveLength(3);
+  });
+
+  it('keeps your run when an arena is called off before it starts', () => {
+    const mine = create(squats(14)) ?? '';
+    keepArenaRuns([arena('arena', addDays(today(), 1))]);
+    keepArenaRuns([]);
+    expect(yourRuns(library(), today())).toMatchObject([
+      { challengeId: mine, arenaId: null, run: { day: 1 } },
+    ]);
+  });
+
+  it('leaves a run you finished alone when an arena starts on its challenge', () => {
+    vi.setSystemTime(new Date(2026, 9, 1, 12));
+    create(squats(14));
+    vi.setSystemTime(new Date(2026, 10, 11, 12));
+    keepArenaRuns([arena('arena')]);
+    expect(library().runs.find((run) => run.groupChallengeId === null)?.endedOn).toBeNull();
+    expect(outbox().filter(({ op }) => op === 'leave')).toEqual([]);
+  });
+
+  it('gives a rejoined arena a fresh challenge when you changed or archived the one it made', () => {
+    const start = addDays(today(), 2);
+    keepArenaRuns([arena('arena', start)]);
+    for (const change of [(id: string) => edit(id, squats(7)), archive]) {
+      const made = arenaRun(library(), 'arena', start)?.challengeId ?? '';
+      leaveArena('arena');
+      change(made);
+      keepArenaRuns([arena('arena', start)]);
+      const now = arenaRun(library(), 'arena', start);
+      expect(now).toMatchObject({ challenge: { days: 14 } });
+      expect(now?.challengeId).not.toBe(made);
+    }
+  });
+
+  it('lets the run follow your edits again once the arena is over', () => {
+    const mine = create(squats(14)) ?? '';
+    keepArenaRuns([arena('arena')]);
+    keepArenaRuns([]);
+    const versionId = edit(mine, { ...squats(14), dailyTotal: true });
+    expect(yourRuns(library(), today())).toMatchObject([
+      { challengeId: mine, arenaId: null, challenge: { id: versionId } },
     ]);
   });
 
@@ -767,46 +862,156 @@ describe('arena runs', () => {
     expect(arenaRuns()).toMatchObject([{ id: both, startedOn: second, endedOn: null }]);
   });
 
-  it('closes every run, copies included, of an arena the overview no longer lists', () => {
-    keepArenaRuns([arena('kept'), arena('gone'), arena('left')]);
-    db()
-      .insert(schema.runs)
-      .values({
-        id: 'pulled-copy',
-        challengeId: floor.id,
-        groupChallengeId: 'gone',
-        startedOn: today(),
-      })
-      .run();
-
+  it('keeps the run of an arena you are done with going as yours, and drops one not started', () => {
+    const gone = { ...arena('gone'), challenge: squats(7) };
+    keepArenaRuns([arena('kept'), gone, arena('later', addDays(today(), 2))]);
     keepArenaRuns([arena('kept')]);
     expect(arenaRuns().map(({ arena, endedOn }) => `${arena} ${endedOn ?? 'open'}`)).toEqual([
       'kept open',
-      `gone ${today()}`,
-      `left ${today()}`,
-      `gone ${today()}`,
+      `later ${today()}`,
     ]);
+    const yours = yourRuns(library(), today()).filter(({ arenaId }) => arenaId === null);
+    expect(yours).toMatchObject([{ run: { day: 1, days: 7 } }]);
+    expect(outbox().filter(({ op }) => op === 'leave')).toHaveLength(1);
   });
 
   it('changes only the arenas a read owns', () => {
     keepArenaRuns([arena('a'), arena('b')]);
     keepArenaRuns([arena('c')], (id) => id === 'b');
-    expect(arenaRuns().map(({ arena, endedOn }) => `${arena} ${endedOn ?? 'open'}`)).toEqual([
-      'a open',
-      `b ${today()}`,
+    expect(arenaRuns().map(({ arena }) => arena)).toEqual(['a']);
+  });
+
+  it('runs the arena on the challenge you picked when two are the same workout', () => {
+    const running = create({ ...squats(14), name: 'Running' }) ?? '';
+    const picked = saveUnstarted({ ...squats(14), name: 'Picked' }) ?? '';
+    keepArenaRuns([{ ...arena('arena'), picked }]);
+    expect(arenaRun(library(), 'arena', today())?.challengeId).toBe(picked);
+    expect(yourRuns(library(), today()).find((e) => e.challengeId === running)).toMatchObject({
+      arenaId: null,
+    });
+  });
+
+  it('takes a challenge whose only difference is empty builder defaults as the same workout', () => {
+    const [part] = squats(14).parts;
+    const mine = create({ ...squats(14), parts: [{ ...part, defaults: {} }] }) ?? '';
+    keepArenaRuns([arena('arena')]);
+    expect(arenaRun(library(), 'arena', today())?.challengeId).toBe(mine);
+  });
+
+  it('counts arena days straight through on a challenge that restarts on a miss', () => {
+    create({ ...squats(14), restartOnMiss: true });
+    keepArenaRuns([arena('arena')]);
+    vi.setSystemTime(new Date(2026, 10, 13, 12));
+    expect(arenaRun(library(), 'arena', today())).toMatchObject({ run: { day: 3 } });
+  });
+
+  it("keeps an endless arena's next cycle on its challenge and version after you edit it", () => {
+    const mine = create(squats(14)) ?? '';
+    keepArenaRuns([arena('arena')]);
+    edit(mine, squats(7));
+    const next = addDays(today(), 14);
+    vi.setSystemTime(new Date(`${next}T12:00:00`));
+    keepArenaRuns([arena('arena', next)]);
+    expect(arenaRun(library(), 'arena', next)).toMatchObject({
+      challengeId: mine,
+      challenge: { days: 14 },
+    });
+  });
+
+  it("won't archive a challenge while an arena runs on it", () => {
+    const mine = create(squats(14)) ?? '';
+    keepArenaRuns([arena('arena')]);
+    expect(challengePage(library(), mine, today())?.archivable).toBe(false);
+    expect(archive(mine)).toBeNull();
+    keepArenaRuns([]);
+    expect(challengePage(library(), mine, today())?.archivable).toBe(true);
+  });
+
+  it('shows only the arena run of your challenge from its first day, before any read', () => {
+    const mine = create(squats(14)) ?? '';
+    const start = addDays(today(), 1);
+    keepArenaRuns([arena('arena', start)]);
+    const shown = yourRuns(library(), start).filter(({ challengeId }) => challengeId === mine);
+    expect(shown).toMatchObject([{ arenaId: 'arena' }]);
+  });
+
+  it('leaves a run you started after an arena alone when another arena is read', () => {
+    keepArenaRuns([arena('old')]);
+    const made = library().runs[0].challengeId;
+    vi.setSystemTime(new Date(2026, 10, 30, 12));
+    const runId = join(made) ?? '';
+    keepArenaRuns([{ ...arena('other'), challenge: squats(7) }], (id) => id === 'other');
+    expect(library().runs.find(({ id }) => id === runId)?.endedOn).toBeNull();
+  });
+
+  it('runs the arena on the challenge you are on, not one you planned for later', () => {
+    const planned = saveUnstarted(squats(14)) ?? '';
+    join(planned, addDays(today(), 3));
+    const underway = create(squats(14)) ?? '';
+    keepArenaRuns([arena('arena')]);
+    expect(arenaRun(library(), 'arena', today())?.challengeId).toBe(underway);
+    expect(library().runs.find(({ challengeId }) => challengeId === planned)?.endedOn).toBeNull();
+  });
+
+  it("drops a run you planned for later on the arena's challenge, so it never shows twice", () => {
+    const mine = saveUnstarted(squats(14)) ?? '';
+    const planned = join(mine, addDays(today(), 3)) ?? '';
+    keepArenaRuns([arena('arena')]);
+    expect(library().runs.find(({ id }) => id === planned)?.endedOn).toBe(today());
+    const later = yourRuns(library(), addDays(today(), 3));
+    expect(later.filter(({ challengeId }) => challengeId === mine)).toMatchObject([
+      { arenaId: 'arena' },
     ]);
   });
 
-  it('ends the run on leaving, and joining again starts a new one', () => {
+  it('runs a rematch on the challenge you last trained', () => {
+    saveUnstarted(squats(14));
+    const mine = create(squats(14)) ?? '';
+    keepArenaRuns([arena('old')]);
+    keepArenaRuns([]);
+    vi.setSystemTime(new Date(2026, 11, 5, 12));
+    keepArenaRuns([arena('rematch')]);
+    expect(arenaRun(library(), 'rematch', today())?.challengeId).toBe(mine);
+  });
+
+  it('keeps a calendar run on its version after you leave, like any calendar run', () => {
+    const schedule = Array.from({ length: 14 }, (_, i): ScheduledDay =>
+      i === 1 ? 'rest' : 'training',
+    );
+    const plan = { ...squats(14), schedule };
+    const mine = create(plan) ?? '';
+    const first = library().challenges.find(({ id }) => id === mine)?.currentVersionId;
+    keepArenaRuns([{ ...arena('arena'), challenge: plan }]);
+    edit(mine, { ...plan, dailyTotal: true });
+    keepArenaRuns([]);
+    expect(yourRuns(library(), today())).toMatchObject([{ challenge: { id: first } }]);
+  });
+
+  it('counts an arena rest day as rest in the streak after a missed day', () => {
+    const schedule = Array.from({ length: 14 }, (_, i): ScheduledDay =>
+      i === 1 ? 'rest' : 'training',
+    );
+    const plan = { ...squats(14), restartOnMiss: true, schedule };
+    create(plan);
+    keepArenaRuns([{ ...arena('arena'), challenge: plan }]);
+    vi.setSystemTime(new Date(2026, 10, 12, 12));
+    expect(restDays(library(), today())).toContain(today());
+  });
+
+  it('keeps the run going on leaving, and joining again starts it over', () => {
     keepArenaRuns([arena('arena')]);
     leaveArena('arena');
     leaveArena('arena');
-    expect(arenaRuns()).toMatchObject([{ endedOn: today() }]);
-    expect(outbox().filter(({ op }) => op === 'leave')).toHaveLength(1);
-    keepArenaRuns([arena('arena', addDays(today(), 1))]);
-    const [first, second] = arenaRuns();
-    expect(second).toMatchObject({ endedOn: null, startedOn: addDays(today(), 1) });
-    expect(second.id).not.toBe(first.id);
-    expect(arenaRun(library(), 'arena', addDays(today(), 1))?.runId).toBe(second.id);
+    expect(arenaRuns()).toEqual([]);
+    expect(yourRuns(library(), today())).toMatchObject([{ arenaId: null, run: { day: 1 } }]);
+    const start = addDays(today(), 1);
+    keepArenaRuns([arena('arena', start)]);
+    vi.setSystemTime(new Date(2026, 10, 12, 12));
+    keepArenaRuns([arena('arena', start)]);
+    const [first, second] = library().runs;
+    expect(first).toMatchObject({ groupChallengeId: null, endedOn: start });
+    expect(second).toMatchObject({ groupChallengeId: 'arena', startedOn: start });
+    expect(second.challengeId).toBe(first.challengeId);
+    expect(arenaRun(library(), 'arena', start)?.runId).toBe(second.id);
   });
 });

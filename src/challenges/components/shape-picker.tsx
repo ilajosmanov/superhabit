@@ -230,7 +230,15 @@ export function ShapeTiles({
   );
 }
 
-function ExercisesSheet({ shape, onClose }: { shape: Shape; onClose: () => void }) {
+function ExercisesSheet({
+  shape,
+  arena,
+  onClose,
+}: {
+  shape: Shape;
+  arena: string | undefined;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const sheet = useRef<SheetHandle>(null);
   const leaving = useRef(false);
@@ -240,7 +248,10 @@ function ExercisesSheet({ shape, onClose }: { shape: Shape; onClose: () => void 
     leaving.current = true;
     void (sheet.current?.hide() ?? Promise.resolve()).then(() => {
       onClose();
-      router.push({ pathname: '/build', params: { shape, exercises: exercises.join(',') } });
+      router.push({
+        pathname: '/build',
+        params: { shape, exercises: exercises.join(','), ...(arena !== undefined && { arena }) },
+      });
     });
   };
   return (
@@ -257,7 +268,15 @@ function ExercisesSheet({ shape, onClose }: { shape: Shape; onClose: () => void 
 
 const COMPLEX_SHAPES: readonly Shape[] = ['circuit', 'ladder'];
 
-export function ShapePicker({ ours, taken }: { ours: readonly string[]; taken: number | null }) {
+export function ShapePicker({
+  ours,
+  taken,
+  arena,
+}: {
+  ours: readonly string[];
+  taken: number | null;
+  arena: string | undefined;
+}) {
   const [shape, setShape] = useState<Shape | null>(null);
   const router = useRouter();
   const colors = useColors();
@@ -289,9 +308,14 @@ export function ShapePicker({ ours, taken }: { ours: readonly string[]; taken: n
         onPick={(picked) => (full && COMPLEX_SHAPES.includes(picked) ? seePro() : setShape(picked))}
         locked={full ? COMPLEX_SHAPES : []}
       >
-        {shape && <ExercisesSheet key={shape} shape={shape} onClose={() => setShape(null)} />}
+        {shape && (
+          <ExercisesSheet key={shape} shape={shape} arena={arena} onClose={() => setShape(null)} />
+        )}
         <Tile
-          href={{ pathname: '/create', params: { from: 'ours' } }}
+          href={{
+            pathname: '/create',
+            params: { from: 'ours', ...(arena !== undefined && { arena }) },
+          }}
           name="From ours"
           line="COPY, THEN CHANGE"
           plot={

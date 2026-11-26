@@ -8,6 +8,7 @@ import { smooth, type Smooth } from '@/exercises/body/smooth';
 import { median } from '@/lib/median';
 import { traceOf } from '@/storage/set-files';
 import { decodeTrace, type RecordedFrame } from '@/storage/trace-file';
+import { warn } from '@/lib/log';
 
 export type ReplayTake = {
   times: Float64Array;
@@ -125,8 +126,7 @@ export const replayTrace = setup<
         onDone: { target: 'idle', actions: assign({ takes: ({ event }) => event.output }) },
         onError: {
           target: 'idle',
-          actions: ({ event }) =>
-            console.warn('[replay] could not read the pose trace', event.error),
+          actions: ({ event }) => warn('replay', 'could not read the pose trace', event.error),
         },
       },
     },

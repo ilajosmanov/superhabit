@@ -9,7 +9,7 @@ import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { equal } from '@/lib/equal';
 import { capitalise } from '@/lib/text';
 import type * as schema from '@/storage/schema';
-import { daysBetween, type Day } from '@/lib/day';
+import { addDays, daysBetween, type Day } from '@/lib/day';
 import { isRestDay } from '@/workout/plan/schedule';
 import type { LoggedSet } from '@/workout/plan/logged-set';
 import type { LogTarget } from '@/workout/store';
@@ -118,6 +118,20 @@ function runInput(
   };
 }
 
+export const supersedes = (
+  arena: Library['runs'][number],
+  days: number,
+  run: Library['runs'][number],
+  today: Day,
+) =>
+  arena.groupChallengeId !== null &&
+  arena.endedOn === null &&
+  arena.challengeId === run.challengeId &&
+  run.groupChallengeId === null &&
+  run.endedOn === null &&
+  arena.startedOn <= today &&
+  today < addDays(arena.startedOn, days);
+
 export type During = { workoutId: string; versionId: string | null };
 
 function yours(
@@ -131,6 +145,9 @@ function yours(
   const arenaId = run.groupChallengeId;
   const { challenge, found, version, versions, input } = at;
   if (challenge.retiredAt !== null) return null;
+  const length = (arena: Library['runs'][number]) =>
+    stored.versions.find(({ row }) => row.id === arena.pinnedVersionId)?.row.days ?? 0;
+  if (library.runs.some((arena) => supersedes(arena, length(arena), run, today))) return null;
   if (!version) {
     const name = found?.row.name ?? '';
     return run.endedOn
@@ -165,7 +182,7 @@ function yours(
   };
 }
 
-function runById(library: Library, runId: string, today: Day, during?: During) {
+export function runById(library: Library, runId: string, today: Day, during?: During) {
   const run = library.runs.find(({ id }) => id === runId);
   return run ? yours(read(library), run, today, during) : null;
 }
@@ -193,14 +210,9 @@ const current = (library: Library, challenge: Library['challenges'][number]) => 
   return row ? readVersion(row) : null;
 };
 
-const arenaCopies = (library: Library) =>
-  new Set(library.runs.flatMap((run) => (run.groupChallengeId ? [run.challengeId] : [])));
-
 export function ownChallenges(library: Library) {
-  const copies = arenaCopies(library);
   return library.challenges.flatMap((row) => {
-    const version =
-      row.owner !== OURS && row.retiredAt === null && !copies.has(row.id) && current(library, row);
+    const version = row.owner !== OURS && row.retiredAt === null && current(library, row);
     return version ? [{ id: row.id, version }] : [];
   });
 }
@@ -225,8 +237,7 @@ export function arenaRun(library: Library, arenaId: string, today: Day) {
 }
 
 export function catalog(library: Library, running: readonly Yours[]): CatalogEntry[] {
-  const copies = arenaCopies(library);
-  const made = library.challenges.filter(({ owner, id }) => owner !== OURS && !copies.has(id));
+  const made = library.challenges.filter(({ owner }) => owner !== OURS);
   return [...SUGGESTED_CHALLENGES, ...made].flatMap(({ id }) => {
     const row = library.challenges.find((c) => c.id === id);
     const version = row && row.retiredAt === null && current(library, row);
@@ -273,7 +284,10 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
     joined,
     ranBefore: runs.length > 0,
     archived,
-    archivable: row.owner !== OURS && !archived,
+    archivable:
+      row.owner !== OURS &&
+      !archived &&
+      !runs.some(({ groupChallengeId, endedOn }) => groupChallengeId !== null && endedOn === null),
     editable: row.owner !== OURS && !archived && challenge !== null,
     suggested: row.owner === OURS,
     status: archived ? 'ARCHIVED' : `${row.owner === OURS ? 'SUGGESTED · ' : ''}${length}`,

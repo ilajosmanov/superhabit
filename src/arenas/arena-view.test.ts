@@ -41,13 +41,9 @@ describe('karma header', () => {
     expect(karmaStatus(overview({ reserved: 0, mine: [] }), false)).toBe(
       'You earn 10 karma each day you train, in an arena or not.',
     );
-    expect(karmaStatus(overview({ reserved: 50, mine: [card()] }), false)).toBe(
-      '50 of it is staked in Push-up ladder.',
-    );
+    expect(karmaStatus(overview({ reserved: 50, mine: [card()] }), false)).toBeNull();
     const four = [card(), card({ id: 'b' }), card({ id: 'c' }), card({ id: 'd', stake: 10 })];
-    expect(karmaStatus(overview({ reserved: 160, mine: four }), false)).toBe(
-      '160 of it is in 4 arenas.',
-    );
+    expect(karmaStatus(overview({ reserved: 160, mine: four }), false)).toBeNull();
     expect(
       karmaStatus(
         overview({ reserved: 0, mine: [card({ you: { status: 'out', today: null } })] }),
@@ -58,9 +54,7 @@ describe('karma header', () => {
       card({ id: 'lost', stake: 5, you: { status: 'out', today: null } }),
       card({ stake: 5 }),
     ];
-    expect(karmaStatus(overview({ reserved: 10, mine: outOfOne }), false)).toBe(
-      '10 of it is in 2 arenas.',
-    );
+    expect(karmaStatus(overview({ reserved: 10, mine: outOfOne }), false)).toBeNull();
   });
 });
 
@@ -85,7 +79,7 @@ describe('new season', () => {
     expect(karmaStatus(december, true)).toBe(
       'Push-up ladder crosses the reset: its 50 stay staked and land in December.',
     );
-    expect(karmaStatus(december, false)).toBe('50 of it is staked in Push-up ladder.');
+    expect(karmaStatus(december, false)).toBeNull();
   });
 });
 

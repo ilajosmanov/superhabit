@@ -200,8 +200,7 @@ function Status({ exercise, text }: { exercise: 'squat' | 'lunge'; text: string 
 }
 
 function ThisMonth({ month }: { month: Month | 'loading' | null }) {
-  if (month === 'loading') return <Waiting exercise="plank" text="Opening your month" compact />;
-  return month && <MonthNumbers month={month} />;
+  return month && month !== 'loading' && <MonthNumbers month={month} />;
 }
 
 function FreeCoach({ nav }: { nav: CoachNav }) {

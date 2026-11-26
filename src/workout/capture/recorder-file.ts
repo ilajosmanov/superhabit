@@ -10,6 +10,7 @@ import {
   traceTemp,
 } from '@/storage/set-files';
 import type { TraceBuilder, TraceInfo } from '@/storage/trace-file';
+import { warn } from '@/lib/log';
 
 const jobs = new Map<string, { discarded: boolean }>();
 
@@ -28,7 +29,7 @@ export async function writeTrace(info: TraceInfo, trace: TraceBuilder) {
   try {
     await inAccountFolder(() => write(info, trace, job));
   } catch (error) {
-    console.warn('[recorder] could not write', error);
+    warn('recorder', 'could not write', error);
   } finally {
     jobs.delete(info.setId);
   }

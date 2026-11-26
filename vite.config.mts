@@ -69,6 +69,22 @@ const EXERCISES_BANS = [
   '@/theme',
   '@/storage/**',
 ];
+const LIB_BANS = [
+  ...FRAMEWORKS,
+  '@/app/**',
+  '@/bootstrap/**',
+  '@/account/**',
+  '@/arenas/**',
+  '@/coach/**',
+  '@/challenges/**',
+  '@/streak/**',
+  '@/workout/**',
+  '@/exercises/**',
+  '@/components/**',
+  '@/theme',
+  '@/storage/**',
+];
+
 const POSE_TYPES_ONLY = {
   name: 'reprepgo-pose',
   allowTypeImports: true,
@@ -132,6 +148,7 @@ export default defineConfig({
       'typescript/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
       'typescript/no-non-null-assertion': 'error',
       'import/no-cycle': ['error', { ignoreTypes: false }],
+      'no-console': 'error',
       ...Object.fromEntries(
         [
           'no-deriving-state-in-effects',
@@ -145,6 +162,10 @@ export default defineConfig({
       ),
     },
     overrides: [
+      {
+        files: ['src/lib/log.ts', 'src/exercises/__fixtures__/replay.ts'],
+        rules: { 'no-console': 'off' },
+      },
       layer(['src/app/**'], [], [NO_EFFECTS]),
       layer(['src/bootstrap/**'], ['@/app/**']),
       layer(
@@ -285,24 +306,8 @@ export default defineConfig({
       ),
       layer(['src/components/**', 'src/theme.ts'], COMPONENTS_BANS, [NO_EFFECTS]),
       layer(['src/components/haptics.ts'], COMPONENTS_BANS, [NO_EFFECTS], true),
-      layer(
-        ['src/lib/**'],
-        [
-          ...FRAMEWORKS,
-          '@/app/**',
-          '@/bootstrap/**',
-          '@/account/**',
-          '@/arenas/**',
-          '@/coach/**',
-          '@/challenges/**',
-          '@/streak/**',
-          '@/workout/**',
-          '@/exercises/**',
-          '@/components/**',
-          '@/theme',
-          '@/storage/**',
-        ],
-      ),
+      layer(['src/lib/**'], LIB_BANS),
+      layer(['src/lib/log.ts'], [...LIB_BANS, '!@sentry/react-native']),
       layer(
         ['src/storage/**'],
         [

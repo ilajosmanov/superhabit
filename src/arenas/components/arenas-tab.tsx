@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Share, Text, useWindowDimensions, View } from 'react-native';
 
 import {
   finishedRow,
+  hasStake,
   karmaStatus,
   listedRow,
   newSeason,
@@ -13,6 +14,7 @@ import {
   tierName,
   totalKarma,
 } from '@/arenas/arena-view';
+import { useAccount } from '@/account/account-live';
 import type { Listing, Overview } from '@/arenas/contract';
 import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
@@ -26,6 +28,7 @@ import { useNight } from '@/components/today';
 import type { Day } from '@/lib/day';
 
 import { ArenaCard } from './arena-card';
+import { ArenaLimit } from './arena-limit';
 import { ArenaRow } from './arena-row';
 import { TierRosette } from './people';
 
@@ -35,6 +38,32 @@ const HOW = [
 ];
 
 const mono = 'font-label text-xs tracking-widest text-muted';
+
+function KarmaSplit({ free, staked }: { free: number; staked: number }) {
+  const colors = useColors();
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${free} free to stake, ${staked} staked`}
+      className="gap-3 border-t border-line pt-4"
+    >
+      <View className="h-1 flex-row gap-0.5 overflow-hidden rounded-full">
+        {free > 0 && <View style={{ flex: free, backgroundColor: colors.mark }} />}
+        <View style={{ flex: staked, backgroundColor: colors.edge }} />
+      </View>
+      <View className="flex-row justify-between">
+        <View className="gap-1">
+          <Text className="font-sans text-2xl font-light tracking-tight text-chalk">{free}</Text>
+          <Text className={mono}>FREE TO STAKE</Text>
+        </View>
+        <View className="items-end gap-1">
+          <Text className="font-sans text-2xl font-light tracking-tight text-chalk">{staked}</Text>
+          <Text className={mono}>STAKED</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
 
 export function ArenasTab({
   overview,
@@ -62,9 +91,13 @@ export function ArenasTab({
   const season = newSeason(overview, seasonSeen);
   const going = yours(overview.mine);
   const card = going.length > 1 ? width - 2 * GUTTER - 24 : width - 2 * GUTTER;
-  const startNew = () => router.push('/arena/new');
+  const { paid } = useAccount();
+  const [limited, setLimited] = useState(false);
+  const startNew = () =>
+    !paid && overview.organizing ? setLimited(true) : router.push('/arena/new');
   const finished = finishedRow(overview.finished);
   const karma = totalKarma(overview);
+  const status = karmaStatus(overview, season !== null);
   return (
     <Screen
       label="ARENAS"
@@ -120,9 +153,10 @@ export function ArenasTab({
             <Text className={mono}>{nextTier(karma)}</Text>
           </View>
         </View>
-        <Text className="font-sans text-lg font-light leading-snug text-chalk">
-          {karmaStatus(overview, season !== null)}
-        </Text>
+        {hasStake(overview) && <KarmaSplit free={overview.free} staked={overview.reserved} />}
+        {status && (
+          <Text className="font-sans text-lg font-light leading-snug text-chalk">{status}</Text>
+        )}
         {!signIn && overview.nickname === null && (
           <ArenaRow
             icon="person"
@@ -190,6 +224,7 @@ export function ArenasTab({
       </View>
 
       <PublicRows listed={overview.listed} />
+      {limited && <ArenaLimit onClose={() => setLimited(false)} />}
 
       {overview.finished.count > 0 && (
         <ArenaRow

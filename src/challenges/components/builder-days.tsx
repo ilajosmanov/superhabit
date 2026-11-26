@@ -65,12 +65,14 @@ export function BuilderDays({
   draft,
   from,
   restLocked = false,
+  dated = true,
   onStart,
   onChange,
 }: {
   draft: Draft;
   from: Day;
   restLocked?: boolean;
+  dated?: boolean;
   onStart?: (day: Day) => void;
   onChange: (next: (d: Draft) => Draft) => void;
 }) {
@@ -90,40 +92,42 @@ export function BuilderDays({
     <>
       <View className="gap-5">
         <Text className={mono}>THE RUN</Text>
-        <View className="flex-row items-end justify-between">
-          <View style={styles.side}>
-            {onStart ? (
+        {dated && (
+          <View className="flex-row items-end justify-between">
+            <View style={styles.side}>
+              {onStart ? (
+                <DateField
+                  value={from}
+                  min={today()}
+                  max={addDays(today(), START_AHEAD)}
+                  label={`Starts ${dayLabel(from)}`}
+                  onChange={onStart}
+                >
+                  <RunDate label="STARTS" day={from} align="start" editable />
+                </DateField>
+              ) : (
+                <RunDate label="STARTS" day={from} align="start" />
+              )}
+            </View>
+            <View className="items-center gap-2 px-3 pb-7">
+              <Text className="font-label text-xs tracking-widest text-chalk">
+                {draft.days} {draft.days === 1 ? 'DAY' : 'DAYS'}
+              </Text>
+              <View style={[styles.arrow, { backgroundColor: colors.faint }]} />
+            </View>
+            <View style={styles.side}>
               <DateField
-                value={from}
-                min={today()}
-                max={addDays(today(), START_AHEAD)}
-                label={`Starts ${dayLabel(from)}`}
-                onChange={onStart}
+                value={end}
+                min={from}
+                max={addDays(from, RUN_MAX - 1)}
+                label={`Ends ${dayLabel(end)}`}
+                onChange={(day) => onChange((d) => setDays(d, daysBetween(from, day) + 1))}
               >
-                <RunDate label="STARTS" day={from} align="start" editable />
+                <RunDate label="ENDS" day={end} align="end" editable />
               </DateField>
-            ) : (
-              <RunDate label="STARTS" day={from} align="start" />
-            )}
+            </View>
           </View>
-          <View className="items-center gap-2 px-3 pb-7">
-            <Text className="font-label text-xs tracking-widest text-chalk">
-              {draft.days} {draft.days === 1 ? 'DAY' : 'DAYS'}
-            </Text>
-            <View style={[styles.arrow, { backgroundColor: colors.faint }]} />
-          </View>
-          <View style={styles.side}>
-            <DateField
-              value={end}
-              min={from}
-              max={addDays(from, RUN_MAX - 1)}
-              label={`Ends ${dayLabel(end)}`}
-              onChange={(day) => onChange((d) => setDays(d, daysBetween(from, day) + 1))}
-            >
-              <RunDate label="ENDS" day={end} align="end" editable />
-            </DateField>
-          </View>
-        </View>
+        )}
 
         <View
           accessible

@@ -40,6 +40,7 @@ const mono = 'font-label text-xs tracking-widest text-muted';
 
 export function ArenaNew({
   today,
+  built,
   free,
   own,
   ready,
@@ -51,10 +52,10 @@ export function ArenaNew({
   failed,
   onPublish,
   onBuild,
-  onPro,
   onClear,
 }: {
   today: Day;
+  built: string | null;
   free: number;
   own: readonly Pickable[];
   ready: readonly Pickable[];
@@ -65,12 +66,16 @@ export function ArenaNew({
   refused: Refusal | null;
   failed: CallFailure | null;
   onPublish: (arena: Draft) => void;
-  onBuild: () => void;
-  onPro: () => void;
+  onBuild: (start: Day) => void;
   onClear: () => void;
 }) {
   const colors = useColors();
-  const [pickedId, setPicked] = useState(again?.pick?.entry.id ?? null);
+  const [pickedId, setPicked] = useState(built ?? again?.pick?.entry.id ?? null);
+  const [seenBuilt, setSeenBuilt] = useState(built);
+  if (built !== seenBuilt) {
+    setSeenBuilt(built);
+    if (built) setPicked(built);
+  }
   const [picking, setPicking] = useState(false);
   const [endless, setEndless] = useState(again?.endless ?? false);
   const [listed, setListed] = useState(again?.public ?? true);
@@ -84,6 +89,7 @@ export function ArenaNew({
   const pot = potLine(stake, size);
   const challenge = picked?.challenge;
   const arena = challenge && {
+    challengeId: picked.entry.id,
     name: challenge.name,
     plan: storedPlan(challenge),
     days: challenge.days,
@@ -102,7 +108,7 @@ export function ArenaNew({
       : null;
   const problem = failed
     ? failureText(failed)
-    : refused && refused.problem !== 'limit' && refused.problem !== 'nickname'
+    : refused && refused.problem !== 'nickname'
       ? refusalText(refused)
       : invalid;
 
@@ -119,14 +125,7 @@ export function ArenaNew({
           )}
           <PrimaryButton
             label={busy ? 'Publishing…' : `Publish · put in ${stake}`}
-            disabled={
-              !arena ||
-              busy ||
-              readOnly ||
-              stake > free ||
-              invalid !== null ||
-              refused?.problem === 'limit'
-            }
+            disabled={!arena || busy || readOnly || stake > free || invalid !== null}
             onPress={() => arena && onPublish(arena)}
           />
         </View>
@@ -140,7 +139,7 @@ export function ArenaNew({
           )}
         </View>
         {picked ? (
-          <View className="gap-4 rounded-3xl border border-line bg-surface p-5">
+          <View key="picked" className="gap-4 rounded-3xl border border-line bg-surface p-5">
             <Text className="font-sans text-3xl font-light tracking-tight text-chalk">
               {picked.entry.name}
             </Text>
@@ -150,7 +149,10 @@ export function ArenaNew({
             </View>
           </View>
         ) : (
-          <View className="overflow-hidden rounded-3xl border border-dashed border-edge">
+          <View
+            key="empty"
+            className="overflow-hidden rounded-3xl border border-dashed border-edge"
+          >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Pick a challenge. Yours or a ready-made one"
@@ -198,12 +200,12 @@ export function ArenaNew({
       <View className="gap-3">
         <View className="flex-row justify-between">
           <Text className={mono}>EVERYONE PUTS IN</Text>
-          <Text className={mono}>YOU HAVE {free}</Text>
+          <Text className={mono}>{free} FREE</Text>
         </View>
         {cap > MIN_STAKE ? (
           <AmountInput
             value={stake}
-            range={{ min: MIN_STAKE, max: cap, step: 5 }}
+            range={{ min: MIN_STAKE, max: cap, step: 1 }}
             limit={cap}
             labels={['KARMA']}
             name="Karma everyone puts in"
@@ -212,7 +214,7 @@ export function ArenaNew({
         ) : (
           <Text className="font-sans text-base text-soft">
             {cap === MIN_STAKE
-              ? `Everyone puts in ${MIN_STAKE}, all your free karma allows.`
+              ? `You have ${free} free karma, so everyone puts in ${MIN_STAKE}. With more free, you can raise it.`
               : `You have ${free} free karma. An arena needs at least ${MIN_STAKE}.`}
           </Text>
         )}
@@ -245,23 +247,11 @@ export function ArenaNew({
         onChange={(on) => setListed(!on)}
       />
 
-      {refused?.problem === 'limit' && (
-        <View className="gap-2 rounded-2xl bg-surface p-4">
-          <View className="flex-row items-start gap-3">
-            <Icon name="info" size={20} color={colors.muted} />
-            <Text className="flex-1 font-sans text-sm leading-normal text-soft">
-              On the free plan you run one arena of your own at a time. Joining others is always
-              free.
-            </Text>
-          </View>
-          <TextButton label="See Pro" icon="all_inclusive" onPress={onPro} start />
-        </View>
-      )}
-
       <ChallengePicker
         open={picking}
         own={mine.map(({ entry }) => entry)}
         ready={ready.map(({ entry }) => entry)}
+        noteOf={(id) => [...mine, ...ready].find(({ entry }) => entry.id === id)?.note}
         views={views}
         onPick={(id) => {
           setPicked(id);
@@ -269,7 +259,7 @@ export function ArenaNew({
         }}
         onBuild={() => {
           setPicking(false);
-          onBuild();
+          onBuild(start);
         }}
         onDismiss={() => setPicking(false)}
       />

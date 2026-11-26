@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
 
-export type ProScene = 'build' | 'coach' | 'freeze' | 'sync';
+export type ProScene = 'arenas' | 'build' | 'coach' | 'freeze' | 'sync';
 
 function Scene({ label, children }: { label: string; children: ReactNode }) {
   const colors = useColors();
@@ -207,7 +207,80 @@ function SyncScene() {
   );
 }
 
+const OWN = [
+  { name: 'Plank week', days: '7 DAYS', done: 2, pot: 40, tilt: 9, right: 16, top: 26 },
+  { name: 'Squat month', days: '30 DAYS', done: 3, pot: 120, tilt: 3, right: 32, top: 18 },
+  { name: 'Floor circuit', days: '14 DAYS', done: 5, pot: 80, tilt: -4, right: 52, top: 12 },
+];
+const FACES = ['A', 'M', 'J', '+5'];
+
+function ArenasScene() {
+  const colors = useColors();
+  return (
+    <Scene label="Three arenas of your own running side by side, each with people and a pot">
+      <View className="absolute top-3 left-5">
+        <Text className="font-sans text-6xl font-extralight tracking-tighter text-chalk">3</Text>
+        <Text className="font-label text-xs tracking-widest text-muted">OF YOUR OWN</Text>
+      </View>
+      <View className="absolute bottom-5 left-5 flex-row">
+        {FACES.map((face, i) => (
+          <View
+            key={face}
+            className="size-7 items-center justify-center rounded-full border-2"
+            style={{
+              marginLeft: i > 0 ? -7 : 0,
+              borderColor: colors.ground,
+              backgroundColor: colors.line,
+            }}
+          >
+            <Text className="font-sans text-[10px] text-soft">{face}</Text>
+          </View>
+        ))}
+      </View>
+      {OWN.map(({ name, days, done, pot, tilt, right, top }, at) => (
+        <View
+          key={name}
+          className="absolute w-36 gap-1.5 rounded-xl border border-line bg-surface px-3 py-2.5"
+          style={{
+            right,
+            top,
+            transform: [{ rotate: `${tilt}deg` }],
+            boxShadow: '0 6px 18px rgba(0,0,0,0.3)',
+          }}
+        >
+          <View className="gap-1.5" style={{ opacity: at === OWN.length - 1 ? 1 : 0 }}>
+            <View className="flex-row items-center justify-between">
+              <Text className="font-label text-xs tracking-widest text-muted">{days}</Text>
+              <Icon name="swords" size={14} color={colors.accent} />
+            </View>
+            <Text numberOfLines={1} className="font-sans text-sm text-chalk">
+              {name}
+            </Text>
+            <View className="flex-row gap-1">
+              {Array.from({ length: 7 }, (_, i) => (
+                <View
+                  key={i}
+                  className="size-2.5 rounded-[3px] border"
+                  style={{
+                    borderColor: i < done ? colors.accent : colors.line,
+                    backgroundColor: i < done ? colors.accent : 'transparent',
+                  }}
+                />
+              ))}
+            </View>
+            <View className="flex-row items-baseline justify-end gap-1 border-t border-line pt-1">
+              <Text className="font-sans text-base font-extralight text-chalk">{pot}</Text>
+              <Text className="font-label text-xs tracking-widest text-muted">POT</Text>
+            </View>
+          </View>
+        </View>
+      ))}
+    </Scene>
+  );
+}
+
 export function ProSceneView({ scene }: { scene: ProScene }) {
+  if (scene === 'arenas') return <ArenasScene />;
   if (scene === 'build') return <BuildScene />;
   if (scene === 'coach') return <CoachScene />;
   if (scene === 'freeze') return <FreezeScene />;

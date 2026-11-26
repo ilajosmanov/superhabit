@@ -8,6 +8,7 @@ import { askSession, signOut } from './session';
 import { withdrawalQueued, type ConsentKind } from './store';
 import { account, LOCAL_ID } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
+import { warn } from '@/lib/log';
 
 type Change = { kind: ConsentKind; on: boolean };
 
@@ -109,7 +110,7 @@ export const me = setup<
         onDone: 'idle',
         onError: {
           target: 'sharingFailed',
-          actions: ({ event }) => console.warn('[consent]', event.error),
+          actions: ({ event }) => warn('consent', 'sharing not changed', event.error),
         },
       },
     },
@@ -135,7 +136,7 @@ export const me = setup<
               target: 'asking',
               actions: [
                 assign({ error: 'failed' }),
-                ({ event }) => console.warn('[account] sign-out failed', event.error),
+                ({ event }) => warn('account', 'sign-out failed', event.error),
               ],
             },
           },
@@ -162,7 +163,7 @@ export const me = setup<
             ],
             onError: {
               target: 'failing',
-              actions: ({ event }) => console.warn('[account] delete failed', event.error),
+              actions: ({ event }) => warn('account', 'delete failed', event.error),
             },
           },
         },

@@ -22,6 +22,7 @@ import { account } from '@/storage/account';
 import { roomToFilm } from '@/storage/set-files';
 import { today } from '@/lib/day';
 import { deleteOldVideos, freeUpSpace, setIsSynced } from '@/workout/store';
+import { warn } from '@/lib/log';
 
 const FIRST_RETRY_MS = 5_000;
 const LAST_RETRY_MS = 5 * 60_000;
@@ -68,7 +69,7 @@ const round = fromPromise<boolean, boolean>(async ({ input: pull, signal }) => {
   const { refusedIn, pulled } = await syncRound(pull);
   if (refusedIn && !signal.aborted)
     void askStoreAgain(refusedIn).catch((error: unknown) =>
-      console.warn('[sync] Pro not asked again', error),
+      warn('sync', 'Pro not asked again', error),
     );
   if (signal.aborted) return false;
   if (pulled) {
@@ -77,7 +78,7 @@ const round = fromPromise<boolean, boolean>(async ({ input: pull, signal }) => {
   }
   const kept = account();
   if (pull && kept && !kept.anonymous && !kept.signedOut) {
-    await readOverview().catch((error: unknown) => console.warn('[sync] arenas not read', error));
+    await readOverview().catch((error: unknown) => warn('sync', 'arenas not read', error));
     if (signal.aborted) return false;
   }
   await shareTraces(setIsSynced);
@@ -153,17 +154,16 @@ export const keepSynced = setup<
               {
                 guard: ({ context }) => context.again,
                 target: 'soon',
-                actions: [
-                  'failed',
-                  ({ event }) => console.warn('[sync] round failed', event.error),
-                ],
+                actions: ['failed', ({ event }) => warn('sync', 'round failed', event.error)],
               },
               {
                 target: 'backingOff',
                 actions: [
                   'failed',
                   ({ context, event }) =>
-                    console.warn('[sync] trying again in', context.wait, 'ms', event.error),
+                    warn('sync', 'round failed, trying again', event.error, {
+                      wait_ms: context.wait,
+                    }),
                 ],
               },
             ],
@@ -197,7 +197,7 @@ export const keepSynced = setup<
               target: 'resting',
               actions: [
                 assign({ uploadWait: ({ context }) => backoff(context.uploadWait) }),
-                ({ event }) => console.warn('[backup] upload failed', event.error),
+                ({ event }) => warn('backup', 'upload failed', event.error),
               ],
             },
           },

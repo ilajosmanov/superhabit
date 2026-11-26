@@ -14,9 +14,9 @@ import { settings, syncCursors } from '@/storage/schema';
 
 const KEY = 'adopting';
 
-export const adopt = (from: string, to: Account) =>
+export const adopt = (from: string, to: Account, adopted = () => {}) =>
   inAccountFolder(async () => {
-    if (account()?.id !== from) return;
+    if (account()?.id !== from) return adopted();
     transact((tx) =>
       tx
         .insert(settings)
@@ -30,6 +30,7 @@ export const adopt = (from: string, to: Account) =>
       tx.delete(syncCursors).run();
       tx.delete(settings).where(eq(settings.key, KEY)).run();
     });
+    adopted();
   });
 
 export async function finishAdopting() {

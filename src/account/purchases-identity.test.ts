@@ -245,7 +245,9 @@ describe('RevenueCat identity and listener updates', () => {
     expect(pro()).toEqual({ plan: null, trial: false, until: null, renews: false, manage: null });
     await settled();
     expect(isPaid()).toBe(true);
-    expect(warning).toHaveBeenCalledWith('[purchases]', { code: '10' });
+    expect(warning).toHaveBeenCalledWith(
+      '[purchases] RevenueCat call failed: object: {"code":"10"}',
+    );
   });
 
   it('a paid sign-in whose launch check failed offline checks again back in the foreground', async () => {

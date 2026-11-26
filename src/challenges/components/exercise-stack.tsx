@@ -1,16 +1,20 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
+
+import { EXERCISE, still } from '@/components/figures';
 
 import { Sheet } from '@/components/sheet';
 import { IconButton } from '@/components/icon-button';
 import { ExerciseFigure } from '@/components/illustrations';
 import { useColors } from '@/components/colors';
-import { FigureTile, Tile } from '@/components/figure-tile';
+import { Tile } from '@/components/figure-tile';
 import { stackTiles, type CatalogEntry } from '@/challenges/catalog';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
 
-const stack = StyleSheet.create({ row: { flexDirection: 'row' } });
+const stack = StyleSheet.create({ row: { flexDirection: 'row' }, extra: { zIndex: -1 } });
+const STEP = 28;
 
 function StepLines({ entry }: { entry: CatalogEntry }) {
   return (
@@ -72,20 +76,47 @@ export function StepsView({ entry }: { entry: CatalogEntry }) {
 }
 
 export function ExerciseStack({ exercises: all }: { exercises: readonly ExerciseId[] }) {
+  const colors = useColors();
   const { exercises, shown, extra } = stackTiles(all);
+  const width = 36 + STEP * (shown.length - 1);
   return (
     <View
       accessible
       accessibilityLabel={exercises.map((id) => capitalise(EXERCISES[id].name)).join(', ')}
       style={stack.row}
     >
-      {shown.map((exercise, i) => (
-        <FigureTile key={exercise} exercise={exercise} behind={i > 0} layer={shown.length - i} />
-      ))}
+      <Svg width={width} height={36} pointerEvents="none">
+        {shown
+          .map((exercise, i) => (
+            <Fragment key={exercise}>
+              <Rect
+                x={STEP * i + 0.5}
+                y={0.5}
+                width={35}
+                height={35}
+                rx={7.5}
+                fill={colors.surface}
+                stroke={colors.edge}
+              />
+              <Path
+                d={still(EXERCISE[exercise].pose)}
+                transform={`translate(${STEP * i + 7} 7) scale(0.6875)`}
+                fill="none"
+                stroke={colors.chalk}
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Fragment>
+          ))
+          .reverse()}
+      </Svg>
       {extra > 0 && (
-        <Tile behind>
-          <Text className="font-label text-xs text-muted">+{extra}</Text>
-        </Tile>
+        <View style={stack.extra}>
+          <Tile behind>
+            <Text className="font-label text-xs text-muted">+{extra}</Text>
+          </Tile>
+        </View>
       )}
     </View>
   );

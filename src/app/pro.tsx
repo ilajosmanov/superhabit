@@ -5,7 +5,7 @@ import { pro } from '@/account/store';
 import { useSnackbar } from '@/components/snackbar';
 import type { PaywallFrom } from '@/components/usage';
 
-const FROM: readonly PaywallFrom[] = ['builder', 'coach', 'freezes', 'profile', 'switch'];
+const FROM: readonly PaywallFrom[] = ['arenas', 'builder', 'coach', 'freezes', 'profile', 'switch'];
 
 export default function ProRoute() {
   const params = useLocalSearchParams<{ from?: string }>();

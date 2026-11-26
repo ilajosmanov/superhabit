@@ -44,13 +44,17 @@ const detailKept = (id: string) => kept(detail, `detail:${id}`, true);
 const inviteKept = (code: string) => kept(invite, `invite:${code}`);
 const publicKept = kept(publicList, 'public');
 
-const sessionGone = () => account()?.signedOut || cookieCrossed();
+function sessionGone() {
+  if (account()?.signedOut) throw new SessionGone('signed out');
+  if (cookieCrossed()) throw new SessionGone('a sign-in is still switching accounts');
+}
 
 function sameAccount() {
-  if (sessionGone()) throw new SessionGone();
+  sessionGone();
   const session = sessionNow();
   return () => {
-    if (sessionGone() || sessionNow() !== session) throw new SessionGone();
+    sessionGone();
+    if (sessionNow() !== session) throw new SessionGone('the account changed during the call');
   };
 }
 
@@ -89,12 +93,17 @@ function overviewTurn() {
   };
 }
 
+const picks = new Map<string, string>();
+
 function playing(arena: Card | Detail): ArenaRun[] {
   if ((arena.state !== 'waiting' && arena.state !== 'running') || arena.you.status === 'out') {
     return [];
   }
   const challenge = arenaChallenge(arena);
-  return challenge ? [{ arenaId: arena.id, startsOn: cycleStart(arena), challenge }] : [];
+  const picked = picks.get(arena.id);
+  return challenge
+    ? [{ arenaId: arena.id, startsOn: cycleStart(arena), challenge, ...(picked && { picked }) }]
+    : [];
 }
 
 export async function readOverview() {
@@ -223,13 +232,18 @@ export type Publishing = {
   arena: Detail | null;
 };
 
-export type Draft = Omit<NewArena, 'id' | 'plan'> & { plan: unknown };
+export type Draft = Omit<NewArena, 'id' | 'plan'> & { plan: unknown; challengeId: string };
 
 const publishing: Act<Publishing, Draft> = async (_, body, data) => {
   const id = uuid.v5(JSON.stringify(body), data.form);
   const apply = arenaTurn(id);
-  const arena = detail.parse(await ask('/arenas', { method: 'POST', body: { ...body, id } }));
-  apply(() => detailKept(arena.id).write(arena));
+  const { challengeId, ...sent } = body;
+  picks.set(id, challengeId);
+  const arena = detail.parse(await ask('/arenas', { method: 'POST', body: { ...sent, id } }));
+  apply(() => {
+    keepArenaRuns(playing(arena), (arenaId) => arenaId === arena.id);
+    detailKept(arena.id).write(arena);
+  });
   return { data: { ...data, arena }, done: true };
 };
 

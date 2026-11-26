@@ -47,6 +47,7 @@ export const overview = (over: Partial<Overview> = {}): Overview => ({
   tier: 'silver',
   nickname: 'ann_lifts',
   season: { month: '2026-12', droppedFrom: null },
+  organizing: true,
   mine: [
     LADDER,
     card({

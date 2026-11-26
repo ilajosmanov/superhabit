@@ -15,6 +15,7 @@ import { jobSchema, POLL_INTERVAL, type Job } from './job';
 import { readReport, WRITING_TIMEOUT, type Report } from './report';
 import { kept, keepReport, type News } from './store';
 import { account } from '@/storage/account';
+import { warn } from '@/lib/log';
 
 export const JOB = '/coach/job';
 
@@ -26,7 +27,9 @@ export function answerFor(session: string, json: unknown): Answer {
   return report ?? 'none';
 }
 
-export class JobFailed extends Error {}
+export class JobFailed extends Error {
+  override name = 'JobFailed';
+}
 
 const pause = (signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -105,7 +108,7 @@ export const followers = setup<
     },
     'xstate.error.actor.*': {
       actions: enqueueActions(({ context: { jobs }, event: { actorId, error }, enqueue }) => {
-        enqueue(() => console.warn('[coach] a followed job failed', error));
+        enqueue(() => warn('coach', 'a followed job failed', error));
         enqueue.stopChild(actorId);
         enqueue.assign({ jobs: without(jobs, actorId) });
       }),

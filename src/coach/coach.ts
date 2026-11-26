@@ -31,6 +31,7 @@ import { clearNews, kept, keepReport, keepStarted, type News } from './store';
 import { toChallenge, type Draft } from '@/challenges/builder';
 import { create } from '@/challenges/library';
 import { today, type Day } from '@/lib/day';
+import { warn } from '@/lib/log';
 
 const REVIEW = '/coach/review';
 const NEXT = '/coach/next';
@@ -155,7 +156,10 @@ const fresh = ({ context, event }: Read & { context: Context }) =>
 const overOldPlan = ({ context, event }: Read & { context: Context }) =>
   event.output.running.next !== null && !fresh({ context, event });
 const keepRead = { type: 'keep', params: ({ event }: Read) => event.output.answer } as const;
-const warn = ({ event }: Failed) => console.warn('[coach]', event.error);
+const failed =
+  (what: string) =>
+  ({ event }: Failed) =>
+    warn('coach', what, event.error);
 const turnedDown = ({ event }: Failed) =>
   event.error instanceof JobFailed || refused(event.error, 400);
 const forget = (kind: JobKind) => ({ type: 'forget', params: kind }) as const;
@@ -274,7 +278,9 @@ export const coach = setup<
         }),
       ],
     },
-    'xstate.error.actor.month': { actions: [stopChild('month'), assign({ month: null }), warn] },
+    'xstate.error.actor.month': {
+      actions: [stopChild('month'), assign({ month: null }), failed('month not read')],
+    },
   },
   initial: 'open',
   states: {
@@ -309,8 +315,8 @@ export const coach = setup<
             guard: and(['waiting', ({ event }) => refused(event.error, 402)]),
             target: 'locked',
           },
-          { guard: 'waiting', target: 'failing', actions: warn },
-          { actions: ({ event }) => console.warn('[coach] latest review not read', event.error) },
+          { guard: 'waiting', target: 'failing', actions: failed('latest review not read') },
+          { actions: ({ event }) => warn('coach', 'latest review not read', event.error) },
         ],
       },
       initial: 'opening',
@@ -412,8 +418,12 @@ export const coach = setup<
             target: 'open.start',
             actions: [forget('review'), assign({ problem: 'tomorrow' })],
           },
-          { guard: turnedDown, target: 'unwritten', actions: [forget('review'), warn] },
-          { target: 'unwritten', actions: warn },
+          {
+            guard: turnedDown,
+            target: 'unwritten',
+            actions: [forget('review'), failed('review not written')],
+          },
+          { target: 'unwritten', actions: failed('review not written') },
         ],
       },
     },
@@ -470,8 +480,12 @@ export const coach = setup<
             target: 'open.asking',
             actions: [forget('next'), assign({ problem: 'tries' })],
           },
-          { guard: turnedDown, target: 'unbuilt', actions: [forget('next'), warn] },
-          { target: 'unbuilt', actions: warn },
+          {
+            guard: turnedDown,
+            target: 'unbuilt',
+            actions: [forget('next'), failed('next challenge not built')],
+          },
+          { target: 'unbuilt', actions: failed('next challenge not built') },
         ],
       },
     },

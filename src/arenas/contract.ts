@@ -197,6 +197,7 @@ export const overview = z.object({
   nickname: z.string().nullable(),
   season: z.object({ month: z.string(), droppedFrom: tier.nullable() }),
   mine: z.array(card),
+  organizing: z.boolean().default(false),
   listed: z.array(listing).max(MAX_LISTED),
   finished: totals,
   results: z.array(result),

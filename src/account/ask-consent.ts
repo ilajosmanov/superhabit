@@ -6,6 +6,7 @@ import { thrown, whyCallFailed, type CallFailure } from './call';
 import { setSharing } from './consent';
 import { adsAsked } from './install-facts';
 import type { ConsentKind } from './store';
+import { warn } from '@/lib/log';
 
 const online = fromPromise(
   async () => (await getNetworkStateAsync()).isInternetReachable !== false,
@@ -25,7 +26,7 @@ const saving = fromPromise<void, Answers>(({ input }) => answer(input));
 const declineBehind = () =>
   void Promise.resolve()
     .then(() => answer({ traces: false, ads: false }))
-    .catch((error: unknown) => console.warn('[consent] no not kept', error));
+    .catch((error: unknown) => warn('consent', 'no not kept', error));
 
 export const askConsent = setup<
   Answers & { error: CallFailure | null },
@@ -75,7 +76,7 @@ export const askConsent = setup<
         onDone: 'done',
         onError: {
           target: 'failing',
-          actions: ({ event }) => console.warn('[consent]', event.error),
+          actions: ({ event }) => warn('consent', 'answer not sent', event.error),
         },
       },
     },

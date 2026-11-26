@@ -60,11 +60,13 @@ export function JoinedCard({
   run,
   entry,
   fromCoach,
+  arenaId,
   style,
 }: {
   run: RunView;
   entry: CatalogEntry;
   fromCoach: boolean;
+  arenaId: string | null;
   style?: ViewStyle;
 }) {
   const colors = useColors();
@@ -74,7 +76,7 @@ export function JoinedCard({
   const body = (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`${entry.name}${fromCoach ? ', from your coach' : ''}${run.startsIn ? '' : `, day ${run.day} of ${run.days}`}, ${status.toLowerCase()}`}
+      accessibilityLabel={`${entry.name}${fromCoach ? ', from your coach' : ''}${arenaId ? ', arena' : ''}${run.startsIn ? '' : `, day ${run.day} of ${run.days}`}, ${status.toLowerCase()}`}
       android_ripple={{ color: colors.line }}
       className="gap-5 p-5 ios:active:opacity-70"
     >
@@ -120,6 +122,12 @@ export function JoinedCard({
             <Text className="font-label text-xs tracking-widest text-mark">FROM COACH</Text>
           </View>
         )}
+        {arenaId && (
+          <View className="flex-1 flex-row items-center justify-end gap-1.5">
+            <Icon name="swords" size={16} color={colors.mark} />
+            <Text className="font-label text-xs tracking-widest text-mark">ARENA</Text>
+          </View>
+        )}
         <StepsButton entry={entry} />
       </View>
     </Pressable>
@@ -135,7 +143,14 @@ export function JoinedCard({
         style,
       ]}
     >
-      <Link href={{ pathname: '/challenge/[id]', params: { id: entry.id, run: run.id } }} asChild>
+      <Link
+        href={
+          arenaId
+            ? { pathname: '/arena/[id]', params: { id: arenaId } }
+            : { pathname: '/challenge/[id]', params: { id: entry.id, run: run.id } }
+        }
+        asChild
+      >
         {body}
       </Link>
     </View>

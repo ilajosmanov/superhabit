@@ -24,6 +24,7 @@ export type BuildSetup = {
   action: string;
   restLocked?: boolean;
   startable?: boolean;
+  forArena?: boolean;
   taken: number | null;
   onSave: (draft: Draft, start: Day) => (() => void) | null | 'limit';
 };

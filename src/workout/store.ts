@@ -21,6 +21,7 @@ import { addDays, today, type Day } from '@/lib/day';
 import type { Effort } from '@/workout/effort';
 import { readAttempts, type StepResult } from '@/workout/plan/results';
 import { VIDEO_DAYS } from '@/workout/video-days';
+import { warn } from '@/lib/log';
 
 export type LogTarget = { runId: string | null; versionId: string | null };
 
@@ -106,7 +107,7 @@ export function saveEffort(workoutId: string, effort: Effort) {
       return saved !== undefined;
     }, workoutId);
   } catch (error) {
-    console.warn('[workout] effort not saved', error);
+    warn('workout', 'effort not saved', error);
     return false;
   }
 }
@@ -136,14 +137,14 @@ export function discardWorkout(workoutId: string, unwritten: readonly StepResult
     try {
       deleteTraces([id]);
     } catch (error) {
-      console.warn('[log] could not delete discarded traces', error);
+      warn('log', 'could not delete discarded traces', error);
     }
   }
   try {
     discardVideoWrites(ids);
     deleteVideos(ids);
   } catch (error) {
-    console.warn('[log] could not delete discarded videos', error);
+    warn('log', 'could not delete discarded videos', error);
   }
 }
 

@@ -393,6 +393,7 @@ describe('leaving an arena', () => {
 
 describe('publishing an arena', () => {
   const draft: Draft = {
+    challengeId: 'picked',
     name: 'Push-up ladder',
     plan: [],
     days: 7,
@@ -433,6 +434,18 @@ describe('publishing an arena', () => {
     next.send({ type: 'act', command: draft });
     await waitFor(next, (state) => state.matches('done'));
     expect(ids()[3]).not.toBe(first);
+  });
+
+  it('starts your run on the challenge you picked, and keeps that pick off the server', async () => {
+    vi.mocked(call).mockImplementation(async (path, init) =>
+      path === '/arenas' && init?.method === 'POST' ? detail({ id: idOf(init.body) }) : overview(),
+    );
+    const actor = createActor(newScreen, { input: { key: '', screen } }).start();
+    await waitFor(actor, (state) => state.matches('shown'));
+    actor.send({ type: 'act', command: draft });
+    await waitFor(actor, (state) => state.matches('done'));
+    expect(sent('/arenas')[0]).not.toHaveProperty('challengeId');
+    expect(vi.mocked(keepArenaRuns).mock.calls.at(-1)?.[0]).toMatchObject([{ picked: 'picked' }]);
   });
 
   it('never lends the id of a form left after a failed publish to the next form', async () => {
@@ -520,6 +533,7 @@ describe('a screen left open', () => {
     actor.send({
       type: 'act',
       command: {
+        challengeId: 'picked',
         name: 'A',
         plan: [],
         days: 7,
