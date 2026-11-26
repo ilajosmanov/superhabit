@@ -4,161 +4,139 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { addDays, daysBetween } from '@/lib/day';
+import {
+  leaving,
+  newArena,
+  PHONE_DATE,
+  phoneDate,
+  seen,
+  STATUS,
+  type Refusal,
+} from '@/arenas/contract';
+import type { Day } from '@/lib/day';
 
-import { accountLimit } from '../auth/account-limit';
-import { signedIn } from '../auth/signed-in';
-import { invitePageLimit } from '../auth/sign-in-limit';
-import { open } from '../db/db';
-import type { Route, SignedInRoute } from '../env';
+import { accountLimit, readerLimit } from '../auth/account-limit';
+import { maybeSignedIn, notAnonymous, signedIn } from '../auth/signed-in';
+import type { ReaderRoute, Route, SignedInRoute } from '../env';
 import { isPro } from '../pro/pro';
 import { INVITE_PAGE_POLICY, InvitePage } from './invite-page';
-import { arenaPlan } from './judge';
 import {
-  arenaNamed,
   cancel,
-  DAYS,
   detail,
   history,
   invite,
+  isMember,
   join,
-  LEAD_DAYS,
   leave,
   markSeen,
-  MAX_SIZE,
-  MAX_STAKE,
-  MIN_STAKE,
   overview,
+  publicList,
   publish,
+  type Refused,
 } from './store';
 
-export const localToday = (c: Context) => {
-  const zone = c.req.raw.cf?.timezone;
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: typeof zone === 'string' ? zone : 'UTC',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-};
+export const phoneToday = (c: Context) => phoneDate(c.req.header(PHONE_DATE), Date.now());
 
 const KB = 1024;
 const small = bodyLimit({ maxSize: 4 * KB, onError: (c) => c.json({ error: 'over 4 KB' }, 413) });
+const json = <T extends z.ZodType>(schema: T) =>
+  zValidator('json', schema, (result, c) => {
+    if (!result.success) return c.json({ error: z.prettifyError(result.error) }, 400);
+  });
 
-const publishing = z
-  .object({
-    name: z.string().trim().min(1).max(100),
-    plan: z.json().refine((plan) => JSON.stringify(plan).length <= 64 * KB),
-    dailyTotal: z.literal(false),
-    days: z
-      .int()
-      .refine((days) => DAYS.includes(days))
-      .nullable(),
-    startsOn: z.iso.date(),
-    stake: z.int().min(MIN_STAKE).max(MAX_STAKE),
-    size: z.int().min(2).max(MAX_SIZE),
-  })
-  .refine((input) => {
-    const plan = arenaPlan(input);
-    return plan !== null && !plan.schedule;
-  }, 'plan must be a daily challenge valid for those days');
-
-const ids = z.object({ ids: z.array(z.string().max(64)).max(100) });
-
-const refused = (c: Context, { problem }: { problem?: string }) =>
-  problem === 'deleting'
+export const refusing = (c: Context, body: Refused) =>
+  body.problem === 'deleting'
     ? c.json({ error: 'this account is being deleted' }, 401)
-    : c.json({ problem }, 409);
+    : c.json(body, STATUS[body.problem]);
+const CLOCK: Refusal = { problem: 'clock' };
+const GONE: Refusal = { problem: 'gone' };
 
-export const arenaRoutes = new Hono<SignedInRoute>()
-  .use('/arenas/*', signedIn, accountLimit)
-  .get('/arenas', async (c) =>
-    c.json(await overview(c.var.db, c.var.userId, localToday(c), Date.now())),
-  )
-  .get('/arenas/history', async (c) => c.json(await history(c.var.db, c.var.userId, Date.now())))
-  .post(
-    '/arenas/results/seen',
-    small,
-    zValidator('json', ids, (result, c) => {
-      if (!result.success) return c.json({ error: 'expected { ids }' }, 400);
-    }),
-    async (c) => {
-      await markSeen(c.var.db, c.var.userId, c.req.valid('json').ids);
-      return c.body(null, 204);
-    },
-  )
+const readerOf = (c: Context<SignedInRoute>) => ({
+  userId: c.var.userId,
+  anonymous: c.var.anonymous,
+});
+
+const detailed = async (c: Context<SignedInRoute>, id: string, today: Day | null) => {
+  const found = today && (await detail(c.var.db, readerOf(c), id, today, Date.now()));
+  return found ? c.json(found) : refusing(c, today ? GONE : CLOCK);
+};
+
+export const arenaReadRoutes = new Hono<ReaderRoute>()
+  .use('/arenas/public', maybeSignedIn, readerLimit)
+  .use('/arenas/invite/:code', maybeSignedIn, readerLimit)
+  .get('/arenas/public', async (c) => {
+    const today = phoneToday(c);
+    if (!today) return refusing(c, CLOCK);
+    return c.json(await publicList(c.var.db, c.var.reader, today));
+  })
   .get('/arenas/invite/:code', async (c) => {
     const found = await invite(
       c.var.db,
-      c.var.userId,
+      c.var.reader,
       c.req.param('code'),
-      localToday(c),
+      phoneToday(c),
       Date.now(),
     );
-    return found ? c.json(found) : c.json({ error: 'no such arena' }, 404);
+    return 'shown' in found ? c.json(found.shown) : refusing(c, found);
+  });
+
+export const arenaRoutes = new Hono<SignedInRoute>()
+  .use('/arenas/*', signedIn, accountLimit)
+  .get('/arenas', async (c) => {
+    const today = phoneToday(c);
+    if (!today) return refusing(c, CLOCK);
+    return c.json(await overview(c.var.db, readerOf(c), today, Date.now()));
   })
-  .post('/arenas/invite/:code/join', async (c) => {
-    const today = localToday(c);
-    const now = Date.now();
-    const joined = await join(c.var.db, c.var.userId, c.req.param('code'), today, now);
-    if (!joined) return c.json({ error: 'no such arena' }, 404);
-    if ('problem' in joined) return refused(c, joined);
-    return c.json(await detail(c.var.db, c.var.userId, joined.id, today, now));
+  .get('/arenas/history', async (c) => c.json(await history(c.var.db, c.var.userId, Date.now())))
+  .post('/arenas/results/seen', small, json(seen), async (c) => {
+    await markSeen(c.var.db, c.var.userId, c.req.valid('json').ids);
+    return c.body(null, 204);
+  })
+  .post('/arenas/invite/:code/join', notAnonymous, async (c) => {
+    const { db, userId } = c.var;
+    const today = phoneToday(c);
+    const joined = await join(db, userId, c.req.param('code'), today, Date.now());
+    return 'problem' in joined ? refusing(c, joined) : detailed(c, joined.id, today);
   })
   .post(
     '/arenas',
+    notAnonymous,
     bodyLimit({ maxSize: 128 * KB, onError: (c) => c.json({ error: 'over 128 KB' }, 413) }),
-    zValidator('json', publishing, (result, c) => {
-      if (!result.success) return c.json({ error: z.prettifyError(result.error) }, 400);
-    }),
+    json(
+      newArena.refine((arena) => JSON.stringify(arena.plan).length <= 64 * KB, 'plan over 64 KB'),
+    ),
     async (c) => {
-      const input = c.req.valid('json');
-      const today = localToday(c);
-      const ahead = daysBetween(today, input.startsOn);
-      if (ahead < 0 || ahead > LEAD_DAYS) {
-        return c.json(
-          { error: `startsOn must be from ${today} to ${addDays(today, LEAD_DAYS)}` },
-          400,
-        );
-      }
       const { db, userId } = c.var;
-      const published = await publish(db, userId, input, today, Date.now(), () =>
+      const today = phoneToday(c);
+      const published = await publish(db, userId, c.req.valid('json'), today, Date.now(), () =>
         isPro(c.env, db, userId).catch((error: unknown) => {
           Sentry.captureException(error);
           return true;
         }),
       );
-      if ('problem' in published) return refused(c, published);
-      return c.json(await detail(db, userId, published.id, today, Date.now()));
+      return 'problem' in published ? refusing(c, published) : detailed(c, published.id, today);
     },
   )
   .get('/arenas/:id', async (c) => {
-    const found = await detail(
-      c.var.db,
-      c.var.userId,
-      c.req.param('id'),
-      localToday(c),
-      Date.now(),
-    );
-    return found ? c.json(found) : c.json({ error: 'no such arena' }, 404);
+    const { db, userId } = c.var;
+    const id = c.req.param('id');
+    const today = phoneToday(c);
+    if (today || (await isMember(db, id, userId))) return detailed(c, id, today);
+    return refusing(c, GONE);
   })
-  .post('/arenas/:id/leave', async (c) => {
-    const left = await leave(c.var.db, c.var.userId, c.req.param('id'), localToday(c), Date.now());
-    if (left === 'missing') return c.json({ error: 'no such arena' }, 404);
-    if (left === 'over') return c.json({ error: 'the arena is past its last day' }, 409);
-    return c.body(null, 204);
+  .post('/arenas/:id/leave', small, json(leaving), async (c) => {
+    const { db, userId } = c.var;
+    const { refund } = c.req.valid('json');
+    const left = await leave(db, userId, c.req.param('id'), phoneToday(c), Date.now(), refund);
+    return left === 'left' ? c.body(null, 204) : refusing(c, left);
   })
   .post('/arenas/:id/cancel', async (c) => {
-    const done = await cancel(c.var.db, c.var.userId, c.req.param('id'), localToday(c), Date.now());
-    if (done === 'missing') return c.json({ error: 'no such arena' }, 404);
-    if (done === 'notOrganizer') return c.json({ error: 'only the organizer cancels' }, 403);
-    if (done === 'started') return c.json({ problem: 'started' }, 409);
-    return c.body(null, 204);
+    const { db, userId } = c.var;
+    const done = await cancel(db, userId, c.req.param('id'), phoneToday(c), Date.now());
+    return done === 'cancelled' ? c.body(null, 204) : refusing(c, done);
   });
 
-export const arenaPageRoutes = new Hono<Route>().get('/a/:code', invitePageLimit, async (c) => {
-  const code = c.req.param('code');
-  const name = await arenaNamed(open(c.env), code);
+export const arenaPageRoutes = new Hono<Route>().get('/a/:code', (c) => {
   c.header('content-security-policy', INVITE_PAGE_POLICY);
-  return c.html(InvitePage({ code, name }), name ? 200 : 404);
+  return c.html(InvitePage({ code: c.req.param('code') }));
 });

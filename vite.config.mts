@@ -347,6 +347,7 @@ export default defineConfig({
         test: {
           name: 'integration',
           include: ['server/src/**/*.integration.test.ts'],
+          testTimeout: 20_000,
           sequence: { groupOrder: 2 },
         },
       },

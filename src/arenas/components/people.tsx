@@ -38,7 +38,7 @@ function Face({
   anonymous = false,
 }: {
   initials: string | null;
-  tier: Tier;
+  tier: Tier | null;
   ring: string;
   anonymous?: boolean;
 }) {
@@ -52,9 +52,11 @@ function Face({
           <Text className="font-sans text-sm text-soft">{initials}</Text>
         )}
       </View>
-      <View style={[styles.rosette, { backgroundColor: colors.ground }]}>
-        <TierRosette tier={tier} size={16} />
-      </View>
+      {tier && (
+        <View style={[styles.rosette, { backgroundColor: colors.ground }]}>
+          <TierRosette tier={tier} size={16} />
+        </View>
+      )}
     </View>
   );
 }
@@ -62,8 +64,9 @@ function Face({
 export type PersonRow = {
   key: string;
   name: string;
-  initials: string;
-  tier: Tier;
+  initials: string | null;
+  alias: boolean;
+  tier: Tier | null;
   you: boolean;
   out: boolean;
   sub: string;
@@ -102,7 +105,8 @@ export function PeopleList({
           <Face
             initials={row.initials}
             tier={row.tier}
-            ring={row.you ? colors.accent : colors.line}
+            ring={row.you ? colors.accent : row.alias ? colors.edge : colors.line}
+            anonymous={row.alias}
           />
           <View style={styles.body}>
             <Text
@@ -114,38 +118,6 @@ export function PeopleList({
             </Text>
             <Text className="font-label text-xs tracking-widest text-muted">{row.sub}</Text>
           </View>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-export function AnonymousList({ people }: { people: readonly { name: string; tier: Tier }[] }) {
-  const colors = useColors();
-  return (
-    <View>
-      <View className="flex-row justify-between pb-3">
-        <Text accessibilityRole="header" className="font-label text-xs tracking-widest text-muted">
-          WHO IS IN
-        </Text>
-        <Text className="font-label text-xs tracking-widest text-muted">
-          NAMES SHOW ONCE YOU JOIN
-        </Text>
-      </View>
-      {people.map((person) => (
-        <View
-          key={person.name}
-          accessible
-          accessibilityLabel={`${person.name}, ${person.tier}`}
-          style={[styles.row, { borderColor: colors.line }]}
-        >
-          <Face initials={null} tier={person.tier} ring={colors.edge} anonymous />
-          <Text numberOfLines={1} className="flex-1 font-sans text-lg text-chalk">
-            {person.name}
-          </Text>
-          <Text className="font-label text-xs tracking-widest text-muted">
-            {person.tier.toUpperCase()}
-          </Text>
         </View>
       ))}
     </View>

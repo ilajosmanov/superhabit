@@ -5,9 +5,16 @@ import { addDays } from '@/lib/day';
 
 import { call, env, signIn } from './worker';
 
-export const send = (cookie: string, method: string, path: string, body?: object) =>
+export const send = (
+  cookie: string,
+  method: string,
+  path: string,
+  body?: object,
+  phoneDate?: string | null,
+) =>
   call(path, {
     method,
+    phoneDate,
     headers: { cookie, 'content-type': 'application/json' },
     body: body && JSON.stringify(body),
   });
@@ -17,17 +24,22 @@ export const nickname = (cookie: string, name: string) =>
 
 export const PLAN = [{ steps: [{ exercise: 'squat', goal: { type: 'reps', n: 10 } }], rounds: 1 }];
 
+export const arena = (settings: object = {}) => ({
+  id: crypto.randomUUID(),
+  name: 'Squat week',
+  plan: PLAN,
+  days: 7,
+  dailyTotal: false,
+  endless: false,
+  public: true,
+  startsOn: addDays(new Date().toISOString().slice(0, 10), 2),
+  stake: 5,
+  size: 10,
+  ...settings,
+});
+
 export const publish = (cookie: string, settings: object = {}) =>
-  send(cookie, 'POST', '/arenas', {
-    name: 'Squat week',
-    plan: PLAN,
-    dailyTotal: false,
-    days: 7,
-    startsOn: addDays(new Date().toISOString().slice(0, 10), 2),
-    stake: 5,
-    size: 10,
-    ...settings,
-  });
+  send(cookie, 'POST', '/arenas', arena(settings));
 
 export const arenaRun = (arenaId: string, startedOn: string) => ({
   entity: 'run',
@@ -50,6 +62,7 @@ export const squats = (
   {
     reps = 10,
     tzOffsetMin = 0,
+    tz = '',
     logged = true,
     at = Date.parse(`${day}T08:00:00Z`),
     id = `workout-${arenaId}-${day}`,
@@ -68,7 +81,7 @@ export const squats = (
         startedAt: at,
         endedAt: at + 120_000,
         tzOffsetMin,
-        tz: 'Europe/London',
+        tz: tz || `Etc/GMT${tzOffsetMin > 0 ? '-' : '+'}${Math.abs(tzOffsetMin) / 60}`,
         appVersion: '1.0.0',
         sets: logged
           ? [
@@ -114,6 +127,8 @@ export const get = async <T>(schema: z.ZodType<T>, { who }: Pick<Trainer, 'who'>
   read(schema, call(path, { headers: { cookie: await signIn(who) } }));
 export const joinBy = (who: Pick<Trainer, 'cookie'>, code: string) =>
   send(who.cookie, 'POST', `/arenas/invite/${code}/join`);
+export const leave = (who: Pick<Trainer, 'cookie'>, id: string, refund: boolean) =>
+  send(who.cookie, 'POST', `/arenas/${id}/leave`, { refund });
 
 export function racing(matches: (sql: string) => boolean, ...actions: (() => Promise<unknown>)[]) {
   const pending = [...actions];

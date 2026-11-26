@@ -1,17 +1,29 @@
 import { Text, View } from 'react-native';
 
-import { byMonth, entryOf, historyRow, signed, stepNames } from '@/arenas/arena-view';
+import type { CallFailure } from '@/account/call';
+import { entryOf, signed, stepNames } from '@/arenas/arena-view';
+import { byMonth, historyRow } from '@/arenas/result-words';
 import type { History } from '@/arenas/contract';
 import { ExerciseFigure } from '@/components/illustrations';
 import { Screen } from '@/components/screen';
 import type { Day } from '@/lib/day';
 
 import { ArenaRow } from './arena-row';
+import { failureText } from './unloaded';
 
-export function ArenaHistory({ history, today }: { history: History; today: Day }) {
+export function ArenaHistory({
+  history,
+  today,
+  problem,
+}: {
+  history: History;
+  today: Day;
+  problem: CallFailure | null;
+}) {
   const { totals } = history;
   return (
     <Screen title="Finished arenas">
+      {problem && <Text className="font-sans text-sm text-warn">{failureText(problem)}</Text>}
       <View className="flex-row justify-between">
         {[
           { value: String(totals.count), label: 'ARENAS' },

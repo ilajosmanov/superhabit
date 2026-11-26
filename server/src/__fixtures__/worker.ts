@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { getPlatformProxy } from 'wrangler';
 import { afterAll, vi } from 'vite-plus/test';
 
+import { PHONE_DATE } from '@/arenas/contract';
+
 import worker from '../index';
 
 const server = new URL('../..', import.meta.url).pathname;
@@ -119,11 +121,14 @@ export async function googleToken(who: Person, aud: string = env.GOOGLE_CLIENT_I
 
 export const call = (
   path: string,
-  { timezone, ...init }: RequestInit & { timezone?: string } = {},
+  {
+    phoneDate = new Date().toISOString().slice(0, 10),
+    ...init
+  }: RequestInit & { phoneDate?: string | null } = {},
   bindings: typeof env = env,
 ) => {
   const request = new Request(`${env.BETTER_AUTH_URL}${path}`, init);
-  if (timezone) Object.defineProperty(request, 'cf', { value: { timezone } });
+  if (phoneDate) request.headers.set(PHONE_DATE, phoneDate);
   return worker.fetch(request, bindings, proxy.ctx);
 };
 

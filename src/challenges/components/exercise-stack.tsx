@@ -5,11 +5,9 @@ import { Sheet } from '@/components/sheet';
 import { IconButton } from '@/components/icon-button';
 import { ExerciseFigure } from '@/components/illustrations';
 import { useColors } from '@/components/colors';
-import type { CatalogEntry } from '@/challenges/catalog';
+import { stackTiles, type CatalogEntry } from '@/challenges/catalog';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
-
-const MAX_TILES = 5;
 
 const stack = StyleSheet.create({
   row: { flexDirection: 'row' },
@@ -58,28 +56,33 @@ export function StepsButton({ entry }: { entry: CatalogEntry }) {
         style={{ marginVertical: -6 }}
       />
       <Sheet open={open} onDismiss={() => setOpen(false)}>
-        <View className="gap-2">
-          <Text className="font-label text-xs tracking-widest text-muted">
-            {entry.schedule ??
-              (entry.days === 1 ? 'ONE SESSION' : `EVERY DAY · ${entry.days} DAYS`)}
-          </Text>
-          <Text
-            accessibilityRole="header"
-            className="font-sans text-3xl font-light tracking-tight text-chalk"
-          >
-            {entry.name}
-          </Text>
-        </View>
-        <StepLines entry={entry} />
+        <StepsView entry={entry} />
       </Sheet>
     </>
   );
 }
 
+export function StepsView({ entry }: { entry: CatalogEntry }) {
+  return (
+    <>
+      <View className="gap-2">
+        <Text className="font-label text-xs tracking-widest text-muted">
+          {entry.schedule ?? (entry.days === 1 ? 'ONE SESSION' : `EVERY DAY · ${entry.days} DAYS`)}
+        </Text>
+        <Text
+          accessibilityRole="header"
+          className="font-sans text-3xl font-light tracking-tight text-chalk"
+        >
+          {entry.name}
+        </Text>
+      </View>
+      <StepLines entry={entry} />
+    </>
+  );
+}
+
 export function ExerciseStack({ exercises: all }: { exercises: readonly ExerciseId[] }) {
-  const exercises = [...new Map(all.map((id) => [EXERCISES[id].name, id])).values()];
-  const shown = exercises.length > MAX_TILES + 1 ? exercises.slice(0, MAX_TILES) : exercises;
-  const extra = exercises.length - shown.length;
+  const { exercises, shown, extra } = stackTiles(all);
   const colors = useColors();
   const tile = [stack.tile, { borderColor: colors.edge, backgroundColor: colors.surface }];
 

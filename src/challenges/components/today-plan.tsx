@@ -1,9 +1,10 @@
+import { useNetworkState } from 'expo-network';
 import { Link, useRouter } from 'expo-router';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 import { ExerciseStack } from './exercise-stack';
 import { UnavailableCard } from './unavailable-card';
-import { useNow } from '@/components/today';
+import { useNight, useNow } from '@/components/today';
 import type { TodayPlan, TodayRow } from '@/challenges/today-plan';
 import { useColors } from '@/components/colors';
 import { ReadyScene, RestingScene } from '@/components/illustrations';
@@ -15,22 +16,17 @@ import { minutesToMidnight } from '@/lib/day';
 
 const LATE = 180;
 
-// shortcut: dark from 20:00 to 05:00 by the clock, not by sunset; use the sun's times if it reads wrong.
-const useNight = () => {
-  const hour = new Date(useNow()).getHours();
-  return hour >= 20 || hour < 5;
-};
-
 const listed = (names: readonly string[]) =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 export function TodayList({ plan }: { plan: TodayPlan }) {
+  const offline = useNetworkState().isInternetReachable === false;
   return (
     <View className="gap-4">
       {plan.counted > 0 && <Count plan={plan} />}
       <View className="gap-2.5">
         {plan.rows.map((row) => (
-          <Row key={row.runId} row={row} />
+          <Row key={row.runId} row={row} offline={offline && row.arenaId !== null} />
         ))}
         {plan.outdated.map((entry) => (
           <UnavailableCard key={entry.runId} entry={entry} />
@@ -98,52 +94,65 @@ function Bars({ bars }: { bars: readonly number[] }) {
   );
 }
 
-function Row({ row }: { row: TodayRow }) {
+function Row({ row, offline }: { row: TodayRow; offline: boolean }) {
   const colors = useColors();
   const open = row.state === 'due' || row.state === 'started';
-  const line =
-    row.state === 'rest' ? 'Rest day' : row.state === 'done' ? 'Done today' : `${row.task} today`;
+  const line = offline
+    ? 'Arenas need an internet connection'
+    : row.state === 'rest'
+      ? 'Rest day'
+      : row.state === 'done'
+        ? 'Done today'
+        : `${row.task} today`;
   return (
-    <Link
-      href={
-        row.arenaId
-          ? { pathname: '/arena/[id]', params: { id: row.arenaId } }
-          : { pathname: '/challenge/[id]', params: { id: row.challengeId, run: row.runId } }
-      }
-      asChild
+    <View
+      className="overflow-hidden rounded-2xl border border-line"
+      style={{ backgroundColor: open ? colors.surface : undefined }}
     >
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={`${row.name}, ${line}, day ${row.day} of ${row.days}`}
-        android_ripple={{ color: colors.line }}
-        className="gap-4 overflow-hidden rounded-2xl border border-line px-4 py-4 ios:active:opacity-70"
-        style={{ backgroundColor: open ? colors.surface : undefined }}
+      <Link
+        href={
+          row.arenaId
+            ? { pathname: '/arena/[id]', params: { id: row.arenaId } }
+            : { pathname: '/challenge/[id]', params: { id: row.challengeId, run: row.runId } }
+        }
+        asChild
       >
-        <View className="flex-row items-center gap-4">
-          <ExerciseStack exercises={row.exercises} />
-          <View className="min-w-0 flex-1 gap-1">
-            <Text
-              numberOfLines={1}
-              className="font-sans text-lg tracking-tight"
-              style={{ color: open ? colors.chalk : colors.muted }}
-            >
-              {row.name}
-            </Text>
-            <Text
-              className="font-sans text-base"
-              style={{ color: open ? colors.soft : colors.muted }}
-            >
-              {line}
-            </Text>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${row.name}, ${line}, day ${row.day} of ${row.days}`}
+          android_ripple={{ color: colors.line }}
+          className="gap-4 px-4 py-4 ios:active:opacity-70"
+        >
+          <View className="flex-row items-center gap-4">
+            <ExerciseStack exercises={row.exercises} />
+            <View className="min-w-0 flex-1 gap-1">
+              <Text
+                numberOfLines={1}
+                className="font-sans text-lg tracking-tight"
+                style={{ color: open ? colors.chalk : colors.muted }}
+              >
+                {row.name}
+              </Text>
+              <Text
+                className="font-sans text-base"
+                style={{ color: open ? colors.soft : colors.muted }}
+              >
+                {line}
+              </Text>
+            </View>
+            <Icon
+              name={STATE_ICON[row.state]}
+              size={20}
+              color={open ? colors.chalk : colors.muted}
+            />
           </View>
-          <Icon name={STATE_ICON[row.state]} size={20} color={open ? colors.chalk : colors.muted} />
-        </View>
-        {open && row.bars.length > 0 && <Bars bars={row.bars} />}
-        <Text className="font-label text-xs tracking-widest text-muted">
-          DAY {row.day} OF {row.days}
-        </Text>
-      </Pressable>
-    </Link>
+          {open && row.bars.length > 0 && <Bars bars={row.bars} />}
+          <Text className="font-label text-xs tracking-widest text-muted">
+            DAY {row.day} OF {row.days}
+          </Text>
+        </Pressable>
+      </Link>
+    </View>
   );
 }
 
@@ -152,7 +161,6 @@ export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
   const night = useNight();
   const done = plan.rows.filter(({ state }) => state === 'done').map(({ name }) => name);
   const resting = plan.rows.filter(({ state }) => state === 'rest').map(({ name }) => name);
-  const { tomorrow } = plan;
   return (
     <View className="gap-6">
       <RestingScene width={width - 2 * GUTTER} night={night} />
@@ -171,28 +179,33 @@ export function AllDone({ plan, intro }: { plan: TodayPlan; intro?: string }) {
         </Text>
         {intro && <Text className="font-sans text-base leading-normal text-soft">{intro}</Text>}
       </View>
-      {tomorrow && (
-        <View
-          accessible
-          accessibilityLabel={
-            tomorrow.sets > 0
-              ? `Tomorrow: ${tomorrow.exercises.map((id) => EXERCISES[id].name).join(', ')}, ${tomorrow.sets} ${tomorrow.sets === 1 ? 'set' : 'sets'}`
-              : 'Tomorrow: rest day'
-          }
-          className="h-16 flex-row items-center gap-4 border-y border-line"
-        >
-          <Text className="flex-1 font-label text-xs tracking-widest text-muted">TOMORROW</Text>
-          {tomorrow.sets > 0 ? (
-            <>
-              <ExerciseStack exercises={tomorrow.exercises} />
-              <Text className="font-sans text-base text-soft">
-                {tomorrow.sets} {tomorrow.sets === 1 ? 'set' : 'sets'}
-              </Text>
-            </>
-          ) : (
-            <Text className="font-sans text-base text-soft">Rest day</Text>
-          )}
-        </View>
+      <Tomorrow plan={plan} />
+    </View>
+  );
+}
+
+export function Tomorrow({ plan: { tomorrow } }: { plan: TodayPlan }) {
+  if (!tomorrow) return null;
+  return (
+    <View
+      accessible
+      accessibilityLabel={
+        tomorrow.sets > 0
+          ? `Tomorrow: ${tomorrow.exercises.map((id) => EXERCISES[id].name).join(', ')}, ${tomorrow.sets} ${tomorrow.sets === 1 ? 'set' : 'sets'}`
+          : 'Tomorrow: rest day'
+      }
+      className="h-16 flex-row items-center gap-4 border-y border-line"
+    >
+      <Text className="flex-1 font-label text-xs tracking-widest text-muted">TOMORROW</Text>
+      {tomorrow.sets > 0 ? (
+        <>
+          <ExerciseStack exercises={tomorrow.exercises} />
+          <Text className="font-sans text-base text-soft">
+            {tomorrow.sets} {tomorrow.sets === 1 ? 'set' : 'sets'}
+          </Text>
+        </>
+      ) : (
+        <Text className="font-sans text-base text-soft">Rest day</Text>
       )}
     </View>
   );

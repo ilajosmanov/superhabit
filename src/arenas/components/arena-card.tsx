@@ -5,6 +5,7 @@ import { cardView } from '@/arenas/arena-view';
 import type { Card } from '@/arenas/contract';
 import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
+import type { Day } from '@/lib/day';
 
 const styles = StyleSheet.create({
   cell: {
@@ -26,9 +27,9 @@ const styles = StyleSheet.create({
   behind: { marginLeft: -8 },
 });
 
-export function ArenaCard({ card, style }: { card: Card; style?: ViewStyle }) {
+export function ArenaCard({ card, today, style }: { card: Card; today: Day; style?: ViewStyle }) {
   const colors = useColors();
-  const view = cardView(card);
+  const view = cardView(card, today);
   const faces = view.more > 0 ? [...view.faces, `+${view.more}`] : view.faces;
   return (
     <View

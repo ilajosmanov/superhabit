@@ -3,7 +3,7 @@ import { DOCTYPE, PRIVACY_PAGE_POLICY } from '../account/privacy-page';
 
 export const INVITE_PAGE_POLICY = PRIVACY_PAGE_POLICY;
 
-export function InvitePage({ code, name }: { code: string; name: string | null }) {
+export function InvitePage({ code }: { code: string }) {
   return (
     <>
       {DOCTYPE}
@@ -12,25 +12,17 @@ export function InvitePage({ code, name }: { code: string; name: string | null }
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <meta name="robots" content="noindex" />
-          <title>{name ? `${name} · RepRepGo arena` : 'RepRepGo arena'}</title>
+          <title>RepRepGo arena</title>
           <style>{STYLE}</style>
         </head>
         <body>
           <main>
             <span class="mono">REPREPGO ARENA</span>
-            <h1>{name ?? 'This arena is gone'}</h1>
-            {name ? (
-              <>
-                <p>
-                  You’re invited. Open it in RepRepGo to see the workout, the days and the stake.
-                </p>
-                <a class="open" href={`reprepgo://arena/join/${code}`}>
-                  Open in RepRepGo
-                </a>
-              </>
-            ) : (
-              <p>The link may be mistyped. Ask for a new one.</p>
-            )}
+            <h1>An arena invite</h1>
+            <p>Open it in RepRepGo to see the arena and join it.</p>
+            <a class="open" href={`reprepgo://arena/join/${code}`}>
+              Open in RepRepGo
+            </a>
             <a class="play" href={PLAY}>
               Get RepRepGo on Google Play
             </a>

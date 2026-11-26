@@ -1,6 +1,6 @@
 import { Text, useWindowDimensions, View } from 'react-native';
 
-import { resultWords } from '@/arenas/arena-view';
+import { resultWords } from '@/arenas/result-words';
 import type { Result } from '@/arenas/contract';
 import { useColors } from '@/components/colors';
 import { KarmaScene } from '@/components/illustrations';
@@ -13,9 +13,11 @@ export function ArenaResult({
   onDone,
   onAgain,
   problem = null,
+  busy,
 }: {
   result: Result;
   problem?: string | null;
+  busy: boolean;
   onDone: () => void;
   onAgain: () => void;
 }) {
@@ -33,8 +35,8 @@ export function ArenaResult({
               {problem}
             </Text>
           )}
-          <PrimaryButton label="Done" onPress={onDone} />
-          <TextButton label="Start another like it" onPress={onAgain} wide />
+          <PrimaryButton label="Done" disabled={busy} onPress={onDone} />
+          <TextButton label="Start another like it" disabled={busy} onPress={onAgain} wide />
         </View>
       }
     >

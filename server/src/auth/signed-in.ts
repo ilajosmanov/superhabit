@@ -1,8 +1,12 @@
+import { eq } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 
+import { STATUS } from '@/arenas/contract';
+
 import { open } from '../db/db';
-import type { Route, SignedInRoute } from '../env';
+import { deletions } from '../db/schema';
+import type { ReaderRoute, Route, SignedInRoute } from '../env';
 import { createAuth } from './auth';
 
 export const fromAnotherSite = <E extends Route>(c: Context<E>) => {
@@ -26,5 +30,28 @@ export const signedIn = createMiddleware<SignedInRoute>(async (c, next) => {
   c.set('db', db);
   c.set('userId', session.user.id);
   c.set('anonymous', session.user.isAnonymous === true);
+  await next();
+});
+
+export const maybeSignedIn = createMiddleware<ReaderRoute>(async (c, next) => {
+  const db = open(c.env);
+  const session = await sessionOf(c, db);
+  c.set('db', db);
+  c.set(
+    'reader',
+    session && { userId: session.user.id, anonymous: session.user.isAnonymous === true },
+  );
+  await next();
+});
+
+export const notAnonymous = createMiddleware<SignedInRoute>(async (c, next) => {
+  if (c.var.anonymous) return c.json({ problem: 'signIn' }, STATUS.signIn);
+  await next();
+});
+
+export const notDeleting = createMiddleware<SignedInRoute>(async (c, next) => {
+  if ((await c.var.db.$count(deletions, eq(deletions.userId, c.var.userId))) > 0) {
+    return c.json({ error: 'this account is being deleted' }, 401);
+  }
   await next();
 });

@@ -4,6 +4,7 @@ import { readSets } from '@/workout/plan/logged-set';
 import { expect, it, vi } from 'vite-plus/test';
 
 import {
+  arenaRun,
   challengePage,
   dayLog,
   complexOnes,
@@ -345,4 +346,37 @@ it('counts toward the free limit your complex challenges still kept, but not our
     sets: readSets([]),
   };
   expect(complexOnes(library)).toEqual(['circuit', 'two parts']);
+});
+
+it("picks the arena run of the reader's own cycle when another phone already started the next one", () => {
+  const cycle = (id: string, startedOn: string, endedOn: string | null) => ({
+    id,
+    challengeId: `copy-${id}`,
+    pinnedVersionId: `v-${id}`,
+    groupChallengeId: 'arena',
+    startedOn,
+    endedOn,
+    endReason: endedOn ? ('left' as const) : null,
+  });
+  const copy = (id: string) => ({
+    id: `copy-${id}`,
+    owner: 'local',
+    visibility: 'private' as const,
+    currentVersionId: `v-${id}`,
+    retiredAt: null,
+  });
+  const library: Library = {
+    challenges: [copy('one'), copy('two')],
+    versions: [
+      { ...version('v-one', 'Arena', 7), challengeId: 'copy-one' },
+      { ...version('v-two', 'Arena', 7), challengeId: 'copy-two' },
+    ],
+    runs: [cycle('one', '2026-12-01', '2026-12-08'), cycle('two', '2026-12-08', null)],
+    workouts: [],
+    sets: readSets([]),
+  };
+  expect(arenaRun(library, 'arena', '2026-12-07')).toMatchObject({ runId: 'one', run: { day: 7 } });
+  expect(arenaRun(library, 'arena', '2026-12-08')).toMatchObject({ runId: 'two', run: { day: 1 } });
+  const waiting = { ...library, runs: [cycle('one', '2026-12-10', null)] };
+  expect(arenaRun(waiting, 'arena', '2026-12-07')).toMatchObject({ runId: 'one', run: { day: 0 } });
 });

@@ -43,3 +43,9 @@ const clock = setup<{ now: number }, Minute, { minutes: typeof minutes }>({
 export function useNow() {
   return useSelector(useActorRef(clock), (state) => state.context.now);
 }
+
+// shortcut: dark from 20:00 to 05:00 by the clock, not by sunset; use the sun's times if it reads wrong.
+export const useNight = () => {
+  const hour = new Date(useNow()).getHours();
+  return hour >= 20 || hour < 5;
+};

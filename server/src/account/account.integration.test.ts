@@ -4,7 +4,7 @@ import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 import * as schema from '../db/schema';
-import { nickname, publish } from '../__fixtures__/arenas';
+import { nickname, publish, send } from '../__fixtures__/arenas';
 import { backUp, create, done, freeze, join, push } from '../__fixtures__/outbox';
 import { trace } from '../__fixtures__/trace';
 import {
@@ -61,18 +61,29 @@ describe('account', () => {
     await nickname(phone, 'carl.deleted');
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.parse('2026-12-01T12:00:00Z'));
-    const published = await publish(phone, { startsOn: '2027-01-01' });
+    const published = await publish(phone, { startsOn: '2026-12-03' });
+    const host = await someone();
+    await nickname(host.cookie, 'carl.host');
+    const hosted = await publish(host.cookie, { startsOn: '2026-12-03' });
+    const { id, code } = await hosted.json<{ id: string; code: string }>();
+    const joined = await send(phone, 'POST', `/arenas/invite/${code}/join`);
+    const left = await send(phone, 'POST', `/arenas/${id}/leave`, { refund: true });
     vi.useRealTimers();
-    expect(published.status).toBe(200);
+    expect([published.status, hosted.status, joined.status, left.status]).toEqual([
+      200, 200, 200, 204,
+    ]);
     await midnightCron();
     for (const [table, n] of Object.entries(await rowsOf(deleted)))
       expect(n, table).toBeGreaterThan(0);
     const annPhone = await signIn(ann);
     await consent(annPhone, { kind: 'video', policyVersion: '2026-02-01', granted: true });
 
-    expect((await call('/account', { method: 'DELETE', headers: { cookie: phone } })).status).toBe(
-      204,
-    );
+    const deleting = call('/account', {
+      method: 'DELETE',
+      headers: { cookie: phone },
+      phoneDate: null,
+    });
+    expect((await deleting).status).toBe(204);
     expect(await me(phone)).toBe(401);
     expect(await me(tablet)).toBe(401);
     const back = await signIn(carl);
@@ -242,5 +253,5 @@ describe('account', () => {
     }, 60);
     expect(passed).toBeGreaterThanOrEqual(59);
     expect(passed).toBeLessThanOrEqual(120);
-  }, 20_000);
+  });
 });

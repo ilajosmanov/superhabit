@@ -10,7 +10,7 @@ export default function ArenaHistoryRoute() {
   const navigation = useNavigation();
   const today = useToday();
   const [state, send] = useMachine(historyScreen, {
-    input: { key: '', screen: (event, listener) => navigation.addListener(event, listener) },
+    input: { key: '', screen: navigation },
   });
   const { data, problem } = state.context;
   if (!data) {
@@ -22,5 +22,5 @@ export default function ArenaHistoryRoute() {
       />
     );
   }
-  return <ArenaHistory history={data} today={today} />;
+  return <ArenaHistory history={data} today={today} problem={problem} />;
 }

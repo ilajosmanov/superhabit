@@ -691,6 +691,17 @@ describe('arena runs', () => {
     );
   });
 
+  it("gives a repeating arena's later cycle the same run id on a phone that missed the first", () => {
+    const second = addDays(today(), 7);
+    keepArenaRuns([arena('arena')]);
+    keepArenaRuns([arena('arena', second)]);
+    const both = arenaRuns().find(({ startedOn }) => startedOn === second)?.id;
+    for (const table of [schema.runs, schema.challengeVersions, schema.challenges, schema.outbox])
+      db().delete(table).run();
+    keepArenaRuns([arena('arena', second)]);
+    expect(arenaRuns()).toMatchObject([{ id: both, startedOn: second, endedOn: null }]);
+  });
+
   it('closes every run, copies included, of an arena the overview no longer lists', () => {
     keepArenaRuns([arena('kept'), arena('gone'), arena('left')]);
     db()

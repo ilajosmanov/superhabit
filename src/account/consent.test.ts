@@ -66,10 +66,10 @@ describe('the consent sheet', () => {
     expect(sent()).toEqual([
       [
         expect.stringMatching(/\/consent$/),
-        {
+        expect.objectContaining({
           method: 'PUT',
           body: { kind: 'traces', policyVersion: POLICY_VERSION, granted: true },
-        },
+        }),
       ],
     ]);
     expect(consentsGiven()).toEqual([`traces@${POLICY_VERSION}`]);

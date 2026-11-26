@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { arenasSnapshot } from './store';
 
-const Shared = createContext<{ seasonSeen: string | null } | null>(null);
+const Shared = createContext<{ seasonSeen: string | null; welcomed: boolean } | null>(null);
 
 export function ArenasProvider({
   children,
@@ -22,8 +22,12 @@ export function ArenasProvider({
   return <Shared value={kept}>{children}</Shared>;
 }
 
-export function useSeasonSeen() {
+function useShared() {
   const kept = use(Shared);
-  if (!kept) throw new Error('useSeasonSeen needs ArenasProvider above it');
-  return kept.seasonSeen;
+  if (!kept) throw new Error('arena settings need ArenasProvider above them');
+  return kept;
 }
+
+export const useSeasonSeen = () => useShared().seasonSeen;
+
+export const useWelcomed = () => useShared().welcomed;

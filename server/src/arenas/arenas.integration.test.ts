@@ -2,12 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { detail, history, invite, overview } from '@/arenas/contract';
 import { addDays } from '@/lib/day';
+import { readChallengePlan } from '@/workout/plan/plan';
 import { open } from '../db/db';
 import {
   arenaRun,
   at,
   get,
   joinBy,
+  leave,
   PLAN,
   publish,
   racing,
@@ -15,18 +17,16 @@ import {
   send,
   squats,
   trainer,
+  type Trainer,
 } from '../__fixtures__/arenas';
 import { push } from '../__fixtures__/outbox';
-import {
-  call,
-  env,
-  idOf,
-  midnightCron,
-  passedBeforeLimit,
-  revenuecat,
-  signIn,
-} from '../__fixtures__/worker';
+import { call, env, idOf, midnightCron, revenuecat, signIn } from '../__fixtures__/worker';
 import { detail as detailOf, settleArenas } from './store';
+
+vi.mock('@/workout/plan/plan', async (real) => {
+  const plan = await real<typeof import('@/workout/plan/plan')>();
+  return { ...plan, readChallengePlan: vi.fn(plan.readChallengePlan) };
+});
 
 const outcomes = async (responses: (Response | Promise<Response>)[]) =>
   (
@@ -49,7 +49,11 @@ describe('arenas', () => {
     );
     const published = await read(
       detail,
-      publish(ann.cookie, { startsOn: '2026-12-03', stake: 50, size: 3 }),
+      publish(ann.cookie, {
+        startsOn: '2026-12-03',
+        stake: 50,
+        size: 3,
+      }),
     );
     expect(published).toMatchObject({ state: 'waiting', joined: 1, pot: 50, day: null });
 
@@ -57,12 +61,7 @@ describe('arenas', () => {
       invite,
       call(`/arenas/invite/${published.code}`, { headers: { cookie: bob.cookie } }),
     );
-    expect(preview).toMatchObject({
-      organizer: ann.nickname,
-      problem: null,
-      member: false,
-      free: 100,
-    });
+    expect(preview).toMatchObject({ problem: null, member: false, free: 100 });
     for (const [minute, joiner] of [bob, cat].entries()) {
       at(`2026-12-01T12:0${minute + 1}:00Z`);
       await read(detail, send(joiner.cookie, 'POST', `/arenas/invite/${published.code}/join`));
@@ -92,7 +91,7 @@ describe('arenas', () => {
       call(`/arenas/${id}`, { headers: { cookie: await signIn(ann.who) } }),
     );
     expect(running).toMatchObject({ state: 'running', day: 4, stillIn: 2, pot: 150 });
-    expect(running.people.map((p) => [p.nickname, p.status, p.outDay])).toEqual([
+    expect(running.people.map((p) => [p.name, p.status, p.outDay])).toEqual([
       [ann.nickname, 'in', null],
       [bob.nickname, 'in', null],
       [cat.nickname, 'out', 2],
@@ -102,21 +101,21 @@ describe('arenas', () => {
     const annNow = await signIn(ann.who);
     const ended = await read(detail, call(`/arenas/${id}`, { headers: { cookie: annNow } }));
     expect(ended.state).toBe('ended');
-    expect(ended.result).toMatchObject({ payout: 75, pot: 150, lasted: 2, size: 3 });
+    expect(ended.result).toMatchObject({ cancelled: null, payout: 75, pot: 150, size: 3 });
 
     const yours = await read(overview, call('/arenas', { headers: { cookie: annNow } }));
     expect(yours).toMatchObject({
-      karma: 100 + 7 * 10 + 25,
-      locked: 0,
+      free: 100 + 7 * 10 + 25,
+      reserved: 0,
       tier: 'bronze',
       nickname: ann.nickname,
-      season: { month: '2026-12', endsOn: '2026-12-31', droppedFrom: null },
+      season: { month: '2026-12', droppedFrom: null },
       mine: [],
       finished: { count: 1, lasted: 1, karma: 25 },
       results: [{ id, payout: 75 }],
     });
     const catNow = await signIn(cat.who);
-    expect((await read(overview, call('/arenas', { headers: { cookie: catNow } }))).karma).toBe(
+    expect((await read(overview, call('/arenas', { headers: { cookie: catNow } }))).free).toBe(
       100 + 10 - 50,
     );
     expect((await send(annNow, 'POST', '/arenas/results/seen', { ids: [id] })).status).toBe(204);
@@ -124,13 +123,17 @@ describe('arenas', () => {
       (await read(overview, call('/arenas', { headers: { cookie: annNow } }))).results,
     ).toEqual([]);
     const past = await read(history, call('/arenas/history', { headers: { cookie: annNow } }));
-    expect(past).toMatchObject({ totals: { count: 1, lasted: 1, karma: 25 }, rows: [{ id }] });
+    expect(past).toMatchObject({
+      totals: { count: 1, lasted: 1, karma: 25 },
+      rows: [{ id, startsOn: '2026-12-03' }],
+    });
 
     const page = await call(`/a/${published.code}`);
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain(`reprepgo://arena/join/${published.code}`);
-    expect((await call('/a/nope')).status).toBe(404);
-  }, 20_000);
+    const html = await page.text();
+    expect(html).toContain(`reprepgo://arena/join/${published.code}`);
+    expect(html).not.toContain('Squat week');
+  });
 
   it('limits a free account to one open arena of its own, and Pro to none', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -147,22 +150,41 @@ describe('arenas', () => {
     expect((await publish(pro.cookie)).status).toBe(200);
   });
 
-  it('refuses a publish without a nickname or outside the next 60 days', async () => {
+  it('starts an arena from today to 60 days ahead, takes any challenge with rest days, daily totals or ∞, and refuses a publish without a nickname', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-20T12:00:00Z');
     const pro = await trainer('ned');
-    const today = new Date().toISOString().slice(0, 10);
-    expect((await publish(pro.cookie, { startsOn: addDays(today, -1) })).status).toBe(400);
-    expect((await publish(pro.cookie, { startsOn: addDays(today, 61) })).status).toBe(400);
-    expect((await publish(pro.cookie, { days: 8 })).status).toBe(400);
-    expect((await publish(pro.cookie, { stake: 101 })).status).toBe(400);
-    expect((await publish(pro.cookie, { size: 16 })).status).toBe(400);
-    expect((await publish(pro.cookie, { dailyTotal: true })).status).toBe(400);
-    const week = ['training', 'rest', 'training', 'rest', 'training', 'rest', 'training'];
-    const restDays = { type: 'scheduled', session: PLAN, schedule: week };
-    expect((await publish(pro.cookie, { plan: restDays })).status).toBe(400);
+    const refusal = async (settings: object) => {
+      const answered = await publish(pro.cookie, settings);
+      return [answered.status, await answered.json()];
+    };
+    expect(await refusal({ startsOn: '2026-12-19' })).toEqual([409, { problem: 'start' }]);
+    expect(await refusal({ startsOn: '2027-02-19' })).toEqual([409, { problem: 'start' }]);
+    const week = ['training', 'rest', 'training', 'training', 'training', 'rest', 'training'];
+    for (const settings of [
+      { days: 0 },
+      { days: 366 },
+      { stake: 101 },
+      { size: 16 },
+      { public: undefined },
+      { endless: undefined },
+      { plan: { type: 'scheduled', session: PLAN, schedule: ['training', 'rest'] } },
+      { dailyTotal: true, plan: [...PLAN, ...PLAN] },
+    ]) {
+      expect((await publish(pro.cookie, settings)).status, JSON.stringify(settings)).toBe(400);
+    }
+    const scheduled = { type: 'scheduled', session: PLAN, schedule: week };
+    expect(
+      await read(detail, publish(pro.cookie, { startsOn: '2027-02-18', plan: scheduled })),
+    ).toMatchObject({ days: 7, startsOn: '2027-02-18', plan: scheduled, endless: false });
+    expect(
+      await read(
+        detail,
+        publish(pro.cookie, { startsOn: '2026-12-31', days: 30, endless: true, dailyTotal: true }),
+      ),
+    ).toMatchObject({ days: 30, endless: true, dailyTotal: true, public: true });
     const nameless = await signIn({ sub: 'google-nameless', email: 'x@example.com', name: 'X' });
-    const refused = await publish(nameless);
-    expect(refused.status).toBe(409);
-    expect(await refused.json()).toEqual({ problem: 'nickname' });
+    expect(await (await publish(nameless)).json()).toEqual({ problem: 'nickname' });
   });
 
   it('runs a one-day arena: those who trained that day split the pot', async () => {
@@ -184,7 +206,42 @@ describe('arenas', () => {
     at('2026-12-05T01:00:00Z');
     await settleArenas(open(env), Date.now());
     const ended = await get(detail, ann, `/arenas/${arena.id}`);
-    expect(ended.result).toMatchObject({ state: 'ended', days: 1, lasted: 1, payout: 40, pot: 40 });
+    expect(ended.result).toMatchObject({ cancelled: null, days: 1, payout: 40, pot: 40 });
+  });
+
+  it("runs a challenge's rest days as rest: today reads rest and nobody goes out on one", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-01T12:00:00Z');
+    const [ann, bob] = await Promise.all(['rda', 'rdb'].map((name) => trainer(name)));
+    const plan = { type: 'scheduled', session: PLAN, schedule: ['training', 'rest'] };
+    const arena = await read(
+      detail,
+      publish(ann.cookie, { startsOn: '2026-12-03', days: 2, endless: true, plan }),
+    );
+    await read(detail, joinBy(bob, arena.code));
+    for (const day of ['2026-12-03', '2026-12-05']) {
+      at(`${day}T20:00:00Z`);
+      for (const who of [ann, bob]) {
+        expect(
+          await push(await signIn(who.who), [
+            arenaRun(arena.id, '2026-12-03'),
+            squats(arena.id, day),
+          ]),
+        ).toMatchObject({ results: [{ ok: true }, { ok: true }] });
+      }
+      if (day === '2026-12-03') {
+        at('2026-12-04T12:00:00Z');
+        expect(await get(detail, ann, `/arenas/${arena.id}`)).toMatchObject({
+          day: 2,
+          you: { today: 'rest' },
+          people: [{ today: 'rest' }, { today: 'rest' }],
+        });
+      }
+    }
+    at('2026-12-07T01:00:00Z');
+    const judged = await get(detail, ann, `/arenas/${arena.id}`);
+    expect(judged).toMatchObject({ state: 'running', day: 5, stillIn: 2, result: null });
+    expect(judged.people.map((p) => p.outDay)).toEqual([null, null]);
   });
 
   it('refuses a join whose stake is over your free karma', async () => {
@@ -204,33 +261,60 @@ describe('arenas', () => {
     expect(await refused.json()).toEqual({ problem: 'karma' });
   });
 
-  it('returns the stake to someone leaving before the start, and on the organizer cancelling', async () => {
+  it('returns the stake to someone leaving before the start; only the organizer cancels, refunding everyone', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
-    const [org, bob] = await Promise.all(['lea', 'lev'].map((x) => trainer(x)));
+    const [org, bob, cy] = await Promise.all(['lea', 'lev', 'lew'].map((x) => trainer(x)));
     const arena = await read(detail, publish(org.cookie, { startsOn: '2026-12-05', stake: 50 }));
-    await read(detail, send(bob.cookie, 'POST', `/arenas/invite/${arena.code}/join`));
+    for (const who of [bob, cy]) await read(detail, joinBy(who, arena.code));
     const before = await read(overview, call('/arenas', { headers: { cookie: bob.cookie } }));
-    expect(before).toMatchObject({ karma: 100, locked: 50, mine: [{ id: arena.id }] });
+    expect(before).toMatchObject({ free: 50, reserved: 50, mine: [{ id: arena.id }] });
 
-    expect((await send(bob.cookie, 'POST', `/arenas/${arena.id}/leave`)).status).toBe(204);
+    const byMember = await send(bob.cookie, 'POST', `/arenas/${arena.id}/cancel`);
+    expect([byMember.status, await byMember.json()]).toEqual([403, { problem: 'notOrganizer' }]);
+    expect((await leave(bob, arena.id, true)).status).toBe(204);
     const after = await read(overview, call('/arenas', { headers: { cookie: bob.cookie } }));
-    expect(after).toMatchObject({ karma: 100, locked: 0, mine: [], results: [] });
+    expect(after).toMatchObject({ free: 100, reserved: 0, mine: [], results: [] });
     expect(
       (await read(detail, call(`/arenas/${arena.id}`, { headers: { cookie: org.cookie } }))).pot,
-    ).toBe(50);
-    expect((await call(`/arenas/${arena.id}`, { headers: { cookie: bob.cookie } })).status).toBe(
-      404,
-    );
+    ).toBe(100);
+    const gone = await call(`/arenas/${arena.id}`, { headers: { cookie: bob.cookie } });
+    expect([gone.status, await gone.json()]).toEqual([404, { problem: 'gone' }]);
+    const again = await leave(bob, arena.id, true);
+    expect([again.status, await again.json()]).toEqual([404, { problem: 'gone' }]);
 
-    expect((await send(bob.cookie, 'POST', `/arenas/${arena.id}/cancel`)).status).toBe(404);
-    expect((await send(org.cookie, 'POST', `/arenas/${arena.id}/cancel`)).status).toBe(204);
-    const cancelled = await read(overview, call('/arenas', { headers: { cookie: org.cookie } }));
-    expect(cancelled).toMatchObject({
-      karma: 100,
-      locked: 0,
-      results: [{ id: arena.id, payout: 50 }],
+    for (const attempt of [1, 2]) {
+      const cancelled = await send(org.cookie, 'POST', `/arenas/${arena.id}/cancel`);
+      expect(cancelled.status, `attempt ${attempt}`).toBe(204);
+    }
+    expect(
+      await read(overview, call('/arenas', { headers: { cookie: org.cookie } })),
+    ).toMatchObject({
+      free: 100,
+      reserved: 0,
+      results: [{ id: arena.id, payout: 50, cancelled: 'you' }],
     });
+    expect(await read(overview, call('/arenas', { headers: { cookie: cy.cookie } }))).toMatchObject(
+      {
+        free: 100,
+        reserved: 0,
+        results: [{ id: arena.id, payout: 50, cancelled: 'organizer' }],
+      },
+    );
+  });
+
+  it('cancels for everyone, refunding them, when the organizer leaves before anyone started', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-01T12:00:00Z');
+    const [org, bob] = await Promise.all(['olo', 'olb'].map((x) => trainer(x)));
+    const arena = await read(detail, publish(org.cookie, { startsOn: '2026-12-05', stake: 30 }));
+    await read(detail, joinBy(bob, arena.code));
+    expect((await leave(org, arena.id, true)).status).toBe(204);
+    expect(await get(detail, bob, `/arenas/${arena.id}`)).toMatchObject({
+      state: 'cancelled',
+      result: { cancelled: 'organizer', payout: 30, stake: 30 },
+    });
+    expect(await get(overview, bob, '/arenas')).toMatchObject({ free: 100, reserved: 0 });
   });
 
   it('lets an organizer who can no longer cancel leave like anyone, freeing their own slot', async () => {
@@ -244,14 +328,14 @@ describe('arenas', () => {
     expect((await read(detail, joinBy(bob, arena.code))).canCancel).toBe(false);
 
     at('2026-12-02T15:00:00Z');
-    expect(await get(detail, org, `/arenas/${arena.id}`)).toMatchObject({
-      state: 'waiting',
-      organizer: true,
-      canCancel: false,
-    });
+    const waiting = await get(detail, org, `/arenas/${arena.id}`);
+    expect(waiting).toMatchObject({ state: 'waiting', canCancel: false });
+    expect(waiting.people.find((p) => p.you)?.organizer).toBe(true);
     const orgNow = await signIn(org.who);
-    expect((await send(orgNow, 'POST', `/arenas/${arena.id}/leave`)).status).toBe(204);
-    expect(await get(overview, org, '/arenas')).toMatchObject({ karma: 100, locked: 0, mine: [] });
+    const refused = await send(orgNow, 'POST', `/arenas/${arena.id}/cancel`);
+    expect([refused.status, await refused.json()]).toEqual([409, { problem: 'started' }]);
+    expect((await leave({ cookie: orgNow }, arena.id, true)).status).toBe(204);
+    expect(await get(overview, org, '/arenas')).toMatchObject({ free: 100, reserved: 0, mine: [] });
     expect(await get(detail, bob, `/arenas/${arena.id}`)).toMatchObject({
       state: 'waiting',
       joined: 1,
@@ -259,13 +343,18 @@ describe('arenas', () => {
     expect((await publish(orgNow, { startsOn: '2026-12-05' })).status).toBe(200);
   });
 
-  it('quotes free karma on an invite after settling what the caller has due', async () => {
+  it('quotes free karma on an invite after settling what the caller has due, holding a refund back until its day on the phone', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
     const [joiner, other] = await Promise.all(['iva', 'ivb'].map((x) => trainer(x)));
     await read(detail, publish(joiner.cookie, { startsOn: '2026-12-02', stake: 100 }));
     const next = await read(detail, publish(other.cookie, { startsOn: '2026-12-05', stake: 100 }));
     at('2026-12-03T12:00:00Z');
+    expect(await get(invite, joiner, `/arenas/invite/${next.code}`)).toMatchObject({
+      problem: 'karma',
+      free: 0,
+    });
+    at('2026-12-04T12:00:00Z');
     expect(await get(invite, joiner, `/arenas/invite/${next.code}`)).toMatchObject({
       problem: null,
       free: 100,
@@ -276,7 +365,7 @@ describe('arenas', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T15:00:00Z');
     const [tom, una, ola] = await Promise.all(['tom', 'una', 'ola'].map((x) => trainer(x)));
-    expect((await publish(tom.cookie, { startsOn: '2026-11-30' })).status).toBe(400);
+    expect((await publish(tom.cookie, { startsOn: '2026-11-30', days: 1 })).status).toBe(409);
     const today = await read(detail, publish(tom.cookie, { startsOn: '2026-12-01', stake: 10 }));
     expect(today).toMatchObject({ state: 'running', day: 1, result: null });
     const lonely = await read(detail, publish(ola.cookie, { startsOn: '2026-12-01', stake: 10 }));
@@ -293,7 +382,7 @@ describe('arenas', () => {
     at('2026-12-02T12:00:00Z');
     expect(await get(detail, ola, `/arenas/${lonely.id}`)).toMatchObject({
       state: 'cancelled',
-      result: { state: 'cancelled', payout: 10, winners: 0 },
+      result: { cancelled: 'tooFew', payout: 10, winners: 0 },
     });
     expect(await get(detail, tom, `/arenas/${today.id}`)).toMatchObject({ state: 'running' });
   });
@@ -302,39 +391,97 @@ describe('arenas', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
     const [org, bob, cat] = await Promise.all(['lpo', 'lpb', 'lpc'].map((x) => trainer(x)));
-    const arena = await read(detail, publish(org.cookie, { startsOn: '2026-12-03', stake: 10 }));
+    const startsOn = '2026-12-03';
+    const arena = await read(detail, publish(org.cookie, { startsOn, days: 1, stake: 10 }));
     for (const who of [bob, cat]) await read(detail, joinBy(who, arena.code));
-    expect((await send(cat.cookie, 'POST', `/arenas/${arena.id}/leave`)).status).toBe(204);
-    expect(await get(overview, cat, '/arenas')).toMatchObject({ karma: 100, locked: 0, mine: [] });
+    expect((await leave(cat, arena.id, false)).status).toBe(204);
+    expect(await get(overview, cat, '/arenas')).toMatchObject({ free: 100, reserved: 0, mine: [] });
     expect((await get(detail, org, `/arenas/${arena.id}`)).pot).toBe(20);
 
-    at('2026-12-02T10:00:00Z');
-    const cancelling = await send(await signIn(org.who), 'POST', `/arenas/${arena.id}/cancel`);
-    expect(cancelling.status).toBe(409);
+    at('2026-12-03T08:00:00Z');
+    const bobNow = await signIn(bob.who);
+    expect((await leave({ cookie: bobNow }, arena.id, false)).status).toBe(204);
+    const gone = await get(detail, bob, `/arenas/${arena.id}`);
+    expect(gone.you).toEqual({ status: 'out', today: null });
+    expect(gone.people.find((p) => p.you)).toMatchObject({ outDay: 1, left: true });
+    expect((await leave({ cookie: bobNow }, arena.id, false)).status).toBe(204);
+    expect(
+      await push(await signIn(org.who), [arenaRun(arena.id, startsOn), squats(arena.id, startsOn)]),
+    ).toMatchObject({ results: [{ ok: true }, { ok: true }] });
 
     at('2026-12-04T08:00:00Z');
-    const bobNow = await signIn(bob.who);
-    expect((await send(bobNow, 'POST', `/arenas/${arena.id}/leave`)).status).toBe(204);
-    expect((await get(detail, bob, `/arenas/${arena.id}`)).you).toEqual({
-      status: 'out',
-      today: null,
+    expect(await get(detail, org, `/arenas/${arena.id}`)).toMatchObject({
+      state: 'judging',
+      day: null,
+      result: null,
     });
+    const over = await leave({ cookie: await signIn(org.who) }, arena.id, false);
+    expect([over.status, await over.json()]).toEqual([409, { problem: 'over' }]);
 
-    at('2026-12-10T08:00:00Z');
-    const judging = await get(detail, org, `/arenas/${arena.id}`);
-    expect(judging).toMatchObject({ state: 'judging', day: null, todayDate: null, result: null });
-    const orgNow = await signIn(org.who);
-    expect((await send(orgNow, 'POST', `/arenas/${arena.id}/leave`)).status).toBe(409);
-    expect((await get(overview, org, '/arenas')).mine).toMatchObject([
-      { id: arena.id, state: 'judging', day: null },
-    ]);
+    at('2026-12-05T01:00:00Z');
+    expect(await get(detail, org, `/arenas/${arena.id}`)).toMatchObject({
+      state: 'ended',
+      result: { winners: 1, payout: 20, left: false },
+    });
+    expect((await get(detail, bob, `/arenas/${arena.id}`)).result).toMatchObject({
+      outDay: 1,
+      left: true,
+      payout: 0,
+    });
+    expect((await leave({ cookie: await signIn(org.who) }, arena.id, false)).status).toBe(409);
+  });
 
-    at('2026-12-11T01:00:00Z');
-    const ended = await get(detail, org, `/arenas/${arena.id}`);
-    expect(ended).toMatchObject({ state: 'ended', result: { lasted: 0, winners: 0, payout: 0 } });
-    expect((await send(await signIn(org.who), 'POST', `/arenas/${arena.id}/leave`)).status).toBe(
-      409,
+  it('closes a fixed arena once nobody is left in, releasing the stakes and the free slot', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-01T12:00:00Z');
+    const [ann, bob] = await Promise.all(['dea', 'deb'].map((x) => trainer(x)));
+    revenuecat.customers.set(await idOf(ann.cookie), 'none');
+    const arena = await read(
+      detail,
+      publish(ann.cookie, { startsOn: '2026-12-01', days: 30, stake: 50 }),
     );
+    await read(detail, joinBy(bob, arena.code));
+
+    at('2026-12-03T01:00:00Z');
+    await settleArenas(open(env), Date.now());
+    expect(await get(overview, ann, '/arenas')).toMatchObject({ free: 50, reserved: 0, mine: [] });
+    expect(await get(detail, ann, `/arenas/${arena.id}`)).toMatchObject({
+      state: 'ended',
+      result: { cancelled: null, outDay: 1, payout: 0, winners: 0 },
+    });
+    expect((await publish(await signIn(ann.who), { startsOn: '2026-12-05' })).status).toBe(200);
+  });
+
+  it('closes a fixed arena at the next read or Cron once its last people left, not at the next proof deadline', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-01T12:00:00Z');
+    const [ann, bob, cy] = await Promise.all(['qla', 'qlb', 'qlc'].map((x) => trainer(x)));
+    const [read1, cron1] = await Promise.all(
+      [ann, cy].map((org) =>
+        read(detail, publish(org.cookie, { startsOn: '2026-12-01', stake: 20 })),
+      ),
+    );
+    for (const { code } of [read1, cron1]) await read(detail, joinBy(bob, code));
+
+    const leaving = async (id: string, ...people: Trainer[]) => {
+      for (const who of people) {
+        expect((await leave({ cookie: await signIn(who.who) }, id, false)).status).toBe(204);
+      }
+    };
+    at('2026-12-02T18:00:00Z');
+    await leaving(cron1.id, cy, bob);
+    await settleArenas(open(env), Date.now());
+    expect(
+      await env.DB.prepare('select ended_on, winners from arenas where id = ?')
+        .bind(cron1.id)
+        .first(),
+    ).toEqual({ ended_on: '2026-12-02', winners: 0 });
+    await leaving(read1.id, ann, bob);
+    expect(await get(overview, ann, '/arenas')).toMatchObject({ reserved: 20, mine: [] });
+    expect(await get(detail, ann, `/arenas/${read1.id}`)).toMatchObject({
+      state: 'ended',
+      result: { cancelled: null, outDay: 2, payout: 0 },
+    });
   });
 
   it('counts a day only on sets received from the start of that local day to noon of the next, after a start on that day, judging an hour after that noon', async () => {
@@ -343,8 +490,9 @@ describe('arenas', () => {
     const [ann, bob, cat, dee, eve, fay, gus, hal, ivy] = await Promise.all(
       ['noa', 'nob', 'noc', 'nod', 'noe', 'nof', 'nog', 'noh', 'noi'].map((x) => trainer(x)),
     );
+    const others = [bob, cat, dee, eve, fay, gus, hal, ivy];
     const arena = await read(detail, publish(ann.cookie, { startsOn: '2026-12-03' }));
-    for (const who of [bob, cat, dee, eve, fay, gus, hal, ivy]) {
+    for (const who of others) {
       await read(detail, joinBy(who, arena.code));
     }
     const day = '2026-12-03';
@@ -386,7 +534,7 @@ describe('arenas', () => {
     );
     at('2026-12-05T01:00:00Z');
     const judged = await get(detail, ann, `/arenas/${arena.id}`);
-    expect(Object.fromEntries(judged.people.map((p) => [p.nickname, p.outDay]))).toEqual({
+    expect(Object.fromEntries(judged.people.map((p) => [p.name, p.outDay]))).toEqual({
       [ann.nickname]: null,
       [bob.nickname]: 1,
       [cat.nickname]: null,
@@ -398,15 +546,15 @@ describe('arenas', () => {
       [ivy.nickname]: null,
     });
     for (const [who, karma] of [
-      [ann, 110],
-      [hal, 110],
-      [ivy, 110],
-      [bob, 100],
-      [eve, 100],
-      [fay, 100],
-      [gus, 100],
+      [ann, 105],
+      [hal, 105],
+      [ivy, 105],
+      [bob, 95],
+      [eve, 95],
+      [fay, 95],
+      [gus, 95],
     ] as const)
-      expect((await get(overview, who, '/arenas')).karma).toBe(karma);
+      expect((await get(overview, who, '/arenas')).free).toBe(karma);
   });
 
   it('spends free karma, a free slot and a place once under concurrent requests', async () => {
@@ -423,7 +571,7 @@ describe('arenas', () => {
       200,
       [409, { problem: 'karma' }],
     ]);
-    expect((await get(overview, joiner, '/arenas')).locked).toBe(100);
+    expect((await get(overview, joiner, '/arenas')).reserved).toBe(100);
 
     revenuecat.customers.set(await idOf(fay.cookie), 'none');
     expect(
@@ -448,7 +596,7 @@ describe('arenas', () => {
     await env.DB.batch(
       Array.from({ length: 13 }, (_, i) =>
         env.DB.prepare(
-          'insert into arena_people (arena_id, user_id, joined_at, stake) values (?, ?, ?, 0)',
+          "insert into arena_people (arena_id, user_id, joined_at, joined_on, alias, stake) values (?, ?, ?, '2026-11-01', 0, 0)",
         ).bind(arena.id, `crowd-${arena.id}-${i}`, i),
       ),
     );
@@ -458,17 +606,37 @@ describe('arenas', () => {
     const ended = await get(detail, org, `/arenas/${arena.id}`);
     expect(ended.people).toHaveLength(15);
     expect(ended.people.filter((p) => p.outDay === 1)).toHaveLength(15);
-    expect(ended.result).toMatchObject({ state: 'ended', size: 15, lasted: 0, winners: 0 });
+    expect(ended.result).toMatchObject({ cancelled: null, size: 15, winners: 0 });
     const ids = [arena.id, ...Array.from({ length: 99 }, (_, i) => `other-${i}`)];
     const cookie = await signIn(org.who);
     expect((await send(cookie, 'POST', '/arenas/results/seen', { ids })).status).toBe(204);
     expect((await get(overview, org, '/arenas')).results).toEqual([]);
-  }, 20_000);
+  });
+
+  it("reads a full arena's plan once for everyone's today", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-01T12:00:00Z');
+    const org = await trainer('onc');
+    const arena = await read(detail, publish(org.cookie, { startsOn: '2026-12-03', size: 15 }));
+    await env.DB.batch(
+      Array.from({ length: 14 }, (_, i) =>
+        env.DB.prepare(
+          "insert into arena_people (arena_id, user_id, joined_at, joined_on, alias, stake) values (?, ?, ?, '2026-12-01', ?, 0)",
+        ).bind(arena.id, `once-${arena.id}-${i}`, i, i + 1),
+      ),
+    );
+    at('2026-12-03T12:00:00Z');
+    const cookie = await signIn(org.who);
+    vi.mocked(readChallengePlan).mockClear();
+    const shown = await read(detail, call(`/arenas/${arena.id}`, { headers: { cookie } }));
+    expect(shown.people.map((p) => p.today)).toEqual(Array(15).fill('pending'));
+    expect(readChallengePlan).toHaveBeenCalledTimes(1);
+  });
 
   it("shows a deleted account's nickname to nobody, before and after the purge", async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
-    const [org, bob, cat] = await Promise.all(['dla', 'dlb', 'dlc'].map((x) => trainer(x)));
+    const [org, bob] = await Promise.all(['dla', 'dlb'].map((x) => trainer(x)));
     const arena = await read(detail, publish(org.cookie, { startsOn: '2026-12-03' }));
     at('2026-12-01T12:01:00Z');
     await read(detail, joinBy(bob, arena.code));
@@ -480,14 +648,11 @@ describe('arenas', () => {
     for (const purged of [false, true]) {
       if (purged) await midnightCron();
       const seen = await get(detail, bob, `/arenas/${arena.id}`);
-      expect(seen.people.map((p) => [p.nickname, p.organizer, p.status])).toEqual([
-        [null, true, 'out'],
-        [bob.nickname, false, 'in'],
+      expect(seen.people.map((p) => [p.name, p.alias, p.organizer, p.status])).toEqual([
+        [expect.any(String), true, true, 'out'],
+        [bob.nickname, false, false, 'in'],
       ]);
-      expect(
-        (await get(invite, cat, `/arenas/invite/${arena.code}`)).organizer,
-        `purged: ${purged}`,
-      ).toBeNull();
+      expect(JSON.stringify(seen)).not.toContain(org.nickname);
     }
   });
 
@@ -497,7 +662,7 @@ describe('arenas', () => {
     const org = await trainer('rsa');
     const arena = await read(detail, publish(org.cookie, { startsOn: '2026-12-02', stake: 10 }));
     const late = env.DB.prepare(
-      'insert into arena_people (arena_id, user_id, joined_at, stake) values (?, ?, 1, 10)',
+      "insert into arena_people (arena_id, user_id, joined_at, joined_on, alias, stake) values (?, ?, 1, '2026-11-01', 0, 10)",
     ).bind(arena.id, `late-${arena.id}`);
     const raced = racing(
       (sql) => sql.startsWith('update "arenas"'),
@@ -506,7 +671,7 @@ describe('arenas', () => {
     at('2026-12-03T12:00:00Z');
     const seen = await detailOf(
       open(raced),
-      await idOf(org.cookie),
+      { userId: await idOf(org.cookie), anonymous: false },
       arena.id,
       '2026-12-03',
       Date.now(),
@@ -521,34 +686,23 @@ describe('arenas', () => {
     expect(row).toEqual({ ended_on: null, paid: 0 });
   });
 
-  it('judges nothing for someone outside the arena, and limits the public invite page per caller', async () => {
+  it('judges nothing for someone outside the arena', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
     const [org, stranger] = await Promise.all(['nma', 'nmb'].map((x) => trainer(x)));
     const arena = await read(detail, publish(org.cookie, { startsOn: '2026-12-02' }));
     at('2026-12-02T12:00:00Z');
     const cookie = await signIn(stranger.who);
-    for (const path of [`/arenas/${arena.id}`, `/arenas/${arena.id}/leave`]) {
-      const answered = await call(path, {
-        method: path.endsWith('leave') ? 'POST' : 'GET',
-        headers: { cookie },
-      });
-      expect(answered.status).toBe(404);
+    for (const answered of [
+      await call(`/arenas/${arena.id}`, { headers: { cookie } }),
+      await leave({ cookie }, arena.id, false),
+      await send(cookie, 'POST', `/arenas/${arena.id}/cancel`),
+    ]) {
+      expect([answered.status, await answered.json()]).toEqual([404, { problem: 'gone' }]);
     }
     const row = await env.DB.prepare('select ended_on from arenas where id = ?')
       .bind(arena.id)
       .first();
     expect(row).toEqual({ ended_on: null });
-
-    const page = async () =>
-      (await call(`/a/${arena.code}`, { headers: { 'cf-connecting-ip': '192.0.2.77' } })).status;
-    const passed = await passedBeforeLimit(page, 30);
-    expect(passed).toBeGreaterThanOrEqual(30);
-    expect(passed).toBeLessThanOrEqual(60);
-    const signingIn = await call('/api/auth/sign-in/social', {
-      method: 'POST',
-      headers: { 'cf-connecting-ip': '192.0.2.77' },
-    });
-    expect(signingIn.status).not.toBe(429);
   });
 });

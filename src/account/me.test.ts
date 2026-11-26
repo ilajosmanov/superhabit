@@ -8,6 +8,7 @@ import { db as database } from '@/storage/database';
 import { consentsGiven, POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
 import { account, LOCAL, writeAccount } from '@/storage/account';
 import { enqueue } from '@/storage/outbox';
+import { today } from '@/lib/day';
 import { outbox, settings } from '@/storage/schema';
 
 const fake = vi.hoisted(() => ({
@@ -123,7 +124,7 @@ describe('the profile page', () => {
     expect(db().select().from(outbox).all()).toEqual([]);
   });
 
-  it('hands over to startup only once the server deleted the account', async () => {
+  it('hands over to startup only once the server deleted the account, sent with the phone’s date', async () => {
     const deleted = vi.fn();
     fake.fetch.mockRejectedValueOnce(new Error('fetch failed: Unable to resolve host'));
     fake.reachable.mockReturnValue(false);
@@ -137,7 +138,10 @@ describe('the profile page', () => {
     server();
     actor.send({ type: 'delete' });
     await waitFor(actor, (s) => s.status === 'done');
-    expect(sent().at(-1)).toEqual([expect.stringMatching(/\/account$/), { method: 'DELETE' }]);
+    expect(sent().at(-1)).toEqual([
+      expect.stringMatching(/\/account$/),
+      { method: 'DELETE', headers: { 'x-phone-date': today() } },
+    ]);
     expect(deleted).toHaveBeenCalledTimes(1);
   });
 

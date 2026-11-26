@@ -1,9 +1,9 @@
 import { useMachine } from '@xstate/react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { FAILURE_TEXT } from '@/account/call';
+import { refusalText } from '@/arenas/arena-view';
+import { nicknameShape } from '@/arenas/contract';
 import { nickname } from '@/arenas/nickname';
-import { nicknameShape } from '@/arenas/nickname-shape';
 import { Chip, ChipRow } from '@/components/chip';
 import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
@@ -11,25 +11,15 @@ import { PrimaryButton } from '@/components/primary-button';
 import { Sheet } from '@/components/sheet';
 import { TonalButton } from '@/components/tonal-button';
 
-const SHAPE = {
-  short: 'At least 3 characters.',
-  long: '20 characters at most.',
-  start: 'Start with a letter.',
-  characters: 'Letters, digits, dots and underscores only.',
-} as const;
+import { NicknameInput, SHAPE } from './nickname-input';
+import { failureText } from './unloaded';
 
-function NicknameFlow({
-  logic,
-  onDone,
-}: {
-  logic: typeof nickname;
-  onDone: (name: string) => void;
-}) {
+function NicknameFlow({ onDone }: { onDone: (name: string) => void }) {
   const colors = useColors();
-  const [state, send] = useMachine(logic, { input: { onDone } });
-  const { name, check, failed } = state.context;
+  const [state, send] = useMachine(nickname, { input: { onDone } });
+  const { name, check, failed, refused } = state.context;
   const shape = name === '' ? null : nicknameShape(name);
-  const free = check?.free === true && check.valid;
+  const free = check?.free === true;
   const taken = check !== null && !free;
   const bad = shape !== null || taken;
 
@@ -63,20 +53,20 @@ function NicknameFlow({
     );
   }
 
-  const hint = failed
-    ? FAILURE_TEXT[failed]
-    : shape
-      ? SHAPE[shape]
-      : check === null
-        ? name === ''
-          ? null
-          : 'Checking…'
-        : free
-          ? 'Free'
-          : check.valid
-            ? 'Someone has that one. Try:'
-            : "That one can't be used. Try another.";
-  const tint = bad || failed ? colors.warn : free ? colors.mark : colors.muted;
+  const hint = refused
+    ? refusalText(refused)
+    : failed
+      ? failureText(failed)
+      : shape
+        ? SHAPE[shape]
+        : check === null
+          ? name === ''
+            ? null
+            : 'Checking…'
+          : free
+            ? 'Free'
+            : 'Someone has that one. Try:';
+  const tint = bad || failed || refused ? colors.warn : free ? colors.mark : colors.muted;
   return (
     <>
       <View className="gap-3">
@@ -84,37 +74,23 @@ function NicknameFlow({
           Pick a nickname
         </Text>
         <Text className="font-sans text-base leading-normal text-soft">
-          People in your arenas know you by it. It stays yours for good: nobody else can take it,
-          and it can&apos;t be changed.
+          People in your arenas see it. It stays yours for good: nobody else can take it, and it
+          can&apos;t be changed.
         </Text>
       </View>
       <View className="gap-2">
-        <Text className="font-label text-xs tracking-widest" style={{ color: tint }}>
-          NICKNAME
-        </Text>
-        <View
-          className="h-14 justify-center rounded-2xl border-2 px-4"
-          style={{ borderColor: tint }}
-        >
-          <TextInput
-            accessibilityLabel="Nickname"
-            value={name}
-            onChangeText={(typed) => send({ type: 'type', name: typed.trim() })}
-            autoFocus
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={24}
-            returnKeyType="next"
-            onSubmitEditing={() => send({ type: 'next' })}
-            cursorColor={colors.mark}
-            selectionColor={colors.line}
-            maxFontSizeMultiplier={1.2}
-            className="h-8 p-0 font-sans text-xl text-chalk"
-          />
-        </View>
+        <NicknameInput
+          label="Nickname"
+          value={name}
+          tint={tint}
+          autoFocus
+          returnKeyType="next"
+          onChange={(typed) => send({ type: 'type', name: typed })}
+          onSubmit={() => send({ type: 'next' })}
+        />
         {hint && (
           <View accessibilityLiveRegion="polite" className="flex-row items-center gap-2">
-            {(free || bad) && (
+            {(free || bad || refused) && (
               <Icon name={free ? 'check_circle' : 'error'} size={18} color={tint} filled={free} />
             )}
             <Text className="font-sans text-base" style={{ color: tint }}>
@@ -144,16 +120,14 @@ export function NicknameSheet({
   open,
   onDismiss,
   onDone,
-  logic = nickname,
 }: {
   open: boolean;
   onDismiss: () => void;
   onDone: (name: string) => void;
-  logic?: typeof nickname;
 }) {
   return (
     <Sheet open={open} onDismiss={onDismiss} pinFooter={false}>
-      <NicknameFlow logic={logic} onDone={onDone} />
+      <NicknameFlow onDone={onDone} />
     </Sheet>
   );
 }

@@ -5,7 +5,7 @@ description: Model-check (TLA+, TLC) that the RepRepGo phone app never sends one
 
 # Check: no cross-account writes
 
-**Property.** Every request that writes to the server (`/sync` POST, `/consent` PUT, `/traces` PUT, `/videos` DELETE) or pulls rows into the phone (`keepPage`, `/me` in `hearVideosDeleteOn`, the local forget after `/videos` DELETE) carries the session cookie of the account whose data it is, or of the account that data was merged into (anonymous → Google), or no session at all.
+**Property.** Every request that writes to the server (`/sync` POST, `/consent` PUT, `/traces` PUT, `/videos` DELETE) or pulls rows into the phone (`keepPage`, `/me` in `hearVideosDeleteOn`, the local forget after `/videos` DELETE, the arena runs kept after `/arenas` and `/arenas/:id`) carries the session cookie of the account whose data it is, or of the account that data was merged into (anonymous → Google), or no session at all.
 
 **Harm if broken.** One person's workouts, challenges or trace-sharing consent land in another person's server account, or one person's "Delete backed-up videos" deletes another person's cloud videos (two Google accounts on one phone, or a signed-out account whose session expired while someone else signs in).
 
@@ -31,6 +31,10 @@ Read a violation with the pstack `/statechart` skill (it turns the TLC trace int
 ### `grant` (open, reported 2026-11-19)
 
 `grant()` in `src/account/consent.ts` checks `account()?.signedOut` before `await settle()` and sends `tell(true)` after it. In that gap: the server ends A's session, then someone signs in with Google as B and reaches the "Sign in as B?" dialog (the cookie is now B's). `tell(true)` then sends A's "yes, share my traces" under B's session, so B's account records a consent B never gave. The gap only exists when the previous answer was No (`answerNow() === false`), and the sign-in has to finish within a file move, so it is very unlikely in practice. The fix the model was checked with: repeat the signed-out check (or compare the cookie's user to `owner`) right before `tell(true)`. Once the code is fixed, make the `GrantTell` guard unconditional and delete `GrantRechecks` from the model and both configs.
+
+### `keepArenaRuns` (fixed 2026-11-25)
+
+Found by this model when the arena reads joined it: A's session ends, someone signs in as B and reaches "Sign in as B?" (the cookie is now B's), and the app is killed. Reopened, A is still kept and signed out with B's cookie; tapping A's arena row on Home opened the arena page, whose `/arenas/:id` went out with B's cookie and wrote B's answer (or a 404 close) into A's runs. `ask` in `src/arenas/server.ts` now refuses while the kept account is signed out; the `~signedOut` guard on `ArenaRead` models exactly that.
 
 ### `deleteCloudVideos` (fixed 2026-11-22)
 
@@ -62,8 +66,9 @@ Covered code, last confirmed against commit `aab07fe` (2026-11-19). `git diff aa
 | `adopt` inside `GrantAdopt`, `SignInKeep`, `ReplaceAdopt`, `AskGot` | `adopt` in `src/account/adopt.ts`                                                                                                                                          |
 | `HearStart`, `HearAsk`, `HearKeep`                                  | `hearVideosDeleteOn` in `src/account/video-backup.ts` (`/me` in `syncTurn`, then `forgetCloudVideos` / `keepVideosDeleteOn`); called by `round` in keep-synced.ts          |
 | `DeleteAsk`, `DeleteSend`, `DeleteForget`                           | `deleteCloudVideos` and the `backups` machine in `src/account/video-backup.ts`, its dialog in `src/account/components/video-backup-card.tsx`                               |
+| `ArenaRead`                                                         | `readOverview`, `readDetail` (`ask`, then `keepArenaRuns` / `leaveArena`) in `src/arenas/server.ts`; called by `round` in keep-synced.ts and by the arena screens          |
 
-Video rows confirmed against the uncommitted `video-backup` change (2026-11-22); the `ads` consent rows (`grantAds`, `declineAds`, the per-kind withdrawal loop) against the `meta-ads` change (2026-11-22). RevenueCat's `$fbAnonId` (`setFBAnonymousID` in `src/account/purchases.ts`) was read, not modelled: both calls run inside `identityTurn` in the same tick as their account check.
+Arena rows confirmed against the uncommitted `arenas` change (2026-11-26): `ask` and every arena write (runs and the saved answers) also refuse while the cookie is crossed, from `crossCookie()` just before the Google `signIn.social` until `keepSignIn` adopted the account or the "Sign in as B?" dialog's Keep ended that session (`uncrossCookie`); `ArenaRead`'s `signIn \notin {"social", "keep", "asking", "clear", "adopt"}` is that refusal. Earlier (2026-11-25): the reads take no turn, and `ArenaRead`'s `~signedOut` is `ask`'s signed-out refusal. The request and the keep are one action although a network await sits between them: the keep writes only while `sessionNow()` (the account, and the sign-in count) is what it was at the request, and `merged` only grows, so a read whose cookie is not crossed when it goes out cannot become crossed by its keep. That one step is exact because `sameAccount` checks the session and `signedOut` inside the same synchronous block as each local write (`keepArenaRuns`, the 404 and Leave `leaveArena`), with no `await` between the check and the write. Two actions with the owner and cookie kept in variables said the same but grew the state graph past 200 million states. Video rows confirmed against the uncommitted `video-backup` change (2026-11-22); the `ads` consent rows (`grantAds`, `declineAds`, the per-kind withdrawal loop) against the `meta-ads` change (2026-11-22). RevenueCat's `$fbAnonId` (`setFBAnonymousID` in `src/account/purchases.ts`) was read, not modelled: both calls run inside `identityTurn` in the same tick as their account check.
 
 Read on purpose and not modelled:
 

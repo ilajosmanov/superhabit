@@ -4,8 +4,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
+import { GUTTER } from '@/components/screen';
 
 const styles = StyleSheet.create({
+  bleed: { marginHorizontal: -GUTTER, paddingHorizontal: GUTTER },
   row: {
     minHeight: 72,
     paddingVertical: 12,
@@ -22,7 +24,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  body: { flex: 1, minWidth: 0, gap: 6 },
+  body: { flex: 1, minWidth: 0, gap: 6, overflow: 'hidden' },
   end: { alignItems: 'flex-end', gap: 4 },
   rule: {
     flexDirection: 'row',
@@ -65,40 +67,42 @@ export function ArenaRow({
       disabled={!onPress}
       android_ripple={onPress ? { color: colors.line } : undefined}
       onPress={onPress}
-      style={[styles.row, { borderColor: colors.line }]}
+      style={styles.bleed}
     >
-      <View style={[styles.tile, { borderColor: colors.line }]}>
-        {figure ?? (icon && <Icon name={icon} size={22} color={colors.soft} />)}
-      </View>
-      <View style={styles.body}>
-        <Text numberOfLines={1} className="font-sans text-lg text-chalk">
-          {name}
-        </Text>
-        <Text numberOfLines={1} className="font-label text-xs tracking-widest text-muted">
-          {sub}
-        </Text>
-        {how && (
-          <Text
-            numberOfLines={1}
-            className="font-label text-xs tracking-widest"
-            style={{ color: won ? colors.mark : colors.muted }}
-          >
-            {how}
+      <View style={[styles.row, { borderColor: colors.line }]}>
+        <View style={[styles.tile, { borderColor: colors.line }]}>
+          {figure ?? (icon && <Icon name={icon} size={22} color={colors.soft} />)}
+        </View>
+        <View style={styles.body}>
+          <Text numberOfLines={1} className="font-sans text-lg text-chalk">
+            {name}
           </Text>
+          <Text numberOfLines={1} className="font-label text-xs tracking-widest text-muted">
+            {sub}
+          </Text>
+          {how && (
+            <Text
+              numberOfLines={1}
+              className="font-label text-xs tracking-widest"
+              style={{ color: won ? colors.mark : colors.muted }}
+            >
+              {how}
+            </Text>
+          )}
+        </View>
+        {num !== undefined && (
+          <View style={styles.end}>
+            <Text
+              maxFontSizeMultiplier={1.2}
+              className="font-sans text-3xl font-extralight tracking-tighter"
+              style={{ color: dim ? colors.muted : colors.chalk }}
+            >
+              {num}
+            </Text>
+            {unit && <Text className="font-label text-xs tracking-widest text-muted">{unit}</Text>}
+          </View>
         )}
       </View>
-      {num !== undefined && (
-        <View style={styles.end}>
-          <Text
-            maxFontSizeMultiplier={1.2}
-            className="font-sans text-3xl font-extralight tracking-tighter"
-            style={{ color: dim ? colors.muted : colors.chalk }}
-          >
-            {num}
-          </Text>
-          {unit && <Text className="font-label text-xs tracking-widest text-muted">{unit}</Text>}
-        </View>
-      )}
     </Pressable>
   );
 }

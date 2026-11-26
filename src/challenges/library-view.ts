@@ -202,13 +202,22 @@ export function ownChallenges(library: Library) {
   });
 }
 
+export function readyMade(library: Library) {
+  return SUGGESTED_CHALLENGES.flatMap(({ id }) => {
+    const row = library.challenges.find((c) => c.id === id);
+    const version = row && row.retiredAt === null && current(library, row);
+    return version ? [{ id, version }] : [];
+  });
+}
+
 export const complexOnes = (library: Library) =>
   ownChallenges(library).flatMap(({ id, version }) => (countsToLimit(version.parts) ? [id] : []));
 
 export function arenaRun(library: Library, arenaId: string, today: Day) {
-  const run = library.runs.findLast(
-    (one) => one.groupChallengeId === arenaId && one.endedOn === null,
-  );
+  const cycles = library.runs
+    .filter((one) => one.groupChallengeId === arenaId && !(one.endedOn && one.endedOn <= today))
+    .sort((a, b) => a.startedOn.localeCompare(b.startedOn));
+  const run = cycles.findLast((one) => one.startedOn <= today) ?? cycles[0];
   return run ? (challengePage(library, run.challengeId, today, run.id)?.joined ?? null) : null;
 }
 

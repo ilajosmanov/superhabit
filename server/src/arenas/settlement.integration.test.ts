@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { detail } from '@/arenas/contract';
+import { detail, overview } from '@/arenas/contract';
 import { addDays } from '@/lib/day';
 import { deleteAccount, purgeDeleted } from '../account/store';
 import { open } from '../db/db';
 import {
+  arena as settings,
   arenaRun,
   at,
   get,
@@ -18,8 +19,9 @@ import {
   type Trainer,
 } from '../__fixtures__/arenas';
 import { push } from '../__fixtures__/outbox';
+import { proofUntil } from '../sync/store';
 import { call, cronAt, env, idOf, signIn } from '../__fixtures__/worker';
-import { cancel, detail as detailOf, join, publish as publishAs, settleArenas } from './store';
+import { detail as detailOf, join, leave, publish as publishAs, settleArenas } from './store';
 
 const row = (sql: string, ...values: unknown[]) =>
   env.DB.prepare(sql)
@@ -64,7 +66,7 @@ describe('arena settlement', () => {
     at('2026-12-01T12:00:00Z');
     const [ann, bob] = await Promise.all(['kda', 'kdb'].map((x) => trainer(x)));
     const startsOn = '2026-12-03';
-    const arena = await read(detail, publish(ann.cookie, { startsOn, days: null, stake: 50 }));
+    const arena = await read(detail, publish(ann.cookie, { startsOn, endless: true, stake: 50 }));
     at('2026-12-01T12:01:00Z');
     await read(detail, joinBy(bob, arena.code));
     await trained(ann, arena.id, startsOn, '2026-12-03');
@@ -82,11 +84,11 @@ describe('arena settlement', () => {
     });
     await cron('2026-12-06T01:00:00Z');
     const ended = await get(detail, bob, `/arenas/${arena.id}`);
-    expect(ended.people.map((p) => [p.nickname, p.outDay])).toEqual([
+    expect(ended.people.map((p) => [p.alias ? null : p.name, p.outDay])).toEqual([
       [null, null],
       [bob.nickname, 2],
     ]);
-    expect(ended.result).toMatchObject({ state: 'ended', winners: 1, payout: 0, pot: 100 });
+    expect(ended.result).toMatchObject({ cancelled: null, winners: 1, payout: 0, pot: 100 });
     await cron('2026-12-07T00:00:00Z');
     expect(await row('select count(*) as n from workouts where user_id = ?', annId)).toEqual({
       n: 0,
@@ -145,7 +147,7 @@ describe('arena settlement', () => {
     }));
     const statements = people.flatMap(({ id, days }) => [
       env.DB.prepare(
-        'insert into arena_people (arena_id, user_id, joined_at, stake) values (?, ?, 1, 0)',
+        "insert into arena_people (arena_id, user_id, joined_at, joined_on, alias, stake) values (?, ?, 1, '2026-11-01', 0, 0)",
       ).bind(arena.id, id),
       env.DB.prepare(
         "insert into runs (user_id, id, challenge_id, group_challenge_id, started_on, received_at) values (?, 'run', 'challenge', ?, ?, 1)",
@@ -156,8 +158,8 @@ describe('arena settlement', () => {
         const received = Date.parse(`${day}T20:00:00Z`);
         return [
           env.DB.prepare(
-            "insert into workouts (user_id, id, run_id, day, started_at, ended_at, tz_offset_min, tz, app_version, received_at) values (?, ?, 'run', ?, ?, ?, 0, 'UTC', '1.0.0', ?)",
-          ).bind(id, day, day, started, started + 120_000, received),
+            "insert into workouts (user_id, id, run_id, day, started_at, ended_at, tz_offset_min, tz, proof_until, app_version, received_at) values (?, ?, 'run', ?, ?, ?, 0, 'UTC', ?, '1.0.0', ?)",
+          ).bind(id, day, day, started, started + 120_000, proofUntil(day, 'UTC', 0), received),
           env.DB.prepare(
             `insert into sets (user_id, id, workout_id, plan_step, exercise, goal, reps, no_reps, held_ms, started_at, ended_at, counter_version, attempts, received_at) values (?, ?, ?, 0, 'squat', '{"type":"reps","n":10}', 10, 0, 0, ?, ?, '1.1.0', '[]', ?)`,
           ).bind(id, `${day}-set`, day, started, started + 60_000, received),
@@ -166,10 +168,10 @@ describe('arena settlement', () => {
     ]);
     await env.DB.batch(statements);
 
-    const orgId = await idOf(org.cookie);
+    const reader = { userId: await idOf(org.cookie), anonymous: false };
     const seen = async (today: string) => {
       at(`${today}T01:00:00Z`);
-      const found = await detailOf(open(env), orgId, arena.id, today, Date.now());
+      const found = await detailOf(open(env), reader, arena.id, today, Date.now());
       return found?.people ?? [];
     };
     const outOn = (days: number, through: number) => (days < through ? days + 1 : null);
@@ -191,23 +193,39 @@ describe('arena settlement', () => {
     const expected = [1, ...people.map(({ days }) => outOn(days, 7))].sort(byDay);
     expect(ended.people.map((p) => p.outDay).sort(byDay)).toEqual(expected);
     const lasted = people.filter(({ days }) => days === 7).length;
-    expect(ended.result).toMatchObject({ state: 'ended', size: 15, lasted, winners: lasted });
+    expect(ended.result).toMatchObject({ cancelled: null, size: 15, winners: lasted });
   });
 
   it('judges at most 30 arena-days a Cron run, leaving the rest to the next runs', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
     const backlog = ['backlog-a', 'backlog-b'];
+    const startsOn = '2026-12-01';
     await env.DB.batch(
       backlog.flatMap((id) => [
         env.DB.prepare(
-          "insert into arenas (id, owner_id, code, name, plan, daily_total, days, starts_on, stake, size, created_at) values (?1, 'owner', ?1, 'Backlog', ?2, 0, 30, '2026-12-03', 0, 10, 1)",
-        ).bind(id, JSON.stringify(PLAN)),
+          "insert into arenas (id, owner_id, code, name, plan, days, daily_total, endless, starts_on, stake, size) values (?1, 'owner', ?1, 'Backlog', ?2, 30, 0, 0, ?3, 0, 10)",
+        ).bind(id, JSON.stringify(PLAN), startsOn),
         ...['ann', 'bob'].map((who) =>
           env.DB.prepare(
-            'insert into arena_people (arena_id, user_id, joined_at, stake) values (?, ?, 1, 0)',
+            "insert into arena_people (arena_id, user_id, joined_at, joined_on, alias, stake) values (?, ?, 1, '2026-11-01', 0, 0)",
           ).bind(id, `${who}-${id}`),
         ),
+        env.DB.prepare(
+          "insert into runs (user_id, id, challenge_id, group_challenge_id, started_on, received_at) values (?, 'run', 'challenge', ?, ?, 1)",
+        ).bind(`ann-${id}`, id, startsOn),
+        ...Array.from({ length: 30 }, (_, d) => {
+          const day = addDays(startsOn, d);
+          const started = Date.parse(`${day}T08:00:00Z`);
+          return [
+            env.DB.prepare(
+              "insert into workouts (user_id, id, run_id, day, started_at, ended_at, tz_offset_min, tz, proof_until, app_version, received_at) values (?, ?, 'run', ?, ?, ?, 0, 'UTC', ?, '1.0.0', ?)",
+            ).bind(`ann-${id}`, day, day, started, started, proofUntil(day, 'UTC', 0), started),
+            env.DB.prepare(
+              `insert into sets (user_id, id, workout_id, plan_step, exercise, goal, reps, no_reps, held_ms, started_at, ended_at, counter_version, attempts, received_at) values (?, ?, ?, 0, 'squat', '{"type":"reps","n":10}', 10, 0, 0, ?, ?, '1.1.0', '[]', ?)`,
+            ).bind(`ann-${id}`, `${day}-set`, day, started, started, started),
+          ];
+        }).flat(),
       ]),
     );
     const judged = async () =>
@@ -231,15 +249,15 @@ describe('arena settlement', () => {
     await read(detail, joinBy(bob, arena.code));
     const bobId = await idOf(bob.cookie);
     const leaving = env.DB.prepare(
-      "update arena_people set out_day = 3, out_on = '2026-12-05' where arena_id = ? and user_id = ?",
+      'update arena_people set out_day = 3 where arena_id = ? and user_id = ?',
     ).bind(arena.id, bobId);
     const raced = racing(
       (sql) => sql.startsWith('update "arena_people"'),
       () => leaving.run(),
     );
     at('2026-12-05T01:00:00Z');
-    const orgId = await idOf(org.cookie);
-    const seen = await detailOf(open(raced), orgId, arena.id, '2026-12-05', Date.now());
+    const reader = { userId: await idOf(org.cookie), anonymous: false };
+    const seen = await detailOf(open(raced), reader, arena.id, '2026-12-05', Date.now());
     expect(raced.raced()).toBe(true);
     expect(seen?.people.map((p) => p.outDay)).toEqual([null, 3]);
     expect(await row('select judged_through from arenas where id = ?', arena.id)).toEqual({
@@ -247,38 +265,11 @@ describe('arena settlement', () => {
     });
   });
 
-  it('refuses a join whose karma an arena settling between its read and its insert took', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    at('2026-12-01T12:00:00Z');
-    const [org, joiner, other] = await Promise.all(['kra', 'krb', 'krc'].map((x) => trainer(x)));
-    const lost = await read(
-      detail,
-      publish(org.cookie, { startsOn: '2026-12-03', days: null, stake: 100 }),
-    );
-    await read(detail, joinBy(joiner, lost.code));
-    const next = await read(detail, publish(other.cookie, { startsOn: '2026-12-06', stake: 10 }));
-    await trained(org, lost.id, '2026-12-03', '2026-12-03');
-
-    const orgId = await idOf(org.cookie);
-    const joinerId = await idOf(joiner.cookie);
-    const raced = racing(
-      (sql) => sql.startsWith('insert into "arena_people"'),
-      () => detailOf(open(env), orgId, lost.id, '2026-12-05', Date.parse('2026-12-05T01:00:00Z')),
-    );
-    at('2026-12-04T23:59:00Z');
-    const joined = await join(open(raced), joinerId, next.code, '2026-12-04', Date.now());
-    expect(raced.raced()).toBe(true);
-    expect(joined).toEqual({ problem: 'karma' });
-    expect(
-      await row('select 1 from arena_people where arena_id = ? and user_id = ?', next.id, joinerId),
-    ).toBeNull();
-  });
-
-  it('retries a join or publish once when an unrelated arena ended under it, then answers busy', async () => {
+  it('retries a join or publish once when the caller left another arena under it, then answers busy, or the arena a twin made meanwhile', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
     const [org, joiner, ...others] = await Promise.all(
-      ['bza', 'bzb', 'bzc', 'bzd', 'bze', 'bzf', 'bzg'].map((x) => trainer(x)),
+      ['bza', 'bzb', 'bzc', 'bzd', 'bze', 'bzf', 'bzg', 'bzh'].map((x) => trainer(x)),
     );
     const startsOn = '2026-12-05';
     const target = await read(detail, publish(org.cookie, { startsOn }));
@@ -289,12 +280,12 @@ describe('arena settlement', () => {
       })),
     );
     for (const { arena } of theirs) await read(detail, joinBy(joiner, arena.code));
-    const ends = theirs.map(
-      ({ id, arena }) =>
-        () =>
-          cancel(open(env), id, arena.id, '2026-12-01', Date.now()),
-    );
     const joinerId = await idOf(joiner.cookie);
+    const ends = theirs.map(
+      ({ arena }) =>
+        () =>
+          leave(open(env), joinerId, arena.id, '2026-12-01', Date.now(), true),
+    );
     const today = '2026-12-01';
     const inserting = (table: string) => (sql: string) => sql.startsWith(`insert into "${table}"`);
 
@@ -309,26 +300,54 @@ describe('arena settlement', () => {
     });
     expect(once.raced()).toBe(true);
 
-    const publishing = racing(inserting('arenas'), ...ends.slice(3));
-    const settings = {
-      name: 'Squat week',
-      plan: PLAN,
-      dailyTotal: false,
-      days: 7,
-      startsOn,
-      stake: 0,
-      size: 10,
-    };
+    const publishing = racing(inserting('arenas'), ...ends.slice(3, 5));
     expect(
-      await publishAs(open(publishing), joinerId, settings, today, Date.now(), async () => false),
+      await publishAs(
+        open(publishing),
+        joinerId,
+        settings({ startsOn, stake: 0 }),
+        today,
+        Date.now(),
+        async () => false,
+      ),
     ).toEqual({ problem: 'busy' });
     expect(publishing.raced()).toBe(true);
+
+    const input = settings({ startsOn, stake: 0 });
+    const publishingAs = (db: typeof env) =>
+      publishAs(open(db), joinerId, input, today, Date.now(), async () => false);
+    const twinned = racing(inserting('arenas'), ...ends.slice(5), () => publishingAs(env));
+    expect(await publishingAs(twinned)).toEqual({ id: input.id });
+    expect(twinned.raced()).toBe(true);
+  });
+
+  it('answers a publish whose twin with the same id landed mid-request with that arena, never the limit or karma the twin took', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-01T12:00:00Z');
+    const today = '2026-12-01';
+    for (const [name, stake] of [
+      ['twk', 100],
+      ['twl', 5],
+    ] as const) {
+      const userId = await idOf((await trainer(name)).cookie);
+      const input = settings({ startsOn: '2026-12-02', stake });
+      const publishing = (db: typeof env) =>
+        publishAs(open(db), userId, input, today, Date.now(), async () => false);
+      const raced = racing(
+        (sql) => sql.includes('from "nicknames"'),
+        () => publishing(env),
+      );
+      expect(await publishing(raced), name).toEqual({ id: input.id });
+      expect(raced.raced()).toBe(true);
+    }
   });
 
   it('lands no join or publish for an account deleted while the request was in flight', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
-    const [org, joiner, owner] = await Promise.all(['dfa', 'dfb', 'dfc'].map((x) => trainer(x)));
+    const [org, joiner, owner, late] = await Promise.all(
+      ['dfa', 'dfb', 'dfc', 'dfd'].map((x) => trainer(x)),
+    );
     const arena = await read(detail, publish(org.cookie, { startsOn: '2026-12-05' }));
     const today = '2026-12-01';
 
@@ -341,7 +360,6 @@ describe('arena settlement', () => {
     expect(joining.raced()).toBe(true);
     expect(await row('select 1 from arena_people where user_id = ?', joinerId)).toBeNull();
 
-    const late = await trainer('dfd');
     const lateId = await idOf(late.cookie);
     const deleting = racing(
       (sql) => sql.startsWith('insert into "deletions"'),
@@ -356,16 +374,14 @@ describe('arena settlement', () => {
       (sql) => sql.startsWith('insert into "arenas"'),
       () => deleteAccount(open(env), ownerId, today),
     );
-    const settings = {
-      name: 'Squat week',
-      plan: [{ steps: [{ exercise: 'squat', goal: { type: 'reps', n: 10 } }], rounds: 1 }],
-      dailyTotal: false,
-      days: 7,
-      startsOn: '2026-12-05',
-      stake: 0,
-      size: 10,
-    };
-    await publishAs(open(publishing), ownerId, settings, today, Date.now(), async () => false);
+    await publishAs(
+      open(publishing),
+      ownerId,
+      settings({ startsOn: '2026-12-05', stake: 0 }),
+      today,
+      Date.now(),
+      async () => false,
+    );
     expect(publishing.raced()).toBe(true);
     expect(await row('select 1 from arenas where owner_id = ?', ownerId)).toBeNull();
     expect(await row('select 1 from arena_people where user_id = ?', ownerId)).toBeNull();
@@ -376,7 +392,7 @@ describe('arena settlement', () => {
     at('2026-12-01T12:00:00Z');
     const [ann, bob, cy] = await Promise.all(['rpa', 'rpb', 'rpc'].map((x) => trainer(x)));
     const startsOn = '2026-12-03';
-    const arena = await read(detail, publish(ann.cookie, { startsOn, days: null, stake: 50 }));
+    const arena = await read(detail, publish(ann.cookie, { startsOn, endless: true, stake: 50 }));
     at('2026-12-01T12:01:00Z');
     await read(detail, joinBy(bob, arena.code));
     await trained(ann, arena.id, startsOn, '2026-12-03');
@@ -401,7 +417,7 @@ describe('arena settlement', () => {
     });
     await cron('2026-12-06T01:00:00Z');
     expect((await get(detail, bob, `/arenas/${arena.id}`)).result).toMatchObject({
-      state: 'ended',
+      cancelled: null,
       winners: 1,
       payout: 0,
       pot: 100,
@@ -431,14 +447,14 @@ describe('arena settlement', () => {
       for (const day of ['2026-12-03', '2026-12-04']) await trained(who, arena.id, startsOn, day);
     }
     const ids = await Promise.all([ann, kim].map((who) => idOf(who.cookie)));
-    const deleting = (who: Trainer, timezone?: string, bindings = env) =>
-      call('/account', { method: 'DELETE', headers: { cookie: who.cookie }, timezone }, bindings);
+    const deleting = (who: Trainer, phoneDate?: string, bindings = env) =>
+      call('/account', { method: 'DELETE', headers: { cookie: who.cookie }, phoneDate }, bindings);
 
     at('2026-12-04T22:30:00Z');
-    expect((await deleting(ann, 'Europe/Helsinki')).status).toBe(204);
-    expect(
-      (await deleting(kim, 'Europe/Helsinki', failingAt('update "arena_people"'))).status,
-    ).toBe(500);
+    expect((await deleting(ann, '2026-12-05')).status).toBe(204);
+    expect((await deleting(kim, '2026-12-05', failingAt('update "arena_people"'))).status).toBe(
+      500,
+    );
     at('2026-12-06T00:30:00Z');
     expect((await deleting(kim)).status).toBe(204);
     expect(
@@ -459,11 +475,11 @@ describe('arena settlement', () => {
     await env.DB.batch(
       arenas.flatMap(({ id, judged, people }) => [
         env.DB.prepare(
-          "insert into arenas (id, owner_id, code, name, plan, daily_total, days, starts_on, stake, size, created_at, judged_through) values (?1, 'owner', ?1, 'Idle', ?2, 0, 30, '2026-11-20', 0, 10, 1, ?3)",
+          "insert into arenas (id, owner_id, code, name, plan, days, daily_total, endless, starts_on, stake, size, judged_through) values (?1, 'owner', ?1, 'Idle', ?2, 30, 0, 0, '2026-11-20', 0, 10, ?3)",
         ).bind(id, JSON.stringify(PLAN), judged),
         ...Array.from({ length: people }, (_, p) =>
           env.DB.prepare(
-            'insert into arena_people (arena_id, user_id, joined_at, stake) values (?, ?, 1, 0)',
+            "insert into arena_people (arena_id, user_id, joined_at, joined_on, alias, stake) values (?, ?, 1, '2026-11-01', 0, 0)",
           ).bind(id, `${id}-${p}`),
         ),
       ]),
@@ -495,8 +511,94 @@ describe('arena settlement', () => {
     expect(bound.filter((v) => String(v).includes('idle-'))).toEqual([]);
     expect(
       await row(
-        "select (select judged_through from arenas where id = 'due-day') as judged, (select cancelled_at is not null from arenas where id = 'due-cancel') as cancelled",
+        "select (select judged_through from arenas where id = 'due-day') as judged, (select cancelled from arenas where id = 'due-cancel') as cancelled",
       ),
-    ).toEqual({ judged: 10, cancelled: 1 });
+    ).toEqual({ judged: 10, cancelled: 'tooFew' });
+  });
+
+  it('marks out, never removes, a member of a started arena when a deletion asked before the start is retried', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-01T12:00:00Z');
+    const [org, kim] = await Promise.all(['rba', 'rbb'].map((x) => trainer(x)));
+    const startsOn = '2026-12-03';
+    const arena = await read(detail, publish(org.cookie, { startsOn, stake: 10 }));
+    await read(detail, joinBy(kim, arena.code));
+    const kimId = await idOf(kim.cookie);
+    const deleting = (bindings = env) =>
+      call('/account', { method: 'DELETE', headers: { cookie: kim.cookie } }, bindings);
+
+    at('2026-12-02T08:00:00Z');
+    expect((await deleting(failingAt('delete from "arena_people"'))).status).toBe(500);
+    at('2026-12-03T11:59:00Z');
+    expect((await deleting()).status).toBe(204);
+    expect(
+      await row(
+        'select out_day from arena_people where arena_id = ? and user_id = ?',
+        arena.id,
+        kimId,
+      ),
+    ).toEqual({ out_day: 1 });
+    expect(await get(detail, org, `/arenas/${arena.id}`)).toMatchObject({ joined: 2, pot: 20 });
+  });
+
+  it('shows its members a running arena whose plan it cannot run, without a today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-12-02T12:00:00Z');
+    const ann = await trainer('bpo');
+    await env.DB.batch([
+      env.DB.prepare(
+        "insert into arenas (id, owner_id, code, name, plan, days, daily_total, endless, starts_on, stake, size) values ('bad-run', 'owner', 'bad-run', 'Bad', '\"no plan\"', 7, 0, 0, '2026-12-01', 5, 10)",
+      ),
+      env.DB.prepare(
+        "insert into arena_people (arena_id, user_id, joined_at, joined_on, alias, stake) values ('bad-run', ?, 1, '2026-11-01', 0, 5), ('bad-run', 'someone-else', 2, '2026-11-01', 0, 5)",
+      ).bind(await idOf(ann.cookie)),
+    ]);
+    expect((await get(overview, ann, '/arenas')).mine).toMatchObject([
+      { id: 'bad-run', state: 'running', you: { today: null } },
+    ]);
+    expect(await get(detail, ann, '/arenas/bad-run')).toMatchObject({ you: { today: null } });
+  });
+
+  it('judges other arenas and purges other accounts while one arena holds a plan it cannot run', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-11-01T12:00:00Z');
+    const arenas = [
+      { id: 'broken-plan', plan: '"no plan"' },
+      ...['fine-a', 'fine-b', 'fine-c'].map((id) => ({ id, plan: JSON.stringify(PLAN) })),
+    ];
+    await env.DB.batch(
+      arenas.flatMap(({ id, plan }) => [
+        env.DB.prepare(
+          "insert into arenas (id, owner_id, code, name, plan, days, daily_total, endless, starts_on, stake, size) values (?1, 'owner', ?1, 'Due', ?2, 7, 0, 0, '2026-11-01', 0, 10)",
+        ).bind(id, plan),
+        ...['ann', 'bob'].map((who) =>
+          env.DB.prepare(
+            "insert into arena_people (arena_id, user_id, joined_at, joined_on, alias, stake) values (?, ?, 1, '2026-11-01', 0, 0)",
+          ).bind(id, `${who}-${id}`),
+        ),
+      ]),
+    );
+    await env.DB.prepare('insert into deletions (user_id, requested_at) values (?, 1)')
+      .bind('ann-broken-plan')
+      .run();
+    const gone = await trainer('bpg');
+    const goneId = await idOf(gone.cookie);
+    expect(
+      (await call('/account', { method: 'DELETE', headers: { cookie: gone.cookie } })).status,
+    ).toBe(204);
+
+    await cron('2026-11-04T00:00:00Z');
+    expect(
+      await row(
+        "select (select count(*) from arenas where id like 'fine-%' and ended_on is not null) as judged, (select judged_through from arenas where id = 'broken-plan') as broken",
+      ),
+    ).toEqual({ judged: 3, broken: 0 });
+    expect(
+      await row(
+        'select (select purged_at is not null from deletions where user_id = ?) as gone, (select purged_at is not null from deletions where user_id = ?) as waiting',
+        goneId,
+        'ann-broken-plan',
+      ),
+    ).toEqual({ gone: 1, waiting: 0 });
   });
 });

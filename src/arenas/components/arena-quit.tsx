@@ -6,7 +6,15 @@ import { useColors } from '@/components/colors';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { IconButton } from '@/components/icon-button';
 
-export function ArenaQuit({ detail, onQuit }: { detail: Detail; onQuit: () => void }) {
+export function ArenaQuit({
+  detail,
+  busy,
+  onQuit,
+}: {
+  detail: Detail;
+  busy: boolean;
+  onQuit: () => void;
+}) {
   const colors = useColors();
   const [asking, setAsking] = useState(false);
   const words = quitWords(detail);
@@ -18,6 +26,7 @@ export function ArenaQuit({ detail, onQuit }: { detail: Detail; onQuit: () => vo
         color={colors.warn}
         fill={colors.line}
         diameter={60}
+        disabled={busy}
         onPress={() => setAsking(true)}
       />
       {asking && (
@@ -26,6 +35,7 @@ export function ArenaQuit({ detail, onQuit }: { detail: Detail; onQuit: () => vo
           text={words.text}
           action={words.action}
           cancel="Stay"
+          disabled={busy}
           onConfirm={() => {
             setAsking(false);
             onQuit();

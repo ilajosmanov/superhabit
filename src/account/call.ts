@@ -1,6 +1,7 @@
 import { getNetworkStateAsync } from 'expo-network';
 import { fromPromise } from 'xstate';
 
+import { PHONE_DATE, today } from '@/lib/day';
 import { authClient } from './auth-client';
 import { SERVER_URL, SessionGone } from './server';
 import { markSignedOut, sessionNow } from './store';
@@ -20,7 +21,10 @@ export async function call<T>(
   init?: { method?: 'POST' | 'PUT' | 'DELETE'; body?: object; timeout?: number },
 ): Promise<T | null> {
   const session = sessionNow();
-  const { data, error } = await authClient.$fetch<T>(`${SERVER_URL}${path}`, init);
+  const { data, error } = await authClient.$fetch<T>(`${SERVER_URL}${path}`, {
+    ...init,
+    headers: { [PHONE_DATE]: today() },
+  });
   if (error?.status === 401) throw sessionEnded(session);
   if (error) throw new Refused(error.status, error.message ?? `${path}: ${error.status}`, error);
   return data;

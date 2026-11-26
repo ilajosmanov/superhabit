@@ -326,6 +326,11 @@ DeleteForget ==
     /\ syncT' = Free /\ del' = "idle" /\ dOwner' = None /\ dCookie' = None
     /\ UNCHANGED <<phone, cookieT, folderT, consentT, roundV, shareV, consentV, signInV, askV, leaveV, hear, hOwner, hCookie>>
 
+ArenaRead ==
+    /\ Ready /\ ~signedOut /\ signIn \notin {"social", "keep", "asking", "clear", "adopt"}
+    /\ IF cookie # None THEN Write(cookie, acct, "keepArenaRuns") ELSE UNCHANGED bad
+    /\ UNCHANGED <<phone, turns, roundV, shareV, consentV, signInV, askV, leaveV, videoV>>
+
 Crash ==
     /\ syncT' = Free /\ cookieT' = Free /\ folderT' = Free /\ consentT' = Free
     /\ round' = "idle" /\ rOwner' = None /\ rCookie' = None
@@ -353,6 +358,7 @@ Next ==
     \/ StartOver
     \/ HearStart \/ HearAsk \/ HearKeep
     \/ DeleteAsk \/ DeleteSend \/ DeleteForget
+    \/ ArenaRead
     \/ Crash
 
 Spec == Init /\ [][Next]_vars

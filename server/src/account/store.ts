@@ -11,7 +11,6 @@ import {
   notExists,
   or,
   sql,
-  type SQL,
 } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 
@@ -33,6 +32,7 @@ import {
   runs,
   session,
   sets,
+  stakeRefunds,
   streakEvents,
   syncUsage,
   traces,
@@ -85,15 +85,9 @@ export async function mergeAccount(db: Db, anonId: string, googleId: string) {
   const ofAnon = sql`user_id = ${anonId}`;
   const anonLives = sql`exists (select 1 from ${user} where id = ${anonId})`;
   const now = Date.now();
-  const anonLasted = sql`(anon.out_day is null or (${arenaPeople.outDay} is not null and anon.out_day > ${arenaPeople.outDay}))`;
   const move = (table: SQLiteTable) =>
     db.run(
       sql`update or ignore ${table} set user_id = ${googleId} where ${ofAnon} and ${anonLives}`,
-    );
-  const arenaChallenges = sql`select challenge_id from ${runs} where user_id = ${googleId} and group_challenge_id is not null`;
-  const dropArenaCopy = (table: SQLiteTable, ofArena: SQL) =>
-    db.run(
-      sql`delete from ${table} where ${ofAnon} and ${anonLives} and ${ofArena} and id in (select id from ${table} where user_id = ${googleId})`,
     );
   const dropLeft = (
     table:
@@ -111,9 +105,6 @@ export async function mergeAccount(db: Db, anonId: string, googleId: string) {
       sql`insert into ${changes} (user_id, entity, entity_id) select ${googleId}, entity, entity_id from ${changes} where ${ofAnon} and ${anonLives} order by seq`,
     ),
     dropLeft(changes),
-    dropArenaCopy(runs, sql`group_challenge_id is not null`),
-    dropArenaCopy(challenges, sql`id in (${arenaChallenges})`),
-    dropArenaCopy(challengeVersions, sql`challenge_id in (${arenaChallenges})`),
     ...MOVED.map(move),
     move(streakEvents),
     dropLeft(streakEvents),
@@ -145,22 +136,6 @@ export async function mergeAccount(db: Db, anonId: string, googleId: string) {
       sql`update ${consents} set withdrawn_at = ${now} where ${ofAnon} and withdrawn_at is null and ${anonLives} and exists (select 1 from ${consents} as google where google.user_id = ${googleId} and google.kind = ${consents}.kind and google.withdrawn_at is null)`,
     ),
     move(consents),
-    db.run(
-      sql`update ${arenaPeople} set stake = ${arenaPeople.stake} + anon.stake, payout = ${arenaPeople.payout} + anon.payout, out_day = iif(${anonLasted}, anon.out_day, ${arenaPeople.outDay}), out_on = iif(${anonLasted}, anon.out_on, ${arenaPeople.outOn}), left_at = iif(${anonLasted}, anon.left_at, ${arenaPeople.leftAt}) from ${arenaPeople} anon where anon.arena_id = ${arenaPeople.arenaId} and anon.user_id = ${anonId} and ${arenaPeople.userId} = ${googleId} and ${anonLives}`,
-    ),
-    db.run(
-      sql`delete from ${arenaPeople} where ${ofAnon} and ${anonLives} and arena_id in (select arena_id from ${arenaPeople} where user_id = ${googleId})`,
-    ),
-    move(arenaPeople),
-    db.run(
-      sql`update ${arenas} set owner_id = ${googleId} where owner_id = ${anonId} and ${anonLives}`,
-    ),
-    db.run(
-      sql`update ${nicknames} set user_id = ${googleId} where ${ofAnon} and ${anonLives} and not exists (select 1 from ${nicknames} where user_id = ${googleId})`,
-    ),
-    db.run(
-      sql`update ${nicknames} set user_id = 'deleted:' || key where ${ofAnon} and ${anonLives}`,
-    ),
     db.insert(deletions).values({ userId: anonId, requestedAt: now }).onConflictDoNothing(),
     db.delete(user).where(eq(user.id, anonId)),
   ]);
@@ -226,6 +201,7 @@ const LEFT = [
   changes,
   proUntil,
   syncUsage,
+  stakeRefunds,
 ] as const;
 const PURGE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 

@@ -3,13 +3,14 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 
 import { accountRoutes, deletePageRoutes, privacyRoutes } from './account/routes';
-import { arenaPageRoutes, arenaRoutes } from './arenas/routes';
+import { arenaPageRoutes, arenaReadRoutes, arenaRoutes } from './arenas/routes';
 import { settleArenas } from './arenas/store';
 import { deleteExpiredAnonymous, purgeDeleted } from './account/store';
 import { authRoutes } from './auth/routes';
 import { consentRoutes } from './consents/routes';
 import { open, type Db } from './db/db';
 import type { Bindings, Route } from './env';
+import { retiredLeagueRoutes } from './leagues/retired';
 import { nicknameRoutes } from './nicknames/routes';
 import { syncRoutes } from './sync/routes';
 import { accountsAtBudget } from './sync/store';
@@ -32,8 +33,10 @@ const app = new Hono<Route>()
   .route('/', traceRoutes)
   .route('/', videoRoutes)
   .route('/', nicknameRoutes)
+  .route('/', arenaReadRoutes)
   .route('/', arenaRoutes)
   .route('/', arenaPageRoutes)
+  .route('/', retiredLeagueRoutes)
   .onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     Sentry.captureException(error);

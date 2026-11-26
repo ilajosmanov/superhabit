@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
+import { addDays } from '@/lib/day';
 import type { LoggedSet } from '@/workout/plan/logged-set';
 import {
   joiningClosedEverywhere,
@@ -16,13 +17,14 @@ const plan = [{ steps: [{ exercise: 'squat', goal: { type: 'reps', n: 10 } }], r
 const fixed: Arena = {
   startsOn: '2026-12-01',
   days: 7,
-  plan,
+  endless: false,
   dailyTotal: false,
+  plan,
   endedOn: null,
-  cancelledAt: null,
+  cancelled: null,
   judgedThrough: 0,
 };
-const lastOne: Arena = { ...fixed, days: null };
+const lastOne: Arena = { ...fixed, endless: true };
 const at = (iso: string) => Date.parse(iso);
 
 const member = (userId: string, stake = 50, outDay: number | null = null): Member => ({
@@ -33,9 +35,10 @@ const member = (userId: string, stake = 50, outDay: number | null = null): Membe
 
 let proofs: Proof[] = [];
 let sets = new Map<string, LoggedSet[]>();
-function trained(userId: string, day: string, { reps = 10, goal = 10 } = {}) {
+function trained(userId: string, day: string, { reps = 10, goal = 10, hour = 8 } = {}) {
   const id = `${userId}-${day}-${proofs.length}`;
-  proofs.push({ id, userId, day, startedAt: at(`${day}T08:00:00Z`) });
+  const start = at(`${day}T${String(hour).padStart(2, '0')}:00:00Z`);
+  proofs.push({ id, userId, day, startedAt: start });
   sets.set(id, [
     {
       id: `${id}-set`,
@@ -45,8 +48,8 @@ function trained(userId: string, day: string, { reps = 10, goal = 10 } = {}) {
       goal: { type: 'reps', n: goal },
       reps,
       heldMs: 0,
-      startedAt: at(`${day}T08:00:00Z`),
-      endedAt: at(`${day}T08:01:00Z`),
+      startedAt: start,
+      endedAt: start + 60_000,
     },
   ]);
 }
@@ -127,7 +130,7 @@ describe('judge', () => {
     });
   });
 
-  it('splits the pot among those still in after the last day, destroying the leftover', () => {
+  it('splits the pot among those still in after the last day, the leftover to the earliest joiners', () => {
     reset();
     for (const who of ['ann', 'bob']) for (const day of days(1, 7)) trained(who, day);
     const people = [member('ann'), member('bob'), member('cat'), member('dan', 50, 3)];
@@ -144,11 +147,95 @@ describe('judge', () => {
     for (const day of days(1, 7)) trained('cat', day);
     const uneven = judgeAll(fixed, three, at('2026-12-09T01:00Z'));
     expect(Object.fromEntries(uneven.end?.payouts ?? [])).toEqual({
-      ann: 13,
+      ann: 14,
       bob: 13,
       cat: 13,
       dan: 0,
     });
+  });
+
+  it('ends a fixed arena on the first day nobody is left in, paying nobody', () => {
+    reset();
+    trained('ann', '2026-12-01');
+    const people = [member('ann'), member('bob', 50, 1), member('cat', 50, 3)];
+    const verdict = judgeAll(fixed, people, at('2026-12-20T01:00Z'));
+    expect(verdict.end).toEqual({
+      endedOn: '2026-12-02',
+      cancelled: false,
+      winners: 0,
+      payouts: new Map([
+        ['ann', 0],
+        ['bob', 0],
+        ['cat', 0],
+      ]),
+    });
+    expect(Object.fromEntries(verdict.outDays)).toEqual({ ann: 2, bob: 1, cat: 1 });
+  });
+
+  it('runs ∞ across the month turn to day 90 at most, then splits the whole pot among those still in', () => {
+    reset();
+    const ninety = Array.from({ length: 90 }, (_, i) => addDays('2026-12-01', i));
+    for (const who of ['ann', 'bob']) for (const day of ninety) trained(who, day);
+    const people = [member('ann'), member('bob'), member('cat')];
+    expect(judgeAll(lastOne, people, at('2027-03-02T00:59Z')).end).toBeNull();
+    const verdict = judgeAll(lastOne, people, at('2027-03-02T01:00Z'));
+    expect(verdict.end?.endedOn).toBe('2027-02-28');
+    expect(verdict.judgedThrough).toBe(90);
+    expect(Object.fromEntries(verdict.end?.payouts ?? [])).toEqual({ ann: 75, bob: 75, cat: 0 });
+  });
+
+  it('never puts anyone out on a rest day of the challenge, in every ∞ cycle', () => {
+    reset();
+    const week = {
+      ...lastOne,
+      plan: {
+        type: 'scheduled',
+        session: plan,
+        schedule: ['training', 'rest', 'training', 'training', 'training', 'rest', 'training'],
+      },
+    };
+    const rest = new Set([2, 6, 9, 13]);
+    for (const n of Array.from({ length: 14 }, (_, i) => i + 1)) {
+      const day = addDays('2026-12-01', n - 1);
+      if (!rest.has(n)) trained('ann', day);
+      if (!rest.has(n) && n !== 14) trained('bob', day);
+    }
+    const verdict = judgeAll(week, [member('ann'), member('bob')], at('2026-12-17T01:00Z'));
+    expect(Object.fromEntries(verdict.outDays)).toEqual({ ann: null, bob: 14 });
+    expect(verdict.end?.payouts.get('ann')).toBe(100);
+  });
+
+  it("restarts the challenge's numbers each ∞ cycle and grades the day against them", () => {
+    reset();
+    const growing = {
+      ...lastOne,
+      days: 2,
+      plan: [
+        { steps: [{ exercise: 'squat', goal: { type: 'reps', n: 10, last: 15 } }], rounds: 1 },
+      ],
+    };
+    for (const who of ['ann', 'cat']) {
+      trained(who, '2026-12-01');
+      trained(who, '2026-12-02', { reps: 15, goal: 15 });
+      trained(who, '2026-12-03');
+    }
+    for (const day of days(1, 3)) trained('bob', day);
+    const people = [member('ann'), member('bob'), member('cat')];
+    const verdict = judgeAll(growing, people, at('2026-12-05T01:00Z'));
+    expect(verdict.judgedThrough).toBe(3);
+    expect(Object.fromEntries(verdict.outDays)).toEqual({ ann: null, bob: 2, cat: null });
+  });
+
+  it("passes a daily-total day once the day's sets reach the goal together", () => {
+    reset();
+    const total = { ...fixed, dailyTotal: true };
+    trained('ann', '2026-12-01', { reps: 6, hour: 8 });
+    trained('ann', '2026-12-01', { reps: 4, hour: 9 });
+    trained('bob', '2026-12-01', { reps: 6, hour: 8 });
+    trained('cat', '2026-12-01', { reps: 10, hour: 8 });
+    const people = [member('ann'), member('bob'), member('cat')];
+    const verdict = judgeAll(total, people, at('2026-12-03T01:00Z'));
+    expect(Object.fromEntries(verdict.outDays)).toEqual({ ann: null, bob: 1, cat: null });
   });
 
   it('gives everyone their stake back when nobody dropped', () => {
@@ -214,9 +301,10 @@ describe('phase', () => {
     expect(phase(fixed, '2026-12-01')).toBe('running');
     expect(phase(fixed, '2026-12-07')).toBe('running');
     expect(phase(fixed, '2026-12-08')).toBe('judging');
-    expect(phase(lastOne, '2027-06-01')).toBe('running');
+    expect(phase(lastOne, '2027-02-28')).toBe('running');
+    expect(phase(lastOne, '2027-03-01')).toBe('judging');
     expect(phase({ ...fixed, endedOn: '2026-12-07' }, '2026-12-08')).toBe('ended');
-    expect(phase({ ...fixed, endedOn: '2026-12-01', cancelledAt: 1 }, '2026-12-08')).toBe(
+    expect(phase({ ...fixed, endedOn: '2026-12-01', cancelled: 'tooFew' }, '2026-12-08')).toBe(
       'cancelled',
     );
   });

@@ -1,10 +1,9 @@
 import { assign, fromPromise, setup } from 'xstate';
 
 import { thrown, whyCallFailed, type CallFailure } from '@/account/call';
-import type { NicknameCheck } from './contract';
+import { nicknameShape, type NicknameCheck, type Refusal } from './contract';
 import { checkNickname, setNickname } from './server';
 import { refusedFor } from './server-machine';
-import { nicknameShape } from './nickname-shape';
 
 const checking = fromPromise<NicknameCheck, string>(({ input }) => checkNickname(input));
 const saving = fromPromise<unknown, string>(({ input }) => setNickname(input));
@@ -14,6 +13,7 @@ export const nickname = setup<
     name: string;
     check: NicknameCheck | null;
     failed: CallFailure | null;
+    refused: Refusal | null;
     onDone: (name: string) => void;
   },
   { type: 'type'; name: string } | { type: 'next' } | { type: 'change' } | { type: 'save' },
@@ -25,19 +25,30 @@ export const nickname = setup<
   string,
   { onDone: (name: string) => void }
 >({ actors: { checking, saving, whyCallFailed } }).createMachine({
-  context: ({ input }) => ({ name: '', check: null, failed: null, onDone: input.onDone }),
+  context: ({ input }) => ({
+    name: '',
+    check: null,
+    failed: null,
+    refused: null,
+    onDone: input.onDone,
+  }),
   initial: 'editing',
   on: {
     type: {
       target: '.waiting',
-      actions: assign({ name: ({ event }) => event.name, check: null, failed: null }),
+      actions: assign({
+        name: ({ event }) => event.name,
+        check: null,
+        failed: null,
+        refused: null,
+      }),
     },
   },
   states: {
     editing: {
       on: {
         next: {
-          guard: ({ context }) => context.check?.free === true && context.check.valid,
+          guard: ({ context }) => context.check?.free === true,
           target: 'confirming',
         },
       },
@@ -51,7 +62,14 @@ export const nickname = setup<
         src: 'checking',
         input: ({ context }) => context.name,
         onDone: { target: 'editing', actions: assign({ check: ({ event }) => event.output }) },
-        onError: { target: 'failing' },
+        onError: [
+          {
+            guard: ({ event }) => refusedFor(event.error) !== null,
+            target: 'editing',
+            actions: assign({ refused: ({ event }) => refusedFor(event.error) }),
+          },
+          { target: 'failing' },
+        ],
       },
     },
     confirming: {
@@ -63,10 +81,15 @@ export const nickname = setup<
         input: ({ context }) => context.name,
         onDone: 'done',
         onError: [
-          { guard: ({ event }) => refusedFor(event.error) === 'set', target: 'done' },
+          { guard: ({ event }) => refusedFor(event.error)?.problem === 'set', target: 'done' },
           {
-            guard: ({ event }) => refusedFor(event.error) === 'taken',
+            guard: ({ event }) => refusedFor(event.error)?.problem === 'taken',
             target: 'checking',
+          },
+          {
+            guard: ({ event }) => refusedFor(event.error) !== null,
+            target: 'editing',
+            actions: assign({ refused: ({ event }) => refusedFor(event.error) }),
           },
           { target: 'failing' },
         ],

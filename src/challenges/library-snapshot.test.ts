@@ -135,7 +135,7 @@ it('renders only the run a write changed: the other runs keep their card and the
   const mine = create(squats);
   join(SUGGESTED_CHALLENGES[0].id);
   const before = yourRuns(library(), '2026-11-11');
-  const rows = todayPlan(before).rows;
+  const rows = todayPlan(before, '2026-11-11').rows;
   const [run] = library().runs.filter((r) => r.challengeId === mine);
   const other = before.find((entry) => entry.runId !== run.id);
 
@@ -143,7 +143,7 @@ it('renders only the run a write changed: the other runs keep their card and the
   const joined = yourRuns(library(), '2026-11-11');
   expect(joined).toHaveLength(3);
   expect(before.every((entry) => joined.includes(entry))).toBe(true);
-  expect(rows.every((row) => todayPlan(joined).rows.includes(row))).toBe(true);
+  expect(rows.every((row) => todayPlan(joined, '2026-11-11').rows.includes(row))).toBe(true);
 
   const versionId = library().challenges.find((c) => c.id === mine)?.currentVersionId ?? null;
   log('w', 's', 0, { runId: run.id, versionId });
@@ -152,7 +152,9 @@ it('renders only the run a write changed: the other runs keep their card and the
   const squatted = done.find((entry) => entry.runId === run.id);
   expect(squatted?.challenge && squatted.run.progress).toEqual([1]);
   expect(done).toContain(other);
-  expect(todayPlan(done).rows.filter((row) => !todayPlan(joined).rows.includes(row))).toEqual([
-    expect.objectContaining({ runId: run.id, state: 'done' }),
-  ]);
+  expect(
+    todayPlan(done, '2026-11-11').rows.filter(
+      (row) => !todayPlan(joined, '2026-11-11').rows.includes(row),
+    ),
+  ).toEqual([expect.objectContaining({ runId: run.id, state: 'done' })]);
 });

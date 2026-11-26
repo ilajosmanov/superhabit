@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
-import { pageStatus, people, potWords, waitingRules } from '@/arenas/arena-view';
+import { outWords, pageStatus, people, potWords, waitingRules } from '@/arenas/arena-view';
 import type { Detail } from '@/arenas/contract';
 import { useColors } from '@/components/colors';
 import { Icon } from '@/components/icon';
@@ -15,7 +15,7 @@ export function ArenaPageBody({ detail, children }: { detail: Detail; children?:
   const out = detail.you.status === 'out';
   const runningIn = detail.state === 'running' && !out;
   const judging = detail.state === 'judging' && !out;
-  const fixed = detail.days !== null;
+  const fixed = !detail.endless;
   return (
     <>
       {!runningIn && (
@@ -31,13 +31,9 @@ export function ArenaPageBody({ detail, children }: { detail: Detail; children?:
         <View className="flex-row items-start gap-3.5 rounded-[20px] bg-surface p-4">
           <Icon name="heart_broken" size={24} color={colors.warn} />
           <View className="flex-1 gap-1.5">
-            <Text className="font-sans text-base text-chalk">
-              {`You missed day ${detail.people.find((p) => p.you)?.outDay ?? detail.day ?? 0}`}
-            </Text>
+            <Text className="font-sans text-base text-chalk">{outWords(detail)}</Text>
             <Text className="font-sans text-sm leading-normal text-muted">
-              {detail.stake > 0
-                ? `Your ${detail.stake} went to the pot. You can still see how it ends.`
-                : 'You can still see how it ends.'}
+              {`Your ${detail.stake} went to the pot. You can still see how it ends.`}
             </Text>
           </View>
         </View>
