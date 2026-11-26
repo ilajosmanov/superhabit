@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import { useColors } from '@/components/colors';
-import { MAX_GOAL } from '@/workout/plan/plan';
 
 import { AmountSlider } from './amount-slider';
 
@@ -14,7 +13,7 @@ export function AmountInput({
   value,
   range: { min, max, step },
   max: offersMax = false,
-  limit = MAX_GOAL,
+  limit,
   labels,
   name,
   onChange,
@@ -22,7 +21,7 @@ export function AmountInput({
   value: Amount;
   range: { min: number; max: number; step: number };
   max?: boolean;
-  limit?: number;
+  limit: number;
   labels: readonly string[];
   name: string;
   onChange: (amount: Amount) => void;

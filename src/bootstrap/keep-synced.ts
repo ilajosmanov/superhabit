@@ -15,6 +15,8 @@ import {
   hearVideosDeleteOn,
   keepsOldVideo,
 } from '@/account/video-backup';
+import { readOverview } from '@/arenas/server';
+import { everyMinute } from '@/components/today';
 import { startOver } from './start-over';
 import { account } from '@/storage/account';
 import { roomToFilm } from '@/storage/set-files';
@@ -46,10 +48,17 @@ const listen = fromCallback(({ sendBack }) => {
     was = who();
     sendBack({ type: 'kick', pull: true });
   });
+  let day = today();
+  const ticking = everyMinute(() => {
+    if (today() === day) return;
+    day = today();
+    sendBack({ type: 'kick', pull: true });
+  });
   return () => {
     foreground.remove();
     network.remove();
     queued.remove();
+    ticking();
   };
 });
 
@@ -65,6 +74,11 @@ const round = fromPromise<boolean, boolean>(async ({ input: pull, signal }) => {
   if (pulled) {
     deleteOldVideos(today(), keepsOldVideo(true));
     freeUpSpace(backedUp());
+  }
+  const kept = account();
+  if (pull && kept && !kept.anonymous && !kept.signedOut) {
+    await readOverview().catch((error: unknown) => console.warn('[sync] arenas not read', error));
+    if (signal.aborted) return false;
   }
   await shareTraces(setIsSynced);
   if (signal.aborted) return false;

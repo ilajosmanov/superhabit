@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { filterCatalog, toEntry } from './catalog';
+import { filterCatalog, stackTiles, toEntry } from './catalog';
 import { SUGGESTED_CHALLENGES, SUGGESTED_GROUPS } from './suggested';
 import { MAX, reps, seconds } from '@/workout/plan/plan';
 
@@ -140,4 +140,12 @@ it('puts the authored Build up range and test day on its catalog card', () => {
   expect(toEntry('build', build).steps).toEqual([
     { exercise: 'pushup', name: 'Push-ups', goal: '×10 → 50 · LAST DAY: MAX' },
   ]);
+});
+
+describe('stackTiles', () => {
+  it('shows at most five exercise icons and counts the rest', () => {
+    const six = ['pushup', 'plank', 'situp', 'lunge', 'burpee', 'wall-sit'] as const;
+    expect(stackTiles(six)).toMatchObject({ shown: six.slice(0, 5), extra: 1 });
+    expect(stackTiles(six.slice(0, 5))).toMatchObject({ shown: six.slice(0, 5), extra: 0 });
+  });
 });

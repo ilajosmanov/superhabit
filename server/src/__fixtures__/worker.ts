@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { getPlatformProxy } from 'wrangler';
 import { afterAll, afterEach, vi } from 'vite-plus/test';
 
+import { PHONE_DATE } from '@/arenas/contract';
+
 import worker from '../index';
 import { Jobs } from './workflow';
 
@@ -152,8 +154,18 @@ export async function googleToken(who: Person, aud: string = env.GOOGLE_CLIENT_I
   return `${body}.${base64url(new Uint8Array(signature))}`;
 }
 
-export const call = (path: string, init: RequestInit = {}, bindings: typeof env = env) =>
-  worker.fetch(new Request(`${env.BETTER_AUTH_URL}${path}`, init), bindings, proxy.ctx);
+export const call = (
+  path: string,
+  {
+    phoneDate = new Date().toISOString().slice(0, 10),
+    ...init
+  }: RequestInit & { phoneDate?: string | null } = {},
+  bindings: typeof env = env,
+) => {
+  const request = new Request(`${env.BETTER_AUTH_URL}${path}`, init);
+  if (phoneDate) request.headers.set(PHONE_DATE, phoneDate);
+  return worker.fetch(request, bindings, proxy.ctx);
+};
 
 const ips = new Map<string, string>();
 export function ipOf(who: Person) {
@@ -254,7 +266,7 @@ export async function someone(name = 'Sam Doe') {
 
 const crons: Promise<unknown>[] = [];
 afterEach(() => Promise.allSettled(crons.splice(0)));
-const cronAt =
+export const cronAt =
   (time: string) =>
   (bindings: typeof env = env) => {
     const run = worker.scheduled(

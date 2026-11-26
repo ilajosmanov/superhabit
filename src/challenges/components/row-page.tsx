@@ -33,10 +33,10 @@ import { SwitchRow } from '@/components/switch-row';
 import { TonalButton } from '@/components/tonal-button';
 import { EXERCISES } from '@/exercises/registry';
 import { capitalise } from '@/lib/text';
-import { MAX, type PartGoal } from '@/workout/plan/plan';
+import { MAX, MAX_GOAL, type PartGoal } from '@/workout/plan/plan';
 import { firstTrainingDay } from '@/workout/plan/schedule';
 
-import { AmountInput } from './amount-input';
+import { AmountInput } from '@/components/amount-input';
 
 const mono = 'font-label text-xs tracking-widest text-muted';
 const EACH = ['same', 'climbs'] as const;
@@ -193,6 +193,7 @@ export function RowPage({
       <AmountInput
         value={shown}
         range={RANGE[unit]}
+        limit={MAX_GOAL}
         max={!growing && !draft.dailyTotal && !climbing}
         labels={[
           which,
@@ -219,6 +220,7 @@ export function RowPage({
           <AmountInput
             value={climbing.climb ?? 1}
             range={CLIMB_RANGE[unit]}
+            limit={MAX_GOAL}
             labels={['CLIMB A RUNG', unitWord]}
             name={`${name} climb a rung`}
             onChange={(amount) => {

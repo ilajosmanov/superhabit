@@ -32,7 +32,7 @@ const items: {
     name: 'arenas',
     icon: 'swords',
     sf: { default: 'flag.2.crossed', selected: 'flag.2.crossed.fill' },
-    label: 'Arenas',
+    label: 'Arena',
   },
   {
     name: 'me',

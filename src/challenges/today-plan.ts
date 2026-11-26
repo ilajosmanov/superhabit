@@ -10,6 +10,7 @@ import { todayState, todayWord } from './run-view';
 export type TodayRow = {
   runId: string;
   challengeId: string;
+  arenaId: string | null;
   name: string;
   origin: Joined['origin'];
   exercises: readonly ExerciseId[];
@@ -84,6 +85,7 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
       const row: TodayRow = kept.get(entry) ?? {
         runId: entry.runId,
         challengeId: entry.challengeId,
+        arenaId: entry.arenaId,
         name: challenge.name,
         origin: entry.origin,
         exercises: planView(shown).exercises,
@@ -121,3 +123,14 @@ export function todayPlan(yours: readonly Yours[]): TodayPlan {
     outdated: yours.filter((entry): entry is Unavailable => !entry.challenge),
   };
 }
+
+export const homeShows = ({ rows, left, outdated, tomorrow }: TodayPlan) =>
+  outdated.length > 0
+    ? 'today'
+    : rows.length === 0
+      ? tomorrow
+        ? 'tomorrow'
+        : 'nothing'
+      : left === 0
+        ? 'done'
+        : 'today';

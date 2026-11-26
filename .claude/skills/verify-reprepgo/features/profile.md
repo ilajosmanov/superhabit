@@ -1,10 +1,10 @@
 # Profile and Pro
 
-Profile holds the account: sign in with Google (on Pro, to sync to other phones), the `Train the coach` sharing switch, the deletion code, theme, the privacy policy, Sign out, and the Pro card that opens the paywall.
+Profile holds the account: sign in with Google (to publish and join arenas and, on Pro, sync to other phones), the `Train the coach` sharing switch, the deletion code, theme, the privacy policy, Sign out, and the Pro card that opens the paywall.
 
 ## Sub-features
 
-- `profile-signin` shows `Continue with Google` while local or signed out.
+- `profile-signin` shows `Continue with Google` while local or signed out (also on the Arenas tab, New arena and an invite link).
 - `profile-sharing` turns `Train the coach` on (asks `Train the coach?`) and off.
 - `profile-theme` switches theme.
 - `profile-code` shows `Your deletion code` and `Share code` (only for an anonymous account that has registered; hidden when signed in with Google or never registered).
@@ -15,6 +15,7 @@ Profile holds the account: sign in with Google (on Pro, to sync to other phones)
 ## How to get to it (user POV)
 
 - Profile tab.
+- Arenas tab while signed out shows the same sign-in card; anonymous, it shows karma with the sign-in card in place of `Start an arena`.
 - `reprepgo://pro` opens the paywall (`pro?from=builder` and `pro?from=freezes` open the other versions).
 
 ## Driving it with phone.sh
@@ -24,7 +25,7 @@ Preconditions:
 - Baseline from the README; `phone.sh db before` taken.
 
 - **Open.** `phone.sh tap Profile`, `phone.sh ui profile`. Title `Profile`; the dump shows the account state (sign-in card or signed-in name), the Pro card (`REPREPGO PRO` with `See Pro`, or on Pro the plan and `Renews on <date>.`) and `Train the coach`; `Theme` (`Light` / `Dark` / `System`) sits at the fold, `Privacy policy` below it.
-- **Sign in.** Local or signed out only. `phone.sh db signin-before`, then `WAIT=3 phone.sh tap "Continue with Google"`. Android's picker opens (`Sign in to RepRepGo Dev?`, one row per Google account on the phone); pick the first account: `WAIT=6 phone.sh tap "Sign in"` (with several accounts, tap the first account row first). Profile then shows the name and `SIGNED IN WITH GOOGLE`.
+- **Sign in.** Local or signed out only. `phone.sh db signin-before`, then `WAIT=3 phone.sh tap "Continue with Google"`. Android's picker opens (`Sign in to RepRepGo Dev?`, one row per Google account on the phone); pick the first account: `WAIT=6 phone.sh tap "Sign in"` (with several accounts, tap the first account row first). Profile then shows the name and `SIGNED IN WITH GOOGLE`; Arenas shows `Start an arena` and the nickname row instead of the sign-in card.
 - **Proof of sign-in.** `phone.sh db signed-in`: `settings` key `account` holds the Google user id with `anonymous` false, and `outbox` is empty (everything queued while local was sent). On staging (read-only, env from the main checkout's `.env`): `cd server && CLOUDFLARE_ENV=staging vp exec wrangler d1 execute reprepgo-staging --remote --json --command "select id, is_anonymous from user where id='<id>'; select id, user_id, ended_on, end_reason from runs where user_id='<id>'"` shows the user and the phone's runs.
 - **Sign out.** Signed in only; record staging's `select count(*) from session where user_id='<id>'` first. `phone.sh drag Theme -1000` (the button is below the fold), `phone.sh tap "Sign out"`; the dialog reads `Sign out?` / `Everything stays on this phone. Syncing stops until you sign in again.`; `WAIT=4 phone.sh tap "Sign out"`. Profile shows `Signed out. Everything stays on this phone; sign in to sync it again.` with `Continue with Google`, no `Sign out`, and the delete button reads `Remove from this phone`.
 - **Proof of sign-out.** `phone.sh db signed-out`: `account` keeps the same id with `signedOut` true, every run and workout is still there. Staging's session count for the user drops by one.

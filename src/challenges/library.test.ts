@@ -4,8 +4,9 @@ import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { restDays } from './rest-days';
-import { archive, create, edit, join, leave, seed } from './library';
+import { archive, create, edit, join, keepArenaRuns, leave, leaveArena, seed } from './library';
 import {
+  arenaRun,
   catalog,
   challengePage,
   dayLog,
@@ -27,7 +28,13 @@ import { defineChallenge, readChallengePlan, reps, type Challenge } from '@/work
 vi.mock('expo-file-system', () => modules['expo-file-system']);
 vi.mock('reprepgo-gzip-file', () => modules['reprepgo-gzip-file']);
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
-vi.mock('expo', () => ({ uuid: { v4: () => crypto.randomUUID() } }));
+vi.mock('expo', () => ({
+  uuid: {
+    v4: () => crypto.randomUUID(),
+    v5: (name: string, namespace: string) => `${namespace}:${name}`,
+    namespace: { url: 'url' },
+  },
+}));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.0.0' } } }));
 
 const library = (): Library => ({
@@ -588,7 +595,7 @@ describe('a plan from a newer app', () => {
     db().update(schema.runs).set({ pinnedVersionId: 'newer-2' }).run();
 
     expect(yourRuns(library(), today())).toEqual([
-      { challengeId: 'newer', runId, name: 'Their', challenge: null },
+      { challengeId: 'newer', runId, arenaId: null, name: 'Their', challenge: null },
     ]);
     expect(challengePage(library(), 'newer', today(), runId)).toMatchObject({
       runId,
@@ -697,3 +704,109 @@ function pushups(
   });
   saveWorkout(workoutId);
 }
+
+describe('arena runs', () => {
+  const arenaRuns = () =>
+    db()
+      .select()
+      .from(schema.runs)
+      .all()
+      .filter((run) => run.groupChallengeId !== null)
+      .map(({ id, groupChallengeId, startedOn, endedOn }) => ({
+        id,
+        arena: groupChallengeId,
+        startedOn,
+        endedOn,
+      }));
+  const arena = (arenaId: string, startsOn = today()) => ({
+    arenaId,
+    startsOn,
+    challenge: squats(14),
+  });
+
+  it('runs an arena from its start as a private copy that only the Arenas tab shows', () => {
+    const start = addDays(today(), 2);
+    keepArenaRuns([arena('arena', start)]);
+    keepArenaRuns([arena('arena', start)]);
+    const [run] = arenaRuns();
+    expect(arenaRuns()).toMatchObject([{ arena: 'arena', startedOn: start, endedOn: null }]);
+    expect(catalog(library(), []).some(({ name }) => name === 'Squats')).toBe(false);
+    expect(yourRuns(library(), today()).find((entry) => entry.runId === run.id)).toMatchObject({
+      run: { day: 0 },
+    });
+
+    const started = yourRuns(library(), start).find((entry) => entry.runId === run.id);
+    expect(started).toMatchObject({ arenaId: 'arena', run: { day: 1, days: 14 } });
+    expect(arenaRun(library(), 'arena', start)?.runId).toBe(run.id);
+    expect(outbox().map(({ entity, op }) => `${entity} ${op}`)).toEqual([
+      'challenge create',
+      'run join',
+    ]);
+  });
+
+  it('gives one membership the same run, challenge and version ids on every phone', () => {
+    keepArenaRuns([arena('arena')]);
+    const first = outbox().map(({ entityId }) => entityId);
+    for (const table of [schema.runs, schema.challengeVersions, schema.challenges, schema.outbox])
+      db().delete(table).run();
+    keepArenaRuns([arena('arena')]);
+    expect(outbox().map(({ entityId }) => entityId)).toEqual(first);
+    expect(library().runs.find((run) => run.groupChallengeId === 'arena')?.pinnedVersionId).toBe(
+      library().versions.find((version) => version.challengeId === first[0])?.id,
+    );
+  });
+
+  it("gives a repeating arena's later cycle the same run id on a phone that missed the first", () => {
+    const second = addDays(today(), 7);
+    keepArenaRuns([arena('arena')]);
+    keepArenaRuns([arena('arena', second)]);
+    const both = arenaRuns().find(({ startedOn }) => startedOn === second)?.id;
+    for (const table of [schema.runs, schema.challengeVersions, schema.challenges, schema.outbox])
+      db().delete(table).run();
+    keepArenaRuns([arena('arena', second)]);
+    expect(arenaRuns()).toMatchObject([{ id: both, startedOn: second, endedOn: null }]);
+  });
+
+  it('closes every run, copies included, of an arena the overview no longer lists', () => {
+    keepArenaRuns([arena('kept'), arena('gone'), arena('left')]);
+    db()
+      .insert(schema.runs)
+      .values({
+        id: 'pulled-copy',
+        challengeId: floor.id,
+        groupChallengeId: 'gone',
+        startedOn: today(),
+      })
+      .run();
+
+    keepArenaRuns([arena('kept')]);
+    expect(arenaRuns().map(({ arena, endedOn }) => `${arena} ${endedOn ?? 'open'}`)).toEqual([
+      'kept open',
+      `gone ${today()}`,
+      `left ${today()}`,
+      `gone ${today()}`,
+    ]);
+  });
+
+  it('changes only the arenas a read owns', () => {
+    keepArenaRuns([arena('a'), arena('b')]);
+    keepArenaRuns([arena('c')], (id) => id === 'b');
+    expect(arenaRuns().map(({ arena, endedOn }) => `${arena} ${endedOn ?? 'open'}`)).toEqual([
+      'a open',
+      `b ${today()}`,
+    ]);
+  });
+
+  it('ends the run on leaving, and joining again starts a new one', () => {
+    keepArenaRuns([arena('arena')]);
+    leaveArena('arena');
+    leaveArena('arena');
+    expect(arenaRuns()).toMatchObject([{ endedOn: today() }]);
+    expect(outbox().filter(({ op }) => op === 'leave')).toHaveLength(1);
+    keepArenaRuns([arena('arena', addDays(today(), 1))]);
+    const [first, second] = arenaRuns();
+    expect(second).toMatchObject({ endedOn: null, startedOn: addDays(today(), 1) });
+    expect(second.id).not.toBe(first.id);
+    expect(arenaRun(library(), 'arena', addDays(today(), 1))?.runId).toBe(second.id);
+  });
+});

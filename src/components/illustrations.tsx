@@ -9,7 +9,7 @@ import {
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { useDerivedValue, useReducedMotion } from 'react-native-reanimated';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import {
   CAMERA_SCENE,
@@ -464,5 +464,66 @@ function Moving({
         />
       </Group>
     </Canvas>
+  );
+}
+
+const KARMA_FIGURE = {
+  cheer: {
+    at: 60,
+    d: `${ring(17, 4, HEAD)}M16.5 7L16 16L17.5 21L17 26M16 16L14.6 21L15 26M16.3 9.5L20.5 4.5M16.3 9.5L12.5 4.5`,
+  },
+  sit: {
+    at: 40,
+    d: `${ring(9, 13, HEAD)}M10.3 15.5L13.5 25.4M13.5 25.4L19.5 20.5L25 25.8M10.8 17L6.5 25.8`,
+  },
+  plank: { at: 20, d: `${ring(27, 17, HEAD)}M24 19.5 4 22M21 20v6h5` },
+} as const;
+
+export type KarmaPicture = 'cheer' | 'sit' | 'alone' | 'duel';
+
+const COINS: Record<KarmaPicture, { x: number; n: number }> = {
+  cheer: { x: 200, n: 6 },
+  sit: { x: 290, n: 3 },
+  alone: { x: 200, n: 1 },
+  duel: { x: 179, n: 3 },
+};
+
+export function KarmaScene({ width, picture }: { width: number; picture: KarmaPicture }) {
+  const colors = useColors();
+  const figure = (d: string, transform: string) => (
+    <Path
+      d={d}
+      transform={transform}
+      fill="none"
+      stroke={colors.chalk}
+      strokeWidth={0.48}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  );
+  const { x, n } = COINS[picture];
+  const coin = picture === 'sit' ? colors.faint : colors.accent;
+  const main =
+    picture === 'cheer' || picture === 'sit' ? KARMA_FIGURE[picture] : KARMA_FIGURE.plank;
+  return (
+    <Svg width={width} height={(width * 116) / 358} viewBox="0 100 358 116" pointerEvents="none">
+      <Path d="M10 210H348" stroke={colors.line} strokeWidth={2} strokeLinecap="round" />
+      {figure(main.d, `translate(${main.at} 101) scale(4.2)`)}
+      {picture === 'duel' && figure(KARMA_FIGURE.plank.d, 'translate(338 101) scale(-4.2 4.2)')}
+      {picture === 'alone' && (
+        <Path
+          d="M262 210V150M322 210V150"
+          stroke={colors.line}
+          strokeWidth={2}
+          strokeDasharray="4 6"
+          strokeLinecap="round"
+        />
+      )}
+      <G stroke={coin} strokeWidth={2} fill={colors.ground}>
+        {Array.from({ length: n }, (_, i) => (
+          <Ellipse key={i} cx={x} cy={202 - i * 8} rx={18} ry={5} />
+        ))}
+      </G>
+    </Svg>
   );
 }

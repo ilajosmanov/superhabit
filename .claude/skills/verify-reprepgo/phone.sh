@@ -46,7 +46,7 @@ case "${1:-}" in
     [ -n "$pid" ] && echo "metro pid $pid checkout: $(readlink /proc/"$pid"/cwd) server: $(tr '\0' '\n' </proc/"$pid"/environ 2>/dev/null | grep EXPO_PUBLIC_SERVER_URL || echo 'default (staging)')"
     ;;
   open)
-    a shell am start -W -a android.intent.action.VIEW -d "reprepgo://${2:-}" "$PKG" >/dev/null
+    a shell am start -W -a android.intent.action.VIEW -d "'reprepgo://${2:-}'" "$PKG" >/dev/null
     sleep 1
     guard
     ;;

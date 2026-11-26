@@ -16,7 +16,7 @@ import { Later } from '@/components/later';
 // when there is a history screen.
 function ChallengesScreen() {
   const library = useLibrary();
-  const running = useYourRuns();
+  const running = useYourRuns().filter((entry) => entry.arenaId === null);
   const filter = useCatalogFilter(catalog(library, running));
   return (
     <Screen

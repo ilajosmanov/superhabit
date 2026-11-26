@@ -12,7 +12,7 @@ Home shows what is due today across joined challenges, a streak grid of the last
 ## How to get to it (user POV)
 
 - Launch the app; Home is the first tab.
-- Tap `Home`, `Challenges`, `Arenas` or `Profile` in the bottom bar.
+- Tap `Home`, `Challenges`, `Arena` or `Profile` in the bottom bar.
 
 ## Driving it with phone.sh
 
@@ -21,7 +21,7 @@ Preconditions:
 - Baseline from the README.
 
 - **Open Home.** Run `phone.sh open` then `phone.sh ui home`. The dump holds `REPREPGO`, `Do a random set`, and one of: the `Home` title with plan rows (`<name>, <task> today, day N of M`), `All done today` / `Rest day`, or `Nothing planned` with `Find a challenge`.
-- **Each tab.** Run `phone.sh tap Challenges`, `phone.sh ui tab-challenges`; repeat for `Arenas` and `Profile`. Each dump shows that tab's title (`Challenges`, `Arenas are coming`, `Profile`). From the Challenges tab, go back with `phone.sh open` (see the `tap` first-match rule).
+- **Each tab.** Run `phone.sh tap Challenges`, `phone.sh ui tab-challenges`; repeat for `Arena` and `Profile`. Each dump shows that tab's title (`Challenges`, `Profile`; Arena shows the small header `ARENAS`). From the Challenges tab, go back with `phone.sh open` (see the `tap` first-match rule).
 - **Pick a day.** The grid and the day log are below the fold: `phone.sh drag "DAY STREAK" -1000`. The grid is one node whose description ends with the picked day, e.g. `Last 13 weeks of your streak, a square per day, TODAY · SAT 21 NOV · DONE`; copy it from the dump and `phone.sh tap` it. A tap lands on the grid's centre, which picks the Thursday of week 7 (e.g. `…, THU 8 OCT`). The log heading below changes from `TODAY · …` to that day, and an empty past day reads `No sets on this day.`
 - **Surprise.** `phone.sh tap "Do a random set"` clears the picked day and opens a sheet: `SURPRISE · ONE GO`, the exercise name, `Start <exercise>`. Close it with `phone.sh drag "Drag handle"` without starting; the heading is back to `TODAY · …`.
 - **Proof.** `phone.sh shot home` with the plan and grid visible; compare joined runs with `select id, challenge_id, started_on, ended_on from runs` in a `db` copy (runs with `ended_on` set are not on Home).

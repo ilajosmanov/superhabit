@@ -4,10 +4,13 @@ import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
+import { firstToday, PHONE_DATE, phoneDate } from '@/arenas/contract';
+
 import { accountLimit } from '../auth/account-limit';
 import { createAuth } from '../auth/auth';
 import { signInLimit } from '../auth/sign-in-limit';
 import { fromAnotherSite, sessionOf, signedIn } from '../auth/signed-in';
+import { refusing } from '../arenas/routes';
 import { open } from '../db/db';
 import type { Route, SignedInRoute } from '../env';
 import { join } from '../waitlist/store';
@@ -43,7 +46,11 @@ const shown = (user: { id: string; name: string; email: string }) => ({
 export const accountRoutes = new Hono<SignedInRoute>()
   .get('/me', signedIn, accountLimit, async (c) => c.json(await me(c.var.db, c.var.userId)))
   .delete('/account', signedIn, async (c) => {
-    await deleteAccount(c.var.db, c.var.userId);
+    const now = Date.now();
+    const sent = c.req.header(PHONE_DATE);
+    const today = sent === undefined ? firstToday(now) : phoneDate(sent, now);
+    if (!today) return refusing(c, { problem: 'clock' });
+    await deleteAccount(c.var.db, c.var.userId, today);
     return c.body(null, 204);
   });
 
@@ -90,7 +97,7 @@ export const deletePageRoutes = new Hono<Route>()
         });
       }
       const db = open(c.env);
-      await deleteAccount(db, session.user.id);
+      await deleteAccount(db, session.user.id, firstToday(Date.now()));
       const { headers } = await createAuth(c.env, db).api.signOut({
         headers: c.req.raw.headers,
         returnHeaders: true,
@@ -108,7 +115,7 @@ export const deletePageRoutes = new Hono<Route>()
       if (!result.success) return page(c, { step: 'signedOut', problem: CODE_MISMATCH });
     }),
     async (c) => {
-      if (await deleteByCode(open(c.env), c.req.valid('form').code)) {
+      if (await deleteByCode(open(c.env), c.req.valid('form').code, firstToday(Date.now()))) {
         return page(c, { step: 'deleted' });
       }
       return page(c, { step: 'signedOut', problem: CODE_MISMATCH });

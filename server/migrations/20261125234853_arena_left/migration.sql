@@ -1,0 +1,1 @@
+ALTER TABLE `arena_people` ADD `left_on` integer;

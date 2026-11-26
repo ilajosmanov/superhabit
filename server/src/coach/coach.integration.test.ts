@@ -894,14 +894,14 @@ describe('coach: a job that writes in the background', () => {
   it('never asks the model for a job of an account deleted before it runs or while it reads the month', async () => {
     const before = await threeDays('cj13');
     await jobOf(await ask(before.cookie));
-    await deleteAccount(open(env), before.id);
+    await deleteAccount(open(env), before.id, '2026-11-12');
     await runJobs(env);
 
     const during = await threeDays('cj20');
     await jobOf(await ask(during.cookie));
     const { monthOf: month } = await vi.importActual<typeof import('./store')>('./store');
     vi.mocked(monthOf).mockImplementationOnce(async (...args) => {
-      await deleteAccount(open(env), during.id);
+      await deleteAccount(open(env), during.id, '2026-11-12');
       return month(...args);
     });
     coach.answers = [review, review];
@@ -914,6 +914,36 @@ describe('coach: a job that writes in the background', () => {
         { kind: 'review', status: 'failed', review: 0, finished: 1 },
       ]);
     }
+  });
+
+  it('never asks the model for a job of an account whose deletion failed after it was recorded', async () => {
+    const stuck = await threeDays('cj30');
+    await jobOf(await ask(stuck.cookie));
+    const failing = {
+      ...env,
+      DB: new Proxy(env.DB, {
+        get(db, key) {
+          if (key === 'prepare') {
+            return (query: string) => {
+              if (query.startsWith('delete from "user"')) throw new Error('D1_ERROR: lost');
+              return db.prepare(query);
+            };
+          }
+          const value: unknown = Reflect.get(db, key);
+          return typeof value === 'function' ? value.bind(db) : value;
+        },
+      }),
+    };
+    await expect(deleteAccount(open(failing), stuck.id, '2026-11-12')).rejects.toThrow(
+      'delete from "user"',
+    );
+    coach.answers = [review];
+    await runJobs(env);
+
+    expect(coach.asked).toEqual([]);
+    expect(await jobsOf(stuck.id)).toEqual([
+      { kind: 'review', status: 'failed', review: 0, finished: 1 },
+    ]);
   });
 
   it('starts a new plan job for the newest review when the running one plans an older review', async () => {

@@ -330,7 +330,10 @@ it("fills a growing goal against today's number, not day 1's", () => {
     [set('today', 20, { goal: reps(30) })],
   );
 
-  expect(todayPlan(yourRuns(data, today)).rows[0]).toMatchObject({ day: 3, state: 'started' });
+  expect(todayPlan(yourRuns(data, today)).rows[0]).toMatchObject({
+    day: 3,
+    state: 'started',
+  });
   expect(todayPlan(yourRuns(data, today)).rows[0].bars).toEqual([1, 1, 1, 1, 0, 0]);
 });
 

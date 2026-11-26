@@ -1,6 +1,6 @@
 import { Host, Switch } from '@expo/ui/jetpack-compose';
 import { semantics } from '@expo/ui/jetpack-compose/modifiers';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { useColors } from './colors';
 
@@ -20,37 +20,47 @@ export function SwitchRow({
   disabled?: boolean;
 }) {
   const colors = useColors();
+  const flip = (on: boolean) => {
+    haptic(on ? 'toggle-on' : 'toggle-off');
+    onChange(on);
+  };
   return (
-    <View className="flex-row items-center gap-4">
+    <Pressable
+      accessible={false}
+      focusable={false}
+      importantForAccessibility="no"
+      disabled={disabled}
+      onPress={() => flip(!value)}
+      className="flex-row items-center gap-4"
+    >
       <View className="flex-1 gap-1">
         <Text className="font-sans text-base text-chalk">{label}</Text>
         <Text className="font-sans text-sm text-muted">{note}</Text>
       </View>
-      <Host matchContents>
-        <Switch
-          modifiers={[semantics({ contentDescription: label })]}
-          value={value}
-          enabled={!disabled}
-          onCheckedChange={(on) => {
-            haptic(on ? 'toggle-on' : 'toggle-off');
-            onChange(on);
-          }}
-          colors={{
-            checkedTrackColor: colors.accent,
-            checkedThumbColor: colors.ink,
-            checkedBorderColor: colors.accent,
-            uncheckedTrackColor: colors.ground,
-            uncheckedThumbColor: colors.faint,
-            uncheckedBorderColor: colors.faint,
-            disabledCheckedTrackColor: colors.accent,
-            disabledCheckedThumbColor: colors.ink,
-            disabledCheckedBorderColor: colors.accent,
-            disabledUncheckedTrackColor: colors.ground,
-            disabledUncheckedThumbColor: colors.faint,
-            disabledUncheckedBorderColor: colors.faint,
-          }}
-        />
-      </Host>
-    </View>
+      <View onStartShouldSetResponder={() => true}>
+        <Host matchContents>
+          <Switch
+            modifiers={[semantics({ contentDescription: label })]}
+            value={value}
+            enabled={!disabled}
+            onCheckedChange={flip}
+            colors={{
+              checkedTrackColor: colors.accent,
+              checkedThumbColor: colors.ink,
+              checkedBorderColor: colors.accent,
+              uncheckedTrackColor: colors.ground,
+              uncheckedThumbColor: colors.faint,
+              uncheckedBorderColor: colors.faint,
+              disabledCheckedTrackColor: colors.accent,
+              disabledCheckedThumbColor: colors.ink,
+              disabledCheckedBorderColor: colors.accent,
+              disabledUncheckedTrackColor: colors.ground,
+              disabledUncheckedThumbColor: colors.faint,
+              disabledUncheckedBorderColor: colors.faint,
+            }}
+          />
+        </Host>
+      </View>
+    </Pressable>
   );
 }

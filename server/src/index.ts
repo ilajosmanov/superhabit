@@ -3,6 +3,8 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 
 import { accountRoutes, deletePageRoutes, privacyRoutes } from './account/routes';
+import { arenaPageRoutes, arenaReadRoutes, arenaRoutes } from './arenas/routes';
+import { settleArenas } from './arenas/store';
 import { deleteExpiredAnonymous, purgeDeleted } from './account/store';
 import { authRoutes } from './auth/routes';
 import { coachRoutes } from './coach/routes';
@@ -10,6 +12,8 @@ import { CoachJob as Job } from './coach/workflow';
 import { consentRoutes } from './consents/routes';
 import { open, type Db } from './db/db';
 import type { Bindings, Route } from './env';
+import { retiredLeagueRoutes } from './leagues/retired';
+import { nicknameRoutes } from './nicknames/routes';
 import { syncRoutes } from './sync/routes';
 import { accountsAtBudget } from './sync/store';
 import { traceRoutes } from './traces/routes';
@@ -31,6 +35,11 @@ const app = new Hono<Route>()
   .route('/', traceRoutes)
   .route('/', videoRoutes)
   .route('/', coachRoutes)
+  .route('/', nicknameRoutes)
+  .route('/', arenaReadRoutes)
+  .route('/', arenaRoutes)
+  .route('/', arenaPageRoutes)
+  .route('/', retiredLeagueRoutes)
   .onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     Sentry.captureException(error);
@@ -68,13 +77,13 @@ const scheduled = async (
 ) => {
   const db = open(env);
   const due = controller.scheduledTime;
-  const daily = new Date(due).getUTCHours() === 0 ? [purgeDeleted(db)] : [];
+  const midnight = new Date(due).getUTCHours() === 0;
   const runs = await Promise.allSettled([
+    settleArenas(db, due).finally(() => (midnight ? purgeDeleted(db) : undefined)),
     deleteExpiredAnonymous(db, due),
     sweepVideos(env, db),
     sweepTraces(db, env.TRACES),
     watchStorage(env, db),
-    ...daily,
   ]);
   const failed = runs.flatMap((run) => (run.status === 'rejected' ? [run.reason] : []));
   if (failed.length > 0) throw new AggregateError(failed, 'hourly Cron');

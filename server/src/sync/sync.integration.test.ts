@@ -363,7 +363,7 @@ describe('sync: the phone sends its outbox', () => {
     expect(passed).toBeGreaterThanOrEqual(60);
     expect(passed).toBeLessThanOrEqual(120);
     expect(await push((await someone()).cookie, [])).toEqual({ results: [] });
-  }, 20_000);
+  });
 
   it('only Pro pulls: a free account still sends, and RevenueCat is asked once a period', async () => {
     const { cookie: phone, id: you } = await someone();
@@ -433,7 +433,9 @@ describe('sync: the phone sends its outbox', () => {
       expect.objectContaining({ id: 's4', planStep: 0, attempts: set('w4', 's4', 0).attempts }),
       expect.objectContaining({ id: 's5', planStep: 2 }),
     ]);
-    expect(Object.keys(workout?.row ?? {})).not.toContain('userId');
+    for (const serverOnly of ['userId', 'proofUntil']) {
+      expect(Object.keys(workout?.row ?? {})).not.toContain(serverOnly);
+    }
 
     await push(phone, [edit('c4', 'c4-v2', 2), leave('r4')]);
     const next = await page(phone, first.cursor);

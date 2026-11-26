@@ -1,4 +1,5 @@
 export type Day = string;
+export const PHONE_DATE = 'x-phone-date';
 
 export const isTimestamp = (value: number) =>
   Number.isSafeInteger(value) && value >= 0 && value <= 8_640_000_000_000_000;

@@ -22,7 +22,7 @@ export const HOME_PAGE_POLICY = [
 ].join('; ');
 
 const SITE = 'https://reprepgo.app';
-const PLAY = 'https://play.google.com/store/apps/details?id=app.reprepgo';
+export const PLAY = 'https://play.google.com/store/apps/details?id=app.reprepgo';
 const TITLE = 'RepRepGo';
 const DESCRIPTION =
   'Lean your phone against a wall and train. RepRepGo watches every rep and tells you what to fix.';

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { is } from 'drizzle-orm';
 import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 
 import * as schema from '../db/schema';
+import { nickname, publish, send } from '../__fixtures__/arenas';
 import { backUp, create, done, freeze, join, push } from '../__fixtures__/outbox';
 import { trace } from '../__fixtures__/trace';
 import {
@@ -58,6 +59,20 @@ describe('account', () => {
     await env.VIDEOS.put(`videos/${deleted}/s1-0.mp4`, new Uint8Array(8));
     await call('/videos/s1/0.mp4', { method: 'PUT', headers: { cookie: phone } });
     await call('/sync?after=0', { headers: { cookie: phone } });
+    await nickname(phone, 'carl.deleted');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse('2026-12-01T12:00:00Z'));
+    const published = await publish(phone, { startsOn: '2026-12-03' });
+    const host = await someone();
+    await nickname(host.cookie, 'carl.host');
+    const hosted = await publish(host.cookie, { startsOn: '2026-12-03' });
+    const { id, code } = await hosted.json<{ id: string; code: string }>();
+    const joined = await send(phone, 'POST', `/arenas/invite/${code}/join`);
+    const left = await send(phone, 'POST', `/arenas/${id}/leave`, { refund: true });
+    vi.useRealTimers();
+    expect([published.status, hosted.status, joined.status, left.status]).toEqual([
+      200, 200, 200, 204,
+    ]);
     await coachReview(deleted);
     await midnightCron();
     for (const [table, n] of Object.entries(await rowsOf(deleted)))
@@ -65,9 +80,12 @@ describe('account', () => {
     const annPhone = await signIn(ann);
     await consent(annPhone, { kind: 'video', policyVersion: '2026-02-01', granted: true });
 
-    expect((await call('/account', { method: 'DELETE', headers: { cookie: phone } })).status).toBe(
-      204,
-    );
+    const deleting = call('/account', {
+      method: 'DELETE',
+      headers: { cookie: phone },
+      phoneDate: null,
+    });
+    expect((await deleting).status).toBe(204);
     expect(await me(phone)).toBe(401);
     expect(await me(tablet)).toBe(401);
     const back = await signIn(carl);
@@ -77,6 +95,10 @@ describe('account', () => {
     expect((await rowsOf(deleted)).consents).toBe(1);
     await midnightCron();
     expect(await rowsOf(deleted)).toEqual(Object.fromEntries(accountTables.map((t) => [t, 0])));
+    const nameCheck = await call('/nickname/check?name=CARL.DELETED', {
+      headers: { cookie: back },
+    });
+    expect(await nameCheck.json()).toMatchObject({ free: false });
     expect(await env.VIDEOS.head(`videos/${deleted}/s1-0.mp4`)).toBeNull();
     expect(await me(annPhone)).toMatchObject({
       consents: [{ kind: 'video', policyVersion: '2026-02-01', grantedAt: expect.any(Number) }],
@@ -233,5 +255,5 @@ describe('account', () => {
     }, 60);
     expect(passed).toBeGreaterThanOrEqual(59);
     expect(passed).toBeLessThanOrEqual(120);
-  }, 20_000);
+  });
 });

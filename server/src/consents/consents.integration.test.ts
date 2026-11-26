@@ -80,5 +80,5 @@ describe('consents', () => {
     const passed = await passedBeforeLimit(change, 60);
     expect(passed).toBeGreaterThanOrEqual(60);
     expect(passed).toBeLessThanOrEqual(120);
-  }, 20_000);
+  });
 });
