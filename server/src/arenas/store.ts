@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/cloudflare';
-import { and, eq, exists, getColumns, gt, gte, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, exists, getColumns, gte, isNull, lte, sql, type SQL } from 'drizzle-orm';
 
 import {
   FACES,
@@ -15,6 +15,7 @@ import { addDays, type Day } from '@/lib/day';
 import { readSets, type LoggedSet } from '@/workout/plan/logged-set';
 
 import { inList, type Db } from '../db/db';
+import { trainedSet } from '../sync/store';
 import { arenaPeople, arenas, deletions, runs, sets, stakeRefunds, workouts } from '../db/schema';
 import { nicknameOf, nicknamesOf } from '../nicknames/store';
 import { aliasOf } from './aliases';
@@ -79,7 +80,7 @@ export async function karmaOf(db: Db, userIds: readonly string[], today: Day) {
                 and(
                   eq(sets.userId, workouts.userId),
                   eq(sets.workoutId, workouts.id),
-                  or(gt(sets.reps, 0), gt(sets.heldMs, 0)),
+                  trainedSet,
                   onTime,
                 ),
               ),

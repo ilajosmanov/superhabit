@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/cloudflare';
-import { and, asc, eq, exists, gt, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 
 import { addDays, type Day } from '@/lib/day';
@@ -229,6 +229,8 @@ const kept = (row: object) =>
   Object.fromEntries(Object.entries(row).filter(([key]) => !SERVER_ONLY.has(key)));
 
 export const videoId = sql<string>`${videos.setId} || ':' || ${videos.take}`;
+
+export const trainedSet = or(gt(sets.reps, 0), gt(sets.heldMs, 0));
 
 export const PULL_PAGE = 50;
 

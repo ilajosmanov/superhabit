@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm';
 
 import type { Db } from '../db/db';
+import { trainedSet } from '../sync/store';
 import { challenges, challengeVersions, coachReviews, runs, sets, workouts } from '../db/schema';
 import { digest, type Training } from './digest';
 import { unitOf } from '@/challenges/builder';
@@ -148,6 +149,7 @@ export async function history(db: Db, userId: string): Promise<History> {
         mostReps: sql<number>`max(${sets.reps})`,
         mostSeconds: sql<number>`max(${sets.heldMs} / 1000)`,
         limit,
+        trained: sql<number>`max(${trainedSet})`,
       })
       .from(sets)
       .innerJoin(workouts, setOfWorkout)
@@ -168,7 +170,7 @@ export async function history(db: Db, userId: string): Promise<History> {
         workouts: sql<number>`count(distinct ${workouts.id})`,
       })
       .from(workouts)
-      .innerJoin(sets, setOfWorkout)
+      .innerJoin(sets, and(setOfWorkout, trainedSet))
       .where(eq(workouts.userId, userId))
       .groupBy(month)
       .orderBy(month),
@@ -195,10 +197,10 @@ export async function history(db: Db, userId: string): Promise<History> {
       workouts: days.get(at)?.workouts ?? 0,
       reps: rows.reduce((sum, row) => sum + (row.hold ? 0 : row.reps), 0),
       heldSeconds: rows.reduce((sum, row) => sum + (row.hold ? row.seconds : 0), 0),
-      exercises: rows.map(({ exercise, hold, mostReps, mostSeconds, limit }) => {
+      exercises: rows.flatMap(({ exercise, hold, mostReps, mostSeconds, limit, trained }) => {
         const best = held(hold ? mostSeconds : mostReps, marks.get(exercise) ?? null, limit === 1);
         marks.set(exercise, best);
-        return { exercise, unit: unitOf(exercise), best };
+        return trained === 1 ? [{ exercise, unit: unitOf(exercise), best }] : [];
       }),
     });
   }
