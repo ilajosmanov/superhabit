@@ -26,4 +26,8 @@ jobs:
           run-install: false
       - run: vp install --frozen-lockfile
       - run: vp exec expo customize tsconfig.json
+      - name: Check Android store manifest
+        env:
+          APP_VARIANT: production
+        run: vp exec expo config --type introspect --json | node scripts/check-android-manifest.mjs
       - run: vp run verify
