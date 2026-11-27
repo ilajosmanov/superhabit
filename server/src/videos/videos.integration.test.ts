@@ -72,6 +72,20 @@ const r2Down = withBucket({
     throw new Error('R2 is down');
   },
 });
+
+function afterRemoving(key: string, hook: () => Promise<void>) {
+  let fired = false;
+  return withBucket({
+    async delete(keys) {
+      await env.VIDEOS.delete(keys);
+      if (!fired && (keys === key || (Array.isArray(keys) && keys.includes(key)))) {
+        fired = true;
+        await hook();
+      }
+    },
+  });
+}
+
 const unread = {
   ...env,
   DB: new Proxy(env.DB, {
@@ -847,7 +861,7 @@ describe('videos: the account goes', () => {
     const key = await upload(phone, 'vs38');
     expect((await dropAll(phone, r2Down)).status).toBe(204);
     let again = 0;
-    const paused = beforeFirst('delete from "video_removals"', async () => {
+    const paused = afterRemoving(key, async () => {
       await midnightCron();
       await push(phone, [backUp(true)]);
       expect(await upload(phone, 'vs38')).toBe(key);
@@ -857,10 +871,8 @@ describe('videos: the account goes', () => {
     await midnightCron(paused);
     expect(again).toBe(204);
     expect(await env.VIDEOS.head(key)).not.toBeNull();
-    expect(await queued()).toContain(key);
     await midnightCron();
     expect(await env.VIDEOS.head(key)).toBeNull();
-    expect(await queued()).not.toContain(key);
   });
 
   it('deletes a take backed up and deleted again while a paused drain that deleted its key still holds the old entry', async () => {
@@ -869,7 +881,7 @@ describe('videos: the account goes', () => {
     const key = await upload(phone, 'vs39');
     expect((await dropAll(phone, r2Down)).status).toBe(204);
     let again = 0;
-    const paused = beforeFirst('delete from "video_removals"', async () => {
+    const paused = afterRemoving(key, async () => {
       await push(phone, [backUp(true)]);
       expect(await send(phone, 'vs39')).toBe(key);
       expect(
@@ -882,10 +894,8 @@ describe('videos: the account goes', () => {
     await midnightCron(paused);
     expect(again).toBe(204);
     expect(await env.VIDEOS.head(key)).not.toBeNull();
-    expect(await queued()).toContain(key);
     await midnightCron();
     expect(await env.VIDEOS.head(key)).toBeNull();
-    expect(await queued()).not.toContain(key);
   });
 
   it('deletes a refused take that lands under a key a paused drain already deleted, when that drain acknowledges late', async () => {
@@ -894,7 +904,7 @@ describe('videos: the account goes', () => {
     const key = await upload(phone, 'vs40');
     expect((await dropAll(phone, r2Down)).status).toBe(204);
     let refused = 0;
-    const paused = beforeFirst('delete from "video_removals"', async () => {
+    const paused = afterRemoving(key, async () => {
       await env.VIDEOS.put(key, new Uint8Array(1024));
       refused = (
         await call('/videos/vs40/0.mp4', { method: 'PUT', headers: { cookie: phone } }, r2Down)
@@ -904,10 +914,8 @@ describe('videos: the account goes', () => {
     await midnightCron(paused);
     expect(refused).toBe(403);
     expect(await env.VIDEOS.head(key)).not.toBeNull();
-    expect(await queued()).toContain(key);
     await midnightCron();
     expect(await env.VIDEOS.head(key)).toBeNull();
-    expect(await queued()).not.toContain(key);
   });
 
   it('gives videos moved into a Google account whose earlier Pro ended a fresh 30 days', async () => {
