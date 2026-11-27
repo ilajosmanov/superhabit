@@ -39,3 +39,4 @@ jobs:
           java-version: '17'
       - run: .claude/skills/check-account-writes/check.sh
       - run: .claude/skills/check-video-removals/check.sh
+      - run: .claude/skills/check-coach-retries/check.sh
