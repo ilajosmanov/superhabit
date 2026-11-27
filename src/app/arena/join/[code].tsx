@@ -91,5 +91,5 @@ export default function JoinArenaRoute() {
   const { account } = useAccount();
   const leave = useLeave();
   const signIn = <SignInButton onReplace={leave.replace} />;
-  return <JoinArena key={account.id} signIn={signIn} />;
+  return <JoinArena key={`${account.id}:${account.signedOut === true}`} signIn={signIn} />;
 }
