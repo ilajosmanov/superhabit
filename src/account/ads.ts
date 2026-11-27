@@ -1,5 +1,5 @@
 import { becomeAnonymous } from './anonymous';
-import { inOrder, tell, withdraw } from './consent';
+import { inOrder, sendConsent, withdraw } from './consent';
 import { installFacts } from './install-facts';
 import { SessionGone } from './server';
 import {
@@ -17,10 +17,11 @@ const grantAds = () =>
   inOrder('ads', async (newer) => {
     const install = await installFacts();
     await becomeAnonymous();
-    if (account()?.signedOut) throw new SessionGone('signed out');
+    const kept = account();
+    if (!kept || kept.signedOut) throw new SessionGone('signed out');
     if (newer()) return;
-    const owner = account()?.id;
-    await tell('ads', true, install);
+    const owner = kept.id;
+    if (!(await sendConsent(owner, 'ads', true, install))) throw new SessionGone('signed out');
     if (account()?.id !== owner) return;
     if (newer()) return queueWithdrawal('ads', ADS_POLICY_VERSION);
     keepGrant('ads', ADS_POLICY_VERSION);

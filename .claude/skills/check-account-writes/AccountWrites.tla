@@ -1,12 +1,14 @@
 ---- MODULE AccountWrites ----
 EXTENDS FiniteSets, TLC
 
-CONSTANTS Google, Anon, GrantRechecks
+CONSTANTS Google, Anon, HistoricalGrant
 
 Local == "local"
 None == "none"
 Free == "free"
 Users == Google \cup Anon
+UserSymmetry == { [u \in Users |-> IF u \in Google THEN g[u] ELSE a[u]] :
+                  g \in Permutations(Google), a \in Permutations(Anon) }
 
 VARIABLES
     acct, signedOut, cookie, merged, usedAnon,
@@ -54,6 +56,10 @@ Ready == forget = "idle" /\ signIn \notin {"clear", "adopt"}
 
 SyncQueued == hear = "ask" \/ del = "send"
 
+CanSendConsent(owner) ==
+    /\ acct = owner /\ acct \in Users /\ ~signedOut
+    /\ signIn \notin {"social", "keep", "asking", "clear", "adopt"}
+
 Init ==
     /\ acct = Local /\ signedOut = FALSE /\ cookie = None
     /\ merged = {} /\ usedAnon = {}
@@ -75,16 +81,16 @@ RoundStart ==
     /\ UNCHANGED <<phone, cookieT, folderT, consentT, rOwner, rCookie, shareV, consentV, signInV, askV, leaveV, bad, videoV>>
 
 RoundWithdraw ==
-    /\ round = "withdraw" /\ consentT = Free
-    /\ IF acct # Local /\ ~signedOut
+    /\ round = "withdraw" /\ consentT = Free /\ cookieT = Free
+    /\ IF CanSendConsent(acct)
        THEN /\ Write(cookie, acct, "tellWithdrawal")
             /\ consentT' = "round" /\ rOwner' = acct /\ round' = "withdrawNext"
        ELSE round' = "send" /\ UNCHANGED <<consentT, rOwner, bad>>
     /\ UNCHANGED <<phone, syncT, cookieT, folderT, rCookie, shareV, consentV, signInV, askV, leaveV, videoV>>
 
 RoundWithdrawNext ==
-    /\ round = "withdrawNext"
-    /\ IF acct = rOwner /\ ~signedOut THEN Write(cookie, acct, "tellWithdrawal next") ELSE UNCHANGED bad
+    /\ round = "withdrawNext" /\ cookieT = Free
+    /\ IF CanSendConsent(rOwner) THEN Write(cookie, rOwner, "tellWithdrawal next") ELSE UNCHANGED bad
     /\ consentT' = Free /\ rOwner' = None /\ round' = "send"
     /\ UNCHANGED <<phone, syncT, cookieT, folderT, rCookie, shareV, consentV, signInV, askV, leaveV, videoV>>
 
@@ -136,9 +142,7 @@ GrantDone == grant' = "idle" /\ consentT' = Free /\ gUser' = None /\ gKind' = "t
 Checked(sOut, owner) ==
     IF sOut
     THEN GrantDone /\ UNCHANGED bad
-    ELSE IF gKind = "ads"
-    THEN GrantDone /\ Write(cookie, owner, "grantAds")
-    ELSE grant' = "tell" /\ UNCHANGED <<consentT, gUser, gKind, bad>>
+    ELSE grant' = "tell" /\ gUser' = owner /\ UNCHANGED <<consentT, gKind, bad>>
 
 GrantAnon ==
     /\ grant = "anon" /\ cookieT = Free
@@ -167,19 +171,24 @@ GrantAdopt ==
 
 GrantTell ==
     /\ grant = "tell"
-    /\ IF GrantRechecks /\ signedOut THEN UNCHANGED bad ELSE Write(cookie, acct, "grant")
+    /\ IF HistoricalGrant /\ gKind = "traces"
+       THEN Write(cookie, acct, "grant")
+       ELSE /\ cookieT = Free
+            /\ IF CanSendConsent(gUser)
+               THEN Write(cookie, gUser, IF gKind = "ads" THEN "grantAds" ELSE "grant")
+               ELSE UNCHANGED bad
     /\ GrantDone
     /\ UNCHANGED <<phone, syncT, cookieT, folderT, roundV, shareV, wdraw, wOwner, signInV, askV, leaveV, videoV>>
 
 WithdrawStart ==
-    /\ wdraw = "idle" /\ consentT = Free /\ acct # Local /\ ~signedOut
+    /\ wdraw = "idle" /\ consentT = Free /\ cookieT = Free /\ CanSendConsent(acct)
     /\ Write(cookie, acct, "withdraw")
     /\ consentT' = "withdraw" /\ wdraw' = "next" /\ wOwner' = acct
     /\ UNCHANGED <<phone, syncT, cookieT, folderT, roundV, shareV, grant, gUser, gKind, signInV, askV, leaveV, videoV>>
 
 WithdrawNext ==
-    /\ wdraw = "next"
-    /\ IF acct = wOwner /\ ~signedOut THEN Write(cookie, acct, "withdraw next") ELSE UNCHANGED bad
+    /\ wdraw = "next" /\ cookieT = Free
+    /\ IF CanSendConsent(wOwner) THEN Write(cookie, wOwner, "withdraw next") ELSE UNCHANGED bad
     /\ consentT' = Free /\ wdraw' = "idle" /\ wOwner' = None
     /\ UNCHANGED <<phone, syncT, cookieT, folderT, roundV, shareV, grant, gUser, gKind, signInV, askV, leaveV, videoV>>
 

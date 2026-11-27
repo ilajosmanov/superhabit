@@ -20,9 +20,6 @@ async function answer({ traces, ads }: Answers) {
 }
 
 const saving = fromPromise<void, Answers>(({ input }) => answer(input));
-// shortcut: after a new policy, a yes under the old one stays on the server with the traces it shared
-// (nothing new goes up: uploads need the current policy's yes). Decide whether a no withdraws it before
-// `POLICY_VERSION` first changes for real users.
 const declineBehind = () =>
   void Promise.resolve()
     .then(() => answer({ traces: false, ads: false }))

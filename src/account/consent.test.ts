@@ -4,12 +4,20 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { setAds } from './ads';
 import { askConsent } from './ask-consent';
 import { hearAnswer, setSharing, tellWithdrawal } from './consent';
-import { ADS_POLICY_VERSION, adsGiven, markSignedOut, withdrawalQueued } from './store';
+import {
+  ADS_POLICY_VERSION,
+  adsGiven,
+  crossCookie,
+  markSignedOut,
+  uncrossCookie,
+  withdrawalQueued,
+} from './store';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { db as database } from '@/storage/database';
 import { answerNow, consentsGiven, POLICY_VERSION, sharing } from '@/storage/consent';
 import { account, LOCAL, writeAccount } from '@/storage/account';
 import { settings } from '@/storage/schema';
+import * as files from '@/storage/set-files';
 
 const fake = vi.hoisted(() => ({ fetch: vi.fn(), reachable: vi.fn(() => true), adsAsked: false }));
 const INSTALL = {
@@ -24,7 +32,10 @@ vi.mock('./install-facts', () => ({
   installFacts: async () => INSTALL,
 }));
 vi.mock('expo-constants', () => ({ default: {} }));
-vi.mock('./auth-client', () => ({ authClient: { $fetch: fake.fetch } }));
+vi.mock('./auth-client', async () => ({
+  authClient: { $fetch: fake.fetch },
+  cookieTurn: (await import('@/lib/one-at-a-time')).oneAtATime(),
+}));
 vi.mock('./anonymous', () => ({ becomeAnonymous: async () => {} }));
 vi.mock('expo-file-system', () => ({ Directory: class {}, Paths: {} }));
 vi.mock('expo-network', () => ({
@@ -199,6 +210,35 @@ describe('the consent sheet', () => {
     actor.send({ type: 'toggle', kind: 'traces', on: false });
     actor.send({ type: 'save' });
     await done(actor);
+    expect(sharing()?.traces).toBe(false);
+  });
+
+  it('a trace opt-in waiting for local files cannot go to a new Google session', async () => {
+    server();
+    await setSharing(false);
+    fake.fetch.mockClear();
+
+    const movingFiles = Promise.withResolvers<void>();
+    const filesMoved = Promise.withResolvers<void>();
+    vi.spyOn(files, 'settleUnasked').mockImplementationOnce(() => {
+      movingFiles.resolve();
+      return filesMoved.promise;
+    });
+    const granting = setSharing(true);
+    await movingFiles.promise;
+    markSignedOut();
+    crossCookie();
+    filesMoved.resolve();
+    try {
+      const outcome = await granting.then(
+        () => null,
+        (error: unknown) => error,
+      );
+      expect(sent()).toEqual([]);
+      expect(outcome).toMatchObject({ name: 'SessionGone' });
+    } finally {
+      uncrossCookie();
+    }
     expect(sharing()?.traces).toBe(false);
   });
 
