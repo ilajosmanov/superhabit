@@ -1,6 +1,6 @@
-import { kindWord, monthOf, shortDate, signed } from './arena-view';
+import { kindWord, monthOf, signed } from './arena-view';
 import type { Result } from './contract';
-import type { Day } from '@/lib/day';
+import { shortDate, type Day } from '@/lib/day';
 
 const WAYS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 

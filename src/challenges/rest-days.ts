@@ -1,7 +1,7 @@
 import { addDays, isTimestamp, type Day } from '@/lib/day';
 import { readChallengePlan } from '@/workout/plan/plan';
 import type { LoggedSet } from '@/workout/plan/logged-set';
-import { runCalendar, type Run, type Version, type Workout } from './progress';
+import { rests, runCalendar, type Run, type Version, type Workout } from './progress';
 
 export type RestLibrary = {
   challenges: readonly { id: string; currentVersionId: string; retiredAt: number | null }[];
@@ -95,7 +95,7 @@ export function restDays<Row extends RestLibrary['versions'][number]>(
     for (let day = run.startedOn; day <= until; day = addDays(day, 1)) {
       const found = run.pinnedVersionId
         ? rows.find(({ row }) => row.id === run.pinnedVersionId)
-        : rows.findLast(({ publishedOn }) => publishedOn <= day);
+        : rows.findLast(({ publishedOn, version }) => publishedOn <= day && !rests(version));
       const version = found?.version;
       if (!challenge || !version) {
         obligations.set(day, false);
@@ -114,7 +114,7 @@ export function restDays<Row extends RestLibrary['versions'][number]>(
       const entry = calendar.get(day);
       if (entry === undefined) {
         if (run.pinnedVersionId !== null) break;
-        const next = rows.find(({ publishedOn }) => publishedOn > day);
+        const next = rows.find(({ publishedOn, version }) => publishedOn > day && !rests(version));
         if (!next || next.publishedOn > until) break;
         day = addDays(next.publishedOn, -1);
         continue;

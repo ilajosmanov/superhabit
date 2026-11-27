@@ -44,6 +44,8 @@ const detailKept = (id: string) => kept(detail, `detail:${id}`, true);
 const inviteKept = (code: string) => kept(invite, `invite:${code}`);
 const publicKept = kept(publicList, 'public');
 
+export const organizesKept = () => overviewKept.read()?.organizing === true;
+
 function sessionGone() {
   if (account()?.signedOut) throw new SessionGone('signed out');
   if (cookieCrossed()) throw new SessionGone('a sign-in is still switching accounts');

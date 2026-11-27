@@ -150,6 +150,7 @@ function ArenaPageView({
                   icon="share"
                   label="Share the invite link"
                   onPress={() => shareArena(detail)}
+                  edge
                 />
               )
             : undefined,

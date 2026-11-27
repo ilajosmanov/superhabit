@@ -24,6 +24,7 @@ export function ArenaPreview({
   failed,
   refresh,
   signIn,
+  takeover,
   onJoin,
   onNickname,
   children,
@@ -32,6 +33,7 @@ export function ArenaPreview({
   live: boolean;
   joining: boolean;
   signIn: ReactNode;
+  takeover: string | null;
   refused: Refusal | null;
   failed: CallFailure | null;
   refresh: { refreshing: boolean; onRefresh: () => void };
@@ -46,6 +48,7 @@ export function ArenaPreview({
       refresh={refresh}
       footer={
         <View className="gap-3">
+          {takeover && <Text className="font-sans text-sm text-soft">{takeover}</Text>}
           {view.note && (
             <Text accessibilityLiveRegion="polite" className="font-sans text-sm text-soft">
               {view.note}
@@ -95,15 +98,13 @@ export function ArenaPreview({
             className="w-1/2 gap-2 px-2"
           >
             <Text className={mono}>{fact.label}</Text>
-            <View className="flex-row items-baseline gap-1.5">
-              <Text
-                maxFontSizeMultiplier={1.1}
-                className="font-sans text-[40px] font-extralight leading-none tracking-tighter text-chalk"
-              >
-                {fact.value}
-              </Text>
-              <Text className={`shrink ${mono}`}>{fact.unit}</Text>
-            </View>
+            <Text
+              maxFontSizeMultiplier={1.1}
+              className="font-sans text-[40px] font-extralight leading-none tracking-tighter text-chalk"
+            >
+              {fact.value}
+            </Text>
+            <Text className={mono}>{fact.unit}</Text>
           </View>
         ))}
       </View>

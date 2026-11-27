@@ -39,13 +39,11 @@ const styles = StyleSheet.create({
 
 function PickRow({
   entry,
-  note,
   views,
   onPick,
   onInfo,
 }: {
   entry: CatalogEntry;
-  note: string | undefined;
   views: EntryViews;
   onPick: () => void;
   onInfo: () => void;
@@ -55,7 +53,7 @@ function PickRow({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${entry.name}. ${lengthWords(entry).toLowerCase()}${note ? `. ${note}` : ''}`}
+        accessibilityLabel={`${entry.name}. ${lengthWords(entry).toLowerCase()}`}
         android_ripple={{ color: colors.line }}
         onPress={onPick}
         style={styles.bleed}
@@ -68,7 +66,6 @@ function PickRow({
             <Text numberOfLines={1} className="font-label text-xs tracking-widest text-muted">
               {lengthWords(entry)}
             </Text>
-            {note && <Text className="font-sans text-sm text-soft">{note}</Text>}
           </View>
           {views.stack(entry)}
         </View>
@@ -92,7 +89,6 @@ export function ChallengePicker({
   open,
   own,
   ready,
-  noteOf,
   views,
   onPick,
   onBuild,
@@ -101,7 +97,6 @@ export function ChallengePicker({
   open: boolean;
   own: readonly CatalogEntry[];
   ready: readonly CatalogEntry[];
-  noteOf: (id: string) => string | undefined;
   views: EntryViews;
   onPick: (id: string) => void;
   onBuild: () => void;
@@ -171,7 +166,6 @@ export function ChallengePicker({
           renderItem={({ item }) => (
             <PickRow
               entry={item}
-              note={noteOf(item.id)}
               views={views}
               onPick={() => pick(item.id)}
               onInfo={() => setInfo(item)}

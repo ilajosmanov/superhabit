@@ -72,6 +72,7 @@ export function ArenasTab({
   refresh,
   seasonSeen,
   signIn,
+  onNew,
   onSeeSeason,
   onNickname,
 }: {
@@ -81,6 +82,7 @@ export function ArenasTab({
   refresh?: { refreshing: boolean; onRefresh: () => void };
   seasonSeen: string | null;
   signIn: ReactNode;
+  onNew: () => void;
   onSeeSeason: () => void;
   onNickname: () => void;
 }) {
@@ -93,8 +95,7 @@ export function ArenasTab({
   const card = going.length > 1 ? width - 2 * GUTTER - 24 : width - 2 * GUTTER;
   const { paid } = useAccount();
   const [limited, setLimited] = useState(false);
-  const startNew = () =>
-    !paid && overview.organizing ? setLimited(true) : router.push('/arena/new');
+  const startNew = () => (!paid && overview.organizing ? setLimited(true) : onNew());
   const finished = finishedRow(overview.finished);
   const karma = totalKarma(overview);
   const status = karmaStatus(overview, season !== null);
@@ -270,13 +271,7 @@ export function PublicRows({ listed }: { listed: readonly Listing[] }) {
   );
 }
 
-export function ArenasWelcome({
-  onStart,
-  onLater,
-}: {
-  onStart: (() => void) | null;
-  onLater: () => void;
-}) {
+export function ArenasWelcome({ onContinue }: { onContinue: () => void }) {
   const { width } = useWindowDimensions();
   return (
     <Screen label="ARENAS">
@@ -298,12 +293,7 @@ export function ArenasWelcome({
             </View>
           ))}
         </View>
-        <View className="gap-3">
-          {onStart && <PrimaryButton label="Start an arena" onPress={onStart} />}
-          <View className="items-center">
-            <TextButton label={onStart ? 'Look around first' : 'Look around'} onPress={onLater} />
-          </View>
-        </View>
+        <PrimaryButton label="Continue" onPress={onContinue} />
       </View>
     </Screen>
   );

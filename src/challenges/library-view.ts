@@ -2,7 +2,7 @@ import { countsToLimit } from './builder';
 import { toEntry, type CatalogEntry } from './catalog';
 import { ONE_GO, oneGo } from './one-go';
 import { isHold } from './hold';
-import { counting, runCalendar, versionOf, type DayResult, type Version } from './progress';
+import { counting, rests, runCalendar, versionOf, type DayResult, type Version } from './progress';
 import { doneToday, restingToday, type RunView } from './run-view';
 import { OURS, SUGGESTED_CHALLENGES } from './suggested';
 import { EXERCISES, type ExerciseId } from '@/exercises/registry';
@@ -104,7 +104,12 @@ function runInput(
   const challenge = library.challenges.find(({ id }) => id === run.challengeId);
   if (!challenge) return null;
   const rows = stored.versions.filter(({ row }) => row.challengeId === challenge.id);
-  const found = rows.find(({ row }) => row.id === (wanted ?? versionOf(run, challenge)));
+  const kept = rows.map(({ row, version }) => ({
+    id: row.id,
+    number: row.number,
+    rests: rests(version),
+  }));
+  const found = rows.find(({ row }) => row.id === (wanted ?? versionOf(run, challenge, kept)));
   const versions = rows.flatMap((v) => v.version ?? []);
   const workouts = library.workouts.filter(
     (w) => w.runId === run.id && versions.some(({ id }) => id === w.versionId),
@@ -259,6 +264,9 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
   const challenge = mine ? mine.challenge : current(library, row);
   const length = challenge?.days === 1 ? 'ONE GO' : `${challenge?.days} DAYS · DAY 1 IS TODAY`;
   const archived = row.retiredAt !== null;
+  const inArena = runs.some(
+    ({ groupChallengeId, endedOn }) => groupChallengeId !== null && endedOn === null,
+  );
   let joined: Joined | null = null;
   if (mine?.challenge) {
     const run = runs.find(({ id }) => id === mine.runId);
@@ -282,12 +290,13 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
     guidance: SUGGESTED_CHALLENGES.find(({ versionId }) => versionId === challenge?.id),
     runId: mine?.runId ?? null,
     joined,
-    ranBefore: runs.length > 0,
+    lastStart: runs.reduce<Day | null>(
+      (last, run) => (last === null || run.startedOn > last ? run.startedOn : last),
+      null,
+    ),
     archived,
-    archivable:
-      row.owner !== OURS &&
-      !archived &&
-      !runs.some(({ groupChallengeId, endedOn }) => groupChallengeId !== null && endedOn === null),
+    inArena,
+    archivable: row.owner !== OURS && !archived && !inArena,
     editable: row.owner !== OURS && !archived && challenge !== null,
     suggested: row.owner === OURS,
     status: archived ? 'ARCHIVED' : `${row.owner === OURS ? 'SUGGESTED · ' : ''}${length}`,

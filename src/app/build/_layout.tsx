@@ -2,12 +2,10 @@ import { Redirect, Stack, useGlobalSearchParams, useNavigation } from 'expo-rout
 import { CommonActions, StackActions } from 'expo-router/react-navigation';
 import { useState } from 'react';
 import { Platform } from 'react-native';
-import { z } from 'zod';
 
 import {
   countsToLimit,
   fromChallenge,
-  overFreeLimit,
   fromShape,
   pickedFor,
   sameAs,
@@ -42,7 +40,6 @@ export default function BuildLayout() {
   const navigation = useNavigation();
   const library = useLibrary();
   const day = useToday();
-  const from = forArena && z.iso.date().safeParse(arena).success ? arena : day;
   const others = useComplexTaken(id);
   const kept = useKeptReport();
   const back = {
@@ -59,8 +56,19 @@ export default function BuildLayout() {
     const page = { name: 'challenge/[id]', params: { id: challengeId, ...(run && { run }) } };
     navigation.dispatch(CommonActions.reset({ ...state, index: 1, routes: [tabs, page] }));
   };
-  const pick = (challengeId: string) => () =>
-    navigation.dispatch(StackActions.popTo('arena/new', { picked: challengeId }, { merge: true }));
+  const pick = (challengeId: string) => () => {
+    const state = navigation.getState();
+    if (!state) return;
+    if (state.routes.some(({ name }) => name === 'arena/new')) {
+      navigation.dispatch(
+        StackActions.popTo('arena/new', { picked: challengeId }, { merge: true }),
+      );
+      return;
+    }
+    const [tabs] = state.routes;
+    const form = { name: 'arena/new', params: { picked: challengeId } };
+    navigation.dispatch(CommonActions.reset({ ...state, index: 1, routes: [tabs, form] }));
+  };
   const unstarted = (draft: Draft) => {
     const made = saveUnstarted(toChallenge(draft));
     return made ? pick(made) : null;
@@ -86,16 +94,19 @@ export default function BuildLayout() {
   if (fresh) {
     const picked = pickedFor(fresh, exercises);
     if (!picked) return <Redirect href="/create" />;
+    const initial = fromShape(fresh, picked);
+    if (forArena)
+      return stack({
+        initial,
+        action: 'Use in arena',
+        taken: others,
+        onSave: unstarted,
+      });
     return stack({
-      initial: fromShape(fresh, picked),
-      from,
-      action: forArena ? 'Use in arena' : 'Create challenge',
+      initial,
+      action: 'Create challenge',
       taken: others,
-      startable: !forArena,
-      forArena,
-      onSave: (draft, start) => {
-        if (overFreeLimit(others, draft.parts)) return 'limit';
-        if (forArena) return unstarted(draft);
+      onStart: (draft, start) => {
         const made = create(toChallenge(draft), undefined, start);
         return made ? show(made) : null;
       },
@@ -108,12 +119,9 @@ export default function BuildLayout() {
     if (!draft) return <Redirect href="/" />;
     return stack({
       initial: draft,
-      from,
       action: 'Start',
       taken: others,
-      startable: true,
-      onSave: (changed, start) => {
-        if (overFreeLimit(others, changed.parts)) return 'limit';
+      onStart: (changed, start) => {
         const made = startDraft(suggestion, changed, start);
         return made ? show(made) : null;
       },
@@ -127,23 +135,17 @@ export default function BuildLayout() {
     if (forArena) {
       return stack({
         initial: fromChallenge(ours),
-        from,
         action: 'Use in arena',
         taken: others,
-        forArena,
         onSave: (draft) => (sameAs(draft, ours) ? pick(copy) : unstarted(draft)),
       });
     }
-    const running = page.joined?.runId;
     return stack({
       initial: fromChallenge(ours),
-      from,
       action: 'Join',
       taken: others,
-      startable: !running,
-      onSave: (draft, start) => {
+      onStart: (draft, start) => {
         if (sameAs(draft, ours)) {
-          if (running) return show(copy, running);
           const run = join(copy, start);
           return run ? show(copy, run) : null;
         }
@@ -157,10 +159,8 @@ export default function BuildLayout() {
   if (!page || !now) return <Redirect href="/" />;
   return stack({
     initial: fromChallenge(now),
-    from: (!now.schedule && page.joined?.run.from) || day,
     action: 'Save',
     taken: countsToLimit(now.parts) ? null : others,
-    restLocked: !now.schedule,
     onSave: (draft) =>
       sameAs(draft, now) || edit(id ?? '', toChallenge(draft)) ? () => navigation.goBack() : null,
   });

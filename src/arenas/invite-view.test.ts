@@ -9,7 +9,7 @@ describe('arena link page', () => {
       'Everyone still in on 28 December splits the pot. If nobody drops, everyone keeps their 50.',
     );
     expect(inviteView(invite({ days: 7, endless: true })).rules[1].text).toBe(
-      'It repeats the 7-day challenge until one is left, at most 90 days (until 7 March). The last one takes the pot; if more are left, they split it.',
+      'The 7-day challenge repeats until one is still in, 90 days at most (until 7 March). The last one standing takes the pot; if more are left, they split it.',
     );
     expect(inviteView(invite()).action).toBe('Join · stake 50');
     expect(inviteView(invite({ problem: 'karma', free: 30 })).note).toBe(

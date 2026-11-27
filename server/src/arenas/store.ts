@@ -785,6 +785,9 @@ const cancelling = (
 const alone = (arenaId: string) =>
   sql`(select count(*) from ${arenaPeople} p where p.arena_id = ${arenaId}) < 2`;
 
+const emptied = (arenaId: string) =>
+  sql`not exists (select 1 from ${arenaPeople} p where p.arena_id = ${arenaId})`;
+
 export async function cancel(
   db: Db,
   userId: string,
@@ -843,6 +846,7 @@ export async function leave(
           .where(mine),
       ),
       db.delete(arenaPeople).where(mine),
+      ...cancelling(db, arenaId, today, 'tooFew', emptied(arenaId)),
     ]);
   } else if (me.outDay === null) {
     const day = Math.max(1, dayIn(arena, today));
@@ -922,5 +926,11 @@ export async function dropAll(db: Db, userId: string, today: Day, now: number) {
     ),
     ...cancelled.flatMap((arena) => cancelling(db, arena.id, today)),
     ...closed.flatMap((arena) => cancelling(db, arena.id, today, 'tooFew', alone(arena.id))),
+    ...arenasIn
+      .filter(
+        (arena) =>
+          !cancelled.includes(arena) && !closed.includes(arena) && !startedEverywhere(arena, now),
+      )
+      .flatMap((arena) => cancelling(db, arena.id, today, 'tooFew', emptied(arena.id))),
   ]);
 }

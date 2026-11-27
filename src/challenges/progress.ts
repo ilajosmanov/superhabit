@@ -46,10 +46,23 @@ export type DayResult = {
 type RunDay = { day: Day; number: number; from: Day; result: DayResult };
 type RunState = { state: 'active' | 'finished' | 'left'; day: number; from: Day };
 
-export const versionOf = (
+export const rests = (plan: Pick<Version, 'schedule'> | null | undefined) =>
+  plan?.schedule?.includes('rest') === true;
+
+export function versionOf(
   run: Pick<Run, 'pinnedVersionId'>,
   challenge: { currentVersionId: string },
-) => run.pinnedVersionId ?? challenge.currentVersionId;
+  versions: readonly { id: string; number: number; rests: boolean }[],
+): string {
+  if (run.pinnedVersionId) return run.pinnedVersionId;
+  const current = versions.find(({ id }) => id === challenge.currentVersionId);
+  if (!current?.rests) return challenge.currentVersionId;
+  const daily = versions.reduce<(typeof versions)[number] | undefined>(
+    (last, one) => (!one.rests && (!last || one.number > last.number) ? one : last),
+    undefined,
+  );
+  return daily?.id ?? challenge.currentVersionId;
+}
 
 function workoutVersion(input: ProgressInput, workout: Workout) {
   const version =

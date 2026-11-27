@@ -272,14 +272,8 @@ describe('plainNote', () => {
 
 describe('notEnoughLine', () => {
   it('says how many more days the month needs, with the right plural', () => {
-    expect(notEnoughLine(0)).toBe(
-      'Train on 3 days and your month shows up here: what moved, and what to do next.',
-    );
-    expect(notEnoughLine(1)).toBe(
-      'Train on 2 more days and your month shows up here: what moved, and what to do next.',
-    );
-    expect(notEnoughLine(2)).toBe(
-      'Train on 1 more day and your month shows up here: what moved, and what to do next.',
-    );
+    expect(notEnoughLine(0)).toBe('3 training days to your first look back');
+    expect(notEnoughLine(1)).toBe('2 more training days to your first look back');
+    expect(notEnoughLine(2)).toBe('1 more training day to your first look back');
   });
 });

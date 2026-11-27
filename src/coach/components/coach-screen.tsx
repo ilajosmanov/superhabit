@@ -12,7 +12,7 @@ import {
   ReviewExercises,
   ShapeSection,
 } from './month';
-import { NotEnough } from './not-enough';
+import { NotEnough } from './empty-coach';
 import { Building, buildingText, Plan, Written, type PlanActions } from './plan';
 import { problemText, Questions, SLOW_TEXT } from './questions';
 import { addPicked, coach, FIRST_ANSWERS, type Notice, type Problem } from '@/coach/coach';
@@ -37,6 +37,7 @@ export type CoachNav = {
   onOpen: (challengeId: string) => void;
   onChange: (suggestion: number) => void;
   onChallenges: () => void;
+  onTrain: () => void;
   onPro: () => void;
   onReview: (id: string) => void;
 };
@@ -208,7 +209,7 @@ function FreeCoach({ nav }: { nav: CoachNav }) {
   const { look: shown, problem } = state.context;
   if (state.matches('stuck'))
     return <Stuck problem={problem ?? 'failed'} onRetry={() => send({ type: 'retry' })} />;
-  if (shown?.kind === 'few') return <NotEnough trained={shown.trained} onPick={nav.onChallenges} />;
+  if (shown?.kind === 'few') return <NotEnough trained={shown.trained} onTrain={nav.onTrain} />;
   if (shown?.kind === 'month')
     return (
       <Paged
@@ -343,7 +344,7 @@ function ProCoach({ write, nav }: { write: boolean; nav: CoachNav }) {
       : !problem && entry.kind === 'early'
         ? entry.trained
         : null;
-  if (trained !== null) return <NotEnough trained={trained} onPick={nav.onChallenges} />;
+  if (trained !== null) return <NotEnough trained={trained} onTrain={nav.onTrain} />;
   return (
     <Start
       problem={said}

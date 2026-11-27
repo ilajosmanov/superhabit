@@ -653,16 +653,23 @@ export function restOnDay(d: Draft, day: number, on: boolean): Draft {
   );
   return accept(d, withSchedule(d, schedule, weekOf(d)));
 }
-const WEEK: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 export function moveStart(d: Draft, from: Day, to: Day): Draft {
-  const resting = restWeekdays(d, from);
-  if (from === to || !resting.includes(true)) return d;
-  const cleared = WEEK.reduce((moved, weekday) => restOnWeekday(moved, weekday, to, false), d);
-  return WEEK.reduce(
-    (moved, weekday) => (resting[weekday] ? restOnWeekday(moved, weekday, to, true) : moved),
-    cleared,
+  if (from === to || !d.schedule) return d;
+  const shift = daysBetween(from, to);
+  const was = d.week ?? repeatedRests(d);
+  const turn = weekdayOffset(to) - weekdayOffset(from) + 7;
+  const byWeekday = (i: number): ScheduledDay => was[(i + turn) % 7] ?? 'training';
+  const schedule = Array.from({ length: d.days }, (_, i) =>
+    i + shift >= 0 && i + shift < d.days ? (d.schedule?.[i + shift] ?? 'training') : byWeekday(i),
   );
+  const week = Array.from({ length: 7 }, (_, i) => byWeekday(i));
+  return accept(d, withSchedule(d, schedule, week));
 }
+const repeatedRests = (d: Draft): readonly ScheduledDay[] =>
+  Array.from({ length: 7 }, (_, column) => {
+    const days = d.schedule?.filter((_, i) => i % 7 === column) ?? [];
+    return days.length > 1 && days.every((day) => day === 'rest') ? 'rest' : 'training';
+  });
 export function restWeekdays(d: Draft, start: Day): readonly boolean[] {
   const offset = weekdayOffset(start);
   return Array.from({ length: 7 }, (_, weekday) => {

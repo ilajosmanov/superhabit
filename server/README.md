@@ -83,7 +83,8 @@ anyone with the link can open and join either kind. The `/a/<code>` page shows n
 Publishing takes the phone's arena id, so a retry answers the arena it already made. The organizer can cancel until the first zone reaches the start (`starts_on` − 14 h UTC);
 leaving before the start refunds, and an organizer leaving then cancels for everyone. A leave states whether it
 expects the stake back and is refused (409 `started`) rather than kept when the arena has started on the caller's
-date. Once joining has closed everywhere (`starts_on` 12:00 UTC) an arena of fewer than 2 is cancelled; `cancelled`
+date. An arena whose last person leaves or deletes their account before it has started everywhere is cancelled
+at once. Once joining has closed everywhere (`starts_on` 12:00 UTC) an arena of fewer than 2 is cancelled; `cancelled`
 stores whether the organizer or too few people called it off. A workout proves a day when its run carries the arena's
 id, it started on that local day, it meets the arena's plan for that day, and the sets that complete it were done
 before they reached the server (allowing a phone clock up to 10 minutes fast), and reached it by noon the next day in

@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import {
   autoName,
   FREE_COMPLEX_CHALLENGES,
+  overFreeLimit,
   sameAs,
   setName,
   setRestartOnMiss,
@@ -26,6 +27,7 @@ import { BuilderDays } from './builder-days';
 import { BuilderPart } from './builder-part';
 import { BuilderRibbon } from './builder-ribbon';
 import { NameField } from './name-field';
+import { StartSheet } from './start-sheet';
 
 export function ChallengeBuilder() {
   const {
@@ -33,43 +35,57 @@ export function ChallengeBuilder() {
     change: setDraft,
     refuse,
     initial,
-    from,
     action,
-    restLocked,
     taken,
     locked,
     fixed,
     onSave,
-    startable,
-    forArena,
-    moveStart,
+    onStart,
   } = useBuild();
   const router = useRouter();
   const colors = useColors();
   const [leaving, setLeaving] = useState(false);
   const saved = useRef(false);
   const [asking, setAsking] = useState<(() => void) | null>(null);
+  const [starting, setStarting] = useState(false);
   const allowLeave = usePreventRemove(
     !leaving && !sameAs(draft, toChallenge(initial)),
     ({ repeat }) => setAsking(() => repeat),
   );
 
+  const finish = (go: (() => void) | null) => {
+    if (!go) return saveFailed();
+    saved.current = true;
+    setLeaving(true);
+    allowLeave();
+    go();
+  };
+
   return (
     <Screen
       footer={
-        <PrimaryButton
-          label={action}
-          onPress={() => {
-            if (saved.current) return;
-            const go = onSave(draft, from);
-            if (go === 'limit') return refuse();
-            if (!go) return saveFailed();
-            saved.current = true;
-            setLeaving(true);
-            allowLeave();
-            go();
-          }}
-        />
+        <>
+          <PrimaryButton
+            label={action}
+            onPress={() => {
+              if (saved.current) return;
+              if (overFreeLimit(taken, draft.parts)) return refuse();
+              if (onStart) setStarting(true);
+              else finish(onSave(draft));
+            }}
+          />
+          {onStart && (
+            <StartSheet
+              open={starting}
+              initial={draft}
+              onDismiss={() => setStarting(false)}
+              onStart={(next, start) => {
+                setStarting(false);
+                finish(onStart(next, start));
+              }}
+            />
+          )}
+        </>
       }
     >
       <NameField
@@ -131,14 +147,7 @@ export function ChallengeBuilder() {
         )}
       </View>
 
-      <BuilderDays
-        draft={draft}
-        from={from}
-        restLocked={restLocked}
-        dated={!forArena}
-        onStart={startable ? moveStart : undefined}
-        onChange={setDraft}
-      />
+      <BuilderDays draft={draft} note="Rest days are picked when you start." onChange={setDraft} />
 
       <SwitchRow
         label="Start over if I miss a day"

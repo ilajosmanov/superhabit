@@ -27,6 +27,7 @@ import {
   removePart,
   restAllowed,
   moveStart,
+  restOnDay,
   restOnWeekday,
   restWeekdays,
   roundRest,
@@ -736,6 +737,28 @@ describe('goals, rounds, ladders, and daily totals', () => {
     ]);
     expect(later.schedule?.[6]).toBe('rest');
     expect(moveStart(fromShape('sets'), '2026-11-26', '2026-11-30')).toEqual(fromShape('sets'));
+  });
+
+  it('keeps a rest on one date on that date when the start moves', () => {
+    const once = restOnDay(fromShape('sets'), 6, true);
+    const later = moveStart(once, '2026-11-26', '2026-11-28');
+    expect(later.schedule?.[4]).toBe('rest');
+    expect(later.schedule?.filter((day) => day === 'rest')).toHaveLength(1);
+  });
+
+  it('drops a one-off rest when the start moves past it, even in a run shorter than a week', () => {
+    const short = setDays(fromShape('sets'), 3);
+    const once = restOnDay(short, 1, true);
+    expect(moveStart(once, '2026-11-26', '2026-12-03').schedule).toBeUndefined();
+  });
+
+  it("keeps a saved challenge's one-off rest one-off and its weekly rest weekly when the start moves", () => {
+    const twoWeeks = setDays(fromShape('sets'), 14);
+    const saved = fromChallenge(toChallenge(restOnDay(twoWeeks, 1, true)));
+    expect(moveStart(saved, '2026-11-02', '2026-11-30').schedule).toBeUndefined();
+    const sundays = fromChallenge(toChallenge(restOnWeekday(twoWeeks, 6, '2026-11-02', true)));
+    const later = moveStart(sundays, '2026-11-02', '2026-11-30');
+    expect(restWeekdays(later, '2026-11-30')[6]).toBe(true);
   });
 
   it('permits typed positive integers beyond the slider and refuses invalid units, counts, and formulas', () => {

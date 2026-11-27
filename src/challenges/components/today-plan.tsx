@@ -5,7 +5,7 @@ import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { ExerciseStack } from './exercise-stack';
 import { UnavailableCard } from './unavailable-card';
 import { useNight, useNow } from '@/components/today';
-import type { TodayPlan, TodayRow } from '@/challenges/today-plan';
+import { rowHref, type TodayPlan, type TodayRow } from '@/challenges/today-plan';
 import { useColors } from '@/components/colors';
 import { ReadyScene, RestingScene } from '@/components/illustrations';
 import { Icon } from '@/components/icon';
@@ -109,14 +109,7 @@ function Row({ row, offline }: { row: TodayRow; offline: boolean }) {
       className="overflow-hidden rounded-2xl border border-line"
       style={{ backgroundColor: open ? colors.surface : undefined }}
     >
-      <Link
-        href={
-          row.arenaId
-            ? { pathname: '/arena/[id]', params: { id: row.arenaId } }
-            : { pathname: '/challenge/[id]', params: { id: row.challengeId, run: row.runId } }
-        }
-        asChild
-      >
+      <Link href={rowHref(row)} asChild>
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={`${row.name}${row.origin === 'coach' ? ', from your coach' : ''}, ${line}, day ${row.day} of ${row.days}`}

@@ -2,7 +2,6 @@ import { DatePicker, Host } from '@expo/ui/swift-ui';
 import { tint } from '@expo/ui/swift-ui/modifiers';
 import { View } from 'react-native';
 
-import { lastStart } from '@/arenas/contract';
 import { Chip, ChipRow } from '@/components/chip';
 import { useColors } from '@/components/colors';
 import { addDays, today as dayOf, type Day } from '@/lib/day';
@@ -11,10 +10,12 @@ const localNoon = (day: Day) => new Date(`${day}T12:00:00`);
 
 export function StartDay({
   today,
+  last,
   start,
   onPick,
 }: {
   today: Day;
+  last: Day;
   start: Day;
   onPick: (day: Day) => void;
 }) {
@@ -30,7 +31,7 @@ export function StartDay({
         <DatePicker
           title="Another day"
           selection={localNoon(start)}
-          range={{ start: localNoon(today), end: localNoon(lastStart(today)) }}
+          range={{ start: localNoon(today), end: localNoon(last) }}
           displayedComponents={['date']}
           onDateChange={(date) => onPick(dayOf(date))}
           modifiers={[tint(colors.accent)]}

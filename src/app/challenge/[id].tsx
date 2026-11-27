@@ -1,14 +1,19 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 
+import { useAccount } from '@/account/account-live';
+import { ArenaLimit } from '@/arenas/components/arena-limit';
+import { organizesKept } from '@/arenas/server';
 import { ChallengePreview } from '@/challenges/components/challenge-preview';
 import { ArchiveButton, useArchive } from '@/challenges/components/archive-button';
 import { HoldToStart } from '@/challenges/components/hold-to-start';
 import { JoinedChallenge } from '@/challenges/components/joined-challenge';
 import { LeaveButton } from '@/challenges/components/leave-button';
 import { saveFailed } from '@/components/save-failed';
-import { join } from '@/challenges/library';
+import { fromChallenge } from '@/challenges/builder';
+import { StartSheet } from '@/challenges/components/start-sheet';
+import { startRun } from '@/challenges/library';
 import { useLibrary } from '@/challenges/library-live';
 import { challengePage } from '@/challenges/library-view';
 import { doneToday, restingToday, startsLine } from '@/challenges/run-view';
@@ -26,6 +31,9 @@ export default function ChallengeDetailScreen() {
   const library = useLibrary();
   const day = useToday();
   const started = useRef<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [limited, setLimited] = useState(false);
+  const { paid } = useAccount();
   const page = challengePage(library, id, day, run);
   const archiving = useArchive(id);
   if (!page) return <Screen title="Not found" />;
@@ -80,6 +88,7 @@ export default function ChallengeDetailScreen() {
         }
       />
       {archiving.dialog}
+      {limited && <ArenaLimit onClose={() => setLimited(false)} />}
     </>
   );
   if (page.archived) {
@@ -125,6 +134,19 @@ export default function ChallengeDetailScreen() {
             />
           )}
           {joined && <LeaveButton runId={joined.runId} />}
+          {!page.inArena && (
+            <IconButton
+              icon="swords"
+              label="Compete"
+              fill={colors.line}
+              diameter={60}
+              onPress={() =>
+                !paid && organizesKept()
+                  ? setLimited(true)
+                  : router.push({ pathname: '/arena/new', params: { picked: id } })
+              }
+            />
+          )}
           <View className="flex-1">
             {joined?.run.startsIn ? (
               <View className="h-15 items-center justify-center">
@@ -144,16 +166,32 @@ export default function ChallengeDetailScreen() {
                 }
               />
             ) : (
-              <PrimaryButton
-                label={page.ranBefore ? 'Start again' : 'Join'}
-                onPress={() => {
-                  const pending = started.current;
-                  if (pending && !library.runs.some((r) => r.id === pending)) return;
-                  started.current = join(id);
-                  if (started.current) router.setParams({ run: started.current });
-                  else saveFailed();
-                }}
-              />
+              <>
+                <PrimaryButton
+                  label={page.lastStart ? 'Start again' : 'Join'}
+                  onPress={() => setStarting(true)}
+                />
+                <StartSheet
+                  open={starting}
+                  initial={fromChallenge(challenge)}
+                  restsFrom={page.lastStart ?? undefined}
+                  onDismiss={() => setStarting(false)}
+                  onStart={(draft, start) => {
+                    const pending = started.current;
+                    if (pending && !library.runs.some((r) => r.id === pending)) return;
+                    const made = startRun(id, draft.schedule, start);
+                    started.current = made?.runId ?? null;
+                    setStarting(false);
+                    if (!made) saveFailed();
+                    else if (made.challengeId === id) router.setParams({ run: made.runId });
+                    else
+                      router.replace({
+                        pathname: '/challenge/[id]',
+                        params: { id: made.challengeId, run: made.runId },
+                      });
+                  }}
+                />
+              </>
             )}
           </View>
         </View>

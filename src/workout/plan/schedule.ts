@@ -1,3 +1,5 @@
+import { equal } from '@/lib/equal';
+
 import type { Challenge, ScheduledDay } from './prescription';
 
 export const isRestDay = (plan: Pick<Challenge, 'schedule'>, day: number) =>
@@ -8,6 +10,14 @@ export const firstTrainingDay = (plan: Pick<Challenge, 'schedule'>) =>
 
 export const trainingDays = (plan: Pick<Challenge, 'days' | 'schedule'>) =>
   plan.schedule?.filter((day) => day === 'training').length ?? plan.days;
+
+const restOf = (schedule: Challenge['schedule']) => (schedule?.includes('rest') ? schedule : null);
+
+export function withRests(challenge: Challenge, schedule: Challenge['schedule']): Challenge {
+  if (equal(restOf(challenge.schedule), restOf(schedule))) return challenge;
+  const { name, days, dailyTotal, restartOnMiss, parts } = challenge;
+  return { name, days, dailyTotal, restartOnMiss, parts, ...(schedule && { schedule }) };
+}
 
 export function weeklySchedule(
   days: number,

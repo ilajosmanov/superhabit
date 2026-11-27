@@ -18,7 +18,7 @@ export function inviteView(invite: Invite, refused: Refusal | null = null) {
     endless
       ? {
           icon: 'payments',
-          text: `It repeats the ${days}-day challenge until one is left, at most ${ENDLESS_DAYS} days (until ${until}). The last one takes the pot; if more are left, they split it.`,
+          text: `The ${days}-day challenge repeats until one is still in, ${ENDLESS_DAYS} days at most (until ${until}). The last one standing takes the pot; if more are left, they split it.`,
         }
       : {
           icon: 'payments',
@@ -42,7 +42,7 @@ export function inviteView(invite: Invite, refused: Refusal | null = null) {
         ? { label: 'STARTED', value: `Day ${invite.day ?? 1}`, unit: `${invite.stillIn} STILL IN` }
         : { label: 'STARTS', value: `${capitalise(weekday.toLowerCase())} ${date}`, unit: month },
       endless
-        ? { label: 'LASTS', value: '∞', unit: `UNTIL ONE IS LEFT · ${days}-DAY CYCLE` }
+        ? { label: 'LASTS', value: '∞', unit: 'LAST ONE STANDING' }
         : { label: 'LASTS', value: String(days), unit: days === 1 ? 'DAY' : 'DAYS' },
       { label: 'STAKE', value: String(stake), unit: `YOU HAVE ${free}` },
       { label: 'PEOPLE', value: String(invite.joined), unit: `OF ${invite.size}` },

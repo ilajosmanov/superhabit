@@ -16,6 +16,7 @@ import {
   potWords,
   quitWords,
   seasonLine,
+  takeoverLine,
   trainsOn,
   yours,
 } from './arena-view';
@@ -176,8 +177,8 @@ describe('your arenas', () => {
   });
 
   it('lists a public arena with its start, length and seats', () => {
-    expect(listedRow(listing()).sub).toBe('TUE 8 DEC · 21 DAYS · 3 OF 12 IN');
-    expect(listedRow(listing({ endless: true })).sub).toBe('TUE 8 DEC · ∞ · 3 OF 12 IN');
+    expect(listedRow(listing()).sub).toBe('8 DEC · 21 DAYS · 3 OF 12 IN');
+    expect(listedRow(listing({ endless: true })).sub).toBe('8 DEC · ∞ · 3 OF 12 IN');
   });
 });
 
@@ -270,5 +271,35 @@ describe('trainsOn', () => {
     expect(trainsOn(fixed, '2026-12-07')).toBe(true);
     expect(trainsOn(fixed, '2026-12-08')).toBe(false);
     expect(trainsOn(detail({ you: { status: 'out', today: null } }), '2026-12-03')).toBe(false);
+  });
+});
+
+describe('takeover line', () => {
+  const run = { id: 'r', day: 4, days: 14, from: '2026-11-23', progress: [] };
+
+  it('says your run stops on the arena start and you start day 1 with everyone', () => {
+    expect(takeoverLine(run, '2026-12-01', TODAY)).toBe(
+      "You're on day 4. Your run stops on Tue 1 Dec and you start day 1 with everyone.",
+    );
+    expect(takeoverLine(run, TODAY, TODAY)).toBe(
+      "You're on day 4. Your run stops today and you start day 1 with everyone.",
+    );
+  });
+
+  it('says a run you planned is replaced', () => {
+    expect(takeoverLine({ ...run, day: 0, startsIn: 6 }, '2026-12-01', TODAY)).toBe(
+      'Your run planned for Wed 2 Dec is replaced.',
+    );
+    const planned = { ...run, day: 0, startsIn: 5, days: 3 };
+    expect(takeoverLine(planned, '2026-12-10', TODAY)).toBeNull();
+    expect(takeoverLine({ ...planned, days: 14 }, '2026-12-05', TODAY)).toBe(
+      'Your run planned for Tue 1 Dec stops on Sat 5 Dec.',
+    );
+  });
+
+  it('says nothing without a run of yours, or when yours is over before the arena starts', () => {
+    expect(takeoverLine(null, '2026-12-01', TODAY)).toBeNull();
+    expect(takeoverLine(run, '2026-12-07', TODAY)).toBeNull();
+    expect(takeoverLine(run, '2026-12-06', TODAY)).not.toBeNull();
   });
 });

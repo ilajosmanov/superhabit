@@ -1,9 +1,10 @@
-import { arenaChallenge } from './arena-view';
+import { arenaChallenge, longDate } from './arena-view';
 import { ENDLESS_DAYS, MAX_SIZE, MAX_STAKE, MIN_SIZE, MIN_STAKE, type Detail } from './contract';
 import { toEntry, type CatalogEntry } from '@/challenges/catalog';
+import type { Day } from '@/lib/day';
 import type { Challenge } from '@/workout/plan/plan';
 
-export type Pickable = { entry: CatalogEntry; challenge: Challenge; note?: string };
+export type Pickable = { entry: CatalogEntry; challenge: Challenge };
 
 const fives = (n: number) => Math.floor(n / 5) * 5;
 
@@ -26,8 +27,19 @@ export function rematch(from: Detail, free: number) {
   };
 }
 
-export const lengthNote = (days: number | null) =>
-  `Off: ends after ${days === null ? 'the last day' : `${days} days`}, everyone still in splits the pot.\nOn: repeats until one is left, at most ${ENDLESS_DAYS} days.`;
+export const ENDINGS = ['Fixed days', 'Last one standing'] as const;
+
+export const endingNote = (endless: boolean, end: { days: number; on: Day } | null) =>
+  endless
+    ? `The challenge repeats until one is left, ${ENDLESS_DAYS} days at most. The last one takes the pot.`
+    : end
+      ? `Ends after ${end.days === 1 ? '1 day' : `${end.days} days`}. Everyone still in on ${longDate(end.on)} splits the pot.`
+      : 'Everyone still in on the last day splits the pot.';
+
+export const AUDIENCES = ['Anyone', 'Link only'] as const;
+
+export const audienceNote = (listed: boolean) =>
+  listed ? 'Listed under Public arenas.' : 'Only people with the link can find it.';
 
 export const potLine = (stake: number, size: number) => ({
   line: `Up to ${stake * size} in the pot`,

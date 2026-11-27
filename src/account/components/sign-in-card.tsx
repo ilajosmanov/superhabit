@@ -7,6 +7,7 @@ import type { Account } from '@/storage/account';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Icon } from '@/components/icon';
 import { useColors } from '@/components/colors';
+import { light } from '@/theme';
 
 export function SignInCard({
   signedOut,
@@ -27,13 +28,7 @@ export function SignInCard({
   );
 }
 
-export function SignInButton({
-  onReplace,
-  light = false,
-}: {
-  onReplace: (next: Account) => void;
-  light?: boolean;
-}) {
+export function SignInButton({ onReplace }: { onReplace: (next: Account) => void }) {
   const colors = useColors();
   const [state, send] = useMachine(
     signIn.provide({
@@ -54,7 +49,7 @@ export function SignInButton({
           </Text>
         </View>
       )}
-      <GoogleButton busy={busy} light={light} onPress={() => send({ type: 'press' })} />
+      <GoogleButton busy={busy} light={colors === light} onPress={() => send({ type: 'press' })} />
       {state.matches('asking') && asking && (
         <ConfirmDialog
           title={`Sign in as ${asking.next.name}?`}

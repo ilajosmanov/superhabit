@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { detail, history, invite, overview } from '@/arenas/contract';
+import { detail, history, invite, overview, publicList } from '@/arenas/contract';
 import { addDays } from '@/lib/day';
 import { readChallengePlan } from '@/workout/plan/plan';
 import { open } from '../db/db';
@@ -345,6 +345,47 @@ describe('arenas', () => {
       joined: 1,
     });
     expect((await publish(orgNow, { startsOn: '2026-12-05' })).status).toBe(200);
+  });
+
+  it('cancels an arena its last member leaves or deletes their account from after it started somewhere', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-11-26T09:00:00Z');
+    const [leaver, deleter, bob] = await Promise.all(['ema', 'emb', 'emc'].map((x) => trainer(x)));
+    const { free } = await get(overview, leaver, '/arenas');
+    const left = await read(detail, publish(leaver.cookie, { startsOn: '2026-11-27', stake: 5 }));
+    const deleted = await read(detail, publish(deleter.cookie, { startsOn: '2026-11-27' }));
+    at('2026-11-26T15:00:00Z');
+    expect((await leave(leaver, left.id, true)).status).toBe(204);
+    const deleting = await call('/account', {
+      method: 'DELETE',
+      headers: { cookie: await signIn(deleter.who) },
+    });
+    expect(deleting.status).toBe(204);
+    const codes = (await read(publicList, call('/arenas/public'))).listed.map((row) => row.code);
+    expect(codes).not.toContain(left.code);
+    expect(codes).not.toContain(deleted.code);
+    for (const arena of [left, deleted]) {
+      expect(await get(invite, bob, `/arenas/invite/${arena.code}`)).toMatchObject({
+        problem: 'cancelled',
+      });
+    }
+    expect(await get(overview, leaver, '/arenas')).toMatchObject({ free, reserved: 0 });
+  });
+
+  it('keeps an arena open for day-one joiners when its last member deletes their account after it started everywhere', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-11-26T09:00:00Z');
+    const [deleter, bob] = await Promise.all(['emd', 'eme'].map((x) => trainer(x)));
+    const arena = await read(detail, publish(deleter.cookie, { startsOn: '2026-11-27' }));
+    at('2026-11-27T15:00:00Z');
+    const deleting = await call('/account', {
+      method: 'DELETE',
+      headers: { cookie: await signIn(deleter.who) },
+    });
+    expect(deleting.status).toBe(204);
+    expect(await get(invite, bob, `/arenas/invite/${arena.code}`)).toMatchObject({
+      problem: null,
+    });
   });
 
   it('quotes free karma on an invite after settling what the caller has due, holding a refund back until its day on the phone', async () => {

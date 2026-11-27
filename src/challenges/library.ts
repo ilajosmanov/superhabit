@@ -1,8 +1,10 @@
 import { eq, inArray, ne } from 'drizzle-orm';
 import { uuid } from 'expo';
 
+import { arenaPick, sameWorkout } from './arena-match';
 import type { LeaveReason } from './leave-reason';
 import { runById, supersedes } from './library-view';
+import { rests, versionOf } from './progress';
 import { OURS, SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
 import { userId } from '@/storage/account';
 import { transact } from '@/storage/changes';
@@ -10,8 +12,8 @@ import { db, type Transaction } from '@/storage/database';
 import { enqueue } from '@/storage/outbox';
 import { challenges, challengeVersions, runs, sets } from '@/storage/schema';
 import { addDays, today, type Day } from '@/lib/day';
-import { equal } from '@/lib/equal';
 import { readSets } from '@/workout/plan/logged-set';
+import { withRests } from '@/workout/plan/schedule';
 import {
   defineChallenge,
   readChallengePlan,
@@ -62,7 +64,7 @@ export function seed() {
   });
 }
 
-function write(change: (tx: Transaction) => string): string | null {
+function write<T>(change: (tx: Transaction) => T): T | null {
   try {
     return transact(change);
   } catch (error) {
@@ -104,7 +106,6 @@ function joinIn(tx: Transaction, challengeId: string, start: Day = today()) {
 }
 
 type Run = typeof runs.$inferSelect;
-type VersionRead = typeof challengeVersions.$inferSelect;
 type Version = typeof challengeVersions.$inferInsert;
 type NewChallenge = Pick<
   typeof challenges.$inferSelect,
@@ -243,10 +244,14 @@ function detach(tx: Transaction, run: Run) {
 function goingOn(tx: Transaction, challengeId: string, only = (_run: Run) => true) {
   const row = tx.query.challenges.findFirst({ where: { id: challengeId } }).sync();
   const versions = versionsOf(tx, challengeId);
+  const kept = versions.map((v) => ({
+    id: v.id,
+    number: v.number,
+    rests: rests(readChallengePlan(v.plan, v.days, v.dailyTotal)),
+  }));
   const over = (run: Run) => {
-    const version = versions.find(
-      ({ id }) => id === (run.pinnedVersionId ?? row?.currentVersionId),
-    );
+    const followed = row && versionOf(run, row, kept);
+    const version = versions.find(({ id }) => id === followed);
     return !!version && !version.restartOnMiss && addDays(run.startedOn, version.days) <= today();
   };
   const open = tx.query.runs
@@ -292,23 +297,6 @@ function insertChallenge(
   return row;
 }
 
-const workoutOf = (parts: Challenge['parts']) =>
-  parts.map((part) => {
-    const { defaults: _defaults, ...workout } = part;
-    return workout;
-  });
-
-function sameWorkout(version: VersionRead, challenge: Challenge) {
-  const plan = readChallengePlan(version.plan, version.days, version.dailyTotal);
-  return (
-    !!plan &&
-    version.days === challenge.days &&
-    version.dailyTotal === challenge.dailyTotal &&
-    equal(workoutOf(plan.parts), workoutOf(challenge.parts)) &&
-    equal(plan.schedule ?? null, challenge.schedule ?? null)
-  );
-}
-
 function arenaChallengeOf(tx: Transaction, { challenge, picked }: ArenaRun, runId: string) {
   const same = tx.query.challenges
     .findMany({
@@ -323,13 +311,12 @@ function arenaChallengeOf(tx: Transaction, { challenge, picked }: ArenaRun, runI
       .findMany({ where: { challengeId, startedOn: { lte: today() } } })
       .sync()
       .reduce((last, run) => (run.startedOn > last ? run.startedOn : last), '');
-  const found =
-    same.find(({ id }) => id === picked) ??
-    same.find(({ id }) => goingOn(tx, id).some(({ startedOn }) => startedOn <= today())) ??
-    same.reduce<(typeof same)[number] | undefined>(
-      (best, one) => (!best || trained(one.id) > trained(best.id) ? one : best),
-      undefined,
-    );
+  const found = arenaPick(
+    same,
+    picked,
+    (challengeId) => goingOn(tx, challengeId).some(({ startedOn }) => startedOn <= today()),
+    trained,
+  );
   const id = uuid.v5(`${runId}/challenge`, uuid.namespace.url);
   const made =
     found ??
@@ -349,27 +336,50 @@ export const create = (challenge: Challenge, origin?: 'coach', start?: Day) =>
 export const saveUnstarted = (challenge: Challenge) =>
   write((tx) => insertChallenge(tx, challenge).id);
 
+function addVersion(tx: Transaction, challengeId: string, challenge: Challenge) {
+  const number = Math.max(0, ...versionsOf(tx, challengeId).map((v) => v.number)) + 1;
+  const version = versionRow(challengeId, uuid.v4(), number, challenge);
+  tx.insert(challengeVersions).values(version).run();
+  tx.update(challenges)
+    .set({ currentVersionId: version.id })
+    .where(eq(challenges.id, challengeId))
+    .run();
+  queue.edit(tx, challengeId, version);
+  return version.id;
+}
+
 export const edit = (challengeId: string, challenge: Challenge) =>
   write((tx) => {
     const row = tx.query.challenges.findFirst({ where: { id: challengeId } }).sync();
     if (!row || row.owner === OURS) throw new Error(`${challengeId} isn't yours to edit`);
     if (row.retiredAt !== null) throw new Error(`${challengeId} is archived`);
-    const versions = versionsOf(tx, challengeId);
-    if (
-      challenge.schedule &&
-      versions.some((v) => !readChallengePlan(v.plan, v.days, v.dailyTotal)?.schedule)
-    ) {
-      throw new Error('Create a new challenge to add a calendar to a daily plan');
-    }
-    const number = Math.max(0, ...versions.map((v) => v.number)) + 1;
-    const version = versionRow(challengeId, uuid.v4(), number, challenge);
-    tx.insert(challengeVersions).values(version).run();
-    tx.update(challenges)
-      .set({ currentVersionId: version.id })
-      .where(eq(challenges.id, challengeId))
-      .run();
-    queue.edit(tx, challengeId, version);
-    return version.id;
+    return addVersion(tx, challengeId, challenge);
+  });
+
+function rested(tx: Transaction, challengeId: string, schedule: Challenge['schedule']) {
+  const row = tx.query.challenges
+    .findFirst({ where: { id: challengeId }, with: { current: true } })
+    .sync();
+  const plan =
+    row?.current && readChallengePlan(row.current.plan, row.current.days, row.current.dailyTotal);
+  if (!row?.current || !plan) throw new Error(`Can't run ${challengeId}: update the app`);
+  if (row.retiredAt !== null) throw new Error(`${challengeId} is archived`);
+  const { name, days, dailyTotal, restartOnMiss } = row.current;
+  const now = { name, days, dailyTotal, restartOnMiss, ...plan };
+  const next = withRests(now, schedule);
+  if (next === now) return challengeId;
+  if (row.owner === OURS) return insertChallenge(tx, next).id;
+  addVersion(tx, challengeId, next);
+  return challengeId;
+}
+
+export const applyRests = (challengeId: string, schedule: Challenge['schedule']) =>
+  write((tx) => rested(tx, challengeId, schedule));
+
+export const startRun = (challengeId: string, schedule: Challenge['schedule'], start: Day) =>
+  write((tx) => {
+    const on = rested(tx, challengeId, schedule);
+    return { challengeId: on, runId: joinIn(tx, on, start) };
   });
 
 export const archive = (challengeId: string) =>

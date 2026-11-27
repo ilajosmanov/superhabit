@@ -1,3 +1,5 @@
+import { capitalise } from './text';
+
 export type Day = string;
 export const PHONE_DATE = 'x-phone-date';
 
@@ -45,6 +47,11 @@ export function dateParts(day: Day) {
     date: date.getUTCDate(),
     month: MONTHS[date.getUTCMonth()],
   };
+}
+
+export function shortDate(day: Day) {
+  const { weekday, date, month } = dateParts(day);
+  return `${capitalise(weekday.toLowerCase())} ${date} ${capitalise(month.toLowerCase())}`;
 }
 
 export function dayLabel(day: Day) {

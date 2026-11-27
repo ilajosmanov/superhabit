@@ -163,6 +163,9 @@ export const plainNote = (numbers: Numbers) =>
 
 export function notEnoughLine(trained: number) {
   const left = MIN_TRAINED_DAYS - trained;
-  const days = trained === 0 ? `${left} days` : `${left} more ${left === 1 ? 'day' : 'days'}`;
-  return `Train on ${days} and your month shows up here: what moved, and what to do next.`;
+  const days =
+    trained === 0
+      ? `${left} training days`
+      : `${left} more training ${left === 1 ? 'day' : 'days'}`;
+  return `${days} to your first look back`;
 }

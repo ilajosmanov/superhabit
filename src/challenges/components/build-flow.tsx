@@ -6,7 +6,6 @@ import {
   FREE_COMPLEX_CHALLENGES,
   isComplex,
   isOurs,
-  moveStart,
   overFreeLimit,
   type At,
   type Draft,
@@ -18,22 +17,21 @@ import type { Day } from '@/lib/day';
 
 import { ComplexLimit } from './complex-limit';
 
+type Done = (() => void) | null;
+
 export type BuildSetup = {
   initial: Draft;
-  from: Day;
   action: string;
-  restLocked?: boolean;
-  startable?: boolean;
-  forArena?: boolean;
   taken: number | null;
-  onSave: (draft: Draft, start: Day) => (() => void) | null | 'limit';
-};
+} & (
+  | { onSave: (draft: Draft) => Done; onStart?: never }
+  | { onStart: (draft: Draft, start: Day) => Done; onSave?: never }
+);
 
 type Build = BuildSetup & {
   draft: Draft;
   change: (edit: (d: Draft) => Draft) => boolean;
   refuse: () => void;
-  moveStart: (to: Day) => void;
   fixed: boolean;
   locked: boolean;
 };
@@ -42,7 +40,6 @@ const Shared = createContext<Build | null>(null);
 
 export function BuildFlow({ setup, children }: { setup: BuildSetup; children: ReactNode }) {
   const [draft, setDraft] = useState(setup.initial);
-  const [from, setFrom] = useState(setup.from);
   const [limited, setLimited] = useState(false);
   const fixed = isOurs(setup.initial.parts);
   const full = setup.taken !== null && setup.taken >= FREE_COMPLEX_CHALLENGES;
@@ -58,14 +55,9 @@ export function BuildFlow({ setup, children }: { setup: BuildSetup; children: Re
     <Shared
       value={{
         ...setup,
-        from,
         draft,
         change,
         refuse: () => setLimited(true),
-        moveStart: (to) => {
-          setDraft(moveStart(draft, from, to));
-          setFrom(to);
-        },
         fixed,
         locked: fixed || (full && !isComplex(draft.parts)),
       }}

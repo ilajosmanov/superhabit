@@ -2,20 +2,20 @@ import { DatePickerDialog, Host } from '@expo/ui/jetpack-compose';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { shortDate } from '@/arenas/arena-view';
-import { lastStart } from '@/arenas/contract';
 import { Chip, ChipRow } from '@/components/chip';
 import { useColors } from '@/components/colors';
-import { addDays, type Day } from '@/lib/day';
+import { addDays, shortDate, type Day } from '@/lib/day';
 
 const localNoon = (day: Day) => new Date(`${day}T12:00:00`);
 
 export function StartDay({
   today,
+  last,
   start,
   onPick,
 }: {
   today: Day;
+  last: Day;
   start: Day;
   onPick: (day: Day) => void;
 }) {
@@ -39,7 +39,7 @@ export function StartDay({
           <DatePickerDialog
             initialDate={start}
             showVariantToggle={false}
-            selectableDates={{ start: localNoon(today), end: localNoon(lastStart(today)) }}
+            selectableDates={{ start: localNoon(today), end: localNoon(last) }}
             color={colors.accent}
             elementColors={{
               containerColor: colors.surface,

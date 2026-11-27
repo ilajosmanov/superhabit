@@ -16,7 +16,8 @@ import {
   type Tier,
 } from './contract';
 import { toEntry, type CatalogEntry } from '@/challenges/catalog';
-import { addDays, dateParts, daysBetween, type Day } from '@/lib/day';
+import type { RunView } from '@/challenges/run-view';
+import { addDays, dateParts, daysBetween, shortDate, type Day } from '@/lib/day';
 import { capitalise } from '@/lib/text';
 import type { Challenge } from '@/workout/plan/plan';
 
@@ -42,11 +43,6 @@ export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0'
 export function longDate(day: Day) {
   const date = new Date(`${day}T12:00:00Z`);
   return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${monthOf(day)}`;
-}
-
-export function shortDate(day: Day) {
-  const { weekday, date, month } = dateParts(day);
-  return `${capitalise(weekday.toLowerCase())} ${date} ${capitalise(month.toLowerCase())}`;
 }
 
 export const tierName = (tier: Tier) => capitalise(tier);
@@ -127,6 +123,20 @@ export const trainsOn = (detail: Detail, today: Day) =>
 
 export const joinOpen = (detail: Pick<Detail, 'state' | 'day'>) =>
   detail.state === 'waiting' || (detail.state === 'running' && detail.day === 1);
+
+export function takeoverLine(run: RunView | null, startsOn: Day, today: Day): string | null {
+  if (!run) return null;
+  if (run.startsIn) {
+    const from = addDays(today, run.startsIn);
+    if (addDays(from, run.days) <= startsOn) return null;
+    return from < startsOn
+      ? `Your run planned for ${shortDate(from)} stops on ${shortDate(startsOn)}.`
+      : `Your run planned for ${shortDate(from)} is replaced.`;
+  }
+  if (addDays(run.from, run.days) <= startsOn) return null;
+  const when = startsOn <= today ? 'today' : `on ${shortDate(startsOn)}`;
+  return `You're on day ${run.day}. Your run stops ${when} and you start day 1 with everyone.`;
+}
 
 export const organizes = (detail: Pick<Detail, 'people'>) =>
   detail.people.some((person) => person.you && person.organizer);
@@ -247,8 +257,9 @@ export function cardView(card: Card, today: Day) {
 
 export function listedRow(arena: Listing) {
   const kind = arena.endless ? '∞' : kindWord(arena);
+  const { date, month } = dateParts(arena.startsOn);
   return {
-    sub: `${shortDate(arena.startsOn).toUpperCase()} · ${kind} · ${arena.joined} OF ${arena.size} IN`,
+    sub: `${date} ${month} · ${kind} · ${arena.joined} OF ${arena.size} IN`,
     label: `${arena.name}, ${kindWord(arena).toLowerCase()}. Starts ${longDate(arena.startsOn)}, ${arena.joined} of ${arena.size} in. Stake ${arena.stake}`,
   };
 }

@@ -27,7 +27,6 @@ import type { Sharing } from '@/storage/consent';
 import { themeChoice, type ThemeChoice } from '@/storage/theme-choice';
 import { useColors } from '@/components/colors';
 import { capitalise } from '@/lib/text';
-import { dark } from '@/theme';
 
 const DELETE_PAGE = `${SERVER_URL.replace(/^https?:\/\//, '')}/delete`;
 
@@ -59,7 +58,6 @@ export function ProfileScreen({
   const [showingCode, setShowingCode] = useState(false);
   const signedIn = !anonymous && !account.signedOut;
   const busy = !state.matches('idle') || picking || showingCode;
-  const onLight = useColors().ground !== dark.ground;
   return (
     <Screen label="REPREPGO">
       <View className="items-center gap-3 pt-2">
@@ -88,7 +86,7 @@ export function ProfileScreen({
       </View>
       {!signedIn && (
         <View className="-mt-4">
-          <SignInButton light={onLight} onReplace={leave.replace} />
+          <SignInButton onReplace={leave.replace} />
         </View>
       )}
       <ProGroup pro={pro} />

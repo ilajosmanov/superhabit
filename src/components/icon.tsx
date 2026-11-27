@@ -15,7 +15,6 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   arrow_forward: 'arrow.right',
   arrow_upward: 'arrow.up',
   build: 'wrench.and.screwdriver',
-  calendar_month: 'calendar',
   call_split: 'arrow.triangle.branch',
   cameraswitch: 'arrow.triangle.2.circlepath.camera',
   campaign: 'megaphone',

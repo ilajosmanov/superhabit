@@ -25,7 +25,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   body: { flex: 1, minWidth: 0, gap: 6, overflow: 'hidden' },
-  end: { alignItems: 'flex-end', gap: 4 },
+  top: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  end: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   rule: {
     flexDirection: 'row',
     gap: 16,
@@ -74,9 +75,25 @@ export function ArenaRow({
           {figure ?? (icon && <Icon name={icon} size={22} color={colors.soft} />)}
         </View>
         <View style={styles.body}>
-          <Text numberOfLines={1} className="font-sans text-lg text-chalk">
-            {name}
-          </Text>
+          <View style={styles.top}>
+            <Text numberOfLines={1} className="flex-1 font-sans text-lg text-chalk">
+              {name}
+            </Text>
+            {num !== undefined && (
+              <View style={styles.end}>
+                <Text
+                  maxFontSizeMultiplier={1.2}
+                  className="font-sans text-2xl font-light tracking-tight"
+                  style={{ color: dim ? colors.muted : colors.chalk }}
+                >
+                  {num}
+                </Text>
+                {unit && (
+                  <Text className="font-label text-xs tracking-widest text-muted">{unit}</Text>
+                )}
+              </View>
+            )}
+          </View>
           <Text numberOfLines={1} className="font-label text-xs tracking-widest text-muted">
             {sub}
           </Text>
@@ -90,18 +107,6 @@ export function ArenaRow({
             </Text>
           )}
         </View>
-        {num !== undefined && (
-          <View style={styles.end}>
-            <Text
-              maxFontSizeMultiplier={1.2}
-              className="font-sans text-3xl font-extralight tracking-tighter"
-              style={{ color: dim ? colors.muted : colors.chalk }}
-            >
-              {num}
-            </Text>
-            {unit && <Text className="font-label text-xs tracking-widest text-muted">{unit}</Text>}
-          </View>
-        )}
       </View>
     </Pressable>
   );

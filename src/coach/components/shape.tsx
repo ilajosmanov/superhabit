@@ -6,17 +6,49 @@ import { radar, type Spoke, type Untrained } from '@/coach/shape';
 import { useColors } from '@/components/colors';
 import { ExerciseFigure } from '@/components/illustrations';
 import { GUTTER } from '@/components/screen';
+import type { ExerciseId } from '@/exercises/registry';
 import { dark, light } from '@/theme';
 
 const BOARD = { width: 342, height: 348, radius: 118 };
-const EMPTY = { width: 342, height: 320, radius: 112 };
-const EMPTY_SPOKES = 6;
 const RIM_WIDTH = 72;
+const FIGURE = 26;
+
+const GLIMPSE: readonly { exercise: ExerciseId; now: number; was: number }[] = [
+  { exercise: 'plank', now: 3.4, was: 2.3 },
+  { exercise: 'pushup', now: 4.1, was: 2.9 },
+  { exercise: 'lunge', now: 2.2, was: 2.2 },
+  { exercise: 'squat', now: 3, was: 3 },
+  { exercise: 'situp', now: 1.6, was: 2.2 },
+  { exercise: 'wall-sit', now: 2, was: 2.9 },
+];
 
 const styles = StyleSheet.create({
   rim: { position: 'absolute', width: RIM_WIDTH, alignItems: 'center', gap: 2 },
+  figure: { position: 'absolute' },
   key: { width: 14, height: 2 },
 });
+
+function Web({ drawn }: { drawn: ReturnType<typeof radar> }) {
+  const colors = useColors();
+  return (
+    <>
+      {drawn.rings.map((r) => (
+        <Circle
+          key={r}
+          cx={drawn.center[0]}
+          cy={drawn.center[1]}
+          r={r}
+          stroke={colors.line}
+          strokeWidth={1}
+          fill="none"
+        />
+      ))}
+      {drawn.spokes.map(([x1, y1, x2, y2], i) => (
+        <Line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={colors.line} strokeWidth={1} />
+      ))}
+    </>
+  );
+}
 
 function useSize(board: typeof BOARD) {
   const scale = Math.min(1.15, (useWindowDimensions().width - 2 * GUTTER) / board.width);
@@ -85,20 +117,7 @@ export function ShapeChart({
         }}
       >
         <Svg width={size.width} height={size.height}>
-          {drawn.rings.map((r) => (
-            <Circle
-              key={r}
-              cx={drawn.center[0]}
-              cy={drawn.center[1]}
-              r={r}
-              stroke={colors.line}
-              strokeWidth={1}
-              fill="none"
-            />
-          ))}
-          {drawn.spokes.map(([x1, y1, x2, y2], i) => (
-            <Line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={colors.line} strokeWidth={1} />
-          ))}
+          <Web drawn={drawn} />
           <Polygon
             points={drawn.was}
             stroke={colors.muted}
@@ -126,7 +145,7 @@ export function ShapeChart({
               key={spoke.exercise}
               style={[styles.rim, { left: x - RIM_WIDTH / 2, top: y - 22 }]}
             >
-              <ExerciseFigure exercise={spoke.exercise} size={26} />
+              <ExerciseFigure exercise={spoke.exercise} size={FIGURE} />
               <Text
                 numberOfLines={spoke.now === null ? 2 : 1}
                 className="text-center font-label text-xs tracking-wider"
@@ -142,37 +161,44 @@ export function ShapeChart({
   );
 }
 
-export function EmptyWeb() {
+export function GlimpseShape() {
   const colors = useColors();
-  const size = useSize(EMPTY);
-  const drawn = radar(
-    Array.from({ length: EMPTY_SPOKES }, () => ({ now: 0, was: 0 })),
-    size,
-  );
+  const width = useWindowDimensions().width - 2 * GUTTER;
+  const radius = width * 0.3;
+  const size = { width, height: 2 * radius + 98, radius };
+  const drawn = radar(GLIMPSE, size);
   return (
-    <View
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel="Your shape, empty until you have trained more days"
-      style={{ width: size.width, height: size.height }}
-    >
-      <Svg width={size.width} height={size.height}>
-        {drawn.rings.map((r) => (
-          <Circle
-            key={r}
-            cx={drawn.center[0]}
-            cy={drawn.center[1]}
-            r={r}
-            stroke={colors.line}
-            strokeWidth={1}
-            strokeDasharray="2 5"
-            fill="none"
-          />
-        ))}
-        {drawn.spokes.map(([x1, y1, x2, y2], i) => (
-          <Line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={colors.line} strokeWidth={1} />
-        ))}
+    <View style={{ width, height: size.height }}>
+      <Svg width={width} height={size.height}>
+        <Web drawn={drawn} />
+        <Polygon
+          points={drawn.was}
+          stroke={colors.edge}
+          strokeWidth={1.2}
+          strokeDasharray="3 4"
+          strokeLinejoin="round"
+          fill="none"
+        />
+        <Polygon
+          points={drawn.now}
+          fill={colors.soft}
+          fillOpacity={0.1}
+          stroke={colors.soft}
+          strokeWidth={1.5}
+          strokeLinejoin="round"
+        />
       </Svg>
+      {GLIMPSE.map(({ exercise }, i) => {
+        const [x, y] = drawn.rim[i] ?? [0, 0];
+        return (
+          <View
+            key={exercise}
+            style={[styles.figure, { left: x - FIGURE / 2, top: y - FIGURE / 2 }]}
+          >
+            <ExerciseFigure exercise={exercise} size={FIGURE} color={colors.muted} />
+          </View>
+        );
+      })}
     </View>
   );
 }

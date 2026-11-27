@@ -121,3 +121,10 @@ export function ExerciseStack({ exercises: all }: { exercises: readonly Exercise
     </View>
   );
 }
+
+export const entryViews = {
+  stack: (entry: CatalogEntry) => (
+    <ExerciseStack exercises={entry.steps.map((step) => step.exercise)} />
+  ),
+  steps: (entry: CatalogEntry) => <StepsView entry={entry} />,
+};

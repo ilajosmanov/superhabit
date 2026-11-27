@@ -3,8 +3,10 @@ import { modules } from '@/workout/__fixtures__/session';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
+import { playedOn, soloRun } from './arena-match';
 import { restDays } from './rest-days';
 import {
+  applyRests,
   archive,
   create,
   edit,
@@ -14,6 +16,7 @@ import {
   leaveArena,
   saveUnstarted,
   seed,
+  startRun,
 } from './library';
 import {
   arenaRun,
@@ -30,7 +33,7 @@ import { OURS, SUGGESTED_CHALLENGES, SUGGESTED_HISTORY } from './suggested';
 import { todayPlan } from './today-plan';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import * as schema from '@/storage/schema';
-import { weeklySchedule } from '@/workout/plan/schedule';
+import { weeklySchedule, withRests } from '@/workout/plan/schedule';
 import { aliveDays, streak } from '@/streak/streak';
 import { addDays, today } from '@/lib/day';
 import { logSet, saveWorkout, workoutStart } from '@/workout/store';
@@ -336,8 +339,61 @@ describe('scheduled recovery', () => {
     moveTo('2026-11-13');
     edit(dailyId, squats(1));
     expect(restDays(library(), '2026-11-14')).toEqual(['2026-11-14']);
-    expect(edit(dailyId, scheduled())).toBeNull();
+    expect(edit(dailyId, scheduled())).not.toBeNull();
     expect(restDays(library(), '2026-11-14')).toEqual(['2026-11-14']);
+    expect(yourRuns(library(), today()).map((entry) => entry.challengeId)).not.toContain(dailyId);
+  });
+
+  it('starts a daily challenge you ran before again, later and with rest days, leaving the old run as it was', () => {
+    create(scheduled());
+    const dailyId = create(squats(3)) ?? '';
+    moveTo('2026-11-15');
+    const before = restDays(library(), '2026-11-15');
+    const started = startRun(dailyId, ['training', 'rest', 'training'], '2026-11-18');
+    expect(started?.challengeId).toBe(dailyId);
+    const current = library().challenges.find(({ id }) => id === dailyId)?.currentVersionId;
+    expect(library().runs.find(({ id }) => id === started?.runId)).toMatchObject({
+      startedOn: '2026-11-18',
+      pinnedVersionId: current,
+    });
+    expect(
+      edit(dailyId, { ...squats(14), schedule: weeklySchedule(14, [1, 2, 3, 4, 5]) }),
+    ).not.toBeNull();
+    const mine = () =>
+      yourRuns(library(), today()).flatMap((entry) =>
+        entry.challengeId === dailyId ? [entry.runId] : [],
+      );
+    expect(mine()).toEqual([started?.runId]);
+    expect(restDays(library(), '2026-11-15')).toEqual(before);
+    moveTo('2026-11-19');
+    expect(restDays(library(), '2026-11-19')).toContain('2026-11-19');
+  });
+
+  it('joins a challenge again on the same rest days without a new version', () => {
+    const id = create(scheduled()) ?? '';
+    const [first] = library().runs;
+    leave(first.id, null);
+    const again = startRun(id, weeklySchedule(7), '2026-11-12');
+    expect(again?.challengeId).toBe(id);
+    expect(library().versions.filter((v) => v.challengeId === id)).toHaveLength(1);
+  });
+
+  it('starts a ready-made on your own copy when you change its rest days, and on itself when you keep them', () => {
+    const kept = startRun(floor.id, floor.challenge.schedule, today());
+    expect(kept?.challengeId).toBe(floor.id);
+    leave(kept?.runId ?? '', null);
+    const rest = Array.from({ length: floor.challenge.days }, (_, i): ScheduledDay =>
+      i === 1 ? 'rest' : 'training',
+    );
+    const copied = startRun(floor.id, rest, today());
+    expect(copied?.challengeId).not.toBe(floor.id);
+    expect(ownChallenges(library()).map(({ id }) => id)).toEqual([copied?.challengeId]);
+    expect(challengePage(library(), floor.id, today())?.current?.schedule).toEqual(
+      floor.challenge.schedule,
+    );
+    expect(yourRuns(library(), today())).toMatchObject([
+      { challengeId: copied?.challengeId, run: { restDays: [1] } },
+    ]);
   });
 
   it('resumes an unpinned obligation at a later extension without filling the finished gap', () => {
@@ -477,7 +533,10 @@ describe('writes', () => {
 
     const listed = catalog(library(), yourRuns(library(), today())).map((entry) => entry.id);
     expect(listed.at(-1)).toBe(id);
-    expect(challengePage(library(), id, today())).toMatchObject({ joined: null, ranBefore: true });
+    expect(challengePage(library(), id, today())).toMatchObject({
+      joined: null,
+      lastStart: today(),
+    });
     const again = join(id) ?? '';
     expect(yourRuns(library(), today()).map((entry) => entry.runId)).toEqual([again]);
   });
@@ -1013,5 +1072,62 @@ describe('arena runs', () => {
     expect(second).toMatchObject({ groupChallengeId: 'arena', startedOn: start });
     expect(second.challengeId).toBe(first.challengeId);
     expect(arenaRun(library(), 'arena', start)?.runId).toBe(second.id);
+  });
+
+  const restOn = (days: number, ...rest: number[]) =>
+    Array.from({ length: days }, (_, i): ScheduledDay => (rest.includes(i) ? 'rest' : 'training'));
+  const challengesOf = (owner: 'ours' | 'yours') =>
+    library().challenges.filter((row) => (row.owner === OURS) === (owner === 'ours'));
+
+  it('puts changed rest days on your challenge as a new version, and the arena plays on it with no copy', () => {
+    const mine = saveUnstarted(squats(14)) ?? '';
+    const rest = restOn(14, 6, 13);
+    const playing = withRests(squats(14), rest);
+    expect(applyRests(mine, rest)).toBe(mine);
+    expect(applyRests(mine, rest)).toBe(mine);
+    expect(library().versions.filter((v) => v.challengeId === mine)).toHaveLength(2);
+    keepArenaRuns([{ arenaId: 'arena', startsOn: today(), challenge: playing, picked: mine }]);
+    expect(arenaRun(library(), 'arena', today())).toMatchObject({
+      challengeId: mine,
+      run: { restDays: [6, 13] },
+    });
+    expect(challengesOf('yours').map(({ id }) => id)).toEqual([mine]);
+  });
+
+  it('plays a ready-made with changed rest days on one copy of yours, leaving the ready-made as it was', () => {
+    const rest = restOn(floor.challenge.days, 1);
+    const playing = withRests(floor.challenge, rest);
+    const read = { arenaId: 'arena', startsOn: today(), challenge: playing, picked: floor.id };
+    keepArenaRuns([read]);
+    keepArenaRuns([read]);
+    const [copy] = challengesOf('yours');
+    expect(challengesOf('yours')).toHaveLength(1);
+    expect(arenaRun(library(), 'arena', today())).toMatchObject({
+      challengeId: copy.id,
+      run: { restDays: [1] },
+    });
+    expect(challengePage(library(), floor.id, today())?.current?.schedule).toEqual(
+      floor.challenge.schedule,
+    );
+  });
+
+  it('names the run of yours an arena replaces, and it is the one the arena ends', () => {
+    const mine = create(squats(14)) ?? '';
+    const planned = saveUnstarted(squats(7)) ?? '';
+    join(planned, addDays(today(), 5));
+    vi.setSystemTime(new Date(2026, 10, 12, 12));
+    create({ ...squats(14), name: 'Tried' });
+    const tried = library().runs.find(({ startedOn }) => startedOn === today());
+    leave(tried?.id ?? '', null);
+    vi.setSystemTime(new Date(2026, 10, 14, 12));
+    const replaced = (challenge: Challenge) => {
+      const running = yourRuns(library(), today());
+      return soloRun(running, playedOn(library(), running, challenge, today()));
+    };
+    expect(replaced(squats(14))).toMatchObject({ day: 4, days: 14 });
+    expect(replaced(squats(7))).toMatchObject({ startsIn: 2 });
+    expect(replaced(withRests(squats(14), restOn(14, 6)))).toBeNull();
+    keepArenaRuns([arena('arena')]);
+    expect(library().runs.find(({ challengeId }) => challengeId === mine)?.endedOn).toBe(today());
   });
 });

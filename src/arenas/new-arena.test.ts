@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import { detail } from './__fixtures__/arenas';
-import { lengthNote, rematch, sizeFor, stakeCap } from './new-arena';
+import { endingNote, rematch, sizeFor, stakeCap } from './new-arena';
 
 describe('new arena', () => {
   it('starts another like a finished one with its challenge, length, stake, size and privacy', () => {
@@ -35,9 +35,12 @@ describe('new arena', () => {
     expect(stakeCap(3)).toBe(0);
   });
 
-  it('says what the repeat switch does off and on', () => {
-    expect(lengthNote(14)).toBe(
-      'Off: ends after 14 days, everyone still in splits the pot.\nOn: repeats until one is left, at most 90 days.',
+  it('says how the picked ending pays out', () => {
+    expect(endingNote(false, { days: 14, on: '2026-12-12' })).toBe(
+      'Ends after 14 days. Everyone still in on Saturday 12 December splits the pot.',
+    );
+    expect(endingNote(true, { days: 14, on: '2027-02-25' })).toBe(
+      'The challenge repeats until one is left, 90 days at most. The last one takes the pot.',
     );
   });
 });
