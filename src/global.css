@@ -1,43 +1,35 @@
-/* No preflight: it is a browser reset that compiles to nothing on native (react-native-css only reports
-   each of its rules as dropped). A web target would need it back. */
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css';
 @import 'nativewind/theme';
 
-/* "Gym floor" palette from the design canvas. Only these colors exist; Tailwind's defaults are removed.
-   Dark is the default; the light block below swaps the values when the phone, or Profile's choice
-   (Appearance.setColorScheme), says light. theme.ts mirrors both. */
 @theme {
   --color-*: initial;
-  --color-ground: #0d0e0b; /* app background */
-  --color-surface: #181914; /* cards, highlighted rows */
-  --color-line: #2e3028; /* hairline dividers, empty progress */
-  --color-edge: #3a3c33; /* outlined buttons and chips, future ticks */
-  --color-chalk: #f2f0e8; /* primary text */
-  --color-soft: #c9c8bc; /* body copy */
-  --color-muted: #a3a396; /* labels, secondary text */
-  --color-subtle: #8c8d80; /* table headers, footnotes */
-  --color-faint: #7a7b70; /* large denominators ("/ 30") only; too dim for small text */
-  --color-accent: #f2b544; /* amber as a fill: the key, bars, dots */
-  --color-mark: #f2b544; /* amber as text, an icon or a focus ring: darker on paper */
-  --color-ink: #0d0e0b; /* the label on amber, in either theme */
-  --color-warn: #ff6a55; /* no-reps, missed days */
+  --color-ground: #0d0e0b;
+  --color-surface: #181914;
+  --color-line: #2e3028;
+  --color-edge: #3a3c33;
+  --color-chalk: #f2f0e8;
+  --color-soft: #c9c8bc;
+  --color-muted: #a3a396;
+  --color-subtle: #8c8d80;
+  --color-faint: #818277;
+  --color-accent: #f2b544;
+  --color-mark: #f2b544;
+  --color-ink: #0d0e0b;
+  --color-warn: #ff6a55;
   --color-gold: #ddb33c;
   --color-silver: #b4b6b0;
   --color-bronze: #c07a55;
 
-  /* The small caps labels ("DUE TODAY", "OF 21"), every `font-label`: Geist Mono, set in Geist on iOS below. */
   --font-label: 'Geist Mono';
 }
 
-/* The same roles on paper. Text tokens keep 4.5:1 on ground and surface, faint and edge 3:1 (theme.test.ts).
-   accent, mark and ink are stated again so they stay variables (a value stated once is inlined). */
 @media (prefers-color-scheme: light) {
   :root {
     --color-ground: #f2f0e8;
     --color-surface: #fbfaf6;
     --color-line: #d9d6c9;
-    --color-edge: #85867a; /* a control's outline: 3:1, unlike the decorative line */
+    --color-edge: #85867a;
     --color-chalk: #0d0e0b;
     --color-soft: #3a3c33;
     --color-muted: #55564b;
@@ -53,17 +45,10 @@
   }
 }
 
-/* Fonts are linked natively by the expo-font plugin in app.json under these family names.
-   Declared after nativewind/theme so they replace its per-platform system font defaults.
-   font-size sets NativeWind's rem (default 14) so Tailwind sizes equal design px: p-4 = 16, text-base = 16. */
 :root {
   font-size: 16px;
   --font-sans: Geist;
 
-  /* iOS only: Geist Mono's wide letter cells read as loose letters at label size there, so labels take the
-     sans, and every text-xs (labels, avatar initials, a footnote) a step up to 13px, tracking-widest half
-     as wide. Android keeps the approved look.
-     Stating each again keeps it a variable (a value stated once is inlined). */
   @media ios {
     --font-label: Geist;
     --text-xs: 13px;
@@ -72,8 +57,6 @@
   }
 }
 
-/* The giant thin numerals: one line tall, as designed. iOS clips Geist's digits at that height, so it gets
-   a little more there. */
 @utility leading-numeral {
   line-height: 1;
   @media ios {
