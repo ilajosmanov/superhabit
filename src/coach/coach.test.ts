@@ -10,7 +10,7 @@ import type { Report } from './report';
 import { kept, keepReport, keepStarted } from './store';
 import { markSignedOut, sessionNow } from '@/account/store';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import { writeAccount } from '@/storage/account';
 import { enqueue } from '@/storage/outbox';
 import { challenges, challengeVersions, outbox, runs, settings } from '@/storage/schema';
@@ -178,7 +178,7 @@ beforeEach(async () => {
   db().delete(runs).run();
   db().delete(challengeVersions).run();
   db().delete(challenges).run();
-  database().transaction((tx) => writeAccount(tx, { id: 'me', name: 'Me', image: null }));
+  transact((tx) => writeAccount(tx, { id: 'me', name: 'Me', image: null }));
   fake.fetch.mockReset();
   fake.reachable.mockReturnValue(true);
   ready.mockReset();
@@ -202,7 +202,7 @@ describe('coach', () => {
   it('writes the review on the card tap: sends what this phone has not sent, then asks for the review of its own day', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 23, 0, 30));
-    database().transaction((tx) =>
+    transact((tx) =>
       enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'add', data: { id: 'w1' } }),
     );
     const done = await wrote(() => ok(REVIEW_ONLY));
@@ -389,9 +389,7 @@ describe('coach', () => {
     [
       'answers after the account changed',
       () => {
-        database().transaction((tx) =>
-          writeAccount(tx, { id: 'other', name: 'Other', image: null }),
-        );
+        transact((tx) => writeAccount(tx, { id: 'other', name: 'Other', image: null }));
         return ok(MINIMAL);
       },
     ],
@@ -446,7 +444,7 @@ describe('coach', () => {
   );
 
   it('does not call a refused send of the outbox the review limit', async () => {
-    database().transaction((tx) =>
+    transact((tx) =>
       enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'add', data: { id: 'w1' } }),
     );
     fake.fetch.mockImplementation(async (url, init) => {
@@ -475,7 +473,7 @@ describe('coach', () => {
     ['challenges', built],
   ])('drops the %s when it arrives after the account on the phone changed', async (_, ask) => {
     const done = await ask(() => {
-      database().transaction((tx) => writeAccount(tx, { id: 'other', name: 'Other', image: null }));
+      transact((tx) => writeAccount(tx, { id: 'other', name: 'Other', image: null }));
       return ok(FULL);
     });
     expect(done.context.problem).toBeNull();
@@ -1006,7 +1004,7 @@ describe('waiting for the coach to write', () => {
   });
 
   it('sends no ask when the person leaves while the phone sends what it has not sent', async () => {
-    database().transaction((tx) =>
+    transact((tx) =>
       enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'add', data: { id: 'w1' } }),
     );
     const sending = Promise.withResolvers<void>();
@@ -1304,7 +1302,7 @@ describe('looking without writing', () => {
   };
 
   it('shows the month to everyone, after sending what this phone has not sent', async () => {
-    database().transaction((tx) =>
+    transact((tx) =>
       enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'add', data: { id: 'w1' } }),
     );
     server({ month: () => ok(MONTH) });

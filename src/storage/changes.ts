@@ -1,7 +1,8 @@
-import { getTableConfig } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { assign, fromCallback, setup } from 'xstate';
 
-import { db, type Transaction } from './database';
+import { sqliteConnection, type Transaction } from './database';
 import * as schema from './schema';
 
 export type Table = keyof typeof schema;
@@ -26,30 +27,44 @@ const CASCADES = TABLES.flatMap(({ name: child, table }) =>
   }),
 );
 
-export function transact<T>(write: (tx: Transaction) => T, workoutId?: string): T {
+export function transact<T>(
+  write: (tx: Transaction) => T,
+  { workoutId, foreignKeys = true }: { workoutId?: string; foreignKeys?: boolean } = {},
+): T {
   const wrote = new Set<Table>();
-  // shortcut: sees `tx.insert/update/delete(table)` only, which is every write there is. A raw `tx.run(sql)`
-  // write, `tx.with(...)` or a nested `tx.transaction` would go unannounced: record them here when one is added.
-  const results: T[] = [];
-  db().transaction((tx) => {
-    const recording = new Proxy(tx, {
-      get(target, key) {
-        const value: unknown = Reflect.get(target, key);
-        if (typeof value !== 'function') return value;
-        if (key !== 'insert' && key !== 'update' && key !== 'delete') return value.bind(target);
-        return (table: unknown) => {
-          const name = NAMES.get(table);
-          if (name) wrote.add(name);
-          if (key === 'delete')
-            for (const { parent, child } of CASCADES) if (parent === name) wrote.add(child);
-          return Reflect.apply(value, target, [table]);
-        };
-      },
-    });
-    results.push(write(recording));
-  });
+  function record(table: SQLiteTable, deleting = false) {
+    const name = NAMES.get(table);
+    if (!name) return;
+    wrote.add(name);
+    if (deleting) for (const { parent, child } of CASCADES) if (parent === name) wrote.add(child);
+  }
+  const connection = sqliteConnection();
+  if (!foreignKeys) connection.run(sql`PRAGMA foreign_keys = OFF`);
+  let result: { value: T };
+  try {
+    result = connection.transaction((tx) => ({
+      value: write({
+        select: tx.select.bind(tx),
+        query: tx.query,
+        insert: (table) => {
+          record(table);
+          return tx.insert(table);
+        },
+        update: (table) => {
+          record(table);
+          return tx.update(table);
+        },
+        delete: (table) => {
+          record(table, true);
+          return tx.delete(table);
+        },
+      }),
+    }));
+  } finally {
+    if (!foreignKeys) connection.run(sql`PRAGMA foreign_keys = ON`);
+  }
   if (wrote.size > 0) for (const listener of listeners) listener({ tables: [...wrote], workoutId });
-  return results[0];
+  return result.value;
 }
 
 type Changed = { type: 'changed' } & Change;

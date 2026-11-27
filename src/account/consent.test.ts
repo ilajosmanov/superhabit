@@ -6,7 +6,7 @@ import { askConsent } from './ask-consent';
 import { hearAnswer, setSharing, tellWithdrawal } from './consent';
 import { ADS_POLICY_VERSION, adsGiven, markSignedOut, withdrawalQueued } from './store';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import { answerNow, consentsGiven, POLICY_VERSION, sharing } from '@/storage/consent';
 import { account, LOCAL, writeAccount } from '@/storage/account';
 import { settings } from '@/storage/schema';
@@ -51,7 +51,7 @@ describe('the consent sheet', () => {
   beforeEach(async () => {
     await migrateDatabase();
     db().delete(settings).run();
-    database().transaction((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
+    transact((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
     fake.fetch.mockReset();
     fake.reachable.mockReturnValue(true);
     fake.adsAsked = false;
@@ -88,7 +88,7 @@ describe('the consent sheet', () => {
   );
 
   it('a no given while nobody is on the server waits, and goes to the account you sign in to', async () => {
-    database().transaction((tx) => writeAccount(tx, LOCAL));
+    transact((tx) => writeAccount(tx, LOCAL));
     server();
     const actor = await asked();
     actor.send({ type: 'save' });
@@ -96,7 +96,7 @@ describe('the consent sheet', () => {
     await tellWithdrawal();
     expect(fake.fetch).not.toHaveBeenCalled();
 
-    database().transaction((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
+    transact((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
     await tellWithdrawal();
     expect(sent().map(([, init]) => init.body.granted)).toEqual([false]);
   });

@@ -38,47 +38,53 @@ export function workoutStart(id: string, target: LogTarget, now: Date) {
 }
 
 export function logSet(workout: ReturnType<typeof workoutStart>, set: StepResult) {
-  transact((tx) => {
-    tx.insert(workouts)
-      .values({ ...workout, status: 'open' })
-      .onConflictDoNothing({ target: workouts.id })
-      .run();
-    tx.insert(sets)
-      .values({
-        id: set.id,
-        workoutId: set.workoutId,
-        planStep: set.planStep,
-        exercise: set.exercise,
-        goal: set.goal,
-        reps: set.reps,
-        noReps: set.noReps,
-        heldMs: set.heldMs,
-        startedAt: set.startedAt,
-        endedAt: set.endedAt,
-        counterVersion: set.counterVersion,
-        attempts: set.attempts,
-        // shortcut: the set's stats are a display string for now; store their numbers when history needs them.
-        metrics: null,
-      })
-      .run();
-  }, set.workoutId);
+  transact(
+    (tx) => {
+      tx.insert(workouts)
+        .values({ ...workout, status: 'open' })
+        .onConflictDoNothing({ target: workouts.id })
+        .run();
+      tx.insert(sets)
+        .values({
+          id: set.id,
+          workoutId: set.workoutId,
+          planStep: set.planStep,
+          exercise: set.exercise,
+          goal: set.goal,
+          reps: set.reps,
+          noReps: set.noReps,
+          heldMs: set.heldMs,
+          startedAt: set.startedAt,
+          endedAt: set.endedAt,
+          counterVersion: set.counterVersion,
+          attempts: set.attempts,
+          // shortcut: the set's stats are a display string for now; store their numbers when history needs them.
+          metrics: null,
+        })
+        .run();
+    },
+    { workoutId: set.workoutId },
+  );
 }
 
 export function saveWorkout(workoutId: string, endedAt = Date.now()) {
-  const workout = transact((tx) => {
-    const saved = tx
-      .update(workouts)
-      .set({ status: 'done', endedAt })
-      .where(and(eq(workouts.id, workoutId), eq(workouts.status, 'open')))
-      .returning()
-      .all();
-    if (saved.length === 0) return;
-    const done = tx.query.workouts
-      .findFirst({ where: { id: workoutId }, with: { sets: true } })
-      .sync();
-    if (done) queueDone(tx, done);
-    return done;
-  }, workoutId);
+  const workout = transact(
+    (tx) => {
+      const saved = tx
+        .update(workouts)
+        .set({ status: 'done', endedAt })
+        .where(and(eq(workouts.id, workoutId), eq(workouts.status, 'open')))
+        .returning()
+        .all();
+      if (saved.length === 0) return;
+      const done = tx.query.workouts
+        .findFirst({ where: { id: workoutId }, with: { sets: true } })
+        .sync();
+      if (done) queueDone(tx, done);
+      return done;
+    },
+    { workoutId },
+  );
   if (workout)
     report({
       name: 'workout_finished',
@@ -95,17 +101,20 @@ const queueDone = (tx: Transaction, workout: { id: string }) =>
 
 export function saveEffort(workoutId: string, effort: Effort) {
   try {
-    return transact((tx) => {
-      const [saved] = tx
-        .update(workouts)
-        .set({ effort })
-        .where(eq(workouts.id, workoutId))
-        .returning({ status: workouts.status })
-        .all();
-      if (saved?.status === 'done')
-        enqueue(tx, { entity: 'workout', entityId: workoutId, op: 'effort', data: { effort } });
-      return saved !== undefined;
-    }, workoutId);
+    return transact(
+      (tx) => {
+        const [saved] = tx
+          .update(workouts)
+          .set({ effort })
+          .where(eq(workouts.id, workoutId))
+          .returning({ status: workouts.status })
+          .all();
+        if (saved?.status === 'done')
+          enqueue(tx, { entity: 'workout', entityId: workoutId, op: 'effort', data: { effort } });
+        return saved !== undefined;
+      },
+      { workoutId },
+    );
   } catch (error) {
     warn('workout', 'effort not saved', error);
     return false;
@@ -129,7 +138,7 @@ export function discardWorkout(workoutId: string, unwritten: readonly StepResult
         .delete(workouts)
         .where(and(eq(workouts.id, workoutId), eq(workouts.status, 'open')))
         .run(),
-    workoutId,
+    { workoutId },
   );
   const ids = [...rows, ...unwritten].map((set) => set.id);
   discardTraceWrites(ids);

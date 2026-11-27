@@ -34,7 +34,7 @@ import { SnackbarProvider } from '@/components/snackbar';
 import { PrimaryButton } from '@/components/primary-button';
 import { GUTTER, pushedHeader, Screen } from '@/components/screen';
 import { Waiting } from '@/components/waiting';
-import { db } from '@/storage/database';
+import { studioDatabase } from '@/storage/database';
 import { useColors } from '@/components/colors';
 import { dark, light, type Colors } from '@/theme';
 import { RecoverPrompt } from '@/workout/components/recover-prompt';
@@ -196,6 +196,6 @@ const navigationTheme = (colors: Colors) => {
 };
 
 function DrizzleStudio() {
-  useDrizzleStudio(db().$client);
+  useDrizzleStudio(studioDatabase());
   return null;
 }

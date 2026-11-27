@@ -7,7 +7,7 @@ import { keepAccount } from '@/account/store';
 import { LOCAL } from '@/storage/account';
 import { migrateDatabase } from '@/storage/__fixtures__/database';
 import { clearDatabase } from '@/storage/clear';
-import { db } from '@/storage/database';
+import { transact } from '@/storage/changes';
 
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 vi.mock('expo-file-system', () => ({
@@ -182,7 +182,7 @@ const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 beforeEach(async () => {
   await migrateDatabase();
-  db().transaction((tx) => clearDatabase(tx));
+  transact((tx) => clearDatabase(tx));
   keepAccount(LOCAL);
   vi.stubGlobal('__DEV__', true);
   store.extra.production = false;

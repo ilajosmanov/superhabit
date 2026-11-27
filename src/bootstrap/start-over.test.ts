@@ -5,7 +5,7 @@ import { cloudVideoRows, keepCloudVideo, keepVideoBackup, videoBackup } from '@/
 import { FULL } from '@/coach/__fixtures__/reports';
 import { kept, keepReport } from '@/coach/store';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import { account, writeAccount } from '@/storage/account';
 import { POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
 import { clearDatabase } from '@/storage/clear';
@@ -55,7 +55,7 @@ const outbox = () => db().select().from(schema.outbox).all();
 describe('an anonymous user the server no longer has', () => {
   beforeEach(async () => {
     await migrateDatabase();
-    database().transaction((tx) => {
+    transact((tx) => {
       clearDatabase(tx);
       writeAccount(tx, { id: 'anon', name: '', image: null, anonymous: true, signedOut: true });
       tx.insert(schema.challenges)

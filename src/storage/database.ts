@@ -1,5 +1,6 @@
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import { migrate } from 'drizzle-orm/expo-sqlite/migrator';
+import type { SQLiteAsyncInsertBuilder, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { openDatabaseSync } from 'expo-sqlite';
 
 import migrations from './migrations/migrations';
@@ -23,9 +24,19 @@ export async function migrateDatabase() {
   await migrate(opened, migrations);
 }
 
-export type Transaction = Parameters<Parameters<ReturnType<typeof db>['transaction']>[0]>[0];
+type Connection = ReturnType<typeof open>;
+type SQLiteTransaction = Parameters<Parameters<Connection['transaction']>[0]>[0];
 
-export function db() {
+type WriteResult = ReturnType<ReturnType<SQLiteTransaction['delete']>['run']>;
+export type Transaction = Pick<SQLiteTransaction, 'select' | 'query' | 'update' | 'delete'> & {
+  insert<T extends SQLiteTable>(table: T): SQLiteAsyncInsertBuilder<T, 'sync', WriteResult, 'all'>;
+};
+
+export function sqliteConnection() {
   if (!opened) throw new Error('The database is used before startup opened it');
   return opened;
 }
+
+export const db = (): Pick<Connection, 'select' | 'query'> => sqliteConnection();
+
+export const studioDatabase = () => sqliteConnection().$client;

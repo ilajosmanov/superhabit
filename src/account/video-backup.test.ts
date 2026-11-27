@@ -23,10 +23,10 @@ import {
   deleteCloudVideos,
   hearVideosDeleteOn,
 } from './video-backup';
-import { migrateDatabase } from '@/storage/__fixtures__/database';
+import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { writeAccount } from '@/storage/account';
 import { clearDatabase } from '@/storage/clear';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import { cloudVideos } from '@/storage/schema';
 
 type Network = { type: string; isInternetReachable: boolean };
@@ -113,7 +113,7 @@ function film(name: string, daysAgo: number, bytes = 10) {
 }
 const synced = new Set<string>();
 const inCloud = () =>
-  database()
+  db()
     .select()
     .from(cloudVideos)
     .all()
@@ -128,7 +128,7 @@ const linkFor = (setId: string, take: number, type = 'mp4', size = 10) =>
 afterAll(() => rmSync(Paths.document.uri, { recursive: true, force: true }));
 beforeEach(async () => {
   await migrateDatabase();
-  database().transaction((tx) => {
+  transact((tx) => {
     clearDatabase(tx);
     writeAccount(tx, ANN);
   });
@@ -172,9 +172,7 @@ describe('backing up videos', () => {
 
     await backUpVideo((setId) => synced.has(setId));
     expect(fake.calls).toEqual(['POST /videos/s1/0.mov/upload?size=10', 'PUT /videos/s1/0.mov']);
-    expect(database().select().from(cloudVideos).all()).toEqual([
-      { setId: 's1', take: 0, type: 'mov' },
-    ]);
+    expect(db().select().from(cloudVideos).all()).toEqual([{ setId: 's1', take: 0, type: 'mov' }]);
   });
 
   it('waits for Wi-Fi unless mobile data is allowed, and does nothing with backup off or without Pro', async () => {
@@ -375,7 +373,7 @@ describe('backing up videos', () => {
     ]);
     keepCloudVideo({ setId: 's1', take: 0, type: 'mp4' });
     expect([keeps('s1'), keeps('s1', { pulled: false })]).toEqual([false, true]);
-    database().transaction((tx) => writeAccount(tx, { ...ANN, signedOut: true }));
+    transact((tx) => writeAccount(tx, { ...ANN, signedOut: true }));
     expect([keeps('s1'), keeps('s2'), keeps('s3')]).toEqual([true, true, false]);
     keepPro(null);
     expect([keeps('s1'), keeps('s2')]).toEqual([true, false]);
@@ -393,7 +391,7 @@ describe('deleting the backups', () => {
   it('deletes for the account shown when the dialog opened, not one that signed in under it', async () => {
     const dialog = createActor(backups).start();
     dialog.send({ type: 'ask' });
-    database().transaction((tx) => writeAccount(tx, { ...ANN, id: 'bob', name: 'Bob' }));
+    transact((tx) => writeAccount(tx, { ...ANN, id: 'bob', name: 'Bob' }));
     dialog.send({ type: 'delete' });
     await vi.waitFor(() => expect(dialog.getSnapshot().value).toBe('idle'));
     expect(fake.calls).toEqual([]);
@@ -404,7 +402,7 @@ describe('deleting the backups', () => {
     const signedIn = new Promise<void>((resolve) => (signIn = resolve));
     const held = syncTurn(async () => {
       await signedIn;
-      database().transaction((tx) => writeAccount(tx, { ...ANN, id: 'bob', name: 'Bob' }));
+      transact((tx) => writeAccount(tx, { ...ANN, id: 'bob', name: 'Bob' }));
     });
     const deleting = deleteCloudVideos('ann');
     signIn();

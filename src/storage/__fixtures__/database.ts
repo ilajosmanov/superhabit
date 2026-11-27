@@ -8,6 +8,7 @@ import { settings } from '@/storage/schema';
 const opened = drizzle({ client: new DatabaseSync(':memory:'), relations });
 
 export const db = () => opened;
+export const sqliteConnection = db;
 
 export const migrateDatabase = async () => {
   migrate(opened, { migrationsFolder: 'src/storage/migrations' });

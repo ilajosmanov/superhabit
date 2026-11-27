@@ -4,7 +4,7 @@ import { becomeAnonymous } from './anonymous';
 import { account, LOCAL, writeAccount } from '@/storage/account';
 import { clearDatabase } from '@/storage/clear';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import { challenges } from '@/storage/schema';
 
 const fake = vi.hoisted(() => ({ anonymous: vi.fn(), session: vi.fn() }));
@@ -31,7 +31,7 @@ const user = (id: string) => ({
 describe('an anonymous user on the server', () => {
   beforeEach(async () => {
     await migrateDatabase();
-    database().transaction((tx) => {
+    transact((tx) => {
       clearDatabase(tx);
       writeAccount(tx, LOCAL);
     });
@@ -82,9 +82,7 @@ describe('an anonymous user on the server', () => {
       () =>
         new Promise<void>((resolve) => {
           signedIn = () => {
-            database().transaction((tx) =>
-              writeAccount(tx, { id: 'ann', name: 'Ann', image: null }),
-            );
+            transact((tx) => writeAccount(tx, { id: 'ann', name: 'Ann', image: null }));
             resolve();
           };
         }),
