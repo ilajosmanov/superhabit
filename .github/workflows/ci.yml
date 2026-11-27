@@ -27,3 +27,14 @@ jobs:
       - run: vp install --frozen-lockfile
       - run: vp exec expo customize tsconfig.json
       - run: vp run verify
+
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: .claude/skills/check-video-removals/check.sh

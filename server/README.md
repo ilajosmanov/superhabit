@@ -175,6 +175,10 @@ vp test run server/src                      # from the root
 
 `rm -rf .wrangler/state` starts the local database over.
 
+The [video-removal model](../.claude/skills/check-video-removals/SKILL.md) checks recoverability when
+R2 fails or two removals for one key overlap. Run `.claude/skills/check-video-removals/check.sh` from the
+repo root with Java 17+. The video integration tests drive the Worker, D1, and R2 locally.
+
 ## Coach
 
 The coach works in two steps: first the look back, then, after the person has read it, the challenges for the next

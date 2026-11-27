@@ -69,7 +69,7 @@ vp exec expo export --dev --platform android --output-dir /tmp/bundle   # fails 
 vp test run            # logic tests (vp test watch to watch)
 ```
 
-`vp run verify` runs the typecheck, `vp check`, ktlint, a dev bundle and the tests, in that order. CI (`.github/workflows/ci.yml`) runs it on pushes and pull requests.
+`vp run verify` runs the typecheck, `vp check`, ktlint, a dev bundle and the tests, in that order. CI (`.github/workflows/ci.yml`) runs it on pushes and pull requests. CI also checks the [video-removal model](.claude/skills/check-video-removals/SKILL.md). The skill's `check.sh` runs the current model and replays the earlier bug with Java 17+.
 
 Screens live in `src/app/`. Rebuild with `vp run android` after changing native dependencies or native module code. After changing `app.json`, `app.config.ts` or `plugins/` (a permission, a font, the backup rules), regenerate the native project first: `vp run android` only generates `android/` when it is missing.
 

@@ -14,7 +14,7 @@ for cfg in ${@:-AccountWrites Fixed}; do
   echo "== $cfg"
   java -XX:+UseParallelGC -cp "$JAR" tlc2.TLC -workers auto -cleanup -metadir "$work/$cfg" \
     -config "$cfg.cfg" AccountWrites >"$work/$cfg.out" 2>&1
-  python3 -I trace.py <"$work/$cfg.out"
+  python3 -I ../../../scripts/tlc-trace.py <"$work/$cfg.out"
   grep -q "Model checking completed. No error" "$work/$cfg.out" || status=1
 done
 rm -rf "$work"
