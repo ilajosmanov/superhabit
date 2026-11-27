@@ -71,9 +71,10 @@ vp test run            # logic tests (vp test watch to watch)
 
 `vp run verify` runs the typecheck, `vp check`, ktlint, and the tests, in that order. CI
 (`.github/workflows/ci.yml`) also checks the [account-writes model](.claude/skills/check-account-writes/SKILL.md)
-and the models for [video removal](.claude/skills/check-video-removals/SKILL.md) and
-[arena publishing](.claude/skills/check-arena-publish/SKILL.md). Each skill's `check.sh` runs the current
-model and replays the earlier bug with Java 17+.
+and the models for [video removal](.claude/skills/check-video-removals/SKILL.md),
+[arena publishing](.claude/skills/check-arena-publish/SKILL.md), and
+[workout save and discard](.claude/skills/check-workout-decision/SKILL.md). Each skill's `check.sh` runs
+the current model and replays the earlier bug with Java 17+.
 
 Screens live in `src/app/`. Rebuild with `vp run android` after changing native dependencies or native module code. After changing `app.json`, `app.config.ts` or `plugins/` (a permission, a font, the backup rules), regenerate the native project first: `vp run android` only generates `android/` when it is missing.
 

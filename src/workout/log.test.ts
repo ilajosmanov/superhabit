@@ -1,7 +1,7 @@
 import { files, modules, stuck, writeFile, flush } from '@/workout/__fixtures__/session';
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { createActor, setup } from 'xstate';
+import { createActor } from 'xstate';
 
 import { workoutLog } from './log';
 import { discardWorkout, logSet, saveWorkout, workoutStart } from './store';
@@ -173,34 +173,6 @@ describe('the session log', () => {
     failed.stop();
     expect(workouts().map(({ id, status }) => [id, status])).toEqual([['failed', 'open']]);
     expect(outbox()).toEqual([]);
-  });
-});
-
-describe('Discard', () => {
-  it('answers whether the workout is gone, so the page leaves only once it is', () => {
-    const replies: string[] = [];
-    const session = createActor(
-      setup({ actors: { log: workoutLog } }).createMachine({
-        invoke: { src: 'log', id: 'log', input: input('w') },
-        on: { '*': { actions: ({ event }) => replies.push(event.type) } },
-      }),
-    ).start();
-    const log = session.getSnapshot().children.log;
-    log?.send({ type: 'set', set: set('w', 0) });
-    db().run(
-      sql`create trigger stuck before delete on workouts begin select raise(abort, 'disk I/O error'); end`,
-    );
-    try {
-      log?.send({ type: 'discard' });
-    } finally {
-      db().run(sql`drop trigger stuck`);
-    }
-    expect(workouts().map(({ status }) => status)).toEqual(['open']);
-    log?.send({ type: 'discard' });
-    session.stop();
-
-    expect(replies).toEqual(['logFailed', 'logDiscarded']);
-    expect(workouts()).toEqual([]);
   });
 });
 

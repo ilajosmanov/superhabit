@@ -716,6 +716,39 @@ it('ignores Done after Discard, leaving only once and never queuing the deleted 
   actor.stop();
 });
 
+it('keeps the workout and its set available when Discard fails, then leaves after retrying', () => {
+  const onLeave = vi.fn();
+  const onFailure = vi.fn();
+  const actor = createActor(workoutSession, {
+    input: { ...LOG, challenge: squatTest, onFailure },
+  }).start();
+  squat();
+  actor.send({ type: 'end' });
+  db().run(
+    sql`create trigger stuck before delete on workouts begin select raise(abort, 'disk I/O error'); end`,
+  );
+  try {
+    actor.send({ type: 'discard', onLeave });
+  } finally {
+    db().run(sql`drop trigger stuck`);
+  }
+
+  expect(sessionView(actor.getSnapshot()).left).toBe(false);
+  expect(onLeave).not.toHaveBeenCalled();
+  expect(onFailure).toHaveBeenCalledTimes(1);
+  expect(workouts()).toEqual([expect.objectContaining({ status: 'open' })]);
+  expect(sets()).toEqual([expect.objectContaining({ reps: 1 })]);
+  expect(outbox()).toEqual([]);
+
+  actor.send({ type: 'discard', onLeave });
+  expect(sessionView(actor.getSnapshot()).left).toBe(true);
+  expect(onLeave).toHaveBeenCalledTimes(1);
+  expect(workouts()).toEqual([]);
+  expect(sets()).toEqual([]);
+  expect(outbox()).toEqual([]);
+  actor.stop();
+});
+
 it('draws paused frames as requested and hides resting frames', () => {
   const onPose = vi.fn();
   const actor = createActor(workoutSession, {
