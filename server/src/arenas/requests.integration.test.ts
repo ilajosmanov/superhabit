@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { detail, overview } from '@/arenas/contract';
+import { detail, invite, overview } from '@/arenas/contract';
 import {
   arena as settings,
   at,
@@ -105,6 +105,41 @@ describe('arena requests', () => {
       409,
       { problem: 'taken' },
     ]);
+  });
+
+  it('keeps the last seat empty when a publish retry arrives after the organizer left', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-11-26T15:00:00Z');
+    const organizer = await trainer('pre');
+    const { free } = await get(overview, organizer, '/arenas');
+    const input = settings({ startsOn: '2026-11-27', stake: 5 });
+    const finishFirstPublish = async () => {
+      const first = await read(detail, send(organizer.cookie, 'POST', '/arenas', input));
+      expect((await leave(organizer, first.id, true)).status).toBe(204);
+      return first.code;
+    };
+    const first = Promise.withResolvers<string>();
+    const delayed = racing(
+      (sql) => sql.startsWith('insert into "arenas"'),
+      async () => first.resolve(await finishFirstPublish()),
+    );
+    await call(
+      '/arenas',
+      {
+        method: 'POST',
+        headers: { cookie: organizer.cookie, 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      },
+      delayed,
+    );
+    expect(delayed.raced()).toBe(true);
+    const code = await first.promise;
+    expect(await read(invite, call(`/arenas/invite/${code}`))).toMatchObject({
+      problem: 'cancelled',
+      joined: 0,
+      pot: 0,
+    });
+    expect(await get(overview, organizer, '/arenas')).toMatchObject({ free, reserved: 0 });
   });
 
   it('refuses a leave that promised the stake back once the arena has started, changing nothing', async () => {
