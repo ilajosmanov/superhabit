@@ -96,7 +96,9 @@ settled day once, in order: `arenas.judged_through` is the last judged day, a da
 own workouts of the people still in, 100 people a query, and it commits only if nobody's stake, out day or payout
 changed and nobody judged it meanwhile; otherwise the read answers with what is stored. An arena whose stored plan no
 longer reads is reported to Sentry and left as stored, so it holds up no other arena and no other account's purge.
-Stakes, free slots and places are checked in the same statement that writes them; a join or publish also stands only
+Publishing seats the organizer only in the D1 batch that inserts the arena. The
+[arena-publish model](../.claude/skills/check-arena-publish/SKILL.md) checks a publish retry raced by the last
+member's departure. Stakes, free slots and places are checked in the same statement that writes them; a join or publish also stands only
 if the caller's stakes (arena, date and amount of each membership) did not change since their karma was read and their account is not being deleted. A write that
 lost only to such a change is tried once more, then answered 409 `busy`, or 401 when the account is being deleted (a
 deletion that failed half-way). An organizer's free slot counts only arenas they are still in. Lists of ids go to D1
