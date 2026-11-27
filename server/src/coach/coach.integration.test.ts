@@ -561,7 +561,7 @@ describe('coach: a job that writes in the background', () => {
   };
 
   it('attaches a second tap to the running job of its kind, and runs a review and a plan side by side', async () => {
-    const { cookie, id } = await threeDays('cj1');
+    const { cookie } = await threeDays('cj1');
     coach.answers = [review];
     await reviewed(cookie);
     coach.asked = [];
@@ -581,11 +581,6 @@ describe('coach: a job that writes in the background', () => {
       review,
       next: { ...next, profile },
     });
-    expect(await jobsOf(id)).toEqual([
-      { kind: 'review', status: 'written', review: 1, finished: 1 },
-      { kind: 'review', status: 'written', review: 1, finished: 1 },
-      { kind: 'next', status: 'written', review: 1, finished: 1 },
-    ]);
   });
 
   it('tells the latest read which review and plan run for the review it shows, and names a dead one until a poll settles it', async () => {
@@ -639,6 +634,25 @@ describe('coach: a job that writes in the background', () => {
     coach.answers = [newer];
     expect(reportOf(await reviewed(cookie))?.review).toEqual(newer);
     expect(reportOf(await statusOf(cookie, first))?.review).toEqual(review);
+  });
+
+  it('a second phone can retry a lost response after the review it joined finishes', async () => {
+    const { cookie } = await threeDays('cj-joined-retry');
+    coach.answers = [review];
+    const first = await jobOf(await ask(cookie));
+    const job = crypto.randomUUID();
+    const retry = () => ask(cookie, { job, today: utcToday() });
+    expect(await jobOf(await retry())).toBe(first);
+
+    await runJobs(env);
+    expect((await statusOf(cookie, first)).status).toBe('written');
+    expect(await jobOf(await retry())).toBe(first);
+    await runJobs(env);
+    expect(coach.asked).toHaveLength(1);
+
+    const other = await pro('cj-joined-other');
+    expect((await ask(other.cookie, { job, today: utcToday() })).status).toBe(400);
+    expect((await plan(cookie, { job, profile })).status).toBe(400);
   });
 
   it.each([

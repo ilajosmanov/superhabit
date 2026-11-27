@@ -1,11 +1,11 @@
 import * as Sentry from '@sentry/cloudflare';
-import { and, eq, gte, lt, ne, type SQL } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 
 import type { Db } from '../db/db';
-import { coachJobs } from '../db/schema';
+import { coachJobJoins, coachJobs } from '../db/schema';
 import type { Bindings } from '../env';
 import { latestQuery, latestRow, monthOf, reviewRow, storedReport, utcToday } from './store';
-import { finish, type CoachParams, type Status } from './workflow';
+import { finish, type CoachParams } from './workflow';
 import type { Job, Latest } from '@/coach/job';
 import { MIN_TRAINED_DAYS } from '@/coach/month';
 import type { Profile } from '@/coach/profile';
@@ -37,7 +37,7 @@ const tracked = {
   reviewId: coachJobs.reviewId,
 };
 
-type Tracked = { id: string; status: Status; createdAt: number; reviewId: number | null };
+type Tracked = Pick<typeof coachJobs.$inferSelect, keyof typeof tracked>;
 
 const tries = (db: Db, userId: string, of: SQL | undefined) =>
   db.$count(coachJobs, and(eq(coachJobs.userId, userId), ne(coachJobs.status, 'failed'), of));
@@ -81,13 +81,17 @@ async function runningJob(env: Bindings, db: Db, userId: string, kind: Ask['kind
 }
 
 async function askedBefore(db: Db, userId: string, id: string, ask: Ask): Promise<Started | null> {
+  const joined = db
+    .select({ id: coachJobJoins.jobId })
+    .from(coachJobJoins)
+    .where(eq(coachJobJoins.id, id));
   const [row] = await db
-    .select({ userId: coachJobs.userId, kind: coachJobs.kind })
+    .select({ id: coachJobs.id, userId: coachJobs.userId, kind: coachJobs.kind })
     .from(coachJobs)
-    .where(eq(coachJobs.id, id));
+    .where(or(eq(coachJobs.id, id), inArray(coachJobs.id, joined)));
   if (!row) return null;
   return row.userId === userId && row.kind === ask.kind
-    ? { kind: 'started', job: id }
+    ? { kind: 'started', job: row.id }
     : { kind: 'taken' };
 }
 
@@ -103,9 +107,16 @@ export async function start(
   const refused = ask.kind === 'next' ? await notToPlan(db, userId, ask.review) : null;
   if (refused) return refused;
   const running = await runningJob(env, db, userId, ask.kind);
-  // shortcut: the asked id is not recorded with the running job it joins, so a retry whose answer was lost after that job ended starts a new job and spends a try; store the asked id with the job if two phones asking at once becomes common.
-  if (running && (ask.kind === 'review' || running.reviewId === ask.review))
-    return { kind: 'started', job: running.id };
+  if (running && (ask.kind === 'review' || running.reviewId === ask.review)) {
+    const joined = await db.get<{ id: string }>(
+      sql`insert into ${coachJobJoins} (id, job_id)
+          select ${id}, id from ${coachJobs}
+          where id = ${running.id} and user_id = ${userId}
+            and not exists (select 1 from ${coachJobs} where id = ${id})
+          on conflict do nothing returning id`,
+    );
+    return joined ? { kind: 'started', job: running.id } : start(env, db, userId, id, ask);
+  }
   const ready = await prepared(db, userId, ask);
   if (!('params' in ready)) return ready;
   const { params } = ready;
@@ -124,18 +135,13 @@ export async function start(
       .returning({ id: coachJobs.id });
     if (!replaced) return start(env, db, userId, id, ask);
   }
-  const [inserted] = await db
-    .insert(coachJobs)
-    .values({
-      id,
-      userId,
-      kind: params.kind,
-      status: 'running',
-      reviewId: params.kind === 'next' ? params.reviewId : null,
-      createdAt: Date.now(),
-    })
-    .onConflictDoNothing()
-    .returning({ id: coachJobs.id });
+  const reviewId = params.kind === 'next' ? params.reviewId : null;
+  const inserted = await db.get<{ id: string }>(
+    sql`insert into ${coachJobs} (id, user_id, kind, status, review_id, created_at)
+        select ${id}, ${userId}, ${params.kind}, 'running', ${reviewId}, ${Date.now()}
+        where not exists (select 1 from ${coachJobJoins} where id = ${id})
+        on conflict do nothing returning id`,
+  );
   if (!inserted) return start(env, db, userId, id, ask);
   try {
     await env.COACH_JOBS.create({ id, params, retention: RETENTION });

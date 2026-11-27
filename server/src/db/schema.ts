@@ -264,6 +264,17 @@ export const coachJobs = sqliteTable(
   ],
 );
 
+export const coachJobJoins = sqliteTable(
+  'coach_job_joins',
+  {
+    id: text('id').primaryKey(),
+    jobId: text('job_id')
+      .notNull()
+      .references(() => coachJobs.id, { onDelete: 'cascade' }),
+  },
+  (t) => [index('coach_job_joins_job').on(t.jobId)],
+);
+
 export const proUntil = sqliteTable(
   'pro_until',
   {

@@ -289,16 +289,14 @@ Writing takes 5 to 90 seconds, so it runs as a job on Cloudflare Workflows (`Coa
 first looks that id up: a row of the same account and kind answers 202 with it whatever its status (asking twice for the same
 job is asking once, so no second row, instance or try), and a row of another account, or of the other kind (a review's id
 posted to `/coach/next`, or the reverse), answers 400 and writes nothing: an id means one job of one kind.
-Otherwise (for a plan, only once the review asked for is the latest) it answers with the account's running job of the same kind if it has one, whose id then differs from the phone's (a second tap attaches instead of paying again; a review and a
+Otherwise (for a plan, only once the review asked for is the latest) it answers with the account's running job of the same kind if it has one. The phone's request id is recorded in `coach_job_joins` before the answer, so a retry finds the same job after it finishes. Each join follows its job through account merges and is removed when its job is purged. Joins use no tries (a review and a
 plan may run side by side; a running plan for an older review than the one asked for is marked `failed` and uses no try,
 and one for a newer review answers the newer-review 409 and writes nothing: the statement that fails the running job holds
 only while its review is older; when it changes no row, because that plan ended or another phone replaced it meanwhile, `start`
 runs again from the top, so the ask joins, replaces, inserts or is refused by what the rows say now), else checks the limit and the review's days, inserts the row (a unique index allows one
 running job per account and kind, so a parallel POST attaches too) and creates the instance before answering; when create
 throws, the instance is looked up: if it exists the job stays `running` and the request answers 202, else (or when the
-lookup fails too) the job is marked `failed` and the request fails. Attaching records nothing of the phone's id, so when
-that answer is lost and the running job ends before the retry, the retry starts a new job and uses a try; it needs two
-phones asking at once and a lost answer (a `shortcut:` in `start`: store the asked id with the job). The instance keeps its state (the answers, the review or plan
+lookup fails too) the job is marked `failed` and the request fails. The instance keeps its state (the answers, the review or plan
 written) for an hour after it completes and a day after it errs (`retention`), not the plan's default of days.
 The Workflow has two steps: `write` reads the month of the account that owns the job's row now (a merge moves the
 row), then reads the row again and calls nothing unless the job is still `running` (one whose create failed, that was
