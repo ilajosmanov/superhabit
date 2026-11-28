@@ -918,6 +918,22 @@ describe('videos: the account goes', () => {
     expect(await env.VIDEOS.head(key)).toBeNull();
   });
 
+  it('deletes a late upload that a second delete lists while the first cleanup is paused', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('vw33', null, ['vs38'])]);
+    const key = await upload(phone, 'vs38');
+    expect((await dropAll(phone, r2Down)).status).toBe(204);
+    const paused = afterRemoving(key, async () => {
+      await env.VIDEOS.put(key, new Uint8Array(1024));
+      expect((await dropAll(phone, r2Down)).status).toBe(204);
+    });
+
+    await midnightCron(paused);
+    expect(await env.VIDEOS.head(key)).not.toBeNull();
+    await midnightCron();
+    expect(await env.VIDEOS.head(key)).toBeNull();
+  });
+
   it('gives videos moved into a Google account whose earlier Pro ended a fresh 30 days', async () => {
     const lapsed = { sub: 'google-video-lapsed', email: 'lapsed@example.com', name: 'La Psed' };
     const googleId = await idOf(await signIn(lapsed));
