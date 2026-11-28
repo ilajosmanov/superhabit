@@ -6,6 +6,7 @@ import {
   call,
   env,
   idOf,
+  landVideo,
   link,
   me,
   midnightCron,
@@ -48,9 +49,7 @@ async function send(cookie: string, setId: string, take = 0, type = 'mp4') {
   const answer = await askUpload(cookie, setId, take, type);
   expect(answer.status).toBe(200);
   const { url } = await answer.json<{ url: string }>();
-  const key = decodeURIComponent(new URL(url).pathname).replace(`/${env.VIDEOS_BUCKET_NAME}/`, '');
-  await env.VIDEOS.put(key, new Uint8Array(1024));
-  return key;
+  return landVideo(url, 1024);
 }
 
 async function upload(cookie: string, setId: string, take = 0, type = 'mp4') {
@@ -313,11 +312,7 @@ describe('videos: Pro backs up a set', () => {
 
     expect((await dropAll(phone)).status).toBe(204);
     expect(await keysOf(you)).toEqual([]);
-    const key = decodeURIComponent(new URL(late).pathname).replace(
-      `/${env.VIDEOS_BUCKET_NAME}/`,
-      '',
-    );
-    await env.VIDEOS.put(key, new Uint8Array(1024));
+    await landVideo(late, 1024);
     expect((await confirm(phone, 'vs15')).status).toBe(403);
     expect(await keysOf(you)).toEqual([]);
     expect(await pulled(phone)).toEqual([]);

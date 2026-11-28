@@ -12,6 +12,8 @@ import {
 import { LEAVE_REASONS } from '@/challenges/leave-reason';
 import { EFFORTS } from '@/workout/effort';
 
+import { user } from './auth-schema';
+
 export * from './auth-schema';
 
 export const consents = sqliteTable(
@@ -211,7 +213,7 @@ export const videoUploads = sqliteTable(
   'video_uploads',
   {
     key: text('key').primaryKey(),
-    userId: text('user_id').notNull(),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
     setId: text('set_id').notNull(),
     take: integer('take').notNull(),
     type: text('type', { enum: ['mp4', 'mov'] }).notNull(),

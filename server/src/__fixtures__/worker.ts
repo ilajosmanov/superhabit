@@ -167,6 +167,12 @@ export const call = (
   return worker.fetch(request, bindings, proxy.ctx);
 };
 
+export async function landVideo(url: string, bytes: number) {
+  const key = decodeURIComponent(new URL(url).pathname).replace(`/${env.VIDEOS_BUCKET_NAME}/`, '');
+  await env.VIDEOS.put(key, new Uint8Array(bytes));
+  return key;
+}
+
 const ips = new Map<string, string>();
 export function ipOf(who: Person) {
   const ip = ips.get(who.sub) ?? `10.0.${ips.size >> 8}.${ips.size & 255}`;

@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "2da17b46-ac21-4afa-a9ba-656081cdb2ed",
+  "id": "35d69696-1717-495e-81fa-28e0f207fb91",
   "prevIds": ["7319ebbd-fa80-4adb-9b3f-e6f0b9a97a08"],
   "ddl": [
     {
@@ -1410,7 +1410,7 @@
       "table": "video_uploads",
       "name": "user_id",
       "type": "text",
-      "notNull": true,
+      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -2377,6 +2377,17 @@
       "where": null,
       "origin": "manual",
       "entityType": "indexes"
+    },
+    {
+      "table": "video_uploads",
+      "name": "fk_video_uploads_user_id_user_id_fk",
+      "columns": ["user_id"],
+      "tableTo": "user",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "nameExplicit": false,
+      "entityType": "fks"
     },
     {
       "table": "account",

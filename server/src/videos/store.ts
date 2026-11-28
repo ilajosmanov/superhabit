@@ -107,7 +107,10 @@ export async function uploadLink(db: Db, env: Bindings, take: Upload, size: numb
       .insert(videoKeepers)
       .select(
         db
-          .select({ userId: videoUploads.userId, checkedAt: sql<number>`${now}`.as('checked_at') })
+          .select({
+            userId: sql<string>`${take.userId}`.as('user_id'),
+            checkedAt: sql<number>`${now}`.as('checked_at'),
+          })
           .from(videoUploads)
           .where(and(pending, mayUpload)),
       )

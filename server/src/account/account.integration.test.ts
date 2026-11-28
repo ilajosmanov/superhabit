@@ -18,6 +18,7 @@ import {
   env,
   midnightCron,
   idOf,
+  landVideo,
   me,
   passedBeforeLimit,
   signIn,
@@ -55,9 +56,16 @@ describe('account', () => {
       backUp(true),
     ]);
     await call('/traces/s1', { method: 'PUT', headers: { cookie: phone }, body: trace('s1') });
-    await call('/videos/s1/0.mp4/upload?size=8', { method: 'POST', headers: { cookie: phone } });
-    await env.VIDEOS.put(`videos/${deleted}/s1-0.mp4`, new Uint8Array(8));
-    await call('/videos/s1/0.mp4', { method: 'PUT', headers: { cookie: phone } });
+    const signed = await call('/videos/s1/0.mp4/upload?size=8', {
+      method: 'POST',
+      headers: { cookie: phone },
+    });
+    expect(signed.status).toBe(200);
+    const { url } = await signed.json<{ url: string }>();
+    const key = await landVideo(url, 8);
+    expect(
+      (await call('/videos/s1/0.mp4', { method: 'PUT', headers: { cookie: phone } })).status,
+    ).toBe(204);
     await call('/sync?after=0', { headers: { cookie: phone } });
     await nickname(phone, 'carl.deleted');
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -100,7 +108,12 @@ describe('account', () => {
     expect((await rowsOf(deleted)).consents).toBe(1);
     await midnightCron();
     expect(await rowsOf(deleted)).toEqual(Object.fromEntries(accountTables.map((t) => [t, 0])));
-    expect(await env.VIDEOS.head(`videos/${deleted}/s1-0.mp4`)).toBeNull();
+    expect(await env.VIDEOS.head(key)).toBeNull();
+    await landVideo(url, 8);
+    await env.DB.prepare('update video_uploads set expires_at = 0 where key = ?').bind(key).run();
+    await midnightCron();
+    expect(await env.VIDEOS.head(key)).toBeNull();
+
     expect(await me(annPhone)).toMatchObject({
       consents: [{ kind: 'video', policyVersion: '2026-02-01', grantedAt: expect.any(Number) }],
     });
