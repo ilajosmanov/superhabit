@@ -19,7 +19,7 @@ Read an unexpected result with pstack's `/statechart`. Use the failure's action 
 
 ## What the actions cover
 
-The implementation was checked at `bd98774d8b59ba93feabf4ea74fa25de6560c95c`. These actions refer to `server/src/videos/store.ts`:
+The implementation was checked at `d88db26862813e28870429ca945f7aaf7039ef4c`. These actions refer to `server/src/videos/store.ts`:
 
 - `DropVideos` captures the D1 batch in `dropVideos`. The batch queues the pre-merge key before deleting its only row.
 - `ReadRemoval`, `DeleteObject`, `AcknowledgeRemoval`, and `DrainStops` follow `removeQueued`. The D1 read, R2 delete, and D1 acknowledgement can each be interrupted. The acknowledgement uses the sequence read by that drain.
