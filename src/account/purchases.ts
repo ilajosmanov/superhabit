@@ -89,7 +89,9 @@ export function askStoreAgain(session: string): Promise<void> {
 
 async function configure() {
   if (!purchasesOn) throw new Error('Purchases need the store app');
-  if (!(await Purchases.isConfigured())) Purchases.configure({ apiKey });
+  if (await Purchases.isConfigured()) return;
+  const id = account()?.id;
+  Purchases.configure({ apiKey, appUserID: id && id !== LOCAL_ID ? id : null });
 }
 
 const metaAnonId = () => (adsGiven() ? installId() : null);

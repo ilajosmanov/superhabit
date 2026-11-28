@@ -137,7 +137,10 @@ describe('RevenueCat identity and listener updates', () => {
     expect(store.customers.get('google-user')?.entitlements.active.reprepgo_pro?.isActive).toBe(
       true,
     );
-    expect(store.logIn.mock.calls).toEqual([['server-anonymous'], ['google-user']]);
+    expect(store.configure.mock.calls).toEqual([
+      [{ apiKey: 'test_public_sdk_key', appUserID: 'server-anonymous' }],
+    ]);
+    expect(store.logIn.mock.calls).toEqual([['google-user']]);
     push(subscribed('long', false));
     expect(pro()?.trial).toBe(false);
     expect(isPaid()).toBe(true);
@@ -235,6 +238,21 @@ describe('RevenueCat identity and listener updates', () => {
     await openPaywall();
     expect(store.logOut).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    { kept: { id: 'ann', name: 'Ann', image: null }, appUserID: 'ann', user: 'ann' },
+    { kept: LOCAL, appUserID: null, user: '$RCAnonymousID:phone' },
+  ])(
+    'a fresh SDK starts as $user for $kept.id, so a signed-in update leaves no anonymous customer behind',
+    async ({ kept, appUserID, user }) => {
+      keepAccount(kept);
+      startPurchases();
+      await openPaywall();
+      expect(store.configure.mock.calls).toEqual([[{ apiKey: 'test_public_sdk_key', appUserID }]]);
+      expect(store.logIn).not.toHaveBeenCalled();
+      expect(store.user).toBe(user);
+    },
+  );
 
   it('an offline launch grants an unknown lifetime entitlement even if offering labels fail', async () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});

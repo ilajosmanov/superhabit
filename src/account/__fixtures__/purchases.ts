@@ -196,8 +196,9 @@ beforeEach(async () => {
   store.receiptOwner = '';
   store.user = '$RCAnonymousID:phone';
   store.configured = false;
-  store.configure.mockImplementation(() => {
+  store.configure.mockImplementation(({ appUserID }: { appUserID?: string | null }) => {
     store.configured = true;
+    if (appUserID) store.user = appUserID;
   });
   store.getCustomerInfo.mockImplementation(async () => customer());
   store.invalidateCustomerInfoCache.mockReset();
