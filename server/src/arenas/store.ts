@@ -723,13 +723,12 @@ async function inserted(
   if (input.stake > karma.free) return refused('karma');
   const owns = await db.$count(arenas, ownsOpen(userId));
   if (owns > 0 && !(await pro())) return refused('limit');
-  const fresh = sql`exists (select 1 from ${arenas} a where a.id = ${id} and a.owner_id = ${userId}) and not exists (select 1 from ${arenaPeople} p where p.arena_id = ${id})`;
   const [arena] = await db.batch([
     db.run(
       sql`insert into ${arenas} (id, owner_id, code, name, plan, days, daily_total, endless, public, starts_on, stake, size) select ${id}, ${userId}, ${newCode()}, ${input.name}, ${JSON.stringify(input.plan)}, ${input.days}, ${Number(input.dailyTotal)}, ${Number(input.endless)}, ${Number(input.public)}, ${input.startsOn}, ${input.stake}, ${input.size} where (${owns > 0 ? 1 : 0} or not exists (select 1 from ${arenas} where ${ownsOpen(userId)})) and ${affords(userId, karma, input.stake)} on conflict do nothing`,
     ),
     db.run(
-      sql`insert into ${arenaPeople} (arena_id, user_id, joined_at, joined_on, alias, stake) select ${id}, ${userId}, ${now}, ${today}, 0, a.stake from ${arenas} a where a.id = ${id} and ${fresh}`,
+      sql`insert into ${arenaPeople} (arena_id, user_id, joined_at, joined_on, alias, stake) select ${id}, ${userId}, ${now}, ${today}, 0, ${input.stake} where changes() = 1`,
     ),
   ]);
   return arena.meta.changes > 0;
