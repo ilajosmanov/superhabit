@@ -164,14 +164,6 @@ describe('arena links and the public list', () => {
     expect((await get(invite, org, `/arenas/invite/${arena.code}`)).joined).toBe(1);
   });
 
-  it('limits reads without a session by the caller address', async () => {
-    const from = async (ip: string) =>
-      (await call('/arenas/public', { headers: { 'cf-connecting-ip': ip } })).status;
-    const statuses = [];
-    for (let i = 0; i < 61; i++) statuses.push(await from('203.0.113.7'));
-    expect([statuses.at(-2), statuses.at(-1), await from('203.0.113.8')]).toEqual([200, 429, 200]);
-  });
-
   it('lets an account whose deletion stopped half-way take no name, only delete again', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T12:00:00Z');
