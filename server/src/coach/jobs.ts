@@ -103,7 +103,7 @@ export async function start(
   const refused = ask.kind === 'next' ? await notToPlan(db, userId, ask.review) : null;
   if (refused) return refused;
   const running = await runningJob(env, db, userId, ask.kind);
-  // shortcut: the asked id is not recorded with the running job it joins, so a retry whose answer was lost after that job ended starts a new job and spends a try; store the asked id with the job if two phones asking at once becomes common.
+  // shortcut: the asked id is not recorded with the running job it joins, so a retry whose answer was lost after that job ended starts a new job and spends a try; if two phones asking at once becomes common, store the asked id with the job as https://github.com/ilajosmanov/superhabit/pull/45 did.
   if (running && (ask.kind === 'review' || running.reviewId === ask.review))
     return { kind: 'started', job: running.id };
   const ready = await prepared(db, userId, ask);
