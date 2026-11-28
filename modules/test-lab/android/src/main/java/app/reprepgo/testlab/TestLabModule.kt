@@ -8,6 +8,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 
 private const val KEY = "firebase.test.lab"
 private const val PLAY = "com.android.vending"
+private const val SHELL = "com.android.shell"
 
 class TestLabModule : Module() {
   override fun definition() =
@@ -30,7 +31,7 @@ class TestLabModule : Module() {
   private fun pushedByPlay(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
     val source = context.packageManager.getInstallSourceInfo(context.packageName)
-    return source.installingPackageName == PLAY && source.initiatingPackageName == null
+    return source.installingPackageName == PLAY && source.initiatingPackageName in setOf(null, SHELL)
   }
 
   private fun installSource(context: Context): Pair<String?, String?> {
