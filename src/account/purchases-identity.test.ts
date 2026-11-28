@@ -319,4 +319,17 @@ describe('build keys', () => {
     const { purchasesOn } = await import('./purchases');
     expect(purchasesOn).toBe(true);
   });
+  it("Play's pre-launch robots never reach RevenueCat", async () => {
+    vi.resetModules();
+    vi.stubGlobal('__DEV__', false);
+    vi.doMock('reprepgo-test-lab', () => ({ testLab: true }));
+    store.extra.production = true;
+    store.extra.revenueCat = 'goog_public_sdk_key';
+    try {
+      const { purchasesOn } = await import('./purchases');
+      expect(purchasesOn).toBe(false);
+    } finally {
+      vi.doUnmock('reprepgo-test-lab');
+    }
+  });
 });

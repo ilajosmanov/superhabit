@@ -3,6 +3,7 @@ import { createAuthClient } from 'better-auth/client';
 import { anonymousClient } from 'better-auth/client/plugins';
 import * as Linking from 'expo-linking';
 import * as SecureStore from 'expo-secure-store';
+import { testLab } from 'reprepgo-test-lab';
 
 import { oneAtATime } from '@/lib/one-at-a-time';
 import { SERVER_URL } from './server';
@@ -14,9 +15,11 @@ export const appOrigin = () => Linking.createURL('', { scheme: SCHEME });
 
 export const TIMEOUT_MS = 20_000;
 
+const offline: typeof fetch = () => Promise.reject(new TypeError('Network request failed'));
+
 export const authClient = createAuthClient({
   baseURL: SERVER_URL,
-  fetchOptions: { timeout: TIMEOUT_MS },
+  fetchOptions: { timeout: TIMEOUT_MS, ...(testLab && { customFetchImpl: offline }) },
   plugins: [
     expoClient({
       scheme: SCHEME,

@@ -8,6 +8,7 @@ import Purchases, {
   type PurchasesPackage,
   type PurchasesStoreProduct,
 } from 'react-native-purchases';
+import { testLab } from 'reprepgo-test-lab';
 import { createActor, fromCallback, fromPromise } from 'xstate';
 
 import { adsGiven, isPaid, keepPro, pro, sessionNow, type Plan, type Pro } from './store';
@@ -23,6 +24,7 @@ const apiKey = typeof key === 'string' ? key.trim() : '';
 export const purchasesOn =
   apiKey.length > 5 &&
   Platform.OS === 'android' &&
+  !testLab &&
   (extra?.production === true
     ? apiKey.startsWith('goog_')
     : typeof __DEV__ !== 'undefined' && __DEV__ && apiKey.startsWith('test_'));

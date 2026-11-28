@@ -1,0 +1,16 @@
+{
+  "name": "reprepgo-test-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tells whether the app runs on a Firebase Test Lab device, such as Google Play's pre-launch robots (Expo module).",
+  "license": "UNLICENSED",
+  "main": "src/test-lab.ts",
+  "types": "src/test-lab.ts",
+  "exports": {
+    ".": "./src/test-lab.ts",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "expo": "*"
+  }
+}

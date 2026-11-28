@@ -1,10 +1,11 @@
 import * as Application from 'expo-application';
 import { Dimensions, Platform } from 'react-native';
+import { testLab } from 'reprepgo-test-lab';
 
 import { installId } from '@/storage/install';
 import { warn } from '@/lib/log';
 
-export const adsAsked = Platform.OS === 'android';
+export const adsAsked = Platform.OS === 'android' && !testLab;
 
 export async function installFacts() {
   const id = installId();

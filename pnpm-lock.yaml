@@ -176,6 +176,9 @@ importers:
       reprepgo-pose:
         specifier: link:./modules/pose
         version: link:modules/pose
+      reprepgo-test-lab:
+        specifier: link:./modules/test-lab
+        version: link:modules/test-lab
       xstate:
         specifier: 5.33.3
         version: 5.33.3

@@ -361,6 +361,9 @@ export default defineConfig({
       '@sentry/react-native': fileURLToPath(
         new URL('./src/components/__fixtures__/sentry-react-native.ts', import.meta.url),
       ),
+      'reprepgo-test-lab': fileURLToPath(
+        new URL('./src/components/__fixtures__/reprepgo-test-lab.ts', import.meta.url),
+      ),
       'cloudflare:workers': fileURLToPath(
         new URL('./server/src/__fixtures__/cloudflare-workers.ts', import.meta.url),
       ),

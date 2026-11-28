@@ -68,6 +68,7 @@
     "reprepgo-gzip-file": "link:./modules/gzip-file",
     "reprepgo-instagram-share": "link:./modules/instagram-share",
     "reprepgo-pose": "link:./modules/pose",
+    "reprepgo-test-lab": "link:./modules/test-lab",
     "xstate": "5.33.3",
     "zod": "4.6.7"
   },

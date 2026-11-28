@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/react-native';
 import Constants from 'expo-constants';
+import { testLab } from 'reprepgo-test-lab';
 
 const production = Constants.expoConfig?.extra?.production === true;
 
@@ -29,3 +30,6 @@ Sentry.init({
     }),
   ],
 });
+
+Sentry.setTag('robot', testLab);
+Sentry.setAttribute('robot', testLab);
