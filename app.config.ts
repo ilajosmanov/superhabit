@@ -6,7 +6,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   if (production) {
     return {
       ...base,
-      extra: { ...base.extra, production, revenueCat: 'goog_GjXQflBjFITFdYthfqxqoxRbUyl' },
+      extra: { ...base.extra, production, revenueCat: 'goog_QddCZHgftPtVAGSYIscZBUDRfip' },
     };
   }
   return {

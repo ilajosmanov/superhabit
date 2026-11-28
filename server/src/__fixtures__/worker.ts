@@ -90,7 +90,7 @@ const answered = (answer: unknown) => ({
   },
 });
 const ENTITLEMENTS =
-  /^https:\/\/api\.revenuecat\.com\/v2\/projects\/proj0a686f8f\/customers\/([^/]+)\/active_entitlements$/;
+  /^https:\/\/api\.revenuecat\.com\/v2\/projects\/proj5cf6a3d0\/customers\/([^/]+)\/active_entitlements$/;
 vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
   if (urlOf(input) === 'https://www.googleapis.com/oauth2/v3/certs') return Response.json(certs);
   if (urlOf(input).startsWith('https://graph.facebook.com/')) {
