@@ -898,6 +898,31 @@ describe('videos: the account goes', () => {
     expect(await queued()).not.toContain(moved);
   });
 
+  it.each(['queued', 'acknowledged'] as const)(
+    'deletes a replacement backup after a paused drain left the old entry %s',
+    async (oldEntry) => {
+      const { cookie: phone } = await someone();
+      await push(phone, [backUp(true), done('vw33', null, ['vs38'])]);
+      const old = await upload(phone, 'vs38');
+      expect((await dropAll(phone, r2Down)).status).toBe(204);
+      const paused = afterRemoving(old, async () => {
+        if (oldEntry === 'acknowledged') await midnightCron();
+        await push(phone, [backUp(true)]);
+        const fresh = await send(phone, 'vs38');
+        expect(
+          (await call('/videos/vs38/0.mp4', { method: 'PUT', headers: { cookie: phone } }, r2Down))
+            .status,
+        ).toBe(204);
+        expect((await dropAll(phone, r2Down)).status).toBe(204);
+        expect(await env.VIDEOS.head(fresh)).not.toBeNull();
+      });
+
+      await midnightCron(paused);
+      await midnightCron();
+      expect(await keysOf(await idOf(phone))).toEqual([]);
+    },
+  );
+
   it('deletes a refused take that lands under a key a paused drain already deleted, when that drain acknowledges late', async () => {
     const { cookie: phone } = await someone();
     await push(phone, [backUp(true), done('vw35', null, ['vs40'])]);
