@@ -7,7 +7,7 @@ import { accountSnapshot, cookieCrossed, crossCookie, keepSignIn, sessionNow } f
 import { account, inAccountFolder, LOCAL, writeAccount } from '@/storage/account';
 import { clearDatabase } from '@/storage/clear';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import { challenges, settings, syncCursors } from '@/storage/schema';
 
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
@@ -65,7 +65,7 @@ const files = () => [...disk.files].sort();
 describe('the phone taking on a new account', () => {
   beforeEach(async () => {
     await migrateDatabase();
-    database().transaction((tx) => {
+    transact((tx) => {
       clearDatabase(tx);
       writeAccount(tx, LOCAL);
     });

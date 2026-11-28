@@ -13,7 +13,6 @@ import {
 } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useDrizzleStudio } from 'expo-drizzle-studio-plugin';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { FadeOut } from 'react-native-reanimated';
@@ -34,7 +33,7 @@ import { SnackbarProvider } from '@/components/snackbar';
 import { PrimaryButton } from '@/components/primary-button';
 import { GUTTER, pushedHeader, Screen } from '@/components/screen';
 import { Waiting } from '@/components/waiting';
-import { db } from '@/storage/database';
+import { useStudio } from '@/storage/studio';
 import { useColors } from '@/components/colors';
 import { dark, light, type Colors } from '@/theme';
 import { RecoverPrompt } from '@/workout/components/recover-prompt';
@@ -196,6 +195,6 @@ const navigationTheme = (colors: Colors) => {
 };
 
 function DrizzleStudio() {
-  useDrizzleStudio(db().$client);
+  useStudio();
   return null;
 }

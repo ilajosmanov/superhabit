@@ -14,7 +14,7 @@ import {
 } from './store';
 import { restored, send, syncRound } from './sync';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import { account, LOCAL, writeAccount } from '@/storage/account';
 import { answerNow, POLICY_VERSION, writeSharing } from '@/storage/consent';
 import { clearDatabase } from '@/storage/clear';
@@ -44,9 +44,7 @@ const sent = () =>
     init?.body?.changes ? [init.body.changes.map((c) => c.entityId)] : [],
   );
 const queue = (entity: string, entityId: string) =>
-  database().transaction((tx) =>
-    enqueue(tx, { entity, entityId, op: 'add', data: { id: entityId } }),
-  );
+  transact((tx) => enqueue(tx, { entity, entityId, op: 'add', data: { id: entityId } }));
 const outbox = () => db().select().from(schema.outbox).all();
 
 const version = {
@@ -121,7 +119,7 @@ function server(pages: Record<string, object>) {
 describe('sync: the outbox goes up, the account comes down', () => {
   beforeEach(async () => {
     await migrateDatabase();
-    database().transaction((tx) => {
+    transact((tx) => {
       clearDatabase(tx);
       writeAccount(tx, me);
     });
@@ -149,7 +147,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
   });
 
   it('sends nothing for the placeholder: the outbox waits for Share or sign-in', async () => {
-    database().transaction((tx) => writeAccount(tx, LOCAL));
+    transact((tx) => writeAccount(tx, LOCAL));
     queue('streak_event', 'used:2026-11-09');
     await sync();
     expect(fake.fetch).not.toHaveBeenCalled();
@@ -157,7 +155,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
   });
 
   it('sends nothing for a Google account whose session ended, until it signs in again', async () => {
-    database().transaction((tx) => writeAccount(tx, { ...me, signedOut: true }));
+    transact((tx) => writeAccount(tx, { ...me, signedOut: true }));
     queue('streak_event', 'used:2026-11-09');
     await sync();
     expect(fake.fetch).not.toHaveBeenCalled();
@@ -276,7 +274,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     db().insert(schema.challengeVersions).values(version).run();
     db().insert(schema.runs).values(run).run();
     fake.fetch.mockImplementation(async () => {
-      database().transaction((tx) => {
+      transact((tx) => {
         tx.update(schema.runs).set({ endedOn: '2026-11-11', endReason: 'left' }).run();
         enqueue(tx, { entity: 'run', entityId: 'r1', op: 'leave', data: {} });
       });
@@ -393,7 +391,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
 
     fake.fetch.mockImplementation(async (url: string) => {
       if (!url.includes('/sync?')) return offline();
-      database().transaction((tx) => {
+      transact((tx) => {
         tx.update(schema.workouts).set({ effort: 'easy' }).run();
         enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'effort', data: { effort: 'easy' } });
       });
@@ -426,9 +424,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
   });
 
   it("sends a withdrawal of sharing made offline first, and fails the round while it can't", async () => {
-    database().transaction((tx) =>
-      writeSharing(tx, { traces: true, policyVersion: POLICY_VERSION }),
-    );
+    transact((tx) => writeSharing(tx, { traces: true, policyVersion: POLICY_VERSION }));
     fake.fetch.mockImplementation(offline);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     await setSharing(false);
@@ -454,7 +450,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
       [{ id: 'bob', name: 'Bob Day', image: null }, null],
       [me, '5'],
     ] as const) {
-      database().transaction((tx) => {
+      transact((tx) => {
         clearDatabase(tx);
         writeAccount(tx, me);
       });
@@ -464,7 +460,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
       fake.fetch.mockReturnValue(new Promise((resolve) => (answer = resolve)));
       const pulling = sync();
       await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
-      database().transaction((tx) => {
+      transact((tx) => {
         clearDatabase(tx);
         writeAccount(tx, next);
       });
@@ -478,7 +474,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
   });
 
   it("signing in from an anonymous user that had pulled: nothing counts as restored until the account's own pull ends", async () => {
-    database().transaction((tx) => writeAccount(tx, { ...me, id: 'anon', anonymous: true }));
+    transact((tx) => writeAccount(tx, { ...me, id: 'anon', anonymous: true }));
     server({ '0': { rows: [], cursor: 3, more: false } });
     await sync();
     expect(restored()).toBe(true);
@@ -520,7 +516,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     fake.fetch.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     const sending = send();
     await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
-    database().transaction((tx) => writeAccount(tx, { id: 'bob', name: 'Bob Day', image: null }));
+    transact((tx) => writeAccount(tx, { id: 'bob', name: 'Bob Day', image: null }));
     answer({ data: null, error: { status: 401, message: 'Unauthorized' } });
     await expect(sending).rejects.toBeInstanceOf(SessionGone);
     expect(account()).toMatchObject({ id: 'bob', signedOut: false });

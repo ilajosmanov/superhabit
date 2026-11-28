@@ -4,7 +4,7 @@ import { forgetVideoBackup, videoCacheStale } from './store';
 import { readyVideoCache } from './video-cache';
 import { migrateDatabase } from '@/storage/__fixtures__/database';
 import { clearDatabase } from '@/storage/clear';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 
 const cache = vi.hoisted(() => ({
   size: vi.fn(async (_bytes: number) => {}),
@@ -30,7 +30,7 @@ vi.mock('react-native', () => ({
 
 beforeEach(async () => {
   await migrateDatabase();
-  database().transaction((tx) => clearDatabase(tx));
+  transact((tx) => clearDatabase(tx));
   cache.size.mockClear();
   cache.clear.mockReset();
   folder.exists = true;
@@ -42,7 +42,7 @@ describe('videos streamed from the cloud', () => {
     expect(cache.size).toHaveBeenCalledWith(300 * 1024 ** 2);
     expect(cache.clear).not.toHaveBeenCalled();
 
-    database().transaction((tx) => forgetVideoBackup(tx));
+    transact((tx) => forgetVideoBackup(tx));
     await readyVideoCache();
     expect(cache.clear).toHaveBeenCalledTimes(1);
     expect(videoCacheStale()).toBe(false);
@@ -52,7 +52,7 @@ describe('videos streamed from the cloud', () => {
 
   it('clears them at the next start when a player was still open', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    database().transaction((tx) => forgetVideoBackup(tx));
+    transact((tx) => forgetVideoBackup(tx));
     cache.clear.mockRejectedValueOnce(new Error('a VideoPlayer still exists'));
     await readyVideoCache();
     expect(videoCacheStale()).toBe(true);
@@ -64,7 +64,7 @@ describe('videos streamed from the cloud', () => {
 
   it('counts a cache folder that was never made as already cleared', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    database().transaction((tx) => forgetVideoBackup(tx));
+    transact((tx) => forgetVideoBackup(tx));
     folder.exists = false;
     await readyVideoCache();
     expect(cache.clear).not.toHaveBeenCalled();

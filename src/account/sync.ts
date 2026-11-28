@@ -97,18 +97,16 @@ async function sendAll() {
 }
 
 function keepPage({ rows, cursor, more }: Page) {
-  const d = db();
   const mine = new Set(
-    d
+    db()
       .select({ entity: outbox.entity, entityId: outbox.entityId })
       .from(outbox)
       .where(isNull(outbox.lastError))
       .all()
       .map((row) => `${row.entity}:${row.entityId}`),
   );
-  d.run(sql`PRAGMA foreign_keys = OFF`);
-  try {
-    transact((tx) => {
+  transact(
+    (tx) => {
       for (const { entity, row } of rows) {
         if (mine.has(`${entity}:${row.id}`)) continue;
         if (entity === 'challenge') {
@@ -173,10 +171,9 @@ function keepPage({ rows, cursor, more }: Page) {
           .values({ stream: PULLED, cursor: String(cursor) })
           .onConflictDoUpdate({ target: syncCursors.stream, set: { cursor: String(cursor) } })
           .run();
-    });
-  } finally {
-    d.run(sql`PRAGMA foreign_keys = ON`);
-  }
+    },
+    { foreignKeys: false },
+  );
 }
 
 async function pullAll() {

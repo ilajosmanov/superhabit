@@ -42,6 +42,12 @@ const NO_GLOBAL_ROUTER = {
   message: 'Use useRouter(): the global router stays unbound after Android recreates the activity.',
 };
 
+const NO_RAW_DB = {
+  name: '@/storage/database',
+  importNames: ['sqliteConnection'],
+  message: "Use db() for reads or transact() from '@/storage/changes' for writes.",
+};
+
 const COMPONENTS_BANS = [
   '@/app/**',
   '@/bootstrap/**',
@@ -116,7 +122,7 @@ const layer = (
     'no-restricted-imports': [
       'error',
       {
-        paths: [...paths, NO_GLOBAL_ROUTER, ...(haptics ? [] : [NO_HAPTICS])],
+        paths: [...paths, NO_GLOBAL_ROUTER, NO_RAW_DB, ...(haptics ? [] : [NO_HAPTICS])],
         patterns: [
           { regex: '^\\.\\./', message: "Import across folders with '@/'." },
           ...(banned.length

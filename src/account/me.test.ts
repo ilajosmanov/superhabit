@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { hearAnswer } from './consent';
 import { me, sharingShown } from './me';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import { consentsGiven, POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
 import { account, LOCAL, writeAccount } from '@/storage/account';
 import { enqueue } from '@/storage/outbox';
@@ -43,7 +43,7 @@ function server(consents: { kind: string; policyVersion: string }[] = []) {
   );
 }
 const answer = (traces: boolean, policyVersion = POLICY_VERSION) =>
-  database().transaction((tx) => writeSharing(tx, { traces, policyVersion }));
+  transact((tx) => writeSharing(tx, { traces, policyVersion }));
 const shown = (actor: ReturnType<typeof createActor<typeof me>>) =>
   sharingShown(actor.getSnapshot(), sharing());
 const sent = () => fake.fetch.mock.calls.filter(([, init]) => init?.method);
@@ -53,7 +53,7 @@ describe('the profile page', () => {
     await migrateDatabase();
     db().delete(settings).run();
     db().delete(outbox).run();
-    database().transaction((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
+    transact((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
     fake.fetch.mockReset();
     fake.reachable.mockReturnValue(true);
     fake.session.mockResolvedValue({ data: null, error: null });
@@ -147,7 +147,7 @@ describe('the profile page', () => {
 
   it('Delete my data on a phone-only account clears the phone without asking the server', async () => {
     const deleted = vi.fn();
-    database().transaction((tx) => writeAccount(tx, LOCAL));
+    transact((tx) => writeAccount(tx, LOCAL));
     const actor = createActor(me.provide({ actions: { deleted } })).start();
     actor.send({ type: 'askDelete' });
     actor.send({ type: 'delete' });
@@ -158,7 +158,7 @@ describe('the profile page', () => {
 
   it('Delete my data for an anonymous user the server already deleted just clears the phone', async () => {
     const deleted = vi.fn();
-    database().transaction((tx) =>
+    transact((tx) =>
       writeAccount(tx, { id: 'anon', name: 'Anonymous', image: null, anonymous: true }),
     );
     fake.fetch.mockResolvedValue({ data: null, error: { status: 401, message: 'Unauthorized' } });
@@ -171,7 +171,7 @@ describe('the profile page', () => {
 
   it("deletes nothing when the cookie is another account's: killed mid-sign-in, that account is taken over", async () => {
     const deleted = vi.fn();
-    database().transaction((tx) =>
+    transact((tx) =>
       writeAccount(tx, { id: 'anon', name: 'Anonymous', image: null, anonymous: true }),
     );
     fake.session.mockResolvedValue({
@@ -189,7 +189,7 @@ describe('the profile page', () => {
 
   it("deletes nothing when it can't tell whose the cookie is", async () => {
     const deleted = vi.fn();
-    database().transaction((tx) =>
+    transact((tx) =>
       writeAccount(tx, { id: 'anon', name: 'Anonymous', image: null, anonymous: true }),
     );
     fake.session.mockResolvedValue({
@@ -206,9 +206,7 @@ describe('the profile page', () => {
   });
 
   it('signs out offline too, sending nothing first: everything stays on this phone, marked signed out', async () => {
-    database().transaction((tx) =>
-      enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'done', data: {} }),
-    );
+    transact((tx) => enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'done', data: {} }));
     fake.fetch.mockRejectedValue(new Error('fetch failed: Unable to resolve host'));
     fake.signOut.mockRejectedValue(new Error('fetch failed: Unable to resolve host'));
     fake.reachable.mockReturnValue(false);
@@ -225,7 +223,7 @@ describe('the profile page', () => {
 
   it("a delete whose answer was lost, retried after the session went with the account, says you're signed out", async () => {
     const deleted = vi.fn();
-    database().transaction((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
+    transact((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
     fake.fetch.mockRejectedValueOnce(new Error('Network request failed'));
     const actor = createActor(me.provide({ actions: { deleted } })).start();
     actor.send({ type: 'askDelete' });
@@ -245,7 +243,7 @@ describe('the profile page', () => {
 
   it('Remove from this phone, signed out: the phone is cleared and no one is asked, so the account stays on the server', async () => {
     const deleted = vi.fn();
-    database().transaction((tx) =>
+    transact((tx) =>
       writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null, signedOut: true }),
     );
     server();
@@ -261,11 +259,11 @@ describe('the profile page', () => {
   it('Remove, tapped after signing in again meanwhile, removes nothing and deletes nothing', async () => {
     const deleted = vi.fn();
     const ann = { id: 'ann', name: 'Ann Lee', image: null };
-    database().transaction((tx) => writeAccount(tx, { ...ann, signedOut: true }));
+    transact((tx) => writeAccount(tx, { ...ann, signedOut: true }));
     server();
     const actor = createActor(me.provide({ actions: { deleted } })).start();
     actor.send({ type: 'askDelete' });
-    database().transaction((tx) => writeAccount(tx, ann));
+    transact((tx) => writeAccount(tx, ann));
     actor.send({ type: 'delete' });
     await waitFor(actor, (s) => s.matches('idle'));
     expect(deleted).not.toHaveBeenCalled();
@@ -273,7 +271,7 @@ describe('the profile page', () => {
   });
 
   it('Remove from this phone says so when a no to sharing made while signed out would be lost with it', async () => {
-    database().transaction((tx) =>
+    transact((tx) =>
       writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null, signedOut: true }),
     );
     const actor = createActor(me).start();
@@ -287,7 +285,7 @@ describe('the profile page', () => {
   });
 
   it("turning sharing on while signed out says so and sends nothing: a cookie here may be another account's", async () => {
-    database().transaction((tx) =>
+    transact((tx) =>
       writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null, signedOut: true }),
     );
     server();
@@ -300,7 +298,7 @@ describe('the profile page', () => {
   });
 
   it('turning sharing on when the session is gone says so instead of "try again"', async () => {
-    database().transaction((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
+    transact((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
     fake.fetch.mockResolvedValue({ data: null, error: { status: 401, message: 'Unauthorized' } });
     const actor = createActor(me).start();
     actor.send({ type: 'share', kind: 'traces', on: true });

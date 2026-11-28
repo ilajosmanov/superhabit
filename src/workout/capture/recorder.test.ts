@@ -38,7 +38,7 @@ import {
   written,
 } from '@/workout/__fixtures__/session';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import { inAccountFolder } from '@/storage/account';
 import * as schema from '@/storage/schema';
 
@@ -185,7 +185,7 @@ describe('set traces', () => {
   ])(
     'files a set by your answer as it started, though it changes before the end (%s)',
     async (_, answer, folder, consent, asked) => {
-      if (answer) database().transaction((tx) => writeSharing(tx, answer));
+      if (answer) transact((tx) => writeSharing(tx, answer));
       const actor = createActor(workoutSession, {
         input: { ...LOG, challenge: squatTest },
       }).start();
@@ -193,7 +193,7 @@ describe('set traces', () => {
       try {
         play(body({}));
         if (asked)
-          database().transaction((tx) =>
+          transact((tx) =>
             writeSharing(tx, { traces: !answer?.traces, policyVersion: POLICY_VERSION }),
           );
         actor.send({ type: 'end' });
@@ -217,9 +217,7 @@ describe('set traces', () => {
       try {
         play(body({}));
         actor.send({ type: 'end' });
-        database().transaction((tx) =>
-          writeSharing(tx, { traces: yes, policyVersion: POLICY_VERSION }),
-        );
+        transact((tx) => writeSharing(tx, { traces: yes, policyVersion: POLICY_VERSION }));
         await flush();
         expect(files).toEqual(
           new Set([`document/local/traces/${yes ? 'pending' : 'private'}/${setId}.sht`]),

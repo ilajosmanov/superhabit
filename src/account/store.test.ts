@@ -20,7 +20,7 @@ import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { installId, keepInstallId } from '@/storage/install';
 import { subscribeVideos } from '@/storage/set-files';
 import { clearDatabase } from '@/storage/clear';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import * as schema from '@/storage/schema';
 
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
@@ -106,7 +106,7 @@ const rowsLeft = () =>
 
 beforeEach(async () => {
   await migrateDatabase();
-  database().transaction((tx) => clearDatabase(tx));
+  transact((tx) => clearDatabase(tx));
   folders.deleted.length = 0;
 });
 

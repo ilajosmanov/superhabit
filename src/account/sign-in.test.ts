@@ -7,7 +7,7 @@ import { syncTurn } from './sync';
 import { account, LOCAL, type Account } from '@/storage/account';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { challenges, outbox, runs, streakEvents, syncCursors } from '@/storage/schema';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import { clearDatabase } from '@/storage/clear';
 import { POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
 import { installId, keepInstallId } from '@/storage/install';
@@ -129,7 +129,7 @@ describe('signing in', () => {
   });
 
   it('over an anonymous user whose cookie a killed Google sign-in replaced, keeps that sign-in and ends the try', async () => {
-    database().transaction((tx) => clearDatabase(tx));
+    transact((tx) => clearDatabase(tx));
     keepAccount({ id: 'anon', name: '', image: null, anonymous: true });
     fake.session.mockResolvedValueOnce({
       data: { user: { id: 'bob', name: 'Bob Day', image: null } },
@@ -144,7 +144,7 @@ describe('signing in', () => {
 
   describe("over another Google account's data (signed out)", () => {
     beforeEach(() => {
-      database().transaction((tx) => clearDatabase(tx));
+      transact((tx) => clearDatabase(tx));
       keepAccount({ id: 'bob', name: 'Bob Day', image: null, signedOut: true });
       db()
         .insert(challenges)
@@ -158,9 +158,7 @@ describe('signing in', () => {
         .insert(streakEvents)
         .values({ id: 'earned:2026-11-10', day: '2026-11-10', kind: 'earned', createdAt: 1 })
         .run();
-      database().transaction((tx) =>
-        writeSharing(tx, { traces: true, policyVersion: POLICY_VERSION }),
-      );
+      transact((tx) => writeSharing(tx, { traces: true, policyVersion: POLICY_VERSION }));
       fake.google.signIn.mockResolvedValue(picked);
       fake.social.mockResolvedValue(accepted);
     });

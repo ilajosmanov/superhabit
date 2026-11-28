@@ -11,7 +11,7 @@ import { withdrawalQueued } from './store';
 import { syncTurn } from './sync';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { account, inAccountFolder, writeAccount } from '@/storage/account';
-import { db as database } from '@/storage/database';
+import { transact } from '@/storage/changes';
 import { clearDatabase } from '@/storage/clear';
 import { settleUnasked } from '@/storage/set-files';
 import { POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
@@ -84,7 +84,7 @@ function record(name: string, ...setIds: string[]) {
 const onServer = new Set<string>();
 const synced = (setId: string) => onServer.has(setId);
 const share = (traces: boolean) =>
-  database().transaction((tx) => writeSharing(tx, { traces, policyVersion: POLICY_VERSION }));
+  transact((tx) => writeSharing(tx, { traces, policyVersion: POLICY_VERSION }));
 const uploaded = () =>
   fake.upload.mock.calls
     .map(([url]) => url.split('/').at(-1) ?? '')
@@ -93,7 +93,7 @@ const uploaded = () =>
 afterAll(() => rmSync(Paths.document.uri, { recursive: true, force: true }));
 beforeEach(async () => {
   await migrateDatabase();
-  database().transaction((tx) => clearDatabase(tx));
+  transact((tx) => clearDatabase(tx));
   await migrateDatabase();
   fake.upload.mockReset();
   fake.move.mockReset();
@@ -176,7 +176,7 @@ describe('sharing traces', () => {
       .mockImplementationOnce(async () => {
         const kept = account();
         if (!kept) throw new Error('no account');
-        database().transaction((tx) => writeAccount(tx, { ...kept, signedOut: true }));
+        transact((tx) => writeAccount(tx, { ...kept, signedOut: true }));
         return { status: 204, body: '' };
       })
       .mockResolvedValue({ status: 204, body: '' });
@@ -242,9 +242,7 @@ describe('the traces recorded before the question', () => {
         new Directory(Paths.document, 'local').uri,
         new Directory(Paths.document, 'anon').uri,
       );
-      database().transaction((tx) =>
-        writeAccount(tx, { id: 'anon', name: '', image: null, anonymous: true }),
-      );
+      transact((tx) => writeAccount(tx, { id: 'anon', name: '', image: null, anonymous: true }));
     });
     record('unasked', 'u1', 'u2');
     record('private', 'p1');
@@ -312,10 +310,10 @@ describe('the traces recorded before the question', () => {
     expect(asksAfterSave()).toBe(true);
     const kept = account();
     if (!kept) throw new Error('no account');
-    database().transaction((tx) => writeAccount(tx, { ...kept, signedOut: true }));
+    transact((tx) => writeAccount(tx, { ...kept, signedOut: true }));
     expect(asksAfterSave()).toBe(false);
-    database().transaction((tx) => writeAccount(tx, kept));
-    database().transaction((tx) => writeSharing(tx, { traces: true, policyVersion: '2020-01-01' }));
+    transact((tx) => writeAccount(tx, kept));
+    transact((tx) => writeSharing(tx, { traces: true, policyVersion: '2020-01-01' }));
     expect(asksAfterSave()).toBe(true);
     share(false);
     expect(asksAfterSave()).toBe(false);
