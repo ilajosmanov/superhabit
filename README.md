@@ -2,13 +2,13 @@
 
 A sports challenge and habit-tracking app built with Expo and React Native: the phone's camera counts your reps. Android first; iOS runs too.
 
-| Folder     | Holds                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/`     | The app. `CODING_STANDARDS.md` says how it is laid out (layers, where a file goes, what a useful test is); `AGENTS.md` holds the tooling and React rules.                                                                                                                                                                                                                                                                      |
-| `server/`  | The Cloudflare Worker the app signs in to and syncs with. See [`server/README.md`](server/README.md).                                                                                                                                                                                                                                                                                                                          |
-| `modules/` | Native modules: `pose` (pose detector) and `gzip-file` (Nitro), `display-corners` and `instagram-share` (Expo modules), on Android and iOS; `backup-exclusion` (Expo module, iOS only). `instagram-share` opens Instagram's Story or Reel editor with a video; every share carries `app.json`'s `extra.metaAppId` (a live Meta app), and iOS needs `instagram-stories` and `instagram-reels` in `LSApplicationQueriesSchemes`. |
-| `plugins/` | Our Expo config plugins.                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `patches/` | pnpm patches for installed packages.                                                                                                                                                                                                                                                                                                                                                                                           |
+| Folder     | Holds                                                                                                                                                     |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`     | The app. `CODING_STANDARDS.md` says how it is laid out (layers, where a file goes, what a useful test is); `AGENTS.md` holds the tooling and React rules. |
+| `server/`  | The Cloudflare Worker the app signs in to and syncs with. See [`server/README.md`](server/README.md).                                                     |
+| `modules/` | Native modules: `pose` (pose detector), `gzip-file`, `display-corners`, `instagram-share`, and `backup-exclusion` (iOS only).                             |
+| `plugins/` | Our Expo config plugins.                                                                                                                                  |
+| `patches/` | pnpm patches for installed packages.                                                                                                                      |
 
 ## Android setup
 
@@ -69,7 +69,7 @@ vp exec expo export --dev --platform android --output-dir /tmp/bundle   # fails 
 vp test run            # logic tests (vp test watch to watch)
 ```
 
-`vp run verify` runs the typecheck, `vp check`, ktlint, a dev bundle and the tests, in that order. CI (`.github/workflows/ci.yml`) runs it on pushes and pull requests. CI also checks the models for [video removal](.claude/skills/check-video-removals/SKILL.md) and [arena publishing](.claude/skills/check-arena-publish/SKILL.md). Each skill's `check.sh` runs the current model and replays the earlier bug with Java 17+.
+`vp run verify` runs the typecheck, `vp check`, ktlint, a dev bundle and the tests, in that order. CI (`.github/workflows/ci.yml`) runs it on pushes and pull requests.
 
 Screens live in `src/app/`. Rebuild with `vp run android` after changing native dependencies or native module code. After changing `app.json`, `app.config.ts` or `plugins/` (a permission, a font, the backup rules), regenerate the native project first: `vp run android` only generates `android/` when it is missing.
 
