@@ -11,10 +11,24 @@
     "appVersionSource": "remote"
   },
   "submit": {
-    "production": {
+    "internal": {
       "android": {
         "serviceAccountKeyPath": "./google-play-key.json",
         "track": "internal",
+        "releaseStatus": "completed"
+      }
+    },
+    "open": {
+      "android": {
+        "serviceAccountKeyPath": "./google-play-key.json",
+        "track": "beta",
+        "releaseStatus": "completed"
+      }
+    },
+    "production": {
+      "android": {
+        "serviceAccountKeyPath": "./google-play-key.json",
+        "track": "production",
         "releaseStatus": "completed"
       }
     }

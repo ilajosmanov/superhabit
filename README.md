@@ -145,7 +145,7 @@ vp run android:store
 
 ### 2. Release it in Play Console
 
-1. **Internal testing → Create new release**, upload `dist/reprepgo.aab`, write release notes, then **Next → Save and publish**. Internal testing skips review: testers get it within minutes from the join link on the track's Testers tab.
+1. Upload `dist/reprepgo.aab` with `vp run android:publish:internal` (or `android:publish:open`, `android:publish:production` to go straight to those tracks). EAS Submit uses `google-play-key.json` in the repo root and the profiles in `eas.json`. Internal testing skips review: testers get it within minutes from the join link on the track's Testers tab.
 2. Install it from Google Play on a real phone and run a workout.
 3. When it holds up, **Promote release** on the internal track to **Open testing** (or **Production**). The bundle is the same; nothing is rebuilt.
 4. **Publishing overview → Send changes for review.** Open testing and production are reviewed, which can take a few days. Managed publishing holds approved changes until you press **Publish**.
