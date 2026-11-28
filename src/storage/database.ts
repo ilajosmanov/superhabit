@@ -38,5 +38,3 @@ export function sqliteConnection() {
 }
 
 export const db = (): Pick<Connection, 'select' | 'query'> => sqliteConnection();
-
-export const studioDatabase = () => sqliteConnection().$client;
