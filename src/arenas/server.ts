@@ -223,7 +223,10 @@ const joining: Act<Joining, 'join'> = async (code, _, data) => {
   const arena = detail.parse(
     await ask(`/arenas/invite/${encodeURIComponent(code)}/join`, { method: 'POST' }),
   );
-  apply(() => detailKept(arena.id).write(arena));
+  apply(() => {
+    keepArenaRuns(playing(arena), (arenaId) => arenaId === arena.id);
+    detailKept(arena.id).write(arena);
+  });
   return { data: { ...data, arena }, done: true };
 };
 

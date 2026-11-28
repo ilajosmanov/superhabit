@@ -555,6 +555,20 @@ describe('a screen left open', () => {
 });
 
 describe('joining an arena', () => {
+  it('starts your arena run as soon as the join succeeds', async () => {
+    vi.mocked(call)
+      .mockResolvedValueOnce(invite())
+      .mockResolvedValueOnce(detail({ id: invite().id }));
+    const actor = createActor(inviteScreen, { input: { key: 'code', screen } }).start();
+    await waitFor(actor, (state) => state.matches('shown'));
+    actor.send({ type: 'act', command: 'join' });
+    await waitFor(actor, (state) => state.matches('done'));
+    expect(vi.mocked(keepArenaRuns).mock.calls.at(-1)?.[0]).toMatchObject([
+      { arenaId: invite().id },
+    ]);
+    actor.stop();
+  });
+
   it('opens Join again once a reload shows the arena still has room', async () => {
     vi.mocked(call)
       .mockResolvedValueOnce(invite())

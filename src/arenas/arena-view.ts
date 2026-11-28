@@ -124,16 +124,17 @@ export const trainsOn = (detail: Detail, today: Day) =>
 export const joinOpen = (detail: Pick<Detail, 'state' | 'day'>) =>
   detail.state === 'waiting' || (detail.state === 'running' && detail.day === 1);
 
-export function takeoverLine(run: RunView | null, startsOn: Day, today: Day): string | null {
+export function takeoverLine(
+  run: RunView | null,
+  trained: boolean,
+  startsOn: Day,
+  today: Day,
+): string | null {
   if (!run) return null;
-  if (run.startsIn) {
-    const from = addDays(today, run.startsIn);
-    if (addDays(from, run.days) <= startsOn) return null;
-    return from < startsOn
-      ? `Your run planned for ${shortDate(from)} stops on ${shortDate(startsOn)}.`
-      : `Your run planned for ${shortDate(from)} is replaced.`;
-  }
-  if (addDays(run.from, run.days) <= startsOn) return null;
+  const from = run.startsIn ? addDays(today, run.startsIn) : run.from;
+  if (trained && addDays(from, run.days) <= startsOn) return null;
+  if (run.startsIn) return `Your run planned for ${shortDate(from)} is replaced.`;
+  if (!trained) return 'Your run is replaced and you start day 1 with everyone.';
   const when = startsOn <= today ? 'today' : `on ${shortDate(startsOn)}`;
   return `You're on day ${run.day}. Your run stops ${when} and you start day 1 with everyone.`;
 }

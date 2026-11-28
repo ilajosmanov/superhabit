@@ -73,3 +73,6 @@ export function soloRun(running: readonly Yours[], challengeId: string | null): 
   const one = running.find((entry) => entry.challengeId === challengeId && entry.arenaId === null);
   return one?.challenge ? one.run : null;
 }
+
+export const trainedOn = (library: Library, run: RunView | null) =>
+  !!run && library.workouts.some(({ runId }) => runId === run.id);

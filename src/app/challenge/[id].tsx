@@ -38,7 +38,7 @@ export default function ChallengeDetailScreen() {
   const archiving = useArchive(id);
   if (!page) return <Screen title="Not found" />;
 
-  const { challenge, joined, runId } = page;
+  const { challenge, joined, runId, arenaId } = page;
   const edit = () => router.push({ pathname: '/build', params: { id } });
   const toolbar = (
     <>
@@ -111,7 +111,7 @@ export default function ChallengeDetailScreen() {
   }
   if (!challenge) {
     return (
-      <Screen title={page.name} footer={runId && <LeaveButton runId={runId} />}>
+      <Screen title={page.name} footer={runId && !arenaId && <LeaveButton runId={runId} />}>
         {toolbar}
         <Text className="-mt-5 font-label text-xs tracking-widest text-muted">
           UPDATE THE APP TO DO THIS CHALLENGE
@@ -133,7 +133,7 @@ export default function ChallengeDetailScreen() {
               onPress={() => router.push({ pathname: '/build', params: { copy: id } })}
             />
           )}
-          {joined && <LeaveButton runId={joined.runId} />}
+          {joined && !arenaId && <LeaveButton runId={joined.runId} />}
           {!page.inArena && (
             <IconButton
               icon="swords"
@@ -148,7 +148,12 @@ export default function ChallengeDetailScreen() {
             />
           )}
           <View className="flex-1">
-            {joined?.run.startsIn ? (
+            {arenaId ? (
+              <PrimaryButton
+                label="Open arena"
+                onPress={() => router.push({ pathname: '/arena/[id]', params: { id: arenaId } })}
+              />
+            ) : joined?.run.startsIn ? (
               <View className="h-15 items-center justify-center">
                 <Text className="font-sans text-base text-muted">
                   {startsLine(joined.run.startsIn)}

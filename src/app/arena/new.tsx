@@ -10,7 +10,7 @@ import { takeoverLine } from '@/arenas/arena-view';
 import { newScreen } from '@/arenas/server';
 import { shareArena } from '@/arenas/share';
 import { useLeave } from '@/bootstrap/leave';
-import { playedOn, soloRun } from '@/challenges/arena-match';
+import { playedOn, soloRun, trainedOn } from '@/challenges/arena-match';
 import { toEntry } from '@/challenges/catalog';
 import { entryViews } from '@/challenges/components/exercise-stack';
 import { StartWhen } from '@/challenges/components/start-when';
@@ -77,7 +77,8 @@ function NewArena() {
       when={(block) => <StartWhen {...block} />}
       takeover={(pickId, playing, start) => {
         const on = isOwn(pickId) ? pickId : playedOn(library, running, playing, today, pickId);
-        return takeoverLine(soloRun(running, on), start, today);
+        const solo = soloRun(running, on);
+        return takeoverLine(solo, trainedOn(library, solo), start, today);
       }}
       busy={state.hasTag('busy')}
       readOnly={!state.hasTag('live')}

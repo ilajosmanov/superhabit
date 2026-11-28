@@ -10,7 +10,7 @@ import { NicknameSheet } from '@/arenas/components/nickname-sheet';
 import { Unloaded } from '@/arenas/components/unloaded';
 import { inviteScreen } from '@/arenas/server';
 import { useLeave } from '@/bootstrap/leave';
-import { playedOn, soloRun } from '@/challenges/arena-match';
+import { playedOn, soloRun, trainedOn } from '@/challenges/arena-match';
 import { ChallengePreview } from '@/challenges/components/challenge-preview';
 import { useLibrary, useYourRuns } from '@/challenges/library-live';
 import { useToday } from '@/components/today';
@@ -51,13 +51,10 @@ function JoinArena({ signIn }: { signIn: ReactNode }) {
   if (invite.member)
     return <Redirect href={{ pathname: '/arena/[id]', params: { id: invite.id } }} />;
   const challenge = arenaChallenge(invite);
+  const solo = challenge ? soloRun(running, playedOn(library, running, challenge, today)) : null;
   const takeover =
     challenge && joinOpen(invite)
-      ? takeoverLine(
-          soloRun(running, playedOn(library, running, challenge, today)),
-          invite.startsOn,
-          today,
-        )
+      ? takeoverLine(solo, trainedOn(library, solo), invite.startsOn, today)
       : null;
   return (
     <>

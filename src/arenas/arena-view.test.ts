@@ -275,31 +275,46 @@ describe('trainsOn', () => {
 });
 
 describe('takeover line', () => {
-  const run = { id: 'r', day: 4, days: 14, from: '2026-11-23', progress: [] };
+  const run = { id: 'r', day: 4, days: 14, from: '2026-11-23', progress: [1, 1, 1, 0] };
 
-  it('says your run stops on the arena start and you start day 1 with everyone', () => {
-    expect(takeoverLine(run, '2026-12-01', TODAY)).toBe(
+  it('says a run you trained on stops on the arena start and you start day 1 with everyone', () => {
+    expect(takeoverLine(run, true, '2026-12-01', TODAY)).toBe(
       "You're on day 4. Your run stops on Tue 1 Dec and you start day 1 with everyone.",
     );
-    expect(takeoverLine(run, TODAY, TODAY)).toBe(
+    expect(takeoverLine(run, true, TODAY, TODAY)).toBe(
       "You're on day 4. Your run stops today and you start day 1 with everyone.",
     );
   });
 
-  it('says a run you planned is replaced', () => {
-    expect(takeoverLine({ ...run, day: 0, startsIn: 6 }, '2026-12-01', TODAY)).toBe(
-      'Your run planned for Wed 2 Dec is replaced.',
-    );
-    const planned = { ...run, day: 0, startsIn: 5, days: 3 };
-    expect(takeoverLine(planned, '2026-12-10', TODAY)).toBeNull();
-    expect(takeoverLine({ ...planned, days: 14 }, '2026-12-05', TODAY)).toBe(
-      'Your run planned for Tue 1 Dec stops on Sat 5 Dec.',
+  it('says a run you have not trained on, planned or going, is replaced', () => {
+    expect(
+      takeoverLine({ ...run, day: 0, startsIn: 6, progress: [] }, false, '2026-12-01', TODAY),
+    ).toBe('Your run planned for Wed 2 Dec is replaced.');
+    expect(takeoverLine({ ...run, day: 1, progress: [0] }, false, '2026-12-01', TODAY)).toBe(
+      'Your run is replaced and you start day 1 with everyone.',
     );
   });
 
+  it('says nothing for a planned run with a workout that is over before the arena starts', () => {
+    expect(
+      takeoverLine(
+        { ...run, day: 0, startsIn: 1, days: 7, progress: [] },
+        true,
+        '2026-12-05',
+        TODAY,
+      ),
+    ).toBeNull();
+  });
+
+  it('names a planned run as replaced even when it has a workout', () => {
+    expect(
+      takeoverLine({ ...run, day: 0, startsIn: 1, progress: [] }, true, '2026-12-01', TODAY),
+    ).toBe('Your run planned for Fri 27 Nov is replaced.');
+  });
+
   it('says nothing without a run of yours, or when yours is over before the arena starts', () => {
-    expect(takeoverLine(null, '2026-12-01', TODAY)).toBeNull();
-    expect(takeoverLine(run, '2026-12-07', TODAY)).toBeNull();
-    expect(takeoverLine(run, '2026-12-06', TODAY)).not.toBeNull();
+    expect(takeoverLine(null, false, '2026-12-01', TODAY)).toBeNull();
+    expect(takeoverLine(run, true, '2026-12-07', TODAY)).toBeNull();
+    expect(takeoverLine(run, true, '2026-12-06', TODAY)).not.toBeNull();
   });
 });

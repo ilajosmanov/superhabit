@@ -260,7 +260,11 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
   const mine =
     runId === undefined
       ? (going.at(-1) ?? null)
-      : (going.find((entry) => entry.runId === runId) ?? null);
+      : (going.find((entry) => entry.runId === runId) ??
+        (runs.some(({ id, groupChallengeId }) => id === runId && groupChallengeId === null)
+          ? going.find((entry) => entry.arenaId !== null)
+          : null) ??
+        null);
   const challenge = mine ? mine.challenge : current(library, row);
   const length = challenge?.days === 1 ? 'ONE GO' : `${challenge?.days} DAYS · DAY 1 IS TODAY`;
   const archived = row.retiredAt !== null;
@@ -289,6 +293,7 @@ export function challengePage(library: Library, id: string, today: Day, runId?: 
     current: current(library, row),
     guidance: SUGGESTED_CHALLENGES.find(({ versionId }) => versionId === challenge?.id),
     runId: mine?.runId ?? null,
+    arenaId: mine?.arenaId ?? null,
     joined,
     lastStart: runs.reduce<Day | null>(
       (last, run) => (last === null || run.startedOn > last ? run.startedOn : last),

@@ -164,8 +164,13 @@ const openArenaRuns = (tx: Transaction) =>
     .findMany({ where: { groupChallengeId: { isNotNull: true }, endedOn: { isNull: true } } })
     .sync();
 
-const endRun = (tx: Transaction, runId: string, leaveReason: LeaveReason | null = null) => {
-  const end = { endedOn: today(), endReason: 'left' as const, leaveReason };
+const endRun = (
+  tx: Transaction,
+  runId: string,
+  leaveReason: LeaveReason | null = null,
+  endedOn = today(),
+) => {
+  const end = { endedOn, endReason: 'left' as const, leaveReason };
   tx.update(runs).set(end).where(eq(runs.id, runId)).run();
   queue.leave(tx, runId, end);
 };
@@ -223,8 +228,15 @@ export const keepArenaRuns = (
     for (const arena of kept) if (owns(arena.arenaId)) startArenaRun(tx, arena, opened);
     for (const arena of openArenaRuns(tx)) {
       const days = arena.pinnedVersionId ? versionDays(tx, arena.pinnedVersionId) : 0;
-      const superseded = (run: Run) => supersedes(arena, days, run, today());
-      for (const run of goingOn(tx, arena.challengeId, superseded)) endRun(tx, run.id);
+      if (arena.groupChallengeId === null || !owns(arena.groupChallengeId)) continue;
+      const waiting = arena.startedOn > today();
+      const untrained = (run: Run) =>
+        !tx.query.workouts.findFirst({ where: { runId: run.id } }).sync();
+      const ends = (run: Run) =>
+        supersedes(arena, days, run, today()) || (waiting && untrained(run));
+      for (const run of goingOn(tx, arena.challengeId, ends)) {
+        endRun(tx, run.id, null, untrained(run) ? addDays(today(), -1) : today());
+      }
     }
   });
 
