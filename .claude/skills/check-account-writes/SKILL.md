@@ -15,22 +15,24 @@ description: Model-check (TLA+, TLC) that the RepRepGo phone app never sends one
 .claude/skills/check-account-writes/check.sh
 ```
 
-Needs Java 17+ (`mise` has it). The script fetches the pinned `tla2tools.jar` v1.7.4 into `~/.cache/tla/`, checks its sha256, and runs two configurations (a few minutes together):
+Needs Java 17+. The script fetches the pinned `tla2tools.jar` v1.7.4, checks its SHA-256 digest,
+and runs two configurations, including in CI:
 
-| Config          | Models                                                    | Expected today                                               |
-| --------------- | --------------------------------------------------------- | ------------------------------------------------------------ |
-| `AccountWrites` | the code as it is                                         | **fails** with the known finding below (`by` is `"grant"`)   |
-| `Fixed`         | the same, with that fix modelled (`GrantRechecks = TRUE`) | passes: `Model checking completed. No error has been found.` |
+| Config            | Expected result                                                       |
+| ----------------- | --------------------------------------------------------------------- |
+| `HistoricalGrant` | Fails `NoCrossAccountWrite` at the old trace opt-in (`by = "grant"`). |
+| `AccountWrites`   | Completes with no invariant violation.                                |
 
-Exit 0 only when both pass, so today it exits 1. Any violation whose `by` is not `"grant"` in `AccountWrites`, or any violation at all in `Fixed`, is new. One config alone: `check.sh Fixed`.
+The command exits 0 only if both results match. Run `check.sh AccountWrites` to check only the current model.
+The current configuration treats accounts of the same kind as interchangeable for the safety check.
 
 Read a violation with the pstack `/statechart` skill (it turns the TLC trace into the shortest path in plain words and draws the state chart when it passes). `check.sh` also prints each step with only the variables that changed.
 
-## Known findings
+## Counterexamples
 
-### `grant` (open, reported 2026-11-19)
+### `grant`
 
-`grant()` in `src/account/consent.ts` checks `account()?.signedOut` before `await settle()` and sends `tell(true)` after it. In that gap: the server ends A's session, then someone signs in with Google as B and reaches the "Sign in as B?" dialog (the cookie is now B's). `tell(true)` then sends A's "yes, share my traces" under B's session, so B's account records a consent B never gave. The gap only exists when the previous answer was No (`answerNow() === false`), and the sign-in has to finish within a file move, so it is very unlikely in practice. The fix the model was checked with: repeat the signed-out check (or compare the cookie's user to `owner`) right before `tell(true)`. Once the code is fixed, make the `GrantTell` guard unconditional and delete `GrantRechecks` from the model and both configs.
+`grant()` in `645c0f2` checked for sign-out before `await settle()`. While it waited, the server could end A's session and Google sign-in could leave B's cookie behind the "Sign in as B?" dialog. The opt-in then sent A's answer under B's cookie. `sendConsent` now requires the kept owner and a usable cookie inside `cookieTurn`, which keeps sign-in from changing the cookie during the request. `GrantTell`, `WithdrawStart`, and `WithdrawNext` (including the round variants) use that boundary. The phone regression test in `src/account/consent.test.ts` stops the file move and lets the account session change before it resumes.
 
 ### `keepArenaRuns` (fixed 2026-11-25)
 
@@ -42,7 +44,7 @@ Found by this model before the video backup shipped: a "Delete backed-up videos"
 
 ### `withdraw next` (fixed 2026-11-22)
 
-Found by this model when the `ads` consent joined `traces`: `withdraw()` checked `account()?.signedOut` once, before its loop over kinds. With the traces "no" in flight, a 401 plus a Google sign-in as B (account still A while "Sign in as B?" is open) sent the ads "no" with B's cookie and dropped A's queued withdrawal. `withdraw()` now re-checks signed-out and the owner before each `tell`; the `WithdrawNext` and `RoundWithdrawNext` guards model exactly that.
+Found by this model when the `ads` consent joined `traces`: `withdraw()` checked `account()?.signedOut` once, before its loop over kinds. With the traces "no" in flight, a 401 plus a Google sign-in as B (account still A while "Sign in as B?" is open) sent the ads "no" with B's cookie and dropped A's queued withdrawal. Each withdrawal now goes through `sendConsent` with the original owner, as in `WithdrawNext` and `RoundWithdrawNext`.
 
 ## Does my change touch this?
 

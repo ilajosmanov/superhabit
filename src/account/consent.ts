@@ -1,9 +1,11 @@
 import { becomeAnonymous } from './anonymous';
+import { cookieTurn } from './auth-client';
 import { call } from './call';
 import type { installFacts } from './install-facts';
 import { SessionGone } from './server';
 import {
   ADS_POLICY_VERSION,
+  cookieCrossed,
   dropWithdrawal,
   keepGrant,
   keepSharing,
@@ -37,14 +39,20 @@ async function givenBefore() {
 
 const VERSION: Record<ConsentKind, string> = { traces: POLICY_VERSION, ads: ADS_POLICY_VERSION };
 
-export const tell = (
+export const sendConsent = (
+  owner: string,
   kind: ConsentKind,
   granted: boolean,
   install?: Awaited<ReturnType<typeof installFacts>>,
 ) =>
-  call('/consent', {
-    method: 'PUT',
-    body: { kind, policyVersion: VERSION[kind], granted, ...(install && { install }) },
+  cookieTurn(async () => {
+    const kept = account();
+    if (kept?.id !== owner || kept.signedOut || owner === LOCAL_ID || cookieCrossed()) return false;
+    await call('/consent', {
+      method: 'PUT',
+      body: { kind, policyVersion: VERSION[kind], granted, ...(install && { install }) },
+    });
+    return true;
   });
 
 const inTurn = oneAtATime();
@@ -56,20 +64,26 @@ export function inOrder(kind: ConsentKind, job: (newer: () => boolean) => Promis
   return inTurn(() => job(() => decisions[kind] !== mine));
 }
 
-const settle = () => inAccountFolder(() => settleUnasked(answerNow()));
+const settle = (owner = account()?.id) =>
+  inAccountFolder(async () => {
+    if (account()?.id === owner) await settleUnasked(answerNow());
+  });
 
 const grant = () =>
   inOrder('traces', async (newer) => {
     await becomeAnonymous();
-    if (account()?.signedOut) throw new SessionGone('signed out');
-    if (answerNow() === false) await settle();
-    const owner = account()?.id;
-    await tell('traces', true);
+    const kept = account();
+    if (!kept || kept.signedOut) throw new SessionGone('signed out');
+    const owner = kept.id;
+    if (answerNow() === false) await settle(owner);
+    if (!(await sendConsent(owner, 'traces', true))) throw new SessionGone('signed out');
     if (account()?.id !== owner) return;
     if (newer()) return queueWithdrawal('traces', POLICY_VERSION);
     keepGrant('traces', POLICY_VERSION);
     report({ name: 'consent_answered', granted: true });
-    await settle().catch((error: unknown) => warn('consent', 'shared traces not moved yet', error));
+    await settle(owner).catch((error: unknown) =>
+      warn('consent', 'shared traces not moved yet', error),
+    );
   });
 
 function decline() {
@@ -87,12 +101,10 @@ export const setSharing = (granted: boolean) => (granted ? grant() : decline());
 
 export async function withdraw() {
   const owner = account()?.id;
-  if (owner === LOCAL_ID) return;
+  if (!owner || owner === LOCAL_ID) return;
   for (const kind of ['traces', 'ads'] as const) {
-    const kept = account();
-    if (kept?.id !== owner || kept?.signedOut) return;
     if (!withdrawalQueued(kind)) continue;
-    await tell(kind, false);
+    if (!(await sendConsent(owner, kind, false))) return;
     if (account()?.id !== owner) return;
     dropWithdrawal(kind);
   }

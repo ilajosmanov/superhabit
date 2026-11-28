@@ -27,7 +27,10 @@ type Init = {
 };
 const fake = vi.hoisted(() => ({ fetch: vi.fn<(url: string, init?: Init) => Promise<unknown>>() }));
 vi.mock('expo-constants', () => ({ default: {} }));
-vi.mock('./auth-client', () => ({ authClient: { $fetch: fake.fetch } }));
+vi.mock('./auth-client', async () => ({
+  authClient: { $fetch: fake.fetch },
+  cookieTurn: (await import('@/lib/one-at-a-time')).oneAtATime(),
+}));
 vi.mock('expo-file-system', () => ({
   Paths: { document: 'documents' },
   Directory: class {

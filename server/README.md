@@ -154,6 +154,7 @@ its file being deleted, but only while a row still names it, checked in the same
 it again meanwhile keeps its entry. A failed R2 delete keeps its keys for the next hour; a request still answers as if it
 worked and reports to Sentry, the Cron run fails. `env.staging` inherits no bindings or vars, so it restates each.
 
+A withdrawal ends the active consent of that kind even if the request names a different policy version.
 An `ads` consent carries the phone's install facts (install id, Play install referrer, install time, app and
 Android version, model, locale, time zone, screen). The Worker sends Meta's Conversions API one
 `MobileAppInstall` event for it (`META_DATASET_ID`, `META_CAPI_TOKEN`), keyed `install-<id>` so Meta keeps one,

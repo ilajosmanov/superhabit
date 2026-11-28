@@ -35,7 +35,7 @@ describe('consents', () => {
     expect(await inForce()).toEqual([
       { kind: 'traces', policyVersion: '2026-03-01', grantedAt: expect.any(Number) },
     ]);
-    await traces('2026-03-01', false);
+    expect((await traces('2026-04-01', false)).status).toBe(204);
     expect(await inForce()).toEqual([]);
     const rows = await env.DB.prepare('select withdrawn_at from consents where user_id = ?')
       .bind(await idOf(cookie))

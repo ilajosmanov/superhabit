@@ -28,7 +28,10 @@ const fake = vi.hoisted(() => ({
   anonymous: vi.fn(async () => {}),
 }));
 vi.mock('expo-constants', () => ({ default: {} }));
-vi.mock('./auth-client', () => ({ authClient: { getCookie: fake.cookie, $fetch: fake.fetch } }));
+vi.mock('./auth-client', async () => ({
+  authClient: { getCookie: fake.cookie, $fetch: fake.fetch },
+  cookieTurn: (await import('@/lib/one-at-a-time')).oneAtATime(),
+}));
 vi.mock('./anonymous', () => ({ becomeAnonymous: fake.anonymous }));
 vi.mock('./install-facts', () => ({ adsAsked: false }));
 vi.mock('expo-network', () => ({
