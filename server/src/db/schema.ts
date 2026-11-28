@@ -207,6 +207,26 @@ export const videos = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.setId, t.take] }), index('videos_key').on(t.key)],
 );
 
+export const videoUploads = sqliteTable(
+  'video_uploads',
+  {
+    key: text('key').primaryKey(),
+    userId: text('user_id').notNull(),
+    setId: text('set_id').notNull(),
+    take: integer('take').notNull(),
+    type: text('type', { enum: ['mp4', 'mov'] }).notNull(),
+    pending: integer('pending', { mode: 'boolean' }).notNull(),
+    expiresAt: integer('expires_at').notNull(),
+  },
+  (t) => [
+    index('video_uploads_take').on(t.userId, t.setId, t.take, t.type),
+    index('video_uploads_expiry').on(t.expiresAt),
+    uniqueIndex('video_uploads_pending')
+      .on(t.userId, t.setId, t.take, t.type)
+      .where(sql`${t.pending} = 1`),
+  ],
+);
+
 export const videoBackups = sqliteTable(
   'video_backups',
   {
