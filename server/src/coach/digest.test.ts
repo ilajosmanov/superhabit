@@ -568,4 +568,87 @@ describe('what was asked of them', () => {
       ),
     ).toBeNull();
   });
+
+  describe('a run that ended without you quitting', () => {
+    const plan = [{ steps: [{ exercise: 'lunge', goal: reps(20) }], rounds: 3 }];
+    const lunges = (n: number) => [{ exercise: 'lunge', goal: reps(20), reps: n }];
+    const ended = (on: string) => ({ endedOn: on, endReason: 'left' as const });
+    const month = (runs: Record<string, { on: string[]; ended?: string; because?: 'hurt' }>) => {
+      const training = ran(
+        Object.fromEntries(
+          Object.entries(runs).map(([id, { on }]) => [id, { plan, on: each(on, lunges(20)) }]),
+        ),
+      );
+      const shaped = training.runs.map((run, i) => {
+        const { ended: on, because } = Object.values(runs)[i];
+        return {
+          ...run,
+          currentVersionId: 'lunges',
+          ...(on && ended(on)),
+          leaveReason: because ?? null,
+        };
+      });
+      return digest(
+        {
+          ...training,
+          runs: shaped,
+          workouts: training.workouts.map((workout) => ({ ...workout, versionId: 'lunges' })),
+          versions: [{ id: 'lunges', name: 'Lunges', days: 30, dailyTotal: false, plan }],
+        },
+        TODAY,
+      ).challenges.map(({ startedOn, workouts, leftOn }) => ({ startedOn, workouts, leftOn }));
+    };
+
+    it('leaves out a run an arena replaced before you trained it', () => {
+      expect(
+        month({
+          solo: { on: [], ended: '2026-11-15' },
+          arena: { on: daysFrom('2026-11-16', 7) },
+        }),
+      ).toEqual([{ startedOn: '2026-11-16', workouts: 7, leftOn: null }]);
+    });
+
+    it('counts no quit for a trained run an arena or the next cycle took over', () => {
+      expect(
+        month({
+          cycle1: { on: daysFrom('2026-11-02', 7), ended: '2026-11-09' },
+          cycle2: { on: daysFrom('2026-11-09', 7) },
+        }),
+      ).toEqual([
+        { startedOn: '2026-11-02', workouts: 7, leftOn: null },
+        { startedOn: '2026-11-09', workouts: 7, leftOn: null },
+      ]);
+    });
+
+    it('counts no quit for a run trained on the day an arena took it over', () => {
+      expect(
+        month({
+          solo: { on: ['2026-11-16'], ended: '2026-11-16' },
+          arena: { on: daysFrom('2026-11-16', 5) },
+        }).map(({ leftOn }) => leftOn),
+      ).toEqual([null, null]);
+    });
+
+    it('leaves out an arena called off before it began', () => {
+      expect(month({ arena: { on: [], ended: '2026-11-20' } })).toEqual([]);
+    });
+
+    it('counts a quit you gave no reason for and never came back from', () => {
+      expect(month({ solo: { on: daysFrom('2026-11-02', 3), ended: '2026-11-05' } })).toEqual([
+        { startedOn: '2026-11-02', workouts: 3, leftOn: '2026-11-05' },
+      ]);
+    });
+
+    it('counts a quit you gave a reason for even when you came back', () => {
+      expect(
+        month({
+          first: { on: daysFrom('2026-11-02', 3), ended: '2026-11-05', because: 'hurt' },
+          again: { on: daysFrom('2026-11-12', 3) },
+        }),
+      ).toEqual([
+        { startedOn: '2026-11-02', workouts: 3, leftOn: '2026-11-05' },
+        { startedOn: '2026-11-12', workouts: 3, leftOn: null },
+      ]);
+    });
+  });
 });

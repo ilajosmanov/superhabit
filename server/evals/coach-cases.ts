@@ -9,6 +9,7 @@ import {
   exerciseDropped,
   inventedNumbers,
   mainTrainingDropped,
+  quitInvented,
   recitedNumbers,
   timeUnused,
   type Case,
@@ -34,30 +35,34 @@ type Made = {
   did?: Did;
   felt?: (day: number) => Effort | null;
   left?: { on: string; because: LeaveReason | null };
+  next?: boolean;
 };
 
 const reached: Did = (_, goal) => goal ?? 0;
 
 function made(challenges: Made[]): Training {
   const training: Training = { runs: [], versions: [], workouts: [], sets: [] };
+  let versionId = '';
   for (const [index, c] of challenges.entries()) {
     const runId = `run-${index}`;
-    const versionId = `version-${index}`;
-    training.versions.push({
-      id: versionId,
-      name: c.name,
-      days: c.days,
-      dailyTotal: false,
-      plan: [
-        {
-          rounds: c.rounds,
-          steps: c.steps.map(({ exercise, n }) => ({
-            exercise,
-            goal: n === null ? { type: 'max' } : { type: unitOf(exercise), n },
-          })),
-        },
-      ],
-    });
+    if (!c.next) {
+      versionId = `version-${index}`;
+      training.versions.push({
+        id: versionId,
+        name: c.name,
+        days: c.days,
+        dailyTotal: false,
+        plan: [
+          {
+            rounds: c.rounds,
+            steps: c.steps.map(({ exercise, n }) => ({
+              exercise,
+              goal: n === null ? { type: 'max' } : { type: unitOf(exercise), n },
+            })),
+          },
+        ],
+      });
+    }
     training.runs.push({
       id: runId,
       startedOn: c.startedOn,
@@ -261,6 +266,30 @@ const bored = made([
     felt: () => 'okay',
   },
 ]);
+const CYCLES = [0, 7, 14, 21, 28].map((after) => addDays(MONTH_START, after));
+const arenasOnly = made([
+  {
+    name: 'Push-ups',
+    days: 7,
+    startedOn: MONTH_START,
+    steps: [{ exercise: 'pushup', n: 12 }],
+    rounds: 3,
+    trained: [],
+    left: { on: addDays(MONTH_START, -1), because: null },
+  },
+  ...CYCLES.map((startedOn, cycle): Made => ({
+    name: 'Push-ups',
+    days: 7,
+    startedOn,
+    steps: [{ exercise: 'pushup', n: 12 }],
+    rounds: 3,
+    trained: weekdays(startedOn, cycle === 4 ? TODAY : addDays(startedOn, 6), [1, 2, 4, 5]),
+    felt: () => 'okay',
+    next: true,
+    ...(cycle < 4 && { left: { on: addDays(startedOn, 7), because: null } }),
+  })),
+]);
+
 const lastTime: Before = {
   writtenOn: BORED_START,
   focus: 'Steady squats',
@@ -343,6 +372,12 @@ const CASES: [string, Training, Profile, Before | null][] = [
     { goal: 'habit', daysAWeek: 4, minutes: 20, avoid: ['situp', 'burpee'] },
     lastTime,
   ],
+  [
+    'arenas only: weekly push-up cycles, a solo the arena replaced before training',
+    arenasOnly,
+    { goal: 'stronger', daysAWeek: 4, minutes: 20, avoid: [] },
+    null,
+  ],
 ];
 
 const simulated = (person: string, { training, months }: Simulated) =>
@@ -370,6 +405,7 @@ export const checksOf = (request: Case) => ({
   'main training carried forward': check(request, (asked, _, next) =>
     mainTrainingDropped(asked, next),
   ),
+  'no quit made up': check(request, quitInvented),
 });
 
 export default (): TestCase[] =>

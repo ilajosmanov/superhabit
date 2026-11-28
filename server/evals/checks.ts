@@ -68,6 +68,15 @@ export const recitedNumbers = (review: Review): string[] =>
     .filter((text) => numbersIn(text).length > 1)
     .map((text) => `more than one number in "${text}"`);
 
+const QUIT = /\b(quit|quitting|gave up|giving up|abandon\w*|you left|dropped out)\b/i;
+
+export const quitInvented = ({ month }: Case, review: Review, next: Next): string[] =>
+  month.challenges.some(({ leftOn }) => leftOn !== null)
+    ? []
+    : [...reviewTexts(review), ...nextTexts(next)]
+        .filter((text) => QUIT.test(text))
+        .map((text) => `a quit nobody made in "${text}"`);
+
 const HALF = 0.5;
 
 const DROPPED_DAYS = 3;

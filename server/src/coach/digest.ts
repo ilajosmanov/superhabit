@@ -244,8 +244,17 @@ export function digest(training: Training, today: string): Digest {
     done.flatMap(({ workoutId, trained }) => (trained ? [workoutId] : [])),
   );
   const runs = training.runs.flatMap((run) => {
-    const leftOn =
-      run.endReason === 'left' && run.endedOn !== null && run.endedOn <= today ? run.endedOn : null;
+    const ended = run.endReason === 'left' && run.endedOn !== null && run.endedOn <= today;
+    const trained = training.workouts.some(({ runId }) => runId === run.id);
+    if (ended && !trained && run.leaveReason === null) return [];
+    const followed = training.runs.some(
+      (other) =>
+        other.id !== run.id &&
+        other.currentVersionId === run.currentVersionId &&
+        other.startedOn >= run.startedOn,
+    );
+    const quit = ended && (run.leaveReason !== null || !followed);
+    const leftOn = quit ? run.endedOn : null;
     const touched =
       inWindow(run.startedOn) ||
       (leftOn !== null && inWindow(leftOn)) ||
