@@ -24,8 +24,7 @@ const CHECK_EVERY_MS = 20 * HOUR;
 const CHECKS_PER_RUN = 50;
 const PAGES_PER_RUN = 5;
 const ABORTS_PER_RUN = 100;
-const PREFIX = 'videos-v2/';
-const LEGACY = 'videos/';
+const PREFIX = 'videos/';
 
 export type Take = { userId: string; setId: string; take: number };
 export type Upload = Take & { type: 'mp4' | 'mov' };
@@ -223,7 +222,13 @@ export async function dropVideos(db: Db, userId: string, endedAtCheck?: number) 
         db
           .select()
           .from(videoKeepers)
-          .where(and(eq(videoKeepers.userId, userId), eq(videoKeepers.checkedAt, endedAtCheck))),
+          .where(
+            and(
+              eq(videoKeepers.userId, userId),
+              eq(videoKeepers.checkedAt, endedAtCheck),
+              lte(videoKeepers.proEndedAt, endedAtCheck - GRACE_MS),
+            ),
+          ),
       );
   const theirs = and(eq(videos.userId, userId), allowed);
   const generation = crypto.randomUUID();
@@ -298,18 +303,17 @@ async function collectible(db: Db, keys: string[]) {
   if (!keys.length) return new Set<string>();
   const candidates = keys.map((key) => {
     const [, owner, , , generation] = key.split('/');
-    return { key, owner, generation, issued: issuedAt(key), legacy: key.startsWith(LEGACY) };
+    return { key, owner, generation, issued: generation === undefined ? null : issuedAt(key) };
   });
   const rows = await db.all<{ key: string }>(sql`
     with candidates as (
       select value ->> '$.key' as key, value ->> '$.owner' as owner,
-        value ->> '$.generation' as generation, value ->> '$.issued' as issued,
-        value ->> '$.legacy' as legacy
+        value ->> '$.generation' as generation, value ->> '$.issued' as issued
       from json_each(${JSON.stringify(candidates)})
     )
     select c.key from candidates c
     where not exists (select 1 from ${videos} where key = c.key)
-      and (c.legacy = 1 or c.issued is null or c.issued <= (select cutoff from ${videoSweep} where id = 1)
+      and (c.issued is null or c.issued <= (select cutoff from ${videoSweep} where id = 1)
         or (c.generation is not null and not exists (
           select 1 from ${videoBackups} b join ${user} u on u.id = b.user_id
           where b.user_id = c.owner and b.generation = c.generation
@@ -322,15 +326,13 @@ async function sweepObjects(env: Bindings, db: Db, after: string) {
   const failed: unknown[] = [];
   for (let pageNo = 0; pageNo < PAGES_PER_RUN; pageNo++) {
     const page = await env.VIDEOS.list({
-      prefix: 'videos',
+      prefix: PREFIX,
       startAfter: after || undefined,
       limit: 1000,
     });
     const garbage = await collectible(
       db,
-      page.objects
-        .map(({ key }) => key)
-        .filter((key) => key.startsWith(PREFIX) || key.startsWith(LEGACY)),
+      page.objects.map(({ key }) => key),
     );
     if (garbage.size) {
       await env.VIDEOS.delete([...garbage]).catch((error: unknown) => failed.push(error));

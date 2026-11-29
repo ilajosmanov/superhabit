@@ -82,7 +82,7 @@ bash -ac '. ../.env && vp run deploy'                          # production (upl
    use `reprepgo` and omit `--env staging`.
 
    ```bash
-   vp exec wrangler d1 execute reprepgo-staging --env staging --remote --command "select count(*) from videos where key glob 'videos/*'"
+   vp exec wrangler d1 execute reprepgo-staging --env staging --remote --command "select count(*) from videos where key glob 'videos/*' and key not glob 'videos/*/*'"
    ```
 
 2. If any references remain, move the referenced videos to immutable keys before applying

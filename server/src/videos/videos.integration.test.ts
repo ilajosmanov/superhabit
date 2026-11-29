@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
+import { open } from '../db/db';
+import { dropVideos } from './store';
+
 import { backUp, done, push } from '../__fixtures__/outbox';
 import {
   anonymously,
@@ -65,7 +68,7 @@ async function upload(cookie: string, setId: string, take = 0, type = 'mp4') {
 }
 
 const keysOf = async (userId: string) =>
-  (await env.VIDEOS.list({ prefix: `videos-v2/${userId}/` })).objects.map((o) => o.key);
+  (await env.VIDEOS.list({ prefix: `videos/${userId}/` })).objects.map((o) => o.key);
 
 const r2Down = withBucket({
   async delete() {
@@ -120,7 +123,7 @@ describe('videos: Pro backs up a set', () => {
     const signed = new URL(url);
     expect(signed.origin).toBe(env.R2_ENDPOINT);
     expect(signed.pathname).toMatch(
-      new RegExp(`^/${env.VIDEOS_BUCKET_NAME}/videos-v2/${you}/vs1/2/.*\\.mp4$`),
+      new RegExp(`^/${env.VIDEOS_BUCKET_NAME}/videos/${you}/vs1/2/.*\\.mp4$`),
     );
     expect(signed.searchParams.get('partNumber')).toBe('1');
     expect(signed.searchParams.get('X-Amz-Expires')).toBe('3600');
@@ -519,6 +522,29 @@ describe('videos: the account goes', () => {
     expect(await env.VIDEOS.head(key)).not.toBeNull();
   });
 
+  it('keeps a new backup moved by an old Worker after a Pro purge read the old deadline', async () => {
+    const { cookie: phone, id } = await someone();
+    const anonymous = await anonymously();
+    const anonId = await idOf(anonymous);
+    await push(anonymous, [backUp(true), done('overlap-merge', null, ['old-link'])]);
+    const key = await upload(anonymous, 'old-link');
+    const checked = Date.now();
+    await env.DB.batch([
+      env.DB.prepare(
+        'insert into video_keepers (user_id, checked_at, pro_ended_at) values (?, ?, ?)',
+      ).bind(id, checked, checked - 60 * DAY),
+      env.DB.prepare('update videos set user_id = ? where user_id = ?').bind(id, anonId),
+      env.DB.prepare(
+        'update video_keepers set pro_ended_at = null where user_id = ? and exists (select 1 from videos where user_id = ? and key >= ? and key < ?)',
+      ).bind(id, id, `videos/${anonId}/`, `videos/${anonId}0`),
+    ]);
+
+    await dropVideos(open(env), id, checked);
+    await midnightCron();
+    expect((await askPlay(phone, 'old-link')).status).toBe(200);
+    expect(await env.VIDEOS.head(key)).not.toBeNull();
+  });
+
   it('keeps the Google account’s 30 days when the anonymous account brings no videos', async () => {
     const waiting = { sub: 'google-video-waiting', email: 'waiting@example.com', name: 'Wai Ting' };
     const googleId = await idOf(await signIn(waiting));
@@ -707,7 +733,7 @@ describe('videos: reconciliation', () => {
   });
 
   it('continues paginated cleanup after a crash and revisits new keys behind its checkpoint', async () => {
-    const prefix = 'videos-v2/orphaned/';
+    const prefix = 'videos/orphaned/';
     const keys = Array.from({ length: 7 }, (_, i) => prefix + (i + 1) + '.mp4');
     await Promise.all(keys.map((key) => env.VIDEOS.put(key, 'orphan')));
     const single = (options?: R2ListOptions) => env.VIDEOS.list({ ...options, prefix, limit: 1 });
