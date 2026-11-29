@@ -747,7 +747,9 @@ describe('videos: reconciliation', () => {
         clock.mockRestore();
         random.mockRestore();
       }
-      expect((await putVideo(url, new TextEncoder().encode(bytes))).status).toBe(200);
+      expect((await putVideo(url, new Uint8Array(new TextEncoder().encode(bytes)))).status).toBe(
+        200,
+      );
       expect((await confirm(phone, 'same-time')).status).toBe(204);
     };
 
