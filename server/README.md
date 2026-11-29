@@ -75,3 +75,17 @@ bash -ac '. ../.env && vp run deploy'                          # production (upl
 - Buckets: `reprepgo-videos` and `reprepgo-staging-videos` (`vp exec wrangler r2 bucket create <name>
   --location enam`) next to the trace buckets.
 - After changing Better Auth's plugins: `vp exec auth generate --config <file> --output src/db/auth-schema.ts`.
+
+### Video backup cutover
+
+1. From `server/` with `.env` loaded, check for references to legacy R2 keys. For production,
+   use `reprepgo` and omit `--env staging`.
+
+   ```bash
+   vp exec wrangler d1 execute reprepgo-staging --env staging --remote --command "select count(*) from videos where key not glob 'videos/*/*/*/*/*'"
+   ```
+
+2. If any references remain, move the referenced videos to immutable keys before applying
+   `video_multipart`.
+3. Apply `video_multipart` and deploy the new Worker together. For rollback, use a Worker that
+   supports the new schema.

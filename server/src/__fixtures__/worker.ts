@@ -5,6 +5,7 @@ import { afterAll, afterEach, vi } from 'vite-plus/test';
 import { PHONE_DATE } from '@/arenas/contract';
 
 import worker from '../index';
+import { videoS3 } from './video-s3';
 import { Jobs } from './workflow';
 
 const server = new URL('../..', import.meta.url).pathname;
@@ -91,7 +92,10 @@ const answered = (answer: unknown) => ({
 });
 const ENTITLEMENTS =
   /^https:\/\/api\.revenuecat\.com\/v2\/projects\/proj5cf6a3d0\/customers\/([^/]+)\/active_entitlements$/;
+const videos = videoS3(env.VIDEOS, env.VIDEOS_BUCKET_NAME);
 vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = new URL(urlOf(input));
+  if (url.origin === env.R2_ENDPOINT) return videos(url, init);
   if (urlOf(input) === 'https://www.googleapis.com/oauth2/v3/certs') return Response.json(certs);
   if (urlOf(input).startsWith('https://graph.facebook.com/')) {
     meta.sent.push({
@@ -265,6 +269,17 @@ export async function someone(name = 'Sam Doe') {
   });
   return { cookie, id: await idOf(cookie) };
 }
+
+export async function putVideo(url: string, bytes = new Uint8Array(1024)) {
+  return fetch(url, {
+    method: 'PUT',
+    headers: { 'content-length': String(bytes.byteLength) },
+    body: bytes,
+  });
+}
+
+export const videoKey = (url: string) =>
+  decodeURIComponent(new URL(url).pathname).slice(env.VIDEOS_BUCKET_NAME.length + 2);
 
 const crons: Promise<unknown>[] = [];
 afterEach(() => Promise.allSettled(crons.splice(0)));
