@@ -7,7 +7,9 @@ import { useAccount } from '@/account/account-live';
 import { openPrivacyPolicy } from '@/account/components/sharing-facts';
 import { paywall } from '@/account/paywall';
 import type { PurchaseProblem } from '@/account/purchases';
+import type { Account } from '@/storage/account';
 import { SERVER_URL } from '@/account/server';
+import { SignInButton } from '@/account/components/sign-in-card';
 import { useColors } from '@/components/colors';
 import type { PaywallFrom } from '@/components/usage';
 import { Icon } from '@/components/icon';
@@ -27,8 +29,8 @@ const BUILD: Perk = { icon: 'all_inclusive', title: 'Every challenge you build' 
 const FREEZE: Perk = { icon: 'ac_unit', title: 'Streak freezes' };
 const SYNC_CAPTION =
   'Your challenges, workouts and videos on any phone you sign in on. Free keeps them on this phone.';
-const SYNC_SIGNED_OUT =
-  'Sign in with Google, and your challenges, workouts and videos are on any phone.';
+const SIGN_IN_FIRST =
+  'Pro goes with your Google account, so it and your progress come back on any phone.';
 const OPENED: Record<
   Exclude<PaywallFrom, 'switch'>,
   { title: string; scene: ProScene; caption: string; also: Perk[] }
@@ -88,10 +90,12 @@ export function PaywallScreen({
   from,
   onClose,
   onDone,
+  onReplace,
 }: {
   from: PaywallFrom;
   onClose: () => void;
   onDone: () => void;
+  onReplace: (next: Account) => void;
 }) {
   const colors = useColors();
   const { account } = useAccount();
@@ -122,6 +126,8 @@ export function PaywallScreen({
         <View className="gap-1.5">
           {retry ? (
             <PrimaryButton label="Try again" onPress={() => actor.send({ type: 'RETRY' })} />
+          ) : !google ? (
+            <SignInButton onReplace={onReplace} />
           ) : (
             <PrimaryButton
               label={
@@ -147,9 +153,11 @@ export function PaywallScreen({
           >
             {problem
               ? PROBLEM[problem]
-              : plan?.trialDays
-                ? `Free for ${plan.trialDays} days, then ${plan.price} ${period(plan)}. Cancel any time in ${STORE}.`
-                : `Cancel any time in ${STORE}, in two taps.`}
+              : !google
+                ? SIGN_IN_FIRST
+                : plan?.trialDays
+                  ? `Free for ${plan.trialDays} days, then ${plan.price} ${period(plan)}. Cancel any time in ${STORE}.`
+                  : `Cancel any time in ${STORE}, in two taps.`}
           </Text>
           <View className="flex-row justify-center gap-1">
             {!switching && (
@@ -184,9 +192,7 @@ export function PaywallScreen({
         <>
           <View className="gap-2.5">
             <ProSceneView scene={opened.scene} />
-            <Text className="font-sans text-sm text-muted">
-              {opened.scene === 'sync' && !google ? SYNC_SIGNED_OUT : opened.caption}
-            </Text>
+            <Text className="font-sans text-sm text-muted">{opened.caption}</Text>
           </View>
           <View className="gap-2">
             <Text className="font-label text-xs tracking-widest text-muted">ALSO IN PRO</Text>
