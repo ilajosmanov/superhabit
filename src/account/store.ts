@@ -148,13 +148,26 @@ export type ConsentKind = 'traces' | 'ads';
 const ADS = 'ads';
 const savedAds = z.object({ granted: z.boolean(), policyVersion: z.string() });
 
-export function adsGiven(): boolean {
+function adsAnswer() {
   const row = setting(ADS);
-  const answer = row ? savedAds.parse(row.value) : null;
+  return row ? savedAds.parse(row.value) : null;
+}
+
+export function adsGiven(): boolean {
+  const answer = adsAnswer();
   return answer?.granted === true && answer.policyVersion === ADS_POLICY_VERSION;
 }
 
-export const forgetAds = (tx: Transaction) => writeSetting(tx, ADS, null);
+export const adsAnswered = () => adsAnswer() !== null;
+
+const adsNo = () => {
+  const answer = adsAnswer();
+  return answer?.granted === false ? answer : null;
+};
+
+export function forgetAds(tx: Transaction) {
+  if (!adsNo()) writeSetting(tx, ADS, null);
+}
 
 export const accountSnapshot = live<{
   account: Account | null;
@@ -224,11 +237,13 @@ export function markSignedOut() {
 }
 
 function clear(install: string | null) {
+  const no = adsNo();
   transact((tx) => {
     clearDatabase(tx);
     writeAccount(tx, LOCAL);
     writeVideoCacheStale(tx);
     if (install) writeInstallId(tx, install);
+    if (no) writeSetting(tx, ADS, no);
   });
 }
 

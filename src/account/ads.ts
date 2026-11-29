@@ -1,9 +1,11 @@
 import { becomeAnonymous } from './anonymous';
+import { call } from './call';
 import { inOrder, tell, withdraw } from './consent';
-import { installFacts } from './install-facts';
+import { adsAsked, installFacts } from './install-facts';
 import { SessionGone } from './server';
 import {
   ADS_POLICY_VERSION,
+  adsAnswered,
   adsGiven,
   keepDecline,
   keepGrant,
@@ -35,3 +37,9 @@ function declineAds() {
 }
 
 export const setAds = (granted: boolean) => (granted ? grantAds() : declineAds());
+
+export async function adsOnWhereNotAsked() {
+  if (!adsAsked || adsAnswered()) return;
+  const data = await call<{ asksAds: boolean }>('/me');
+  if (data?.asksAds === false && !adsAnswered()) await grantAds();
+}

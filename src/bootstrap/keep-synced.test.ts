@@ -63,6 +63,7 @@ vi.mock('@/account/sync', () => ({ syncRound: stages.syncRound }));
 vi.mock('@/account/purchases', () => ({ askStoreAgain: stages.askStoreAgain }));
 vi.mock('@/account/share-traces', () => ({ shareTraces: stages.shareTraces }));
 vi.mock('@/account/consent', () => ({ sharingNow: () => false }));
+vi.mock('@/account/ads', () => ({ adsOnWhereNotAsked: async () => {} }));
 vi.mock('@/account/store', () => ({
   sessionNow: () => `${fake.kept.id}:0`,
   cookieCrossed: () => false,
@@ -99,7 +100,11 @@ const fake = vi.hoisted(() => {
   } = { kept, paid: false, room: true, backupOn: false, openWorkout: null, filming: false };
   return state;
 });
-vi.mock('@/storage/account', () => ({ account: () => fake.kept, userId: () => fake.kept.id }));
+vi.mock('@/storage/account', () => ({
+  LOCAL_ID: 'local',
+  account: () => fake.kept,
+  userId: () => fake.kept.id,
+}));
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 beforeAll(migrateDatabase);

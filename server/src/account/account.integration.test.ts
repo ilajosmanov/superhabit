@@ -258,6 +258,16 @@ describe('account', () => {
     expect(results).toEqual([{ user_id: 'purged-last-month' }]);
   });
 
+  it('tells the phone to ask before telling Meta everywhere but the US, and where the country is unknown', async () => {
+    const cookie = await anonymously();
+    const me = async (country?: string) =>
+      (await call('/me', { headers: { cookie }, cf: country ? { country } : undefined })).json();
+    expect(await me('US')).toMatchObject({ asksAds: false });
+    expect(await me('GB')).toMatchObject({ asksAds: true });
+    expect(await me('DE')).toMatchObject({ asksAds: true });
+    expect(await me()).toMatchObject({ asksAds: true });
+  });
+
   it('refuses a deletion form over 4 KB, and answers 60 account reads a minute', async () => {
     const fromHere = { origin: env.BETTER_AUTH_URL };
     const padded = new URLSearchParams({ account: 'x', note: 'x'.repeat(4096) });

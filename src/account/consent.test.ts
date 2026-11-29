@@ -1,10 +1,18 @@
 import { createActor, waitFor } from 'xstate';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { setAds } from './ads';
+import { adsOnWhereNotAsked, setAds } from './ads';
 import { askConsent } from './ask-consent';
 import { hearAnswer, setSharing, tellWithdrawal } from './consent';
-import { ADS_POLICY_VERSION, adsGiven, markSignedOut, withdrawalQueued } from './store';
+import {
+  ADS_POLICY_VERSION,
+  adsAnswered,
+  adsGiven,
+  forgetAccount,
+  forgetAds,
+  markSignedOut,
+  withdrawalQueued,
+} from './store';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { transact } from '@/storage/changes';
 import { answerNow, consentsGiven, POLICY_VERSION, sharing } from '@/storage/consent';
@@ -32,9 +40,11 @@ vi.mock('expo-network', () => ({
 }));
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
 
-function server(consents: { kind: string; policyVersion: string }[] = []) {
+function server(consents: { kind: string; policyVersion: string }[] = [], asksAds = true) {
   fake.fetch.mockImplementation(async (url: string) =>
-    url.endsWith('/me') ? { data: { consents }, error: null } : { data: null, error: null },
+    url.endsWith('/me')
+      ? { data: { consents, asksAds }, error: null }
+      : { data: null, error: null },
   );
 }
 const sent = () => fake.fetch.mock.calls.filter(([, init]) => init?.method);
@@ -243,6 +253,76 @@ describe('the consent sheet', () => {
     expect(sent().map(([, init]) => [init.body.kind, init.body.granted])).toEqual([
       ['traces', false],
     ]);
+  });
+
+  it('where the server says not to ask, Meta goes on with the install facts and the sheet asks only about training', async () => {
+    fake.adsAsked = true;
+    server([], false);
+    await adsOnWhereNotAsked();
+    expect(sent().map(([, init]) => init.body)).toEqual([
+      { kind: 'ads', policyVersion: ADS_POLICY_VERSION, granted: true, install: INSTALL },
+    ]);
+    expect(adsGiven()).toBe(true);
+
+    fake.fetch.mockClear();
+    const actor = await asked();
+    expect(actor.getSnapshot().context.asksAds).toBe(false);
+    actor.send({ type: 'dismiss' });
+    await done(actor);
+    await vi.waitFor(() => expect(answerNow()).toBe(false));
+    await tellWithdrawal();
+    expect(sent().map(([, init]) => init.body.kind)).toEqual(['traces']);
+    expect(adsGiven()).toBe(true);
+  });
+
+  it('a no given while the answer from the server is on its way wins over Meta on by default', async () => {
+    fake.adsAsked = true;
+    const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
+    fake.fetch.mockImplementation(async (url: string) => {
+      if (!url.endsWith('/me')) return { data: null, error: null };
+      await answered;
+      return { data: { consents: [], asksAds: false }, error: null };
+    });
+    const defaulting = adsOnWhereNotAsked();
+    await setAds(false);
+    answer();
+    await defaulting;
+    expect(sent().map(([, init]) => init.body.granted)).not.toContain(true);
+    expect(adsGiven()).toBe(false);
+  });
+
+  it('a no to Meta outlives Delete my data and starting over, so the default never turns it back on', async () => {
+    fake.adsAsked = true;
+    server([], false);
+    await setAds(false);
+    await forgetAccount();
+    expect(adsAnswered()).toBe(true);
+    transact((tx) => forgetAds(tx));
+    expect(adsAnswered()).toBe(true);
+    transact((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
+    fake.fetch.mockClear();
+    await adsOnWhereNotAsked();
+    expect(sent()).toEqual([]);
+  });
+
+  it('where the server says to ask, nothing goes to Meta until the sheet is answered', async () => {
+    fake.adsAsked = true;
+    server([], true);
+    await adsOnWhereNotAsked();
+    expect(sent()).toEqual([]);
+    expect(adsGiven()).toBe(false);
+    expect((await asked()).getSnapshot().context.asksAds).toBe(true);
+  });
+
+  it('Meta turned off where it was on by default stays off', async () => {
+    fake.adsAsked = true;
+    server([], false);
+    await adsOnWhereNotAsked();
+    await setAds(false);
+    fake.fetch.mockClear();
+    await adsOnWhereNotAsked();
+    expect(fake.fetch).not.toHaveBeenCalled();
+    expect(adsGiven()).toBe(false);
   });
 
   it('turning ads off while offline keeps the no here at once and tells the server once it can', async () => {

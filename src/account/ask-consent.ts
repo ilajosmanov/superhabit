@@ -5,31 +5,31 @@ import { setAds } from './ads';
 import { thrown, whyCallFailed, type CallFailure } from './call';
 import { setSharing } from './consent';
 import { adsAsked } from './install-facts';
-import type { ConsentKind } from './store';
+import { adsAnswered, type ConsentKind } from './store';
 import { warn } from '@/lib/log';
 
 const online = fromPromise(
   async () => (await getNetworkStateAsync()).isInternetReachable !== false,
 );
 
-type Answers = Record<ConsentKind, boolean>;
+type Answers = { traces: boolean; ads: boolean | null };
 
 async function answer({ traces, ads }: Answers) {
   await setSharing(traces);
-  if (adsAsked) await setAds(ads);
+  if (ads !== null) await setAds(ads);
 }
 
 const saving = fromPromise<void, Answers>(({ input }) => answer(input));
 // shortcut: after a new policy, a yes under the old one stays on the server with the traces it shared
 // (nothing new goes up: uploads need the current policy's yes). Decide whether a no withdraws it before
 // `POLICY_VERSION` first changes for real users.
-const declineBehind = () =>
+const declineBehind = ({ context }: { context: { asksAds: boolean } }) =>
   void Promise.resolve()
-    .then(() => answer({ traces: false, ads: false }))
+    .then(() => answer({ traces: false, ads: context.asksAds ? false : null }))
     .catch((error: unknown) => warn('consent', 'no not kept', error));
 
 export const askConsent = setup<
-  Answers & { error: CallFailure | null },
+  { traces: boolean; ads: boolean; asksAds: boolean; error: CallFailure | null },
   | { type: 'toggle'; kind: ConsentKind; on: boolean }
   | { type: 'save' }
   | { type: 'acceptAll' }
@@ -40,7 +40,12 @@ export const askConsent = setup<
     whyCallFailed: typeof whyCallFailed;
   }
 >({ actors: { online, saving, whyCallFailed } }).createMachine({
-  context: { traces: false, ads: false, error: null },
+  context: () => ({
+    traces: false,
+    ads: false,
+    asksAds: adsAsked && !adsAnswered(),
+    error: null,
+  }),
   initial: 'checking',
   states: {
     checking: {
@@ -60,7 +65,7 @@ export const askConsent = setup<
         save: { target: 'saving', actions: assign({ error: null }) },
         acceptAll: {
           target: 'saving',
-          actions: assign(() => ({ traces: true, ads: adsAsked, error: null })),
+          actions: assign({ traces: true, ads: true, error: null }),
         },
         dismiss: [
           { guard: ({ context }) => context.error !== null, target: 'done' },
@@ -72,7 +77,10 @@ export const askConsent = setup<
       on: { dismiss: { target: 'done', actions: declineBehind } },
       invoke: {
         src: 'saving',
-        input: ({ context }) => ({ traces: context.traces, ads: context.ads }),
+        input: ({ context }) => ({
+          traces: context.traces,
+          ads: context.asksAds ? context.ads : null,
+        }),
         onDone: 'done',
         onError: {
           target: 'failing',

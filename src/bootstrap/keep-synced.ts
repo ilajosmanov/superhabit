@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { testLab } from 'reprepgo-test-lab';
 import { assign, fromCallback, fromPromise, raise, setup } from 'xstate';
 
+import { adsOnWhereNotAsked } from '@/account/ads';
 import { becomeAnonymous } from '@/account/anonymous';
 import { sharingNow } from '@/account/consent';
 import { askStoreAgain } from '@/account/purchases';
@@ -20,7 +21,7 @@ import {
 import { readOverview } from '@/arenas/server';
 import { everyMinute } from '@/components/today';
 import { startOver } from './start-over';
-import { account } from '@/storage/account';
+import { account, LOCAL_ID } from '@/storage/account';
 import { roomToFilm, writingVideo } from '@/storage/set-files';
 import { today } from '@/lib/day';
 import { deleteOldVideos, findOpenWorkout, freeUpSpace, setIsSynced } from '@/workout/store';
@@ -81,6 +82,10 @@ const round = fromPromise<boolean, boolean>(async ({ input: pull, signal }) => {
     freeUpSpace(backedUp());
   }
   const kept = account();
+  if (pull && kept && kept.id !== LOCAL_ID && !kept.signedOut) {
+    await adsOnWhereNotAsked().catch((error: unknown) => warn('ads', 'not turned on', error));
+    if (signal.aborted) return false;
+  }
   if (pull && kept && !kept.anonymous && !kept.signedOut) {
     await readOverview().catch((error: unknown) => warn('sync', 'arenas not read', error));
     if (signal.aborted) return false;

@@ -44,7 +44,9 @@ const shown = (user: { id: string; name: string; email: string }) => ({
 });
 
 export const accountRoutes = new Hono<SignedInRoute>()
-  .get('/me', signedIn, accountLimit, async (c) => c.json(await me(c.var.db, c.var.userId)))
+  .get('/me', signedIn, accountLimit, async (c) =>
+    c.json({ ...(await me(c.var.db, c.var.userId)), asksAds: c.req.raw.cf?.country !== 'US' }),
+  )
   .post(
     '/deleted',
     signInLimit,

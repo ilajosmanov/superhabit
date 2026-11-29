@@ -158,11 +158,13 @@ export const call = (
   path: string,
   {
     phoneDate = new Date().toISOString().slice(0, 10),
+    cf,
     ...init
   }: RequestInit & { phoneDate?: string | null } = {},
   bindings: typeof env = env,
 ) => {
   const request = new Request(`${env.BETTER_AUTH_URL}${path}`, init);
+  if (cf) Object.defineProperty(request, 'cf', { value: cf });
   if (phoneDate) request.headers.set(PHONE_DATE, phoneDate);
   return worker.fetch(request, bindings, proxy.ctx);
 };

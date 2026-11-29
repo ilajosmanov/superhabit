@@ -9,7 +9,6 @@ import {
 } from '@/account/components/sharing-facts';
 import { FAILURE_TEXT } from '@/account/call';
 import { askConsent } from '@/account/ask-consent';
-import { adsAsked } from '@/account/install-facts';
 import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
 import { Sheet } from '@/components/sheet';
@@ -26,6 +25,7 @@ export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => v
   const error = useSelector(actor, (s) => s.context.error);
   const traces = useSelector(actor, (s) => s.context.traces);
   const ads = useSelector(actor, (s) => s.context.ads);
+  const asksAds = useSelector(actor, (s) => s.context.asksAds);
   return (
     <Sheet
       open={!checking}
@@ -48,7 +48,7 @@ export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => v
           )}
           <View className="gap-2">
             <PrimaryButton
-              label={saving ? 'Saving…' : adsAsked ? 'Turn on both' : 'Turn it on'}
+              label={saving ? 'Saving…' : asksAds ? 'Turn on both' : 'Turn it on'}
               disabled={saving}
               onPress={() => actor.send({ type: 'acceptAll' })}
             />
@@ -68,7 +68,7 @@ export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => v
           accessibilityRole="header"
           className="font-sans text-3xl font-light leading-tight tracking-tight text-chalk"
         >
-          {adsAsked ? 'Two ways to help' : 'Train the coach with us'}
+          {asksAds ? 'Two ways to help' : 'Train the coach with us'}
         </Text>
         <Text className="font-sans text-base leading-normal text-soft">
           {reps > 0 ? `Your ${reps} ${reps === 1 ? 'rep was' : 'reps were'}` : 'Your workout was'}{' '}
@@ -76,7 +76,7 @@ export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => v
           turn it on.
         </Text>
       </View>
-      {adsAsked && (
+      {asksAds && (
         <SwitchRow
           {...ADS_CHOICE}
           value={ads}
@@ -84,7 +84,7 @@ export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => v
           disabled={saving}
         />
       )}
-      <View className={adsAsked ? 'gap-6 border-t border-line pt-6' : 'gap-6'}>
+      <View className={asksAds ? 'gap-6 border-t border-line pt-6' : 'gap-6'}>
         <SwitchRow
           label="Train the coach"
           note="Share the points the camera tracks on your body to improve the counter. Never video."
