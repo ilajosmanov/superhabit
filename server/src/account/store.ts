@@ -138,7 +138,7 @@ export async function mergeAccount(db: Db, anonId: string, googleId: string) {
     dropLeft(videoKeepers),
     db
       .update(videoKeepers)
-      .set({ proEndedAt: null })
+      .set({ proEndedAt: null, checkedAt: sql`${videoKeepers.checkedAt} + 1` })
       .where(
         and(
           eq(videoKeepers.userId, googleId),

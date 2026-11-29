@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "3d568864-f651-4f2f-98fc-3bd752d9d38b",
+  "id": "ce0f7d07-910c-43a9-a689-d8df64516b2c",
   "prevIds": ["7319ebbd-fa80-4adb-9b3f-e6f0b9a97a08"],
   "ddl": [
     {
@@ -1458,11 +1458,21 @@
     },
     {
       "table": "video_sweep",
-      "name": "legacy_enabled",
+      "name": "legacy_phase",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
-      "default": "false",
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "video_sweep",
+      "name": "last_issued_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
       "generated": null,
       "entityType": "columns"
     },

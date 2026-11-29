@@ -231,7 +231,8 @@ export const videoSweep = sqliteTable('video_sweep', {
   objectsAfter: text('objects_after').notNull().default(''),
   uploadsAfter: text('uploads_after').notNull().default(''),
   legacyAfter: text('legacy_after').notNull().default(''),
-  legacyEnabled: integer('legacy_enabled', { mode: 'boolean' }).notNull().default(false),
+  legacyPhase: integer('legacy_phase').$type<0 | 1 | 2>().notNull().default(0),
+  lastIssuedAt: integer('last_issued_at').notNull().default(0),
 });
 
 export const videoKeepers = sqliteTable(

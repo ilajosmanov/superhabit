@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vite-plus/test';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { backUp, done, push } from '../__fixtures__/outbox';
 import {
@@ -80,7 +80,7 @@ const fenceThrough = (key: string) =>
 
 beforeEach(async () => {
   await env.DB.prepare(
-    "update video_sweep set cutoff = 0, legacy_enabled = 0, objects_after = '', uploads_after = '', legacy_after = ''",
+    "update video_sweep set cutoff = 0, legacy_phase = 0, objects_after = '', uploads_after = '', legacy_after = ''",
   ).run();
 });
 
@@ -457,6 +457,68 @@ describe('videos: the account goes', () => {
     expect(answer.cloudVideos).toBe(1);
   });
 
+  it('keeps moved clips when a Pro purge resumes after the merge resets the grace period', async () => {
+    const person = {
+      sub: 'google-grace-race',
+      email: 'grace-race@example.com',
+      name: 'Grace Race',
+    };
+    const google = await signIn(person);
+    const googleId = await idOf(google);
+    await push(google, [backUp(true), done('expired-google', null, ['expired-google'])]);
+    await upload(google, 'expired-google');
+    await env.DB.prepare('delete from pro_until where user_id = ?').bind(googleId).run();
+    await proEnded(googleId, Date.now() - 60 * DAY);
+    revenuecat.customers.set(googleId, 'none');
+
+    const anonymous = await anonymously();
+    await push(anonymous, [backUp(true), done('merge-grace', null, ['recently-merged'])]);
+    const key = await upload(anonymous, 'recently-merged');
+
+    let linked: string | undefined;
+    const DB = new Proxy(env.DB, {
+      get(real, name) {
+        if (name !== 'prepare') return Reflect.get(real, name);
+        return (sql: string) => {
+          const statement = real.prepare(sql);
+          if (
+            !sql.startsWith('update "video_keepers"') ||
+            !sql.includes('returning "pro_ended_at"')
+          ) {
+            return statement;
+          }
+          return new Proxy(statement, {
+            get(prepared, method) {
+              if (method !== 'bind') return Reflect.get(prepared, method);
+              return (...params: unknown[]) => {
+                const bound = prepared.bind(...params);
+                return new Proxy(bound, {
+                  get(boundStatement, operation) {
+                    if (operation !== 'raw') return Reflect.get(boundStatement, operation);
+                    return async () => {
+                      const result = await boundStatement.raw();
+                      linked = await link(person, anonymous);
+                      expect(await me(linked)).toMatchObject({
+                        cloudVideos: 2,
+                        videosDeleteOn: null,
+                      });
+                      return result;
+                    };
+                  },
+                });
+              };
+            },
+          });
+        };
+      },
+    });
+    await midnightCron({ ...env, DB });
+    expect(linked).toBeDefined();
+    expect(await me(linked ?? google)).toMatchObject({ cloudVideos: 2 });
+    expect((await askPlay(linked ?? google, 'recently-merged')).status).toBe(200);
+    expect(await env.VIDEOS.head(key)).not.toBeNull();
+  });
+
   it('keeps the Google account’s 30 days when the anonymous account brings no videos', async () => {
     const waiting = { sub: 'google-video-waiting', email: 'waiting@example.com', name: 'Wai Ting' };
     const googleId = await idOf(await signIn(waiting));
@@ -669,6 +731,66 @@ describe('videos: reconciliation', () => {
     expect((await env.VIDEOS.list({ prefix })).objects).toEqual([]);
   });
 
+  it('orders replacements when both links are issued at the same clock time', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('tie', null, ['same-time'])]);
+    const now = Date.now();
+    const sendAt = async (id: ReturnType<typeof crypto.randomUUID>, bytes: string) => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+      const random = vi.spyOn(crypto, 'randomUUID').mockReturnValue(id);
+      let url: string;
+      try {
+        const answer = await askUpload(phone, 'same-time', 0, 'mp4', bytes.length);
+        expect(answer.status).toBe(200);
+        url = (await answer.json<{ url: string }>()).url;
+      } finally {
+        clock.mockRestore();
+        random.mockRestore();
+      }
+      expect((await putVideo(url, new TextEncoder().encode(bytes))).status).toBe(200);
+      expect((await confirm(phone, 'same-time')).status).toBe(204);
+    };
+
+    await sendAt('ffffffff-ffff-4fff-bfff-ffffffffffff', 'first bytes');
+    await sendAt('00000000-0000-4000-8000-000000000000', 'second bytes');
+    expect(await (await askPlay(phone, 'same-time')).text()).toBe('second bytes');
+  });
+
+  it('migrates a healthy legacy row beyond a page of failed copies', async () => {
+    const { cookie: phone, id } = await someone();
+    const names = Array.from({ length: 13 }, (_, i) => 'copy-' + String(i).padStart(2, '0'));
+    await push(phone, [backUp(true), done('migrate-legacy', null, names)]);
+    const keys = names.map((name) => `videos/${id}/${name}-0.mp4`);
+    await Promise.all(keys.map((key) => env.VIDEOS.put(key, key)));
+    await env.DB.batch(
+      names.map((name, i) =>
+        env.DB.prepare("insert into videos values (?, ?, 0, 'mp4', ?)").bind(id, name, keys[i]),
+      ),
+    );
+    const failing = new Set(keys.slice(0, 12));
+    const fetch = globalThis.fetch;
+    const copying = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const source = new Headers(init?.headers).get('x-amz-copy-source');
+      if (source && failing.has(source.slice(env.VIDEOS_BUCKET_NAME.length + 2))) {
+        return new Response('<Error><Code>ServiceUnavailable</Code></Error>', { status: 503 });
+      }
+      return fetch(input, init);
+    });
+    try {
+      await env.DB.prepare('update video_sweep set legacy_phase = 1').run();
+      await expect(midnightCron()).rejects.toThrow();
+      await midnightCron();
+      const [moved] = await keysOf(id);
+      expect(moved).toContain('/migrated/');
+      expect(await (await askPlay(phone, 'copy-12')).text()).toBe(keys[12]);
+    } finally {
+      copying.mockRestore();
+      await dropAll(phone);
+      await env.DB.prepare("update video_sweep set legacy_phase = 2, legacy_after = ''").run();
+      await midnightCron();
+    }
+  });
+
   it('moves a legacy reference before later deleting the abandoned mutable key', async () => {
     const { cookie: phone, id } = await someone();
     await push(phone, [backUp(true), done('legacy-migration', null, ['legacy'])]);
@@ -681,14 +803,27 @@ describe('videos: reconciliation', () => {
     expect(await keysOf(id)).toEqual([]);
     expect(await env.VIDEOS.head(key)).not.toBeNull();
 
-    await env.DB.prepare('update video_sweep set legacy_enabled = 1').run();
-    await midnightCron();
+    await env.DB.prepare('update video_sweep set legacy_phase = 1').run();
+    let migrated = false;
+    const waiting = withBucket({
+      async head(objectKey) {
+        const original = await env.VIDEOS.head(objectKey);
+        if (objectKey === key && !migrated) {
+          migrated = true;
+          await midnightCron();
+          expect(await env.VIDEOS.head(key)).not.toBeNull();
+          await env.VIDEOS.put(key, 'late legacy PUT');
+          await env.DB.prepare("update video_sweep set legacy_phase = 2, legacy_after = ''").run();
+          await midnightCron();
+        }
+        return original;
+      },
+    });
+    const during = await call('/videos/legacy/0.mp4', { headers: { cookie: phone } }, waiting);
+    expect([during.status, await during.text()]).toEqual([200, 'original']);
+    expect(migrated).toBe(true);
     const [copied] = await keysOf(id);
     expect(copied).toContain('/migrated/');
-    await env.VIDEOS.put(key, 'late legacy PUT');
-    expect(await (await askPlay(phone, 'legacy')).text()).toBe('original');
-
-    await midnightCron();
     expect(await env.VIDEOS.head(key)).toBeNull();
     expect(await (await askPlay(phone, 'legacy')).text()).toBe('original');
     expect((await dropAll(phone)).status).toBe(204);

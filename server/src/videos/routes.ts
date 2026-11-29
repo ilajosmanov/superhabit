@@ -7,7 +7,7 @@ import { accountLimit } from '../auth/account-limit';
 import { signedIn } from '../auth/signed-in';
 import type { SignedInRoute } from '../env';
 import { isPro } from '../pro/pro';
-import { dropVideos, findVideo, keepVideo, MAX_VIDEO_BYTES, uploadLink } from './store';
+import { dropVideos, keepVideo, MAX_VIDEO_BYTES, uploadLink, videoKeyFor } from './store';
 
 const FILE = /^(\d{1,3})\.(mp4|mov)$/;
 
@@ -75,28 +75,35 @@ export const videoRoutes = new Hono<SignedInRoute>()
   })
   .get('/videos/:setId/:file', signedIn, fileParams, async (c) => {
     const { setId, take } = c.req.valid('param');
-    const found = await findVideo(c.var.db, c.env.VIDEOS, { userId: c.var.userId, setId, take });
-    if (!found) return c.json({ error: 'no such video' }, 404);
-    const headers = new Headers({
-      'accept-ranges': 'bytes',
-      'content-type': found.key.endsWith('.mov') ? 'video/quicktime' : 'video/mp4',
-      etag: found.httpEtag,
-    });
-    const span = spanOf(c.req.header('range'), found.size);
-    if (span === 'unsatisfiable') {
-      headers.set('content-range', `bytes */${found.size}`);
-      return new Response(null, { status: 416, headers });
+    const takeId = { userId: c.var.userId, setId, take };
+    let missing: string | undefined;
+    for (;;) {
+      const key = await videoKeyFor(c.var.db, takeId);
+      if (!key || key === missing) return c.json({ error: 'no such video' }, 404);
+      const found = await c.env.VIDEOS.head(key);
+      missing = key;
+      if (!found) continue;
+      const headers = new Headers({
+        'accept-ranges': 'bytes',
+        'content-type': key.endsWith('.mov') ? 'video/quicktime' : 'video/mp4',
+        etag: found.httpEtag,
+      });
+      const span = spanOf(c.req.header('range'), found.size);
+      if (span === 'unsatisfiable') {
+        headers.set('content-range', `bytes */${found.size}`);
+        return new Response(null, { status: 416, headers });
+      }
+      const length = span ? span.end - span.start + 1 : found.size;
+      const video = await c.env.VIDEOS.get(
+        key,
+        span ? { range: { offset: span.start, length } } : {},
+      );
+      if (!video) continue;
+      headers.set('content-length', String(length));
+      if (!span) return new Response(video.body, { headers });
+      headers.set('content-range', `bytes ${span.start}-${span.end}/${found.size}`);
+      return new Response(video.body, { status: 206, headers });
     }
-    const length = span ? span.end - span.start + 1 : found.size;
-    const video = await c.env.VIDEOS.get(
-      found.key,
-      span ? { range: { offset: span.start, length } } : {},
-    );
-    if (!video) return c.json({ error: 'no such video' }, 404);
-    headers.set('content-length', String(length));
-    if (!span) return new Response(video.body, { headers });
-    headers.set('content-range', `bytes ${span.start}-${span.end}/${found.size}`);
-    return new Response(video.body, { status: 206, headers });
   })
   .delete('/videos', signedIn, accountLimit, async (c) => {
     await dropVideos(c.var.db, c.var.userId);

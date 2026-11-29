@@ -78,21 +78,40 @@ bash -ac '. ../.env && vp run deploy'                          # production (upl
 
 ### Video backup cutover
 
-Apply the `video_multipart` D1 migration before deploying the new Worker. It adds the backup
+Run the commands from `server/` with the environment loaded. Apply the `video_multipart` D1 migration before deploying the new Worker. It adds the backup
 generation and a single `video_sweep` row. Keep the existing `video_removals` table through the
 cutover so old Workers can finish. Current phone builds use the existing upload and confirmation
 routes. A confirm for an unconfirmed legacy upload returns 503 so the phone can request a new link.
 
-After the last old Worker and scheduled run has finished, enable legacy reconciliation in the
-database for that environment:
+Check for legacy rows whose objects were already missing before switching writers. If the
+environment has any legacy references, add a temporary R2 bucket lock to the `videos/` prefix
+before deploying. The lock protects existing bytes from already-issued PUTs, including ones
+still in flight. Use the environment's video bucket. [R2 bucket locks](https://developers.cloudflare.com/r2/buckets/bucket-locks/)
 
 ```bash
-vp exec wrangler d1 execute reprepgo-staging --env staging --remote --command 'update video_sweep set legacy_enabled = 1 where id = 1'
+vp exec wrangler r2 bucket lock add reprepgo-staging-videos video-cutover videos/ --retention-indefinite
 ```
 
-Use `reprepgo` without `--env staging` for production. The hourly job keeps referenced legacy
-objects readable, copies them to immutable keys, and reclaims the old objects on subsequent scans.
-Check for legacy rows whose objects were already missing before deploying. The job can migrate up
-to 12 legacy objects per run. Compare the legacy inventory with that capacity at cutover and monitor
-full-pass age for the 24-hour account deletion window. The old queue table can be dropped in a
-follow-up migration once legacy Workers are retired and the sweep is enabled.
+After the last old Worker and scheduled run finishes, set `legacy_phase` to 1. The hourly
+job copies up to 12 legacy references per run to immutable keys. It leaves the originals
+under the lock. Check the legacy row count before starting so the cutover fits the 24-hour
+account deletion window.
+
+```bash
+vp exec wrangler d1 execute reprepgo-staging --env staging --remote --command 'update video_sweep set legacy_phase = 1 where id = 1'
+vp exec wrangler d1 execute reprepgo-staging --env staging --remote --command "select count(*) from videos where key glob 'videos/*'"
+```
+
+When legacy references reach zero, remove the temporary lock if you added one and set
+`legacy_phase` to 2. If the environment has zero legacy references once the old Workers
+finish, go straight to phase 2. The sweep reclaims old objects on subsequent passes,
+including late PUTs. Use `reprepgo` without `--env staging` for the production database and
+`reprepgo-videos` for its video bucket.
+
+```bash
+vp exec wrangler r2 bucket lock remove reprepgo-staging-videos --id video-cutover
+vp exec wrangler d1 execute reprepgo-staging --env staging --remote --command "update video_sweep set legacy_phase = 2, legacy_after = '' where id = 1 and not exists (select 1 from videos where key glob 'videos/*')"
+```
+
+The old queue table can be dropped in a follow-up migration once legacy Workers are retired and
+the sweep is enabled.
