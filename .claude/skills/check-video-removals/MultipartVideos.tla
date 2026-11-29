@@ -1,0 +1,168 @@
+----------------------------- MODULE MultipartVideos -----------------------------
+EXTENDS Naturals, FiniteSets
+
+CONSTANTS CheckCutoff, CheckGeneration
+Attempts == 1..2
+Legacy == 3
+Keys == Attempts \cup {Legacy}
+OpenUpload == {"issued", "sending", "part"}
+
+VARIABLES owner, enabled, generation, issuedGeneration, upload, files, observed,
+          cutoff, kept, job, legacyWrites, staleGeneration
+
+vars == <<owner, enabled, generation, issuedGeneration, upload, files, observed,
+          cutoff, kept, job, legacyWrites, staleGeneration>>
+
+Init ==
+  /\ owner = "original"
+  /\ enabled = TRUE
+  /\ generation = 0
+  /\ issuedGeneration = [k \in Attempts |-> 0]
+  /\ upload = [k \in Attempts |-> "unused"]
+  /\ kept \in {0, Legacy}
+  /\ files = {kept} \cap Keys
+  /\ observed = {}
+  /\ cutoff = 0
+  /\ job = <<"idle", 0>>
+  /\ legacyWrites = 1
+  /\ staleGeneration = FALSE
+
+Issue(k) ==
+  /\ owner = "original" /\ enabled
+  /\ k > cutoff /\ upload[k] = "unused"
+  /\ upload' = [upload EXCEPT ![k] = "issued"]
+  /\ issuedGeneration' = [issuedGeneration EXCEPT ![k] = generation]
+  /\ UNCHANGED <<owner, enabled, generation, files, observed, cutoff, kept, job,
+                 legacyWrites, staleGeneration>>
+
+StartPut(k) ==
+  /\ upload[k] = "issued"
+  /\ upload' = [upload EXCEPT ![k] = "sending"]
+  /\ UNCHANGED <<owner, enabled, generation, issuedGeneration, files, observed, cutoff,
+                 kept, job, legacyWrites, staleGeneration>>
+
+FinishPut(k) ==
+  /\ upload[k] = "sending"
+  /\ upload' = [upload EXCEPT ![k] = "part"]
+  /\ UNCHANGED <<owner, enabled, generation, issuedGeneration, files, observed, cutoff,
+                 kept, job, legacyWrites, staleGeneration>>
+
+Complete(k) ==
+  /\ upload[k] = "part"
+  /\ upload' = [upload EXCEPT ![k] = "closed"]
+  /\ files' = files \cup {k}
+  /\ UNCHANGED <<owner, enabled, generation, issuedGeneration, observed, cutoff, kept,
+                 job, legacyWrites, staleGeneration>>
+
+ReadForConfirm(k) ==
+  /\ owner = "original" /\ enabled
+  /\ k \in files /\ k \notin observed
+  /\ k > cutoff /\ issuedGeneration[k] = generation
+  /\ observed' = observed \cup {k}
+  /\ UNCHANGED <<owner, enabled, generation, issuedGeneration, upload, files, cutoff,
+                 kept, job, legacyWrites, staleGeneration>>
+
+Publish(k) ==
+  /\ owner = "original" /\ enabled /\ k \in observed
+  /\ ~CheckGeneration \/ issuedGeneration[k] = generation
+  /\ ~CheckCutoff \/ k > cutoff
+  /\ (kept = Legacy \/ kept <= k)
+  /\ kept' = k
+  /\ observed' = observed \ {k}
+  /\ staleGeneration' = (staleGeneration \/ (issuedGeneration[k] # generation))
+  /\ UNCHANGED <<owner, enabled, generation, issuedGeneration, upload, files, cutoff,
+                 job, legacyWrites>>
+
+DropVideos ==
+  /\ owner = "original" /\ generation = 0
+  /\ generation' = 1 /\ enabled' = FALSE /\ kept' = 0
+  /\ UNCHANGED <<owner, issuedGeneration, upload, files, observed, cutoff, job,
+                 legacyWrites, staleGeneration>>
+
+EnableBackup ==
+  /\ owner = "original" /\ ~enabled
+  /\ enabled' = TRUE
+  /\ UNCHANGED <<owner, generation, issuedGeneration, upload, files, observed, cutoff,
+                 kept, job, legacyWrites, staleGeneration>>
+
+MergeAccount ==
+  /\ owner = "original"
+  /\ owner' = "merged"
+  /\ UNCHANGED <<enabled, generation, issuedGeneration, upload, files, observed, cutoff,
+                 kept, job, legacyWrites, staleGeneration>>
+
+DeleteAccount ==
+  /\ owner # "gone"
+  /\ owner' = "gone" /\ kept' = 0
+  /\ UNCHANGED <<enabled, generation, issuedGeneration, upload, files, observed, cutoff,
+                 job, legacyWrites, staleGeneration>>
+
+AdvanceCutoff ==
+  /\ cutoff < 2 /\ cutoff' = cutoff + 1
+  /\ UNCHANGED <<owner, enabled, generation, issuedGeneration, upload, files, observed,
+                 kept, job, legacyWrites, staleGeneration>>
+
+Retired(k) ==
+  IF k = Legacy THEN TRUE
+  ELSE k <= cutoff \/ owner # "original" \/ issuedGeneration[k] # generation
+
+InspectObject(k) ==
+  /\ job = <<"idle", 0>> /\ k # kept /\ k \in files /\ Retired(k)
+  /\ job' = <<"delete", k>>
+  /\ UNCHANGED <<owner, enabled, generation, issuedGeneration, upload, files, observed,
+                 cutoff, kept, legacyWrites, staleGeneration>>
+
+DeleteObject(k) ==
+  /\ job = <<"delete", k>>
+  /\ files' = files \ {k} /\ job' = <<"idle", 0>>
+  /\ UNCHANGED <<owner, enabled, generation, issuedGeneration, upload, observed, cutoff,
+                 kept, legacyWrites, staleGeneration>>
+
+InspectUpload(k) ==
+  /\ job = <<"idle", 0>> /\ k # kept /\ upload[k] \in OpenUpload /\ Retired(k)
+  /\ job' = <<"abort", k>>
+  /\ UNCHANGED <<owner, enabled, generation, issuedGeneration, upload, files, observed,
+                 cutoff, kept, legacyWrites, staleGeneration>>
+
+AbortUpload(k) ==
+  /\ job = <<"abort", k>>
+  /\ upload' = IF upload[k] \in OpenUpload THEN [upload EXCEPT ![k] = "aborted"] ELSE upload
+  /\ job' = <<"idle", 0>>
+  /\ UNCHANGED <<owner, enabled, generation, issuedGeneration, files, observed, cutoff,
+                 kept, legacyWrites, staleGeneration>>
+
+SweepStops ==
+  /\ job # <<"idle", 0>>
+  /\ job' = <<"idle", 0>>
+  /\ UNCHANGED <<owner, enabled, generation, issuedGeneration, upload, files, observed,
+                 cutoff, kept, legacyWrites, staleGeneration>>
+
+LegacyPutLandsLate ==
+  /\ kept # Legacy /\ Legacy \notin files /\ legacyWrites > 0
+  /\ files' = files \cup {Legacy} /\ legacyWrites' = legacyWrites - 1
+  /\ UNCHANGED <<owner, enabled, generation, issuedGeneration, upload, observed, cutoff,
+                 kept, job, staleGeneration>>
+
+Next ==
+  \/ DropVideos \/ EnableBackup \/ MergeAccount \/ DeleteAccount \/ AdvanceCutoff
+  \/ SweepStops \/ LegacyPutLandsLate
+  \/ \E k \in Attempts :
+      Issue(k) \/ StartPut(k) \/ FinishPut(k) \/ Complete(k) \/ ReadForConfirm(k)
+      \/ Publish(k) \/ InspectUpload(k) \/ AbortUpload(k)
+  \/ \E k \in Keys : InspectObject(k) \/ DeleteObject(k)
+
+Spec == Init /\ [][Next]_vars
+
+FairSpec ==
+  /\ Spec
+  /\ WF_vars(AdvanceCutoff)
+  /\ \A k \in Keys : SF_vars(InspectObject(k)) /\ SF_vars(DeleteObject(k))
+  /\ \A k \in Attempts : SF_vars(InspectUpload(k)) /\ SF_vars(AbortUpload(k))
+
+PublishedExists == kept = 0 \/ kept \in files
+NoStaleGeneration == ~staleGeneration
+
+Absent(k) == k \notin files /\ (IF k = Legacy THEN TRUE ELSE upload[k] \notin OpenUpload)
+EventuallyReclaimed == \A k \in Keys : (Retired(k) /\ k # kept /\ ~Absent(k)) ~> Absent(k)
+
+=============================================================================
