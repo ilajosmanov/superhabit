@@ -44,7 +44,7 @@ import {
   videos,
   workouts,
 } from '../db/schema';
-import { GRACE_MS, keptUnder } from '../videos/store';
+import { GRACE_MS, keptUnder, removeAccountVideos } from '../videos/store';
 
 export async function me(db: Db, userId: string) {
   const [[you], consents, [keeper], [cloud]] = await db.batch([
@@ -87,6 +87,7 @@ export async function deleteAccount(db: Db, userId: string, today: Day) {
   await dropAll(db, userId, asked?.leavesOn ?? today, Date.now());
   await db.batch([
     db.delete(nicknames).where(eq(nicknames.userId, userId)),
+    ...removeAccountVideos(db, userId),
     db.delete(user).where(eq(user.id, userId)),
   ]);
 }
@@ -115,6 +116,7 @@ export async function mergeAccount(db: Db, anonId: string, googleId: string) {
       | typeof changes
       | typeof streakEvents
       | typeof traces
+      | typeof videos
       | typeof videoKeepers
       | typeof videoBackups,
   ) => db.delete(table).where(and(eq(table.userId, anonId), anonLives));
@@ -127,6 +129,7 @@ export async function mergeAccount(db: Db, anonId: string, googleId: string) {
     ),
     dropLeft(changes),
     ...MOVED.map(move),
+    dropLeft(videos),
     move(streakEvents),
     dropLeft(streakEvents),
     move(traces),

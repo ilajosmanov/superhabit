@@ -212,6 +212,10 @@ export const videoBackups = sqliteTable(
   {
     userId: text('user_id').notNull(),
     backingUp: integer('backing_up', { mode: 'boolean' }).notNull(),
+    generation: text('generation')
+      .notNull()
+      .default('')
+      .$defaultFn(() => crypto.randomUUID()),
   },
   (t) => [primaryKey({ columns: [t.userId] })],
 );
@@ -219,6 +223,15 @@ export const videoBackups = sqliteTable(
 export const videoRemovals = sqliteTable('video_removals', {
   seq: integer('seq').primaryKey({ autoIncrement: true }),
   key: text('key').notNull().unique(),
+});
+
+export const videoSweep = sqliteTable('video_sweep', {
+  id: integer('id').primaryKey(),
+  cutoff: integer('cutoff').notNull().default(0),
+  objectsAfter: text('objects_after').notNull().default(''),
+  uploadsAfter: text('uploads_after').notNull().default(''),
+  legacyAfter: text('legacy_after').notNull().default(''),
+  legacyEnabled: integer('legacy_enabled', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const videoKeepers = sqliteTable(

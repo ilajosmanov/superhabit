@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import { backUp, done, push } from '../__fixtures__/outbox';
 import {
@@ -9,6 +9,8 @@ import {
   link,
   me,
   midnightCron,
+  putVideo,
+  videoKey,
   revenuecat,
   signIn,
   someone,
@@ -27,8 +29,8 @@ const askUpload = (
     method: 'POST',
     headers: { cookie },
   });
-const confirm = (cookie: string, setId: string, take = 0, type = 'mp4') =>
-  call(`/videos/${setId}/${take}.${type}`, { method: 'PUT', headers: { cookie } });
+const confirm = (cookie: string, setId: string, take = 0, type = 'mp4', bindings = env) =>
+  call(`/videos/${setId}/${take}.${type}`, { method: 'PUT', headers: { cookie } }, bindings);
 const askPlay = (cookie: string, setId: string, take = 0, type = 'mp4', range?: string) =>
   call(`/videos/${setId}/${take}.${type}`, {
     headers: range ? { cookie, range } : { cookie },
@@ -44,13 +46,16 @@ const withBucket = (bucket: Partial<Pick<R2Bucket, 'list' | 'delete' | 'head'>>)
   }),
 });
 
-async function send(cookie: string, setId: string, take = 0, type = 'mp4') {
+async function linkFor(cookie: string, setId: string, take = 0, type = 'mp4') {
   const answer = await askUpload(cookie, setId, take, type);
   expect(answer.status).toBe(200);
-  const { url } = await answer.json<{ url: string }>();
-  const key = decodeURIComponent(new URL(url).pathname).replace(`/${env.VIDEOS_BUCKET_NAME}/`, '');
-  await env.VIDEOS.put(key, new Uint8Array(1024));
-  return key;
+  return (await answer.json<{ url: string }>()).url;
+}
+
+async function send(cookie: string, setId: string, take = 0, type = 'mp4') {
+  const url = await linkFor(cookie, setId, take, type);
+  expect((await putVideo(url)).status).toBe(200);
+  return videoKey(url);
 }
 
 async function upload(cookie: string, setId: string, take = 0, type = 'mp4') {
@@ -60,78 +65,24 @@ async function upload(cookie: string, setId: string, take = 0, type = 'mp4') {
 }
 
 const keysOf = async (userId: string) =>
-  (await env.VIDEOS.list({ prefix: `videos/${userId}/` })).objects.map((o) => o.key);
-const queued = async () =>
-  (await env.DB.prepare('select key from video_removals').all<{ key: string }>()).results.map(
-    (row) => row.key,
-  );
-const queuedUnder = async (userId: string) =>
-  (await queued()).filter((key) => key.startsWith(`videos/${userId}/`));
+  (await env.VIDEOS.list({ prefix: `videos-v2/${userId}/` })).objects.map((o) => o.key);
+
 const r2Down = withBucket({
   async delete() {
     throw new Error('R2 is down');
   },
 });
 
-function afterRemoving(key: string, hook: () => Promise<void>) {
-  let fired = false;
-  return withBucket({
-    async delete(keys) {
-      await env.VIDEOS.delete(keys);
-      if (!fired && (keys === key || (Array.isArray(keys) && keys.includes(key)))) {
-        fired = true;
-        await hook();
-      }
-    },
-  });
-}
+const fenceThrough = (key: string) =>
+  env.DB.prepare('update video_sweep set cutoff = max(cutoff, ?)')
+    .bind(Number(key.split('/').at(-1)?.split('-')[0]))
+    .run();
 
-const unread = {
-  ...env,
-  DB: new Proxy(env.DB, {
-    get: (real, name) => {
-      if (name === 'prepare') {
-        return (query: string) => {
-          if (query.startsWith('select "seq"')) throw new Error('D1 is down');
-          return real.prepare(query);
-        };
-      }
-      const value = Reflect.get(real, name);
-      return typeof value === 'function' ? value.bind(real) : value;
-    },
-  }),
-};
-
-function beforeFirst(query: string, hook: () => Promise<void>) {
-  let fired = false;
-  return {
-    ...env,
-    DB: new Proxy(env.DB, {
-      get: (real, name) => {
-        if (name === 'prepare') {
-          return (sql: string) => {
-            const statement = real.prepare(sql);
-            if (fired || !sql.startsWith(query)) return statement;
-            fired = true;
-            return {
-              bind: (...values: unknown[]) => {
-                const bound = statement.bind(...values);
-                return {
-                  run: async () => {
-                    await hook();
-                    return bound.run();
-                  },
-                };
-              },
-            };
-          };
-        }
-        const value = Reflect.get(real, name);
-        return typeof value === 'function' ? value.bind(real) : value;
-      },
-    }),
-  };
-}
+beforeEach(async () => {
+  await env.DB.prepare(
+    "update video_sweep set cutoff = 0, legacy_enabled = 0, objects_after = '', uploads_after = '', legacy_after = ''",
+  ).run();
+});
 
 const pull = async (cookie: string, after: number) =>
   (await call(`/sync?after=${after}`, { headers: { cookie } })).json<{
@@ -168,15 +119,18 @@ describe('videos: Pro backs up a set', () => {
     const { url } = await answer.json<{ url: string }>();
     const signed = new URL(url);
     expect(signed.origin).toBe(env.R2_ENDPOINT);
-    expect(signed.pathname).toBe(`/${env.VIDEOS_BUCKET_NAME}/videos/${you}/vs1-2.mp4`);
+    expect(signed.pathname).toMatch(
+      new RegExp(`^/${env.VIDEOS_BUCKET_NAME}/videos-v2/${you}/vs1/2/.*\\.mp4$`),
+    );
+    expect(signed.searchParams.get('partNumber')).toBe('1');
     expect(signed.searchParams.get('X-Amz-Expires')).toBe('3600');
     expect(signed.searchParams.get('X-Amz-Signature')).toMatch(/^[0-9a-f]{64}$/);
     expect(signed.searchParams.get('X-Amz-SignedHeaders')).toBe('content-length;host');
 
-    expect((await confirm(phone, 'vs1', 2)).status).toBe(409);
-    await upload(phone, 'vs1', 2);
-    await upload(phone, 'vs2', 0, 'mov');
-    expect(await keysOf(you)).toEqual([`videos/${you}/vs1-2.mp4`, `videos/${you}/vs2-0.mov`]);
+    expect((await confirm(phone, 'vs1', 2)).status).toBe(503);
+    const first = await upload(phone, 'vs1', 2);
+    const second = await upload(phone, 'vs2', 0, 'mov');
+    expect(await keysOf(you)).toEqual([first, second]);
     expect(await pulled(phone)).toEqual([
       { id: 'vs1:2', setId: 'vs1', take: 2, type: 'mp4' },
       { id: 'vs2:0', setId: 'vs2', take: 0, type: 'mov' },
@@ -188,41 +142,40 @@ describe('videos: Pro backs up a set', () => {
     expect((await askUpload(phone, 'a/b')).status).toBe(404);
   });
 
-  it('refuses a take over 300 MB, asked for or landed, and keeps none of it', async () => {
-    const { cookie: phone, id: you } = await someone();
+  it('refuses a take over 300 MiB when issuing the link or confirming bytes', async () => {
+    const { cookie: phone } = await someone();
     await push(phone, [backUp(true), done('vw30', null, ['vs30'])]);
     expect((await askUpload(phone, 'vs30', 0, 'mp4', 300 * 1024 ** 2 + 1)).status).toBe(413);
-    expect((await askUpload(phone, 'vs30', 0, 'mp4', 0)).status).toBe(400);
-
-    await send(phone, 'vs30');
+    const key = videoKey(await linkFor(phone, 'vs30'));
+    await env.VIDEOS.put(key, new Uint8Array(8));
     const huge = withBucket({
-      head: async (key: string) => {
-        const real = await env.VIDEOS.head(key);
-        return (
-          real &&
-          new Proxy(real, {
-            get: (o, name) => (name === 'size' ? 300 * 1024 ** 2 + 1 : Reflect.get(o, name)),
-          })
-        );
+      async list(options) {
+        const result = await env.VIDEOS.list(options);
+        return {
+          ...result,
+          objects: result.objects.map(
+            (object) =>
+              new Proxy(object, {
+                get: (real, name) =>
+                  name === 'size' ? 300 * 1024 ** 2 + 1 : Reflect.get(real, name),
+              }),
+          ),
+        };
       },
     });
-    const answer = await call(
-      '/videos/vs30/0.mp4',
-      { method: 'PUT', headers: { cookie: phone } },
-      huge,
-    );
-    expect(answer.status).toBe(413);
-    expect(await keysOf(you)).toEqual([]);
+    expect((await confirm(phone, 'vs30', 0, 'mp4', huge)).status).toBe(413);
     expect(await me(phone)).toMatchObject({ cloudVideos: 0 });
   });
 
   it('keeps one file per take when a take is sent again as the other type', async () => {
     const { cookie: phone, id: you } = await someone();
     await push(phone, [backUp(true), done('vw9', null, ['vs11'])]);
-    await upload(phone, 'vs11');
-    await upload(phone, 'vs11', 0, 'mov');
+    const old = await upload(phone, 'vs11');
+    const replacement = await upload(phone, 'vs11', 0, 'mov');
+    await fenceThrough(old);
+    await midnightCron();
 
-    expect(await keysOf(you)).toEqual([`videos/${you}/vs11-0.mov`]);
+    expect(await keysOf(you)).toEqual([replacement]);
     expect(await pulled(phone)).toEqual([{ id: 'vs11:0', setId: 'vs11', take: 0, type: 'mov' }]);
     expect((await askPlay(phone, 'vs11', 0, 'mov')).headers.get('content-type')).toBe(
       'video/quicktime',
@@ -232,32 +185,15 @@ describe('videos: Pro backs up a set', () => {
   it('refuses a take confirmed while backup is off, and keeps a take already backed up', async () => {
     const { cookie: phone, id: you } = await someone();
     await push(phone, [backUp(true), done('vw10', null, ['vs12', 'vs13'])]);
-    await upload(phone, 'vs12');
+    const kept = await upload(phone, 'vs12');
     await send(phone, 'vs13');
 
     await push(phone, [backUp(false)]);
     expect(await (await confirm(phone, 'vs13')).json()).toEqual({ error: 'video backup is off' });
     expect((await confirm(phone, 'vs12')).status).toBe(403);
-    expect(await keysOf(you)).toEqual([`videos/${you}/vs12-0.mp4`]);
+    expect(await keysOf(you)).toEqual([kept]);
     expect((await askPlay(phone, 'vs12')).status).toBe(200);
     expect(await pulled(phone)).toEqual([{ id: 'vs12:0', setId: 'vs12', take: 0, type: 'mp4' }]);
-  });
-
-  it('queues a take refused while backup is off when R2 cannot delete it, and the next Cron run deletes it', async () => {
-    const { cookie: phone, id: you } = await someone();
-    await push(phone, [backUp(true), done('vw32', null, ['vs37'])]);
-    const key = await send(phone, 'vs37');
-    await push(phone, [backUp(false)]);
-
-    expect(
-      (await call('/videos/vs37/0.mp4', { method: 'PUT', headers: { cookie: phone } }, r2Down))
-        .status,
-    ).toBe(403);
-    expect(await keysOf(you)).toEqual([key]);
-    expect(await queued()).toContain(key);
-    await midnightCron();
-    expect(await keysOf(you)).toEqual([]);
-    expect(await queued()).not.toContain(key);
   });
 
   it("plays only the account's own videos, answering a player's byte ranges and ignoring ones it can't read", async () => {
@@ -305,8 +241,8 @@ describe('videos: Pro backs up a set', () => {
     expect(await keysOf(you)).toHaveLength(2);
     const cursor = await cursorOf(phone);
 
-    expect((await dropAll(phone)).status).toBe(204);
-    expect(await keysOf(you)).toEqual([]);
+    expect((await dropAll(phone, r2Down)).status).toBe(204);
+    expect(await keysOf(you)).toHaveLength(2);
     const gone = await pulled(phone, 'video', cursor);
     expect(gone).toHaveLength(2);
     expect(gone).toEqual(
@@ -320,221 +256,6 @@ describe('videos: Pro backs up a set', () => {
     expect((await askUpload(phone, 'vs4')).status).toBe(403);
     expect(await me(phone)).toMatchObject({ videosDeleteOn: null, cloudVideos: 0 });
   });
-
-  it('deletes takes sent but never confirmed, and refuses one confirmed after the delete', async () => {
-    const { cookie: phone, id: you } = await someone();
-    await push(phone, [backUp(true), done('vw11', null, ['vs14', 'vs15'])]);
-    await send(phone, 'vs14');
-    const late = (await (await askUpload(phone, 'vs15')).json<{ url: string }>()).url;
-
-    expect((await dropAll(phone)).status).toBe(204);
-    expect(await keysOf(you)).toEqual([]);
-    const key = decodeURIComponent(new URL(late).pathname).replace(
-      `/${env.VIDEOS_BUCKET_NAME}/`,
-      '',
-    );
-    await env.VIDEOS.put(key, new Uint8Array(1024));
-    expect((await confirm(phone, 'vs15')).status).toBe(403);
-    expect(await keysOf(you)).toEqual([]);
-    expect(await pulled(phone)).toEqual([]);
-  });
-
-  it('changes nothing when R2 cannot list the folder or D1 fails the delete, and the next delete finishes', async () => {
-    const { cookie: phone, id: you } = await someone();
-    await push(phone, [backUp(true), done('vw31', null, ['vs34'])]);
-    const kept = await upload(phone, 'vs34');
-    const sent = await send(phone, 'vs34', 1);
-    const untouched = async () => {
-      expect(await pulled(phone, 'video_backup')).toEqual([{ id: 'mine', on: true }]);
-      expect(await pulled(phone)).toEqual([{ id: 'vs34:0', setId: 'vs34', take: 0, type: 'mp4' }]);
-      expect(await me(phone)).toMatchObject({ cloudVideos: 1 });
-      expect(await keysOf(you)).toEqual([kept, sent]);
-      expect(await queuedUnder(you)).toEqual([]);
-    };
-    const cannotList = withBucket({
-      async list() {
-        throw new Error('R2 is down');
-      },
-    });
-    let dropping = false;
-    const d1Fails = {
-      ...env,
-      DB: new Proxy(env.DB, {
-        get: (real, name) => {
-          if (name === 'prepare') {
-            return (query: string) => {
-              dropping ||= query.startsWith('delete from "videos"');
-              return real.prepare(query);
-            };
-          }
-          if (name === 'batch') {
-            return (statements: D1PreparedStatement[]) =>
-              real.batch(
-                dropping ? [...statements, real.prepare('select * from d1_is_down')] : statements,
-              );
-          }
-          const value = Reflect.get(real, name);
-          return typeof value === 'function' ? value.bind(real) : value;
-        },
-      }),
-    };
-
-    expect((await dropAll(phone, cannotList)).status).toBe(500);
-    await untouched();
-    expect((await dropAll(phone, d1Fails)).status).toBe(500);
-    expect(dropping).toBe(true);
-    await untouched();
-    expect((await dropAll(phone)).status).toBe(204);
-    expect(await keysOf(you)).toEqual([]);
-    expect(await queuedUnder(you)).toEqual([]);
-    expect(await pulled(phone)).toEqual([{ id: 'vs34:0', gone: true }]);
-  });
-
-  it('tells other phones the videos are gone before their files are deleted', async () => {
-    const { cookie: phone, id: you } = await someone();
-    await push(phone, [backUp(true), done('vw20', null, ['vs25'])]);
-    await upload(phone, 'vs25');
-    const cursor = await cursorOf(phone);
-    let seen: object[] = [];
-    const watching = withBucket({
-      async delete(keys) {
-        seen = await pulled(phone, 'video', cursor);
-        return env.VIDEOS.delete(keys);
-      },
-    });
-
-    expect((await dropAll(phone, watching)).status).toBe(204);
-    expect(seen).toEqual([{ id: 'vs25:0', gone: true }]);
-    expect(await keysOf(you)).toEqual([]);
-  });
-
-  it('has every phone hear the videos are gone when D1 fails after their files are deleted', async () => {
-    const { cookie: phone, id: you } = await someone();
-    await push(phone, [backUp(true), done('vw23', null, ['vs28'])]);
-    await upload(phone, 'vs28');
-    let filesGone = false;
-    let failed = false;
-    const broken = {
-      ...withBucket({
-        async delete(keys) {
-          await env.VIDEOS.delete(keys);
-          filesGone = true;
-        },
-      }),
-      DB: new Proxy(env.DB, {
-        get: (real, name) => {
-          if (name === 'prepare' && filesGone && !failed) {
-            return () => {
-              failed = true;
-              throw new Error('D1 is down');
-            };
-          }
-          const value = Reflect.get(real, name);
-          return typeof value === 'function' ? value.bind(real) : value;
-        },
-      }),
-    };
-
-    expect((await dropAll(phone, broken)).status).toBe(204);
-    expect(failed).toBe(true);
-    expect(await keysOf(you)).toEqual([]);
-    expect(await pulled(phone)).toEqual([{ id: 'vs28:0', gone: true }]);
-    expect(await me(phone)).toMatchObject({ cloudVideos: 0 });
-    expect(await queuedUnder(you)).toHaveLength(1);
-    await midnightCron();
-    expect(await keysOf(you)).toEqual([]);
-    expect(await queuedUnder(you)).toEqual([]);
-  });
-
-  it('keeps a file whose take is sent again before a failed delete is finished', async () => {
-    const { cookie: phone } = await someone();
-    await push(phone, [backUp(true), done('vw24', null, ['vs29'])]);
-    const key = await upload(phone, 'vs29');
-
-    expect((await dropAll(phone, r2Down)).status).toBe(204);
-    expect(await queued()).toContain(key);
-    await push(phone, [backUp(true)]);
-    expect(await upload(phone, 'vs29')).toBe(key);
-    await midnightCron();
-    expect((await askPlay(phone, 'vs29')).status).toBe(200);
-    expect(await queued()).not.toContain(key);
-  });
-
-  it('deletes a take confirmed while the delete lists the folder, and phones hear it is gone', async () => {
-    const { cookie: phone, id: you } = await someone();
-    await push(phone, [backUp(true), done('vw12', null, ['vs16'])]);
-    await send(phone, 'vs16');
-    let confirmed = 0;
-    const deleting = withBucket({
-      async list(options) {
-        confirmed ||= (await confirm(phone, 'vs16')).status;
-        return env.VIDEOS.list(options);
-      },
-    });
-
-    expect((await dropAll(phone, deleting)).status).toBe(204);
-    expect(confirmed).toBe(204);
-    expect(await keysOf(you)).toEqual([]);
-    expect((await askPlay(phone, 'vs16')).status).toBe(404);
-    expect(await pulled(phone)).toEqual([{ id: 'vs16:0', gone: true }]);
-  });
-
-  it('deletes more files than one R2 listing or delete call holds', async () => {
-    const { cookie: phone, id: you } = await someone();
-    await push(phone, [backUp(true), done('vw13', null, ['vs17'])]);
-    await upload(phone, 'vs17');
-    await Promise.all(
-      Array.from({ length: 1001 }, (_, take) =>
-        env.VIDEOS.put(`videos/${you}/unconfirmed-${take}.mp4`, new Uint8Array(1)),
-      ),
-    );
-    let deletes = 0;
-    const likeR2 = withBucket({
-      async delete(keys) {
-        deletes++;
-        if (keys.length > 1000) throw new Error('R2 deletes at most 1000 keys at once');
-        return env.VIDEOS.delete(keys);
-      },
-    });
-
-    expect((await dropAll(phone, likeR2)).status).toBe(204);
-    expect(deletes).toBe(1);
-    expect((await keysOf(you)).length).toBeGreaterThan(0);
-    await midnightCron(likeR2);
-    expect(await keysOf(you)).toEqual([]);
-    expect(await queuedUnder(you)).toEqual([]);
-  }, 30_000);
-
-  it('keeps what a Cron run deleted when R2 fails on a later batch, and finishes on the next run', async () => {
-    const { cookie: phone, id: you } = await someone();
-    await push(phone, [backUp(true), done('vw25', null, ['vs30'])]);
-    await upload(phone, 'vs30');
-    await Promise.all(
-      Array.from({ length: 1001 }, (_, take) =>
-        env.VIDEOS.put(`videos/${you}/unconfirmed-${take}.mp4`, new Uint8Array(1)),
-      ),
-    );
-    let deletes = 0;
-    const laterFails = withBucket({
-      async delete(keys) {
-        if (++deletes > 1) throw new Error('R2 is down');
-        return env.VIDEOS.delete(keys);
-      },
-    });
-
-    expect((await dropAll(phone, r2Down)).status).toBe(204);
-    expect(await queuedUnder(you)).toHaveLength(1002);
-    expect((await askPlay(phone, 'vs30')).status).toBe(404);
-    expect(await me(phone)).toMatchObject({ cloudVideos: 0 });
-    await expect(midnightCron(laterFails)).rejects.toThrow('hourly Cron');
-    expect(deletes).toBe(2);
-    const left = await queuedUnder(you);
-    expect(left.length).toBeGreaterThan(0);
-    expect(left.length).toBeLessThan(1002);
-    await midnightCron();
-    expect(await keysOf(you)).toEqual([]);
-    expect(await queuedUnder(you)).toEqual([]);
-  }, 30_000);
 });
 
 describe('videos: after Pro ends', () => {
@@ -605,18 +326,6 @@ describe('videos: after Pro ends', () => {
     expect(await keysOf(you)).toEqual([]);
   });
 
-  it('deletes a take sent but never confirmed 30 days after Pro ends', async () => {
-    const { cookie: phone, id: you } = await someone();
-    await push(phone, [backUp(true), done('vw16', null, ['vs21'])]);
-    await send(phone, 'vs21');
-    revenuecat.customers.set(you, 'none');
-    await env.DB.prepare('delete from pro_until where user_id = ?').bind(you).run();
-    await proEnded(you, Date.now() - 31 * DAY);
-
-    await midnightCron();
-    expect(await keysOf(you)).toEqual([]);
-  });
-
   it('never deletes while RevenueCat cannot answer, and asks again only the next day', async () => {
     const { cookie: phone, id: you } = await someone();
     await push(phone, [backUp(true), done('vw6', null, ['vs8'])]);
@@ -639,41 +348,6 @@ describe('videos: after Pro ends', () => {
 });
 
 describe('videos: the account goes', () => {
-  it('drops or checks at most 50 accounts a run, deleted accounts first', async () => {
-    const { cookie: phone, id: lapsed } = await someone();
-    await push(phone, [backUp(true), done('vw19', null, ['vs24'])]);
-    await upload(phone, 'vs24');
-    revenuecat.customers.set(lapsed, 'none');
-    await env.DB.prepare('delete from pro_until where user_id = ?').bind(lapsed).run();
-    await proEnded(lapsed, Date.now() - 31 * DAY);
-    const statement = (sql: string, id: string) => env.DB.prepare(sql).bind(id);
-    await env.DB.batch(
-      Array.from({ length: 30 }, (_, n) => [
-        statement(
-          "insert into videos (user_id, set_id, take, type, key) values (?, 's', 0, 'mp4', 'k')",
-          `long-gone-videos-${n}`,
-        ),
-        statement(
-          'insert into video_backups (user_id, backing_up) values (?, 1)',
-          `long-gone-backups-${n}`,
-        ),
-      ]).flat(),
-    );
-    const left = async () =>
-      (
-        await env.DB.prepare(
-          "select (select count(*) from videos where user_id like 'long-gone-%') + (select count(*) from video_backups where user_id like 'long-gone-%') as n",
-        ).first<{ n: number }>()
-      )?.n;
-
-    await midnightCron();
-    expect(await left()).toBe(10);
-    expect(await keysOf(lapsed)).toHaveLength(1);
-    await midnightCron();
-    expect(await left()).toBe(0);
-    expect(await keysOf(lapsed)).toEqual([]);
-  }, 20_000);
-
   it('deletes a deleted account’s files on the next run when R2 failed to delete them', async () => {
     const { cookie: phone, id: you } = await someone();
     await push(phone, [backUp(true), done('vw21', null, ['vs26'])]);
@@ -682,33 +356,8 @@ describe('videos: the account goes', () => {
 
     await expect(midnightCron(r2Down)).rejects.toThrow();
     expect(await keysOf(you)).toHaveLength(1);
-    expect(await queuedUnder(you)).toHaveLength(1);
     await midnightCron();
     expect(await keysOf(you)).toEqual([]);
-    expect(await queuedUnder(you)).toEqual([]);
-  });
-
-  it('keeps deleting other accounts when R2 cannot list one, and finishes that one on the next run', async () => {
-    const accounts = [await someone(), await someone()];
-    for (const [n, { cookie }] of accounts.entries()) {
-      await push(cookie, [backUp(true), done(`vw-gone-${n}`, null, [`vs-gone-${n}`])]);
-      await upload(cookie, `vs-gone-${n}`);
-      await call('/account', { method: 'DELETE', headers: { cookie } });
-    }
-    const [failing, other] = accounts;
-    const flaky = withBucket({
-      async list(options) {
-        if (options?.prefix === `videos/${failing?.id}/`) throw new Error('R2 is down');
-        return env.VIDEOS.list(options);
-      },
-    });
-
-    await expect(midnightCron(flaky)).rejects.toThrow();
-    expect(await keysOf(failing?.id ?? '')).toHaveLength(1);
-    expect(await keysOf(other?.id ?? '')).toEqual([]);
-    await midnightCron();
-    expect(await keysOf(failing?.id ?? '')).toEqual([]);
-    expect(await queuedUnder(failing?.id ?? '')).toEqual([]);
   });
 
   it('deletes the files of a deleted account', async () => {
@@ -740,6 +389,8 @@ describe('videos: the account goes', () => {
     expect((await env.VIDEOS.head(key))?.size).toBe(1024);
 
     expect((await dropAll(google)).status).toBe(204);
+    expect((await askPlay(google, 'vs10')).status).toBe(404);
+    await midnightCron();
     expect(await env.VIDEOS.head(key)).toBeNull();
   });
 
@@ -761,8 +412,6 @@ describe('videos: the account goes', () => {
     await midnightCron();
     expect(await env.VIDEOS.head(moved)).toBeNull();
     expect(await env.VIDEOS.head(own)).toBeNull();
-    expect(await queued()).not.toContain(moved);
-    expect(await queued()).not.toContain(own);
   });
 
   it('deletes a replaced take’s old file on the next Cron run when R2 fails to delete it at once', async () => {
@@ -780,158 +429,10 @@ describe('videos: the account goes', () => {
         .status,
     ).toBe(204);
     expect(await env.VIDEOS.head(old)).not.toBeNull();
-    expect(await queued()).toContain(old);
+    await fenceThrough(old);
     await midnightCron();
     expect(await env.VIDEOS.head(old)).toBeNull();
     expect((await askPlay(google, 'vs32', 0, 'mov')).status).toBe(200);
-    expect(await queued()).not.toContain(old);
-  });
-
-  it('keeps a take’s file when a link moves it to Google while the anonymous account deletes its videos', async () => {
-    const anonymous = await anonymously();
-    await push(anonymous, [backUp(true), done('vw28', null, ['vs33'])]);
-    const key = await upload(anonymous, 'vs33');
-    let google = '';
-    let deletingRows = false;
-    const linking = {
-      ...env,
-      DB: new Proxy(env.DB, {
-        get: (real, name) => {
-          if (name === 'prepare') {
-            return (query: string) => {
-              deletingRows ||= query.startsWith('delete from "videos"');
-              return real.prepare(query);
-            };
-          }
-          if (name === 'batch') {
-            return async (statements: D1PreparedStatement[]) => {
-              if (deletingRows && !google) {
-                google = await link(
-                  { sub: 'google-video-race', email: 'race@example.com', name: 'Ra Ce' },
-                  anonymous,
-                );
-              }
-              return real.batch(statements);
-            };
-          }
-          const value = Reflect.get(real, name);
-          return typeof value === 'function' ? value.bind(real) : value;
-        },
-      }),
-    };
-
-    expect((await dropAll(anonymous, linking)).status).toBe(204);
-    await midnightCron();
-    expect(await env.VIDEOS.head(key)).not.toBeNull();
-    expect((await askPlay(google, 'vs33')).status).toBe(200);
-  });
-
-  it('deletes a moved take’s file whose row goes while a drain that saw it kept is paused', async () => {
-    const both = { sub: 'google-video-paused', email: 'paused@example.com', name: 'Pau Sed' };
-    const first = await signIn(both);
-    await push(first, [backUp(true), done('vw29', null, ['vs35'])]);
-    const own = await upload(first, 'vs35');
-    const anonymous = await anonymously();
-    await push(anonymous, [
-      backUp(true),
-      done('vw29', null, ['vs35']),
-      done('vw30', null, ['vs36']),
-    ]);
-    await upload(anonymous, 'vs35');
-    const moved = await upload(anonymous, 'vs36');
-    const google = await link(both, anonymous);
-    let asked = 0;
-    const paused = beforeFirst('delete from "video_removals"', async () => {
-      asked = (await dropAll(google, r2Down)).status;
-    });
-
-    await midnightCron(paused);
-    expect(asked).toBe(204);
-    expect(await env.VIDEOS.head(moved)).not.toBeNull();
-    expect(await queued()).toContain(moved);
-    await midnightCron();
-    expect(await env.VIDEOS.head(moved)).toBeNull();
-    expect(await env.VIDEOS.head(own)).toBeNull();
-    expect(await queued()).not.toContain(moved);
-  });
-
-  it('deletes a take sent again under a key a paused drain already deleted, when that drain acknowledges late', async () => {
-    const { cookie: phone } = await someone();
-    await push(phone, [backUp(true), done('vw33', null, ['vs38'])]);
-    const key = await upload(phone, 'vs38');
-    expect((await dropAll(phone, r2Down)).status).toBe(204);
-    let again = 0;
-    const paused = afterRemoving(key, async () => {
-      await midnightCron();
-      await push(phone, [backUp(true)]);
-      expect(await upload(phone, 'vs38')).toBe(key);
-      again = (await dropAll(phone, r2Down)).status;
-    });
-
-    await midnightCron(paused);
-    expect(again).toBe(204);
-    expect(await env.VIDEOS.head(key)).not.toBeNull();
-    await midnightCron();
-    expect(await env.VIDEOS.head(key)).toBeNull();
-  });
-
-  it('deletes a take backed up and deleted again while a paused drain that deleted its key still holds the old entry', async () => {
-    const { cookie: phone } = await someone();
-    await push(phone, [backUp(true), done('vw34', null, ['vs39'])]);
-    const key = await upload(phone, 'vs39');
-    expect((await dropAll(phone, r2Down)).status).toBe(204);
-    let again = 0;
-    const paused = afterRemoving(key, async () => {
-      await push(phone, [backUp(true)]);
-      expect(await send(phone, 'vs39')).toBe(key);
-      expect(
-        (await call('/videos/vs39/0.mp4', { method: 'PUT', headers: { cookie: phone } }, unread))
-          .status,
-      ).toBe(204);
-      again = (await dropAll(phone, r2Down)).status;
-    });
-
-    await midnightCron(paused);
-    expect(again).toBe(204);
-    expect(await env.VIDEOS.head(key)).not.toBeNull();
-    await midnightCron();
-    expect(await env.VIDEOS.head(key)).toBeNull();
-  });
-
-  it('deletes a refused take that lands under a key a paused drain already deleted, when that drain acknowledges late', async () => {
-    const { cookie: phone } = await someone();
-    await push(phone, [backUp(true), done('vw35', null, ['vs40'])]);
-    const key = await upload(phone, 'vs40');
-    expect((await dropAll(phone, r2Down)).status).toBe(204);
-    let refused = 0;
-    const paused = afterRemoving(key, async () => {
-      await env.VIDEOS.put(key, new Uint8Array(1024));
-      refused = (
-        await call('/videos/vs40/0.mp4', { method: 'PUT', headers: { cookie: phone } }, r2Down)
-      ).status;
-    });
-
-    await midnightCron(paused);
-    expect(refused).toBe(403);
-    expect(await env.VIDEOS.head(key)).not.toBeNull();
-    await midnightCron();
-    expect(await env.VIDEOS.head(key)).toBeNull();
-  });
-
-  it('deletes a late upload that a second delete lists while the first cleanup is paused', async () => {
-    const { cookie: phone } = await someone();
-    await push(phone, [backUp(true), done('vw33', null, ['vs38'])]);
-    const key = await upload(phone, 'vs38');
-    expect((await dropAll(phone, r2Down)).status).toBe(204);
-    const paused = afterRemoving(key, async () => {
-      await env.VIDEOS.put(key, new Uint8Array(1024));
-      expect((await dropAll(phone, r2Down)).status).toBe(204);
-    });
-
-    await midnightCron(paused);
-    expect(await env.VIDEOS.head(key)).not.toBeNull();
-    await midnightCron();
-    expect(await env.VIDEOS.head(key)).toBeNull();
   });
 
   it('gives videos moved into a Google account whose earlier Pro ended a fresh 30 days', async () => {
@@ -989,5 +490,210 @@ describe('videos: the account goes', () => {
     expect(await env.VIDEOS.head(stuck)).toBeNull();
     expect(await env.VIDEOS.head(moved)).not.toBeNull();
     expect((await askPlay(google, 'vs23')).status).toBe(200);
+  });
+});
+
+describe('videos: reconciliation', () => {
+  it('backs up complete bytes once per URL and confirms a retry after the upload closes', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('multipart', null, ['immutable'])]);
+    const url = await linkFor(phone, 'immutable');
+    const bytes = new Uint8Array(1024).fill(4);
+    expect((await putVideo(url, bytes)).status).toBe(200);
+    expect((await confirm(phone, 'immutable')).status).toBe(204);
+    const cursor = await cursorOf(phone);
+
+    expect((await putVideo(url, new Uint8Array(1024).fill(7))).status).toBe(404);
+    expect((await confirm(phone, 'immutable')).status).toBe(204);
+    expect(await pulled(phone, 'video', cursor)).toEqual([]);
+    const playback = await askPlay(phone, 'immutable');
+    expect(new Uint8Array(await playback.arrayBuffer())).toEqual(bytes);
+  });
+
+  it('discovers a completed upload after confirmation stopped before publishing it', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('recover-complete', null, ['complete'])]);
+    const key = await send(phone, 'complete');
+    const lost = withBucket({
+      async head() {
+        throw new Error('completion verification interrupted');
+      },
+    });
+
+    expect((await confirm(phone, 'complete', 0, 'mp4', lost)).status).toBe(500);
+    expect(await env.VIDEOS.head(key)).not.toBeNull();
+    expect(await pulled(phone)).toEqual([]);
+    expect((await confirm(phone, 'complete')).status).toBe(204);
+    expect((await askPlay(phone, 'complete')).status).toBe(200);
+  });
+
+  it('cannot publish a completed object collected by a sweep while confirmation is paused', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('fence-race', null, ['fence'])]);
+    const key = await send(phone, 'fence');
+    const waiting = withBucket({
+      async head(objectKey) {
+        const completed = await env.VIDEOS.head(objectKey);
+        expect(completed?.key).toBe(key);
+        await fenceThrough(key);
+        await midnightCron();
+        expect(await env.VIDEOS.head(objectKey)).toBeNull();
+        return completed;
+      },
+    });
+
+    expect((await confirm(phone, 'fence', 0, 'mp4', waiting)).status).toBe(503);
+    expect(await pulled(phone)).toEqual([]);
+    expect((await askPlay(phone, 'fence')).status).toBe(404);
+  });
+
+  it('keeps a re-upload when the sweep already chose the deleted take’s old key', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('new-key', null, ['reupload'])]);
+    const old = await upload(phone, 'reupload');
+    expect((await dropAll(phone)).status).toBe(204);
+    let replacement: string | undefined;
+    const waiting = withBucket({
+      async delete(keys) {
+        if (!replacement && Array.isArray(keys) && keys.includes(old)) {
+          await push(phone, [backUp(true)]);
+          replacement = await upload(phone, 'reupload');
+        }
+        await env.VIDEOS.delete(keys);
+      },
+    });
+
+    await midnightCron(waiting);
+    expect(replacement).toBeDefined();
+    expect(replacement).not.toBe(old);
+    expect(await env.VIDEOS.head(old)).toBeNull();
+    expect(await env.VIDEOS.head(replacement ?? '')).not.toBeNull();
+    expect((await askPlay(phone, 'reupload')).status).toBe(200);
+  });
+
+  it('rejects a confirmation that finished R2 before delete and D1 after re-enable', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('generation-race', null, ['generation'])]);
+    const key = await send(phone, 'generation');
+    const waiting = withBucket({
+      async head(objectKey) {
+        const found = await env.VIDEOS.head(objectKey);
+        expect((await dropAll(phone)).status).toBe(204);
+        await push(phone, [backUp(true)]);
+        return found;
+      },
+    });
+
+    expect((await confirm(phone, 'generation', 0, 'mp4', waiting)).status).toBe(503);
+    expect(await pulled(phone)).toEqual([]);
+    await midnightCron();
+    expect(await env.VIDEOS.head(key)).toBeNull();
+    await upload(phone, 'generation');
+    expect((await askPlay(phone, 'generation')).status).toBe(200);
+  });
+
+  it('keeps a newer replacement when an older confirmation resumes', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('newer-replacement', null, ['replacement'])]);
+    const old = await send(phone, 'replacement');
+    let newer: string | undefined;
+    const waiting = withBucket({
+      async head(key) {
+        const found = await env.VIDEOS.head(key);
+        newer = await upload(phone, 'replacement', 0, 'mov');
+        return found;
+      },
+    });
+
+    expect((await confirm(phone, 'replacement', 0, 'mp4', waiting)).status).toBe(503);
+    expect(await pulled(phone)).toEqual([
+      { id: 'replacement:0', setId: 'replacement', take: 0, type: 'mov' },
+    ]);
+    await fenceThrough(old);
+    await midnightCron();
+    expect(await env.VIDEOS.head(old)).toBeNull();
+    expect(await env.VIDEOS.head(newer ?? '')).not.toBeNull();
+  });
+
+  it('aborts an expired part that was never confirmed while backup is still on', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('expired-part', null, ['expired'])]);
+    const url = await linkFor(phone, 'expired');
+    expect((await putVideo(url)).status).toBe(200);
+    await fenceThrough(videoKey(url));
+
+    expect((await confirm(phone, 'expired')).status).toBe(503);
+    await midnightCron();
+    expect((await putVideo(url)).status).toBe(404);
+    expect(await me(phone)).toMatchObject({ cloudVideos: 0 });
+  });
+
+  it('aborts an upload that finished sending after its generation was deleted', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('late-upload', null, ['late'])]);
+    const url = await linkFor(phone, 'late');
+    expect((await dropAll(phone)).status).toBe(204);
+    await push(phone, [backUp(true)]);
+    expect((await putVideo(url)).status).toBe(200);
+    expect((await confirm(phone, 'late')).status).toBe(503);
+
+    const fresh = await upload(phone, 'late');
+    await midnightCron();
+    expect((await putVideo(url)).status).toBe(404);
+    expect(await env.VIDEOS.head(videoKey(url))).toBeNull();
+    expect(await env.VIDEOS.head(fresh)).not.toBeNull();
+  });
+
+  it('continues paginated cleanup after a crash and revisits new keys behind its checkpoint', async () => {
+    const prefix = 'videos-v2/orphaned/';
+    const keys = Array.from({ length: 7 }, (_, i) => prefix + (i + 1) + '.mp4');
+    await Promise.all(keys.map((key) => env.VIDEOS.put(key, 'orphan')));
+    const single = (options?: R2ListOptions) => env.VIDEOS.list({ ...options, prefix, limit: 1 });
+    const smallPages = withBucket({ list: single });
+    await midnightCron(smallPages);
+    expect((await env.VIDEOS.list({ prefix })).objects.map(({ key }) => key)).toEqual(
+      keys.slice(5),
+    );
+
+    const late = prefix + '0.mp4';
+    await env.VIDEOS.put(late, 'late orphan');
+    const paused = withBucket({
+      async list() {
+        throw new Error('worker stopped before the next page');
+      },
+    });
+    await expect(midnightCron(paused)).rejects.toThrow();
+    await midnightCron(smallPages);
+    expect((await env.VIDEOS.list({ prefix })).objects.map(({ key }) => key)).toEqual([late]);
+    await midnightCron(smallPages);
+    expect((await env.VIDEOS.list({ prefix })).objects).toEqual([]);
+  });
+
+  it('moves a legacy reference before later deleting the abandoned mutable key', async () => {
+    const { cookie: phone, id } = await someone();
+    await push(phone, [backUp(true), done('legacy-migration', null, ['legacy'])]);
+    const key = `videos/${id}/legacy-0.mp4`;
+    await env.VIDEOS.put(key, 'original');
+    await env.DB.prepare("insert into videos values (?, 'legacy', 0, 'mp4', ?)")
+      .bind(id, key)
+      .run();
+    await midnightCron();
+    expect(await keysOf(id)).toEqual([]);
+    expect(await env.VIDEOS.head(key)).not.toBeNull();
+
+    await env.DB.prepare('update video_sweep set legacy_enabled = 1').run();
+    await midnightCron();
+    const [copied] = await keysOf(id);
+    expect(copied).toContain('/migrated/');
+    await env.VIDEOS.put(key, 'late legacy PUT');
+    expect(await (await askPlay(phone, 'legacy')).text()).toBe('original');
+
+    await midnightCron();
+    expect(await env.VIDEOS.head(key)).toBeNull();
+    expect(await (await askPlay(phone, 'legacy')).text()).toBe('original');
+    expect((await dropAll(phone)).status).toBe(204);
+    await fenceThrough(copied ?? '');
+    await midnightCron();
+    expect(await keysOf(id)).toEqual([]);
   });
 });

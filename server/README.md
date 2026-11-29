@@ -19,7 +19,7 @@ lint holds those layers.
 | `src/consents/`  | consents to share traces and video, and to ads                 |
 | `src/ads/`       | the install event an ads consent sends to Meta                 |
 | `src/traces/`    | shared traces into R2, their deletion and sweep                |
-| `src/videos/`    | Pro video backups: signed R2 links, 30 days after Pro          |
+| `src/videos/`    | Pro video backup, multipart upload, 30-day Pro retention       |
 | `src/nicknames/` | nicknames: signed-in only, unique ignoring case, never reused  |
 | `src/arenas/`    | karma by season, arenas: publish, list, join, judge, pay out   |
 | `src/coach/`     | Pro's 30-day review, then next month's challenges              |
@@ -75,3 +75,24 @@ bash -ac '. ../.env && vp run deploy'                          # production (upl
 - Buckets: `reprepgo-videos` and `reprepgo-staging-videos` (`vp exec wrangler r2 bucket create <name>
   --location enam`) next to the trace buckets.
 - After changing Better Auth's plugins: `vp exec auth generate --config <file> --output src/db/auth-schema.ts`.
+
+### Video backup cutover
+
+Apply the `video_multipart` D1 migration before deploying the new Worker. It adds the backup
+generation and a single `video_sweep` row. Keep the existing `video_removals` table through the
+cutover so old Workers can finish. Current phone builds use the existing upload and confirmation
+routes. A confirm for an unconfirmed legacy upload returns 503 so the phone can request a new link.
+
+After the last old Worker and scheduled run has finished, enable legacy reconciliation in the
+database for that environment:
+
+```bash
+vp exec wrangler d1 execute reprepgo-staging --env staging --remote --command 'update video_sweep set legacy_enabled = 1 where id = 1'
+```
+
+Use `reprepgo` without `--env staging` for production. The hourly job keeps referenced legacy
+objects readable, copies them to immutable keys, and reclaims the old objects on subsequent scans.
+Check for legacy rows whose objects were already missing before deploying. The job can migrate up
+to 12 legacy objects per run. Compare the legacy inventory with that capacity at cutover and monitor
+full-pass age for the 24-hour account deletion window. The old queue table can be dropped in a
+follow-up migration once legacy Workers are retired and the sweep is enabled.
