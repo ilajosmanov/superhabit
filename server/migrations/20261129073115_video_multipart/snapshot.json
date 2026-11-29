@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "ce0f7d07-910c-43a9-a689-d8df64516b2c",
+  "id": "f959b15f-bf64-42e3-b7b2-ea416e6aee31",
   "prevIds": ["7319ebbd-fa80-4adb-9b3f-e6f0b9a97a08"],
   "ddl": [
     {
@@ -78,10 +78,6 @@
     },
     {
       "name": "video_keepers",
-      "entityType": "tables"
-    },
-    {
-      "name": "video_removals",
       "entityType": "tables"
     },
     {
@@ -1387,26 +1383,6 @@
       "entityType": "columns"
     },
     {
-      "table": "video_removals",
-      "name": "seq",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": true,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "video_removals",
-      "name": "key",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "video_sweep",
       "name": "id",
       "type": "integer",
@@ -1443,26 +1419,6 @@
       "notNull": true,
       "autoincrement": false,
       "default": "''",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "video_sweep",
-      "name": "legacy_after",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "''",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "video_sweep",
-      "name": "legacy_phase",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "0",
       "generated": null,
       "entityType": "columns"
     },
@@ -2492,13 +2448,6 @@
       "entityType": "pks"
     },
     {
-      "table": "video_removals",
-      "name": "video_removals_pk",
-      "columns": ["seq"],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "video_sweep",
       "name": "video_sweep_pk",
       "columns": ["id"],
@@ -2548,13 +2497,6 @@
       "entityType": "uniques"
     },
     {
-      "table": "video_removals",
-      "name": "video_removals_key_unique",
-      "columns": ["key"],
-      "nameExplicit": false,
-      "entityType": "uniques"
-    },
-    {
       "table": "session",
       "name": "session_token_unique",
       "columns": ["token"],
@@ -2572,6 +2514,12 @@
       "table": "consents",
       "name": "consents_kind",
       "value": "\"kind\" in ('traces', 'video', 'ads')",
+      "entityType": "checks"
+    },
+    {
+      "table": "video_sweep",
+      "name": "video_sweep_singleton",
+      "value": "\"id\" = 1",
       "entityType": "checks"
     },
     {

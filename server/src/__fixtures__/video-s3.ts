@@ -42,17 +42,6 @@ export function videoS3(bucket: R2Bucket, name: string) {
         },
       });
     }
-    if (method === 'PUT' && !query.has('uploadId')) {
-      const headers = new Headers(init?.headers);
-      const sourceKey = decodeURIComponent(headers.get('x-amz-copy-source') ?? '').slice(
-        bucketPath.length,
-      );
-      const source = await bucket.get(sourceKey);
-      if (!source) return response({ Error: { Code: 'NoSuchKey' } }, 404);
-      if (source.httpEtag !== headers.get('x-amz-copy-source-if-match')) return precondition();
-      const copied = await bucket.put(key, await source.arrayBuffer());
-      return copied ? response({ CopyObjectResult: { ETag: copied.httpEtag } }) : precondition();
-    }
     const slot = pending.get(key);
     if (method === 'DELETE') {
       if (slot && query.get('uploadId') === slot.upload.uploadId) {

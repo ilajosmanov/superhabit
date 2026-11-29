@@ -220,20 +220,17 @@ export const videoBackups = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId] })],
 );
 
-export const videoRemovals = sqliteTable('video_removals', {
-  seq: integer('seq').primaryKey({ autoIncrement: true }),
-  key: text('key').notNull().unique(),
-});
-
-export const videoSweep = sqliteTable('video_sweep', {
-  id: integer('id').primaryKey(),
-  cutoff: integer('cutoff').notNull().default(0),
-  objectsAfter: text('objects_after').notNull().default(''),
-  uploadsAfter: text('uploads_after').notNull().default(''),
-  legacyAfter: text('legacy_after').notNull().default(''),
-  legacyPhase: integer('legacy_phase').$type<0 | 1 | 2>().notNull().default(0),
-  lastIssuedAt: integer('last_issued_at').notNull().default(0),
-});
+export const videoSweep = sqliteTable(
+  'video_sweep',
+  {
+    id: integer('id').primaryKey(),
+    cutoff: integer('cutoff').notNull().default(0),
+    objectsAfter: text('objects_after').notNull().default(''),
+    uploadsAfter: text('uploads_after').notNull().default(''),
+    lastIssuedAt: integer('last_issued_at').notNull().default(0),
+  },
+  (t) => [check('video_sweep_singleton', sql`${t.id} = 1`)],
+);
 
 export const videoKeepers = sqliteTable(
   'video_keepers',

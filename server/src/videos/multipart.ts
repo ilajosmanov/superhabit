@@ -56,11 +56,7 @@ async function s3(
   const result = xml.parse(await response.text());
   const code = z.object({ Error: z.object({ Code: z.string() }) }).safeParse(result);
   if (code.success) {
-    if (
-      ['NoSuchUpload', 'NoSuchKey', 'InvalidPart', 'PreconditionFailed'].includes(
-        code.data.Error.Code,
-      )
-    ) {
+    if (['NoSuchUpload', 'InvalidPart', 'PreconditionFailed'].includes(code.data.Error.Code)) {
       return null;
     }
     throw new Error(`R2 ${method}: ${code.data.Error.Code}`);
@@ -94,11 +90,11 @@ const listing = z.object({
   }),
 });
 
-export async function multipartPage(env: Bindings, prefix: string, after = '', limit = 1000) {
+export async function multipartPage(env: Bindings, prefix: string, after = '') {
   const query = {
     uploads: '',
     prefix,
-    'max-uploads': String(limit),
+    'max-uploads': '1000',
     ...(after ? { 'key-marker': after } : {}),
   };
   const result = listing.parse(await s3(env, 'GET', '', query)).ListMultipartUploadsResult;
@@ -152,21 +148,4 @@ export async function finishPart(env: Bindings, upload: Multipart, mostBytes: nu
 
 export async function abortUpload(env: Bindings, { key, uploadId }: Multipart) {
   await s3(env, 'DELETE', key, { uploadId }, undefined, undefined, 5_000);
-}
-
-export async function copyLegacyVideo(env: Bindings, source: R2Object, target: string) {
-  await s3(
-    env,
-    'PUT',
-    target,
-    {},
-    {
-      'x-amz-copy-source': '/' + env.VIDEOS_BUCKET_NAME + '/' + pathOf(source.key),
-      'x-amz-copy-source-if-match': source.httpEtag,
-      'cf-copy-destination-if-none-match': '*',
-    },
-    undefined,
-    35_000,
-  );
-  return env.VIDEOS.head(target);
 }

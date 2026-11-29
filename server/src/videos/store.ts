@@ -14,14 +14,7 @@ import {
 import type { Bindings } from '../env';
 import { isPro } from '../pro/pro';
 import { videoId } from '../sync/store';
-import {
-  abortUpload,
-  copyLegacyVideo,
-  finishPart,
-  multipartPage,
-  partUrl,
-  type Multipart,
-} from './multipart';
+import { abortUpload, finishPart, multipartPage, partUrl, type Multipart } from './multipart';
 
 const HOUR = 3_600_000;
 const ADMISSION_MS = 6 * HOUR;
@@ -31,7 +24,6 @@ const CHECK_EVERY_MS = 20 * HOUR;
 const CHECKS_PER_RUN = 50;
 const PAGES_PER_RUN = 5;
 const ABORTS_PER_RUN = 100;
-const LEGACY_COPIES_PER_RUN = 12;
 const PREFIX = 'videos-v2/';
 const LEGACY = 'videos/';
 
@@ -43,9 +35,8 @@ const prefixOf = (take: Take, generation: string) =>
 const attempt = (at: number, type: Upload['type']) =>
   `${String(at).padStart(13, '0')}-${crypto.randomUUID()}.${type}`;
 const issuedAt = (key: string) => Number(key.split('/').at(-1)?.split('-', 1)[0]);
-const under = (root: string, userId: string) =>
-  and(gte(videos.key, `${root}${userId}/`), lt(videos.key, `${root}${userId}0`));
-export const keptUnder = (userId: string) => or(under(LEGACY, userId), under(PREFIX, userId));
+export const keptUnder = (userId: string) =>
+  and(gte(videos.key, `${PREFIX}${userId}/`), lt(videos.key, `${PREFIX}${userId}0`));
 
 const ofTake = ({ userId, setId, take }: Take) =>
   and(eq(videos.userId, userId), eq(videos.setId, setId), eq(videos.take, take));
@@ -129,7 +120,7 @@ async function landedVideo(
     completedUnder(env.VIDEOS, prefix),
     pendingUnder(env, prefix),
   ]);
-  const candidates = [...done, ...pending]
+  const [candidate] = [...done, ...pending]
     .filter(
       ({ key }) =>
         key.startsWith(prefix) &&
@@ -138,46 +129,30 @@ async function landedVideo(
         (!kept?.startsWith(prefix) || key > kept),
     )
     .sort((a, b) => (a.key > b.key ? -1 : Number(a.key < b.key)));
-  for (const candidate of candidates) {
-    const object =
-      'uploadId' in candidate ? await finishPart(env, candidate, MAX_VIDEO_BYTES) : candidate;
-    if (object === 'tooBig' || (object && object.size > MAX_VIDEO_BYTES)) return 'tooBig';
-    if (object) return object;
-  }
-  return null;
+  if (!candidate) return null;
+  const object =
+    'uploadId' in candidate ? await finishPart(env, candidate, MAX_VIDEO_BYTES) : candidate;
+  return object && object !== 'tooBig' && object.size > MAX_VIDEO_BYTES ? 'tooBig' : object;
 }
 
 export async function keepVideo(db: Db, env: Bindings, take: Upload, pro: boolean) {
   if (!pro) return 'notPro';
   const [[backup], [kept], [sweep]] = await db.batch([
     backupOf(db, take.userId),
-    db.select({ key: videos.key, type: videos.type }).from(videos).where(ofTake(take)),
+    db.select({ key: videos.key }).from(videos).where(ofTake(take)),
     db.select({ cutoff: videoSweep.cutoff }).from(videoSweep).where(eq(videoSweep.id, 1)),
   ]);
   if (!backup?.backingUp) return 'backupOff';
   const prefix = prefixOf(take, backup.generation);
   const landed = await landedVideo(env, take, prefix, sweep?.cutoff ?? 0, kept?.key);
+  if (landed === 'tooBig') return 'tooBig';
+  if (!landed) return 'retry';
   const mayKeep = and(
     backupOwner(db, take.userId),
     synced(db, take),
     eq(videoBackups.backingUp, true),
     eq(videoBackups.generation, backup.generation),
   );
-  if (landed === 'tooBig') return 'tooBig';
-  if (!landed) {
-    if (kept?.type !== take.type || !(await env.VIDEOS.head(kept.key))) return 'retry';
-    const [unchanged] = await db
-      .select({ key: videos.key })
-      .from(videos)
-      .where(
-        and(
-          ofTake(take),
-          eq(videos.key, kept.key),
-          exists(db.select().from(videoBackups).where(mayKeep)),
-        ),
-      );
-    return unchanged ? 'kept' : 'retry';
-  }
   const { key } = landed;
   const available = and(mayKeep, admitted(issuedAt(key)));
   const now = Date.now();
@@ -343,19 +318,19 @@ async function collectible(db: Db, keys: string[]) {
   return new Set(rows.map(({ key }) => key));
 }
 
-async function sweepObjects(env: Bindings, db: Db, after: string, root: string) {
-  const legacy = root === LEGACY;
-  const checkpoint = legacy ? videoSweep.legacyAfter : videoSweep.objectsAfter;
+async function sweepObjects(env: Bindings, db: Db, after: string) {
   const failed: unknown[] = [];
   for (let pageNo = 0; pageNo < PAGES_PER_RUN; pageNo++) {
     const page = await env.VIDEOS.list({
-      prefix: root,
+      prefix: 'videos',
       startAfter: after || undefined,
       limit: 1000,
     });
     const garbage = await collectible(
       db,
-      page.objects.map(({ key }) => key),
+      page.objects
+        .map(({ key }) => key)
+        .filter((key) => key.startsWith(PREFIX) || key.startsWith(LEGACY)),
     );
     if (garbage.size) {
       await env.VIDEOS.delete([...garbage]).catch((error: unknown) => failed.push(error));
@@ -365,52 +340,12 @@ async function sweepObjects(env: Bindings, db: Db, after: string, root: string) 
       throw new Error('R2 object listing did not advance');
     await db
       .update(videoSweep)
-      .set(root === LEGACY ? { legacyAfter: next } : { objectsAfter: next })
-      .where(
-        and(
-          eq(videoSweep.id, 1),
-          eq(checkpoint, after),
-          legacy ? eq(videoSweep.legacyPhase, 2) : undefined,
-        ),
-      );
+      .set({ objectsAfter: next })
+      .where(and(eq(videoSweep.id, 1), eq(videoSweep.objectsAfter, after)));
     if (!next) break;
     after = next;
   }
   if (failed.length) throw new AggregateError(failed, 'video object cleanup');
-}
-
-async function migrateLegacy(env: Bindings, db: Db, after: string) {
-  const rows = await db
-    .selectDistinct({ key: videos.key })
-    .from(videos)
-    .where(and(gte(videos.key, LEGACY), lt(videos.key, 'videos0'), sql`${videos.key} > ${after}`))
-    .orderBy(asc(videos.key))
-    .limit(LEGACY_COPIES_PER_RUN);
-  const failed: unknown[] = [];
-  for (const { key } of rows) {
-    await migrateLegacyObject(env, db, key).catch((error: unknown) => failed.push(error));
-  }
-  const next = rows.length === LEGACY_COPIES_PER_RUN ? (rows.at(-1)?.key ?? '') : '';
-  await db
-    .update(videoSweep)
-    .set({ legacyAfter: next })
-    .where(
-      and(eq(videoSweep.id, 1), eq(videoSweep.legacyPhase, 1), eq(videoSweep.legacyAfter, after)),
-    );
-  if (failed.length) throw new AggregateError(failed, 'legacy video migration');
-}
-
-async function migrateLegacyObject(env: Bindings, db: Db, key: string) {
-  const source = await env.VIDEOS.head(key);
-  if (!source) throw new Error('legacy video is missing');
-  const at = Date.now();
-  const target = `${PREFIX}${key.split('/')[1]}/migrated/${attempt(at, key.endsWith('.mov') ? 'mov' : 'mp4')}`;
-  const copied = await copyLegacyVideo(env, source, target);
-  if (copied?.size !== source.size) throw new Error('legacy video changed while being copied');
-  await db
-    .update(videos)
-    .set({ key: target })
-    .where(and(eq(videos.key, key), admitted(at)));
 }
 
 async function sweepUploads(env: Bindings, db: Db, after: string) {
@@ -451,10 +386,8 @@ export async function sweepVideos(env: Bindings, db: Db) {
   const failed: unknown[] = [];
   await checkKeepers(env, db).catch((error: unknown) => failed.push(error));
   const runs = await Promise.allSettled([
-    sweepObjects(env, db, sweep.objectsAfter, PREFIX),
+    sweepObjects(env, db, sweep.objectsAfter),
     sweepUploads(env, db, sweep.uploadsAfter),
-    ...(sweep.legacyPhase === 1 ? [migrateLegacy(env, db, sweep.legacyAfter)] : []),
-    ...(sweep.legacyPhase === 2 ? [sweepObjects(env, db, sweep.legacyAfter, LEGACY)] : []),
   ]);
   failed.push(...runs.flatMap((run) => (run.status === 'rejected' ? [run.reason] : [])));
   if (failed.length) throw new AggregateError(failed, 'video reconciliation');

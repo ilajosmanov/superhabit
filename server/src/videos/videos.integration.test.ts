@@ -80,7 +80,7 @@ const fenceThrough = (key: string) =>
 
 beforeEach(async () => {
   await env.DB.prepare(
-    "update video_sweep set cutoff = 0, legacy_phase = 0, objects_after = '', uploads_after = '', legacy_after = ''",
+    "update video_sweep set cutoff = 0, objects_after = '', uploads_after = ''",
   ).run();
 });
 
@@ -556,7 +556,7 @@ describe('videos: the account goes', () => {
 });
 
 describe('videos: reconciliation', () => {
-  it('backs up complete bytes once per URL and confirms a retry after the upload closes', async () => {
+  it('backs up complete bytes once per URL and asks a bare confirmation to retry', async () => {
     const { cookie: phone } = await someone();
     await push(phone, [backUp(true), done('multipart', null, ['immutable'])]);
     const url = await linkFor(phone, 'immutable');
@@ -566,7 +566,7 @@ describe('videos: reconciliation', () => {
     const cursor = await cursorOf(phone);
 
     expect((await putVideo(url, new Uint8Array(1024).fill(7))).status).toBe(404);
-    expect((await confirm(phone, 'immutable')).status).toBe(204);
+    expect((await confirm(phone, 'immutable')).status).toBe(503);
     expect(await pulled(phone, 'video', cursor)).toEqual([]);
     const playback = await askPlay(phone, 'immutable');
     expect(new Uint8Array(await playback.arrayBuffer())).toEqual(bytes);
@@ -758,79 +758,61 @@ describe('videos: reconciliation', () => {
     expect(await (await askPlay(phone, 'same-time')).text()).toBe('second bytes');
   });
 
-  it('migrates a healthy legacy row beyond a page of failed copies', async () => {
-    const { cookie: phone, id } = await someone();
-    const names = Array.from({ length: 13 }, (_, i) => 'copy-' + String(i).padStart(2, '0'));
-    await push(phone, [backUp(true), done('migrate-legacy', null, names)]);
-    const keys = names.map((name) => `videos/${id}/${name}-0.mp4`);
-    await Promise.all(keys.map((key) => env.VIDEOS.put(key, key)));
-    await env.DB.batch(
-      names.map((name, i) =>
-        env.DB.prepare("insert into videos values (?, ?, 0, 'mp4', ?)").bind(id, name, keys[i]),
-      ),
-    );
-    const failing = new Set(keys.slice(0, 12));
-    const fetch = globalThis.fetch;
-    const copying = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const source = new Headers(init?.headers).get('x-amz-copy-source');
-      if (source && failing.has(source.slice(env.VIDEOS_BUCKET_NAME.length + 2))) {
-        return new Response('<Error><Code>ServiceUnavailable</Code></Error>', { status: 503 });
-      }
-      return fetch(input, init);
-    });
-    try {
-      await env.DB.prepare('update video_sweep set legacy_phase = 1').run();
-      await expect(midnightCron()).rejects.toThrow();
-      await midnightCron();
-      const [moved] = await keysOf(id);
-      expect(moved).toContain('/migrated/');
-      expect(await (await askPlay(phone, 'copy-12')).text()).toBe(keys[12]);
-    } finally {
-      copying.mockRestore();
-      await dropAll(phone);
-      await env.DB.prepare("update video_sweep set legacy_phase = 2, legacy_after = ''").run();
-      await midnightCron();
-    }
+  it('asks for a new upload when a same-type replacement has been retired', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('retired-replacement', null, ['retired'])]);
+    const original = await upload(phone, 'retired');
+    const url = await linkFor(phone, 'retired');
+    expect((await putVideo(url, new Uint8Array(1024).fill(71))).status).toBe(200);
+    await fenceThrough(videoKey(url));
+    await midnightCron();
+
+    expect((await putVideo(url)).status).toBe(404);
+    expect((await confirm(phone, 'retired')).status).toBe(503);
+    expect(await env.VIDEOS.head(original)).not.toBeNull();
+    expect(await env.VIDEOS.head(videoKey(url))).toBeNull();
+    const fresh = await linkFor(phone, 'retired');
+    expect((await putVideo(fresh, new Uint8Array(1024).fill(71))).status).toBe(200);
+    expect((await confirm(phone, 'retired')).status).toBe(204);
+    expect(new Uint8Array(await (await askPlay(phone, 'retired')).arrayBuffer())[0]).toBe(71);
   });
 
-  it('moves a legacy reference before later deleting the abandoned mutable key', async () => {
-    const { cookie: phone, id } = await someone();
-    await push(phone, [backUp(true), done('legacy-migration', null, ['legacy'])]);
-    const key = `videos/${id}/legacy-0.mp4`;
-    await env.VIDEOS.put(key, 'original');
-    await env.DB.prepare("insert into videos values (?, 'legacy', 0, 'mp4', ?)")
-      .bind(id, key)
-      .run();
-    await midnightCron();
-    expect(await keysOf(id)).toEqual([]);
-    expect(await env.VIDEOS.head(key)).not.toBeNull();
+  it('asks for a new upload when the newest link has no bytes and an earlier link has bytes', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('parallel-links', null, ['parallel'])]);
+    const earlier = await send(phone, 'parallel');
+    const newest = await linkFor(phone, 'parallel');
 
-    await env.DB.prepare('update video_sweep set legacy_phase = 1').run();
-    let migrated = false;
-    const waiting = withBucket({
-      async head(objectKey) {
-        const original = await env.VIDEOS.head(objectKey);
-        if (objectKey === key && !migrated) {
-          migrated = true;
-          await midnightCron();
-          expect(await env.VIDEOS.head(key)).not.toBeNull();
-          await env.VIDEOS.put(key, 'late legacy PUT');
-          await env.DB.prepare("update video_sweep set legacy_phase = 2, legacy_after = ''").run();
-          await midnightCron();
-        }
-        return original;
-      },
-    });
-    const during = await call('/videos/legacy/0.mp4', { headers: { cookie: phone } }, waiting);
-    expect([during.status, await during.text()]).toEqual([200, 'original']);
-    expect(migrated).toBe(true);
-    const [copied] = await keysOf(id);
-    expect(copied).toContain('/migrated/');
-    expect(await env.VIDEOS.head(key)).toBeNull();
-    expect(await (await askPlay(phone, 'legacy')).text()).toBe('original');
-    expect((await dropAll(phone)).status).toBe(204);
-    await fenceThrough(copied ?? '');
+    expect((await confirm(phone, 'parallel')).status).toBe(503);
+    expect(await pulled(phone)).toEqual([]);
+    expect((await putVideo(newest, new Uint8Array(1024).fill(72))).status).toBe(200);
+    expect((await confirm(phone, 'parallel')).status).toBe(204);
+    expect(await env.VIDEOS.head(earlier)).toBeNull();
+    expect(new Uint8Array(await (await askPlay(phone, 'parallel')).arrayBuffer())[0]).toBe(72);
+  });
+
+  it('blocks an old confirmation and sweeps a late legacy PUT without touching the new backup', async () => {
+    const { cookie: phone, id } = await someone();
+    await push(phone, [backUp(true), done('late-legacy', null, ['legacy'])]);
+    const legacy = `videos/${id}/legacy-0.mp4`;
+    await env.VIDEOS.put(legacy, 'old bytes');
+    const kept = await upload(phone, 'legacy');
+    const legacyConfirm = env.DB.batch([
+      env.DB.prepare(
+        "insert or replace into video_removals (key) select key from videos where user_id = ? and set_id = 'legacy' and take = 0 and key <> ?",
+      ).bind(id, legacy),
+      env.DB.prepare(
+        "insert into videos (user_id, set_id, take, type, key) values (?, 'legacy', 0, 'mp4', ?) on conflict (user_id, set_id, take) do update set key = excluded.key",
+      ).bind(id, legacy),
+    ]);
+    await expect(legacyConfirm).rejects.toThrow('no such table: video_removals');
+
     await midnightCron();
-    expect(await keysOf(id)).toEqual([]);
+    await env.VIDEOS.put(legacy, 'late PUT');
+    expect((await confirm(phone, 'legacy')).status).toBe(503);
+    await midnightCron();
+    expect(await env.VIDEOS.head(legacy)).toBeNull();
+    expect(await env.VIDEOS.head(kept)).not.toBeNull();
+    expect((await askPlay(phone, 'legacy')).status).toBe(200);
   });
 });
