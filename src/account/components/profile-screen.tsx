@@ -164,9 +164,9 @@ export function ProfileScreen({
         {signedIn && (
           <SettingsRow
             icon="logout"
-            label={'Sign out'}
+            label={'Remove from this phone'}
             disabled={busy}
-            onPress={() => send({ type: 'askSignOut' })}
+            onPress={() => send({ type: 'askRemove' })}
           />
         )}
         <SettingsRow
@@ -228,22 +228,6 @@ export function ProfileScreen({
           onCancel={() => send({ type: 'cancel' })}
         />
       )}
-      {state.matches('signingOut') && (
-        <ConfirmDialog
-          title="Sign out?"
-          text={[
-            'Everything stays on this phone. Syncing stops until you sign in again.',
-            error && FAILURE_TEXT[error],
-          ]
-            .filter(Boolean)
-            .join('\n\n')}
-          action={state.can({ type: 'signOut' }) ? 'Sign out' : 'Signing out…'}
-          warn={false}
-          disabled={!state.can({ type: 'signOut' })}
-          onConfirm={() => send({ type: 'signOut' })}
-          onCancel={() => send({ type: 'cancel' })}
-        />
-      )}
       {state.matches('deleting') && (
         <ConfirmDialog
           title={
@@ -257,7 +241,7 @@ export function ProfileScreen({
             account.id === LOCAL_ID
               ? "Your workouts, challenges and videos go from this phone. It can't be undone."
               : state.context.removing
-                ? "Your workouts, challenges and videos go from this phone. Your account stays: on Pro, signing in brings back what's synced and backed up. Anything else is gone for good."
+                ? removeText(pro !== null, state.context.phoneOnly, state.context.signedOut)
                 : "Your workouts, challenges and videos go from this phone, and everything we hold about you goes from our server. It can't be undone.",
             !state.context.removing &&
               pro &&
@@ -270,11 +254,13 @@ export function ProfileScreen({
             .filter(Boolean)
             .join('\n\n')}
           action={
-            !state.can({ type: 'delete' })
-              ? 'Deleting…'
-              : state.context.removing
+            state.context.removing
+              ? state.can({ type: 'delete' })
                 ? 'Remove'
-                : 'Delete'
+                : 'Removing…'
+              : state.can({ type: 'delete' })
+                ? 'Delete'
+                : 'Deleting…'
           }
           cancel="Keep it"
           disabled={!state.can({ type: 'delete' })}
@@ -284,6 +270,23 @@ export function ProfileScreen({
       )}
     </Screen>
   );
+}
+
+const videoCount = (count: number) => (count === 1 ? '1 video' : `${count} videos`);
+
+function removeText(paid: boolean, phoneOnly: number, signedOut: boolean) {
+  const kept = paid
+    ? 'Your workouts and backed-up videos stay in your account. Sign in to get them back.'
+    : 'Your workouts stay in your account. Pro brings them back to a phone.';
+  const lost =
+    phoneOnly === 0
+      ? null
+      : paid
+        ? `${videoCount(phoneOnly)} not backed up yet will be lost.`
+        : `${videoCount(phoneOnly)} on this phone will be lost.`;
+  return [kept, lost, signedOut && "Changes that haven't synced will be lost."]
+    .filter(Boolean)
+    .join(' ');
 }
 
 function Problem({ text }: { text: string }) {

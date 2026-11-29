@@ -45,8 +45,3 @@ export const endSession = () =>
       if (result.status === 'rejected') warn('account', 'sign-out failed', result.reason);
     }
   });
-
-export const signOut = fromPromise(async () => {
-  await endSession();
-  markSignedOut();
-});

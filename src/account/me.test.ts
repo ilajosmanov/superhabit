@@ -2,6 +2,7 @@ import { createActor, waitFor } from 'xstate';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { hearAnswer } from './consent';
+import { cookieTurn } from './auth-client';
 import { me, sharingShown } from './me';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { transact } from '@/storage/changes';
@@ -14,14 +15,16 @@ import { outbox, settings } from '@/storage/schema';
 const fake = vi.hoisted(() => ({
   fetch: vi.fn(),
   session: vi.fn(),
-  signOut: vi.fn(),
   reachable: vi.fn(() => true),
 }));
 vi.mock('expo-constants', () => ({ default: {} }));
-vi.mock('./auth-client', () => ({
-  authClient: { $fetch: fake.fetch, getSession: fake.session, signOut: fake.signOut },
-  cookieTurn: <T>(job: () => Promise<T>) => job(),
-}));
+vi.mock('./auth-client', async () => {
+  const { oneAtATime } = await import('@/lib/one-at-a-time');
+  return {
+    authClient: { $fetch: fake.fetch, getSession: fake.session },
+    cookieTurn: oneAtATime(),
+  };
+});
 vi.mock('react-native-nitro-google-signin', () => ({
   GoogleOneTapSignIn: { signOut: async () => {} },
 }));
@@ -156,6 +159,27 @@ describe('the profile page', () => {
     expect(deleted).toHaveBeenCalledTimes(1);
   });
 
+  it('Delete my data tapped while the first sync makes the account deletes that account on the server', async () => {
+    const deleted = vi.fn();
+    transact((tx) => writeAccount(tx, LOCAL));
+    const anon = { id: 'anon', name: 'Anonymous', image: null, anonymous: true };
+    const { promise: madeIt, resolve: made } = Promise.withResolvers<void>();
+    const making = cookieTurn(async () => {
+      await madeIt;
+      transact((tx) => writeAccount(tx, anon));
+    });
+    fake.session.mockResolvedValue({ data: { user: anon, session: {} }, error: null });
+    server();
+    const actor = createActor(me.provide({ actions: { deleted } })).start();
+    actor.send({ type: 'askDelete' });
+    actor.send({ type: 'delete' });
+    made();
+    await making;
+    await waitFor(actor, (s) => s.status === 'done');
+    expect(sent().at(-1)?.[0]).toMatch(/\/account$/);
+    expect(deleted).toHaveBeenCalledTimes(1);
+  });
+
   it('Delete my data for an anonymous user the server already deleted just clears the phone', async () => {
     const deleted = vi.fn();
     transact((tx) =>
@@ -205,20 +229,82 @@ describe('the profile page', () => {
     expect(account()).toMatchObject({ id: 'anon' });
   });
 
-  it('signs out offline too, sending nothing first: everything stays on this phone, marked signed out', async () => {
+  it('Remove from this phone, signed in: sends what is waiting first, then clears the phone and leaves the account on the server', async () => {
+    const deleted = vi.fn();
+    transact((tx) => enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'done', data: {} }));
+    fake.fetch.mockImplementation(async (url: string, init?: { body?: { changes: unknown[] } }) =>
+      url.endsWith('/sync')
+        ? { data: { results: init?.body?.changes.map(() => ({ ok: true })) }, error: null }
+        : { data: null, error: null },
+    );
+    const actor = createActor(me.provide({ actions: { deleted } })).start();
+    actor.send({ type: 'askRemove' });
+    actor.send({ type: 'delete' });
+    await waitFor(actor, (s) => s.status === 'done');
+    expect(sent().map(([url]) => url)).toEqual([expect.stringMatching(/\/sync$/)]);
+    expect(db().select().from(outbox).all()).toEqual([]);
+    expect(deleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('Remove from this phone, signed in and offline: keeps everything here, unsent work included, and says why', async () => {
+    const deleted = vi.fn();
     transact((tx) => enqueue(tx, { entity: 'workout', entityId: 'w1', op: 'done', data: {} }));
     fake.fetch.mockRejectedValue(new Error('fetch failed: Unable to resolve host'));
-    fake.signOut.mockRejectedValue(new Error('fetch failed: Unable to resolve host'));
     fake.reachable.mockReturnValue(false);
-    const actor = createActor(me).start();
-    actor.send({ type: 'askSignOut' });
-    actor.send({ type: 'signOut' });
-    expect(actor.getSnapshot().can({ type: 'signOut' })).toBe(false);
-    await waitFor(actor, (s) => s.matches('idle'));
-    expect(account()).toMatchObject({ id: 'ann', signedOut: true });
-    expect(fake.signOut).toHaveBeenCalledTimes(1);
-    expect(sent()).toEqual([]);
+    const actor = createActor(me.provide({ actions: { deleted } })).start();
+    actor.send({ type: 'askRemove' });
+    actor.send({ type: 'delete' });
+    await waitFor(actor, (s) => s.matches({ deleting: 'asking' }) && s.context.error !== null);
+    expect(actor.getSnapshot().context.error).toBe('offline');
+    expect(deleted).not.toHaveBeenCalled();
+    expect(account()).toMatchObject({ id: 'ann' });
+    expect(account()?.signedOut).toBeFalsy();
     expect(db().select().from(outbox).all()).toHaveLength(1);
+  });
+
+  it('Remove asked while signed in, after the session went meanwhile, removes nothing and says so', async () => {
+    const deleted = vi.fn();
+    const actor = createActor(me.provide({ actions: { deleted } })).start();
+    actor.send({ type: 'askRemove' });
+    transact((tx) =>
+      writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null, signedOut: true }),
+    );
+    actor.send({ type: 'delete' });
+    await waitFor(actor, (s) => s.matches({ deleting: 'asking' }) && s.context.error !== null);
+    expect(actor.getSnapshot().context.error).toBe('signedOut');
+    expect(deleted).not.toHaveBeenCalled();
+    expect(fake.fetch).not.toHaveBeenCalled();
+  });
+
+  it('Remove asked while signed out, after signing in again meanwhile, removes nothing', async () => {
+    const deleted = vi.fn();
+    const ann = { id: 'ann', name: 'Ann Lee', image: null };
+    transact((tx) => writeAccount(tx, { ...ann, signedOut: true }));
+    const actor = createActor(me.provide({ actions: { deleted } })).start();
+    actor.send({ type: 'askDelete' });
+    transact((tx) => writeAccount(tx, ann));
+    actor.send({ type: 'delete' });
+    await waitFor(actor, (s) => s.matches('idle'));
+    expect(deleted).not.toHaveBeenCalled();
+    expect(fake.fetch).not.toHaveBeenCalled();
+  });
+
+  it('Delete my data, confirmed while a Google sign-in finishes, deletes neither account', async () => {
+    const deleted = vi.fn();
+    transact((tx) =>
+      writeAccount(tx, { id: 'anon', name: 'Anonymous', image: null, anonymous: true }),
+    );
+    const actor = createActor(me.provide({ actions: { deleted } })).start();
+    actor.send({ type: 'askDelete' });
+    transact((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
+    fake.session.mockResolvedValue({
+      data: { user: { id: 'ann', name: 'Ann Lee', image: null, isAnonymous: false } },
+      error: null,
+    });
+    actor.send({ type: 'delete' });
+    await waitFor(actor, (s) => s.matches('idle'));
+    expect(sent()).toEqual([]);
+    expect(deleted).not.toHaveBeenCalled();
   });
 
   it("a delete whose answer was lost, retried after the session went with the account, says you're signed out", async () => {
@@ -256,14 +342,14 @@ describe('the profile page', () => {
     expect(fake.session).not.toHaveBeenCalled();
   });
 
-  it('Remove, tapped after signing in again meanwhile, removes nothing and deletes nothing', async () => {
+  it('Remove, tapped after another account signed in meanwhile, removes nothing and deletes nothing', async () => {
     const deleted = vi.fn();
     const ann = { id: 'ann', name: 'Ann Lee', image: null };
     transact((tx) => writeAccount(tx, { ...ann, signedOut: true }));
     server();
     const actor = createActor(me.provide({ actions: { deleted } })).start();
     actor.send({ type: 'askDelete' });
-    transact((tx) => writeAccount(tx, ann));
+    transact((tx) => writeAccount(tx, { id: 'bob', name: 'Bob', image: null }));
     actor.send({ type: 'delete' });
     await waitFor(actor, (s) => s.matches('idle'));
     expect(deleted).not.toHaveBeenCalled();

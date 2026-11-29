@@ -18,7 +18,7 @@ import { DELETE_PAGE_POLICY, DeletePage, type DeletePageState } from './delete-p
 import { HOME_PAGE_POLICY, HomePage, type Waitlist } from './home-page';
 import { PRIVACY_PAGE_POLICY, PrivacyPage } from './privacy-page';
 import { TermsPage } from './terms-page';
-import { deleteAccount, deleteByCode, me } from './store';
+import { deleteAccount, deleteByCode, me, wasDeleted } from './store';
 
 const sameOrigin = createMiddleware<Route>(async (c, next) => {
   if (!c.req.header('origin') || fromAnotherSite(c)) return c.text('Forbidden', 403);
@@ -45,6 +45,13 @@ const shown = (user: { id: string; name: string; email: string }) => ({
 
 export const accountRoutes = new Hono<SignedInRoute>()
   .get('/me', signedIn, accountLimit, async (c) => c.json(await me(c.var.db, c.var.userId)))
+  .post(
+    '/deleted',
+    signInLimit,
+    smallForm,
+    zValidator('json', z.object({ id: z.string() })),
+    async (c) => c.json({ deleted: await wasDeleted(open(c.env), c.req.valid('json').id) }),
+  )
   .delete('/account', signedIn, async (c) => {
     const now = Date.now();
     const sent = c.req.header(PHONE_DATE);

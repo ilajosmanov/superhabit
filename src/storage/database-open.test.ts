@@ -10,6 +10,8 @@ vi.mock('expo-sqlite', () => ({
     return { execSync: () => {}, closeSync: () => {} };
   },
 }));
+vi.mock('./backup', () => ({ keepOutOfBackup: () => {} }));
+vi.mock('expo-file-system', () => ({ Directory: class {}, Paths: { document: 'documents' } }));
 vi.mock('drizzle-orm/expo-sqlite', () => ({ drizzle: () => ({ opened: true }) }));
 vi.mock('drizzle-orm/expo-sqlite/migrator', () => ({ migrate: async () => {} }));
 vi.mock('./migrations/migrations', () => ({ default: { migrations: {} } }));

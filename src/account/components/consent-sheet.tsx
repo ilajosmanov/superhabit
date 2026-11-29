@@ -41,7 +41,7 @@ export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => v
               />
               <Text className="flex-1 font-sans text-sm text-chalk">
                 {error === 'offline'
-                  ? 'Saving your choices needs the internet. Nothing leaves this phone until you choose.'
+                  ? 'Saving your choices needs the internet. Your videos and the points of your reps stay on this phone until you choose.'
                   : FAILURE_TEXT[error]}
               </Text>
             </View>

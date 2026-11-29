@@ -31,6 +31,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "allowBackup": false,
       "package": "app.reprepgo",
       "permissions": ["android.permission.CAMERA"],
       "blockedPermissions": [

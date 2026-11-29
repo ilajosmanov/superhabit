@@ -22,6 +22,7 @@ import {
   backUpVideo,
   deleteCloudVideos,
   hearVideosDeleteOn,
+  phoneOnlyVideos,
 } from './video-backup';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { writeAccount } from '@/storage/account';
@@ -448,5 +449,14 @@ describe('a phone without Pro hearing about its backups', () => {
     fake.answers.set('GET /me', { status: 200, data: { videosDeleteOn: on, cloudVideos: 1 } });
     await hearVideosDeleteOn();
     expect(videosDeleteOn()).toBe(on);
+  });
+
+  it('counts the videos that have no copy in the cloud, the ones Remove from this phone loses', () => {
+    film('s1-0.mp4', 1);
+    film('s1-1.mp4', 1);
+    film('s2-0.mp4', 1);
+    expect(phoneOnlyVideos()).toBe(2);
+    keepCloudVideo({ setId: 's2', take: 0, type: 'mp4' });
+    expect(phoneOnlyVideos()).toBe(1);
   });
 });

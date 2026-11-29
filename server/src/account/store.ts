@@ -74,6 +74,14 @@ const stoppingCoach = (db: Db, userId: string) =>
     .set({ status: 'failed', finishedAt: Date.now() })
     .where(and(eq(coachJobs.userId, userId), eq(coachJobs.status, 'running')));
 
+export async function wasDeleted(db: Db, userId: string) {
+  const [found] = await db
+    .select({ userId: deletions.userId })
+    .from(deletions)
+    .where(eq(deletions.userId, userId));
+  return found !== undefined;
+}
+
 export async function deleteAccount(db: Db, userId: string, today: Day) {
   const [asked] = await db
     .insert(deletions)

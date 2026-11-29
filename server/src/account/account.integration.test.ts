@@ -186,6 +186,22 @@ describe('account', () => {
     expect(deleted).toEqual({ yes: 1 });
   });
 
+  it('tells a phone whose session went whether its account was deleted, so a deleted history stays deleted', async () => {
+    const cookie = await anonymously();
+    const id = await idOf(cookie);
+    const deleted = async () =>
+      (
+        await call('/deleted', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ id }),
+        })
+      ).json();
+    expect(await deleted()).toEqual({ deleted: false });
+    await call('/account', { method: 'DELETE', headers: { cookie } });
+    expect(await deleted()).toEqual({ deleted: true });
+  });
+
   it('deletes anonymous accounts a year away, through the Cron', async () => {
     const away = await anonymously();
     const awayId = await idOf(away);

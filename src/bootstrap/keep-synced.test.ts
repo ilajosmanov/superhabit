@@ -32,7 +32,15 @@ const stages = vi.hoisted(() => ({
   freeUpSpace: vi.fn(),
   deleteOldVideos: vi.fn(),
   call: vi.fn(async (_path: string): Promise<unknown> => null),
+  becomeAnonymous: vi.fn(async (_mayMoveFiles: () => boolean) => {}),
 }));
+const robot = vi.hoisted(() => ({ testLab: false }));
+vi.mock('reprepgo-test-lab', () => ({
+  get testLab() {
+    return robot.testLab;
+  },
+}));
+vi.mock('@/account/anonymous', () => ({ becomeAnonymous: stages.becomeAnonymous }));
 vi.mock('@/account/call', () => ({
   call: stages.call,
   Refused: class extends Error {},
@@ -69,15 +77,27 @@ vi.mock('@/account/video-backup', () => ({
   keepsOldVideo: (pulled: boolean) => pulled,
 }));
 vi.mock('./start-over', () => ({ startOver: stages.startOver }));
-vi.mock('@/storage/set-files', () => ({ roomToFilm: () => fake.room }));
+vi.mock('@/storage/set-files', () => ({
+  roomToFilm: () => fake.room,
+  writingVideo: () => fake.filming,
+}));
 vi.mock('@/workout/store', () => ({
+  findOpenWorkout: () => fake.openWorkout,
   setIsSynced: () => true,
   freeUpSpace: stages.freeUpSpace,
   deleteOldVideos: stages.deleteOldVideos,
 }));
 const fake = vi.hoisted(() => {
   const kept: Account = { id: 'ann', name: 'Ann', image: null, signedOut: false };
-  return { kept, paid: false, room: true, backupOn: false };
+  const state: {
+    kept: Account;
+    paid: boolean;
+    room: boolean;
+    backupOn: boolean;
+    openWorkout: string | null;
+    filming: boolean;
+  } = { kept, paid: false, room: true, backupOn: false, openWorkout: null, filming: false };
+  return state;
 });
 vi.mock('@/storage/account', () => ({ account: () => fake.kept, userId: () => fake.kept.id }));
 
@@ -278,6 +298,36 @@ describe('keeping the account synced', () => {
     expect(rounds).toEqual([true, true]);
     actor.stop();
     fake.paid = false;
+  });
+
+  it('a round gives a phone its server account before sending, moving its files only between workouts; never on a robot', async () => {
+    const order: string[] = [];
+    stages.becomeAnonymous.mockImplementation(
+      async (mayMoveFiles) => void order.push(mayMoveFiles() ? 'account' : 'not yet'),
+    );
+    stages.syncRound.mockImplementation(async (pull) => {
+      order.push('sync');
+      return { refusedIn: null, pulled: pull };
+    });
+    const once = async () => {
+      order.length = 0;
+      const actor = createActor(
+        keepSynced.provide({ actors: { listen: fromCallback(() => {}) } }),
+      ).start();
+      await vi.waitFor(() => expect(order).toContain('sync'));
+      actor.stop();
+      return [...order];
+    };
+    expect(await once()).toEqual(['account', 'sync']);
+    fake.openWorkout = 'w1';
+    expect(await once()).toEqual(['not yet', 'sync']);
+    fake.openWorkout = null;
+    fake.filming = true;
+    expect(await once()).toEqual(['not yet', 'sync']);
+    fake.filming = false;
+    robot.testLab = true;
+    expect(await once()).toEqual(['sync']);
+    robot.testLab = false;
   });
 
   it('a pull the server refuses as not Pro asks the store again, and the round still shares traces', async () => {

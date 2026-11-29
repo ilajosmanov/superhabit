@@ -25,6 +25,11 @@ const owner = () => {
 
 const inCloud = () => new Set(cloudVideoRows().map((row) => takeKey(row.setId, row.take)));
 
+export function phoneOnlyVideos() {
+  const cloud = inCloud();
+  return finishedVideos().filter(({ setId, take }) => !cloud.has(takeKey(setId, take))).length;
+}
+
 export const backingUp = () => owner() !== null && isPaid() && videoBackup().on;
 
 const refused = new Set<string>();

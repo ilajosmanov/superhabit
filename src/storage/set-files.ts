@@ -162,6 +162,8 @@ export function listVideos() {
   }
 }
 
+export const writingVideo = () => writingVideos.size > 0;
+
 export const finishedVideos = () => listVideos().filter(({ setId }) => !writingVideos.has(setId));
 
 export function videoIndex(): ReadonlyMap<string, readonly string[]> {

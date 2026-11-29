@@ -2,13 +2,12 @@ import { createActor, toPromise, waitFor } from 'xstate';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { authClient } from './auth-client';
-import { checkSession, signOut } from './session';
+import { checkSession } from './session';
 import { signIn } from './sign-in';
 import { syncTurn } from './sync';
 import { keepAccount, keepSignIn, markSignedOut } from './store';
 import { account, LOCAL } from '@/storage/account';
-import { db, migrateDatabase } from '@/storage/__fixtures__/database';
-import { challenges } from '@/storage/schema';
+import { migrateDatabase } from '@/storage/__fixtures__/database';
 
 const fake = vi.hoisted(() => {
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
@@ -204,26 +203,6 @@ describe('the session check at launch', () => {
     fake.fetch.mockResolvedValueOnce(json(session(ann)));
     expect(await check()).toBe('ok');
     expect(account()).toMatchObject({ id: 'ann', anonymous: false });
-  });
-
-  it('signing out ends the session, then keeps everything on this phone for your next sign-in', async () => {
-    db()
-      .insert(challenges)
-      .values({ id: 'c', owner: 'ann', visibility: 'private', currentVersionId: 'v' })
-      .run();
-    let answer = () => {};
-    fake.fetch.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => (answer = () => resolve(json({ success: true }, 200, EXPIRED)))),
-    );
-    const done = toPromise(createActor(signOut).start());
-    await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
-    expect(account()?.signedOut).toBeFalsy();
-    answer();
-    await done;
-    expect(account()).toMatchObject({ id: 'ann', signedOut: true });
-    expect(await authClient.getCookie()).toBe('');
-    expect(db().select().from(challenges).all()).toHaveLength(1);
   });
 
   it("takes over the session in sync's turn, never under a running round", async () => {

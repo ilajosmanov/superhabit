@@ -1,8 +1,10 @@
 import { addNetworkStateListener } from 'expo-network';
 import { addDatabaseChangeListener } from 'expo-sqlite';
 import { AppState } from 'react-native';
+import { testLab } from 'reprepgo-test-lab';
 import { assign, fromCallback, fromPromise, raise, setup } from 'xstate';
 
+import { becomeAnonymous } from '@/account/anonymous';
 import { sharingNow } from '@/account/consent';
 import { askStoreAgain } from '@/account/purchases';
 import { isPaid, videoBackup } from '@/account/store';
@@ -19,9 +21,9 @@ import { readOverview } from '@/arenas/server';
 import { everyMinute } from '@/components/today';
 import { startOver } from './start-over';
 import { account } from '@/storage/account';
-import { roomToFilm } from '@/storage/set-files';
+import { roomToFilm, writingVideo } from '@/storage/set-files';
 import { today } from '@/lib/day';
-import { deleteOldVideos, freeUpSpace, setIsSynced } from '@/workout/store';
+import { deleteOldVideos, findOpenWorkout, freeUpSpace, setIsSynced } from '@/workout/store';
 import { warn } from '@/lib/log';
 
 const FIRST_RETRY_MS = 5_000;
@@ -65,6 +67,8 @@ const listen = fromCallback(({ sendBack }) => {
 
 const round = fromPromise<boolean, boolean>(async ({ input: pull, signal }) => {
   await startOver();
+  if (signal.aborted) return false;
+  if (!testLab) await becomeAnonymous(() => !findOpenWorkout() && !writingVideo());
   if (signal.aborted) return false;
   const { refusedIn, pulled } = await syncRound(pull);
   if (refusedIn && !signal.aborted)

@@ -1,10 +1,13 @@
 import { assign, fromPromise, setup, type SnapshotFrom } from 'xstate';
 
+import { cookieTurn } from './auth-client';
 import { call, thrown, whyCallFailed, type CallFailure } from './call';
 import { setAds } from './ads';
 import { setSharing, shares } from './consent';
 import { SessionGone } from './server';
-import { askSession, signOut } from './session';
+import { askSession } from './session';
+import { send } from './sync';
+import { phoneOnlyVideos } from './video-backup';
 import { withdrawalQueued, type ConsentKind } from './store';
 import { account, LOCAL_ID } from '@/storage/account';
 import type { Sharing } from '@/storage/consent';
@@ -16,15 +19,28 @@ const sharing = fromPromise<void, Change>(({ input }) =>
   input.kind === 'traces' ? setSharing(input.on) : setAds(input.on),
 );
 
-const removes = () => {
+const signedOutOfGoogle = () => {
   const kept = account();
   return kept?.signedOut === true && !kept.anonymous;
 };
 
-const deleting = fromPromise<'deleted' | 'notYours', boolean>(async ({ input: removing }) => {
-  const kept = account();
+type Asked = { removing: boolean; whose: string | null; signedOut: boolean };
+
+const signedOutMeanwhile = () => new SessionGone('signed out while asking');
+
+const deleting = fromPromise<'deleted' | 'notYours', Asked>(async ({ input }) => {
+  const kept = await cookieTurn(async () => account());
   if (kept?.id === LOCAL_ID) return 'deleted';
-  if (removing) return removes() ? 'deleted' : 'notYours';
+  const asked = kept?.id === input.whose || (input.whose === LOCAL_ID && kept?.anonymous === true);
+  if (!kept || !asked) return 'notYours';
+  if (input.removing) {
+    if (kept.anonymous || (input.signedOut && !kept.signedOut)) return 'notYours';
+    if (kept.signedOut !== input.signedOut) throw signedOutMeanwhile();
+    if (!kept.signedOut) await send();
+    if (account()?.id !== input.whose) return 'notYours';
+    if (account()?.signedOut !== kept.signedOut) throw signedOutMeanwhile();
+    return 'deleted';
+  }
   const answer = await askSession();
   if (!answer) throw new Error('session check: no answer');
   if (answer.error)
@@ -41,25 +57,26 @@ export const me = setup<
     change: Change;
     error: CallFailure | null;
     removing: boolean;
+    whose: string | null;
+    signedOut: boolean;
     unsentNo: boolean;
+    phoneOnly: number;
   },
   | ({ type: 'share' } & Change)
   | { type: 'agree' }
   | { type: 'cancel' }
   | { type: 'askDelete' }
   | { type: 'delete' }
-  | { type: 'askSignOut' }
-  | { type: 'signOut' },
+  | { type: 'askRemove' },
   {
     sharing: typeof sharing;
     deleting: typeof deleting;
-    signOut: typeof signOut;
     whyCallFailed: typeof whyCallFailed;
   },
   {},
   { deleted: undefined; forget: undefined }
 >({
-  actors: { sharing, deleting, signOut, whyCallFailed },
+  actors: { sharing, deleting, whyCallFailed },
   actions: {
     deleted: () => {},
     forget: assign({ error: null }),
@@ -70,7 +87,10 @@ export const me = setup<
     change: { kind: 'traces', on: false },
     error: null,
     removing: false,
+    whose: null,
+    signedOut: false,
     unsentNo: false,
+    phoneOnly: 0,
   },
   initial: 'idle',
   states: {
@@ -94,7 +114,7 @@ export const me = setup<
           },
         ],
         askDelete: 'deleting',
-        askSignOut: 'signingOut',
+        askRemove: 'deleting',
       },
     },
     confirming: {
@@ -122,29 +142,17 @@ export const me = setup<
         onError: { target: 'idle', actions: assign({ error: 'failed' }) },
       },
     },
-    signingOut: {
-      entry: 'forget',
-      exit: 'forget',
-      initial: 'asking',
-      states: {
-        asking: { on: { signOut: 'sending', cancel: '#me.idle' } },
-        sending: {
-          invoke: {
-            src: 'signOut',
-            onDone: '#me.idle',
-            onError: {
-              target: 'asking',
-              actions: [
-                assign({ error: 'failed' }),
-                ({ event }) => warn('account', 'sign-out failed', event.error),
-              ],
-            },
-          },
-        },
-      },
-    },
     deleting: {
-      entry: ['forget', assign({ removing: removes, unsentNo: () => withdrawalQueued('traces') })],
+      entry: [
+        'forget',
+        assign({
+          removing: ({ event }) => event.type === 'askRemove' || signedOutOfGoogle(),
+          whose: () => account()?.id ?? null,
+          signedOut: () => account()?.signedOut === true,
+          unsentNo: () => account()?.signedOut === true && withdrawalQueued('traces'),
+          phoneOnly: phoneOnlyVideos,
+        }),
+      ],
       exit: 'forget',
       initial: 'asking',
       states: {
@@ -152,7 +160,11 @@ export const me = setup<
         sending: {
           invoke: {
             src: 'deleting',
-            input: ({ context }) => context.removing,
+            input: ({ context: { removing, whose, signedOut } }) => ({
+              removing,
+              whose,
+              signedOut,
+            }),
             onDone: [
               {
                 guard: ({ event }) => event.output === 'deleted',

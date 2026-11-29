@@ -8,10 +8,11 @@ async function signInAnonymously() {
   return data.user;
 }
 
-export const becomeAnonymous = () =>
+export const becomeAnonymous = (mayMoveFiles = () => true) =>
   cookieTurn(async () => {
     if (account()?.id !== LOCAL_ID) return;
     const { data, error } = await authClient.getSession();
     if (error) throw new Error(error.message ?? 'session unknown');
-    await keepSignIn(accountOf(data?.user ?? (await signInAnonymously())));
+    const user = data?.user ?? (await signInAnonymously());
+    if (mayMoveFiles()) await keepSignIn(accountOf(user));
   });

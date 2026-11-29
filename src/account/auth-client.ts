@@ -15,6 +15,8 @@ export const appOrigin = () => Linking.createURL('', { scheme: SCHEME });
 
 export const TIMEOUT_MS = 20_000;
 
+const thisPhone = () => ({ keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+
 const offline: typeof fetch = () => Promise.reject(new TypeError('Network request failed'));
 
 export const authClient = createAuthClient({
@@ -24,7 +26,11 @@ export const authClient = createAuthClient({
     expoClient({
       scheme: SCHEME,
       storagePrefix: STORAGE_PREFIX,
-      storage: SecureStore,
+      storage: {
+        ...SecureStore,
+        setItem: (key, value) => SecureStore.setItem(key, value, thisPhone()),
+        setItemAsync: (key, value) => SecureStore.setItemAsync(key, value, thisPhone()),
+      },
       disableCache: true,
     }),
     anonymousClient(),

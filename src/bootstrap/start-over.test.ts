@@ -20,6 +20,17 @@ vi.mock('expo-file-system', () => ({
 vi.mock('expo', () => ({ uuid: { v4: () => crypto.randomUUID() } }));
 vi.mock('expo-network', () => ({}));
 vi.mock('@/account/auth-client', () => ({}));
+const server = vi.hoisted(() => {
+  const state: { deleted: boolean | null; asked: unknown[] } = { deleted: false, asked: [] };
+  return state;
+});
+vi.mock('@/account/call', () => ({
+  call: async (path: string, init: { body: unknown }) => {
+    server.asked.push([path, init.body]);
+    if (server.deleted === null) throw new TypeError('Network request failed');
+    return { deleted: server.deleted };
+  },
+}));
 vi.mock('reprepgo-gzip-file', () => ({}));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.0.0' } } }));
 vi.mock('@/storage/database', () => import('@/storage/__fixtures__/database'));
@@ -109,8 +120,10 @@ describe('an anonymous user the server no longer has', () => {
     });
   });
 
-  it('goes back to local with the whole history queued as it was made, for a later Share or sign-in', async () => {
+  it('restored without its session (a new phone), goes back to local with the whole history queued as it was made', async () => {
+    server.deleted = false;
     await startOver();
+    expect(server.asked.at(-1)).toEqual(['/deleted', { id: 'anon' }]);
     expect(account()).toMatchObject({ id: 'local', anonymous: true });
     expect(sharing()).toBeNull();
     expect(outbox().map(({ entity, op, payload }) => [entity, op, payload])).toEqual([
@@ -144,6 +157,23 @@ describe('an anonymous user the server no longer has', () => {
 
     await startOver();
     expect(outbox()).toHaveLength(7);
+  });
+
+  it('deleted on the web, goes back to local keeping its history here but sending none of it again', async () => {
+    server.deleted = true;
+    await startOver();
+    expect(account()).toMatchObject({ id: 'local', anonymous: true });
+    expect(outbox()).toEqual([]);
+    expect(db().select().from(schema.workouts).all()).toHaveLength(1);
+    server.deleted = false;
+  });
+
+  it("offline, can't tell whether it was deleted, so changes nothing and tries again later", async () => {
+    server.deleted = null;
+    await expect(startOver()).rejects.toThrow('Network request failed');
+    expect(account()).toMatchObject({ id: 'anon', signedOut: true });
+    expect(outbox()).toEqual([]);
+    server.deleted = false;
   });
 
   it('drops what it knew of its cloud videos, which the server deleted with it', async () => {

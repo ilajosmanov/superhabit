@@ -53,6 +53,17 @@ describe('an anonymous user on the server', () => {
     expect(fake.anonymous).toHaveBeenCalledTimes(1);
   });
 
+  it('while the camera writes, keeps the placeholder and its files; the next try takes the same server account', async () => {
+    fake.anonymous.mockResolvedValue(user('anon1'));
+    await becomeAnonymous(() => false);
+    expect(account()?.id).toBe('local');
+
+    fake.session.mockResolvedValue(user('anon1'));
+    await becomeAnonymous(() => true);
+    expect(account()).toMatchObject({ id: 'anon1', anonymous: true });
+    expect(fake.anonymous).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the placeholder when the server can be reached but says no', async () => {
     fake.anonymous.mockResolvedValue({ data: null, error: { status: 429, message: 'Too many' } });
     await expect(becomeAnonymous()).rejects.toThrow('Too many');
