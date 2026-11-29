@@ -7,7 +7,7 @@ export const dark = {
   soft: '#c9c8bc',
   muted: '#a3a396',
   subtle: '#8c8d80',
-  faint: '#7a7b70',
+  faint: '#818277',
   accent: '#f2b544',
   mark: '#f2b544',
   ink: '#0d0e0b',
