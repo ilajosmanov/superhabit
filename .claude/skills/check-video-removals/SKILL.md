@@ -5,37 +5,41 @@ description: Model-check that published video backups stay readable and retired 
 
 # Check video backup and removal
 
-A phone can reclaim its local video once the server publishes a video row. The published key
-must keep its complete object. A successful delete makes its previous upload generation
+A phone can reclaim its local video once confirmation publishes a complete object and returns
+success. The published key must keep its object. A successful delete makes its previous upload generation
 ineligible. Recurring reconciliation must remove retired and unreferenced multipart parts and
 objects, including legacy PUTs that land after an earlier sweep.
 
 Run `.claude/skills/check-video-removals/check.sh` with Java 17+. CI uses the same pinned TLC
 runner.
 
-| Configuration         | Required result                                                                              |
-| --------------------- | -------------------------------------------------------------------------------------------- |
-| `HistoricalRowsFirst` | `Recoverable` fails at `LegacyDeleteFails` in the original queue model.                      |
-| `AckByKey`            | `Recoverable` fails at `AcknowledgeRemoval` in the original queue model.                     |
-| `VideoRemovals`       | The pre-multipart sequence-based queue satisfies its historical `Recoverable` property.      |
-| `WithoutCutoff`       | `PublishedExists` fails after a stale `Publish` and a sweep's R2 deletion.                   |
-| `WithoutGeneration`   | `NoStaleGeneration` fails when a paused confirmation publishes after deletion and re-enable. |
-| `MultipartVideos`     | `PublishedExists`, `NoStaleGeneration`, and `EventuallyReclaimed` hold.                      |
+| Configuration         | Required result                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `HistoricalRowsFirst` | `Recoverable` fails at `LegacyDeleteFails` in the original queue model.                                |
+| `AckByKey`            | `Recoverable` fails at `AcknowledgeRemoval` in the original queue model.                               |
+| `VideoRemovals`       | The pre-multipart sequence-based queue satisfies its historical `Recoverable` property.                |
+| `WithoutCutoff`       | `PublishedExists` fails after a stale `Publish` and a sweep's R2 deletion.                             |
+| `WithoutGeneration`   | `NoStaleGeneration` fails when a paused confirmation publishes after deletion and re-enable.           |
+| `AckRetired`          | `NoUnpublishedAck` fails when confirmation acknowledges a retired replacement using an earlier backup. |
+| `OldWriter`           | `NoLegacyPublication` fails when an in-flight old confirmation replaces a published multipart key.     |
+| `MultipartVideos`     | The four safety invariants and `EventuallyReclaimed` hold.                                             |
 
 ## Model and Worker
 
-The multipart model describes product commit `5e6d48949f6ce060c363d4958f6eac1904ecb0d4`.
+The multipart model describes product commit `ddafec0f4137d906f4744574bf711b6982ef1d0b`.
 The original queue model records the implementation at `d88db26862813e28870429ca945f7aaf7039ef4c`
 and is kept for its historical counterexamples.
 
 - `Issue`, `StartPut`, `FinishPut`, and `Complete` describe issuance and one-part completion in
   `server/src/videos/multipart.ts`. Completion closes the upload ID. A previously authorized
   request can remain in flight after deletion or advancement of the cutoff.
-- `ReadForConfirm` captures the object observed by `landedVideo` in `server/src/videos/store.ts`.
-  `Publish` is the D1 batch in `keepVideo`. The current generation and cutoff are checked in
-  the same write as the row and its sync change. D1 assigns increasing key order at issuance,
-  including when two links are issued at the same clock time. The higher ordered key represents
-  a newer replacement for the same take.
+- `ReadForConfirm` captures the newest eligible object observed by `landedVideo` in
+  `server/src/videos/store.ts`. `Publish` is the D1 batch and its successful acknowledgement in
+  `keepVideo`. The current generation and cutoff are checked in the same write as the row and its
+  sync change. D1 assigns increasing key order at issuance, including when two links are issued
+  at the same clock time. The higher ordered key represents a newer replacement for the same take.
+  `AckRetired` models the old success path when the new upload was retired and an earlier copy
+  remained available. The current endpoint returns a retryable response in that case.
 - `DropVideos` removes the rows and changes the generation atomically. `EnableBackup` represents
   the sync update that enables backups without changing the generation. `MergeAccount` moves
   the reference without changing the key. `DeleteAccount` removes the reference and its owner.
@@ -44,14 +48,17 @@ and is kept for its historical counterexamples.
   The R2 operations `DeleteObject` and `AbortUpload` can be interrupted independently of that
   check. `LegacyPutLandsLate` represents a previously authorized PUT into the retired namespace.
 
-The model allows two multipart attempts for one take, one backup generation change, one account
-merge or deletion, one late legacy PUT, and one interrupted R2 operation at a time. It assumes the
-sweep can eventually advance the cutoff, revisit every key and finish its operations. It abstracts
-page sizes and checkpoints, entitlement checks, legacy copying and R2 signing/ETags. It assumes
-legacy references are already protected by the rollout lock or sealed at their new keys. The old
-queue's `Recoverable` property permits the queue to represent remaining work. The multipart model
-checks eventual physical reclamation under fair reconciliation because the new sweep derives the
-work from storage.
+- `PublishLegacy` models an old Worker completing a confirmation across the cutover. The migration
+  requires zero referenced legacy keys and drops the table that the old D1 batch needs. Already-issued
+  R2 requests can still create orphaned legacy objects, which the ordinary sweep revisits.
+
+The model allows two attempts for one take, one generation change, one merge or deletion, one late
+legacy PUT, and one interrupted R2 operation at a time. It starts after a successful cutover. It
+assumes the sweep can eventually advance the cutoff, revisit every key and finish its operations.
+It abstracts pagination, timing deadlines, entitlement checks, the two separate R2 discovery lists,
+and the SQL preflight and wire details. The old queue's `Recoverable` property permits the queue to
+represent remaining work. The multipart model checks eventual physical reclamation under fair
+reconciliation.
 
 Run the Worker behavior checks alongside the model:
 
@@ -59,6 +66,7 @@ Run the Worker behavior checks alongside the model:
 vp test run --project integration server/src/videos/videos.integration.test.ts server/src/account/account.integration.test.ts
 ```
 
-The integration cases pause after R2 completion and before publication. Removing the cutoff
-check or the generation check must make its corresponding confirmation incorrectly return 204.
-Use the Worker run to distinguish a product failure from drift in the model.
+The integration cases pause after R2 completion and before publication. Removing either D1 guard
+makes its corresponding confirmation return 204. Restoring success based on the previous copy makes
+the retired replacement test return 204. Keeping the old queue table lets the old confirmation batch
+commit in the cutover test. Use these cases to distinguish product failures from model drift.
