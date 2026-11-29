@@ -26,7 +26,7 @@ runner.
 
 ## Model and Worker
 
-The multipart model describes product commit `ddafec0f4137d906f4744574bf711b6982ef1d0b`.
+The multipart model describes product commit `b9f976acef158f70a081c956dfd4c825f546805f`.
 The original queue model records the implementation at `d88db26862813e28870429ca945f7aaf7039ef4c`
 and is kept for its historical counterexamples.
 
