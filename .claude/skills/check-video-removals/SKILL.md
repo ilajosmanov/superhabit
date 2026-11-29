@@ -26,7 +26,7 @@ runner.
 
 ## Model and Worker
 
-The multipart model describes product commit `b9f976acef158f70a081c956dfd4c825f546805f`.
+The multipart model describes product commit `aa35251691c836e1e463da98c960849d61ad5357`.
 The original queue model records the implementation at `d88db26862813e28870429ca945f7aaf7039ef4c`
 and is kept for its historical counterexamples.
 
@@ -46,8 +46,7 @@ and is kept for its historical counterexamples.
 - `AdvanceCutoff` corresponds to the first D1 write of `sweepVideos`. `InspectObject` and
   `InspectUpload` correspond to the primary D1 reference and retirement check in `collectible`.
   The R2 operations `DeleteObject` and `AbortUpload` can be interrupted independently of that
-  check. `LegacyPutLandsLate` represents a previously authorized PUT into the retired namespace.
-
+  check. `LegacyPutLandsLate` represents a previously authorized PUT to a retired legacy key.
 - `PublishLegacy` models an old Worker completing a confirmation across the cutover. The migration
   requires zero referenced legacy keys and drops the table that the old D1 batch needs. Already-issued
   R2 requests can still create orphaned legacy objects, which the ordinary sweep revisits.
@@ -69,4 +68,6 @@ vp test run --project integration server/src/videos/videos.integration.test.ts s
 The integration cases pause after R2 completion and before publication. Removing either D1 guard
 makes its corresponding confirmation return 204. Restoring success based on the previous copy makes
 the retired replacement test return 204. Keeping the old queue table lets the old confirmation batch
-commit in the cutover test. Use these cases to distinguish product failures from model drift.
+commit in the cutover test. The SQL test verifies that the migration refuses a legacy key
+and preserves a reference at a multipart key. Use these cases to distinguish product failures
+from model drift.
