@@ -62,7 +62,7 @@ bash -ac '. ../.env && vp run deploy'                          # production (upl
 - The coach's Workflow (`reprepgo-coach`, `reprepgo-coach-staging` on staging) is created by the Worker's deploy; it
   needs the `coach_jobs` migration first, like any schema change.
 - Schema change: `vp exec drizzle-kit generate`, then `bash -ac '. ../.env && vp exec drizzle-kit migrate'`,
-  staging first. Migrate before deploying the Worker that reads the new columns.
+  staging first. Migrate before deploying the Worker that uses the new schema.
 - Deploy the Worker before the app that sends something new. An older Worker refuses a change it does not
   know (the `effort` op on a workout), and the phone parks a refused row for good; it also drops fields it does
   not know (`effort` on a workout, `leaveReason` on a run, `origin` on a challenge the coach made) and answers

@@ -81,6 +81,7 @@ export const videoRoutes = new Hono<SignedInRoute>()
     const kept = await keepVideo(c.var.db, c.env.VIDEOS, take, await pro(c));
     if (kept === 'missing') return c.json({ error: 'nothing uploaded for this take' }, 409);
     await removeNow(c);
+    if (kept === 'newLink') return c.json({ error: 'request a new video upload link' }, 503);
     if (kept === 'notPro') return c.json({ error: 'backing up videos needs Pro' }, 402);
     if (kept === 'tooBig') return c.json({ error: 'video over 300 MB' }, 413);
     if (kept === 'backupOff') return c.json({ error: 'video backup is off' }, 403);

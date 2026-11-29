@@ -6,6 +6,7 @@ import {
   call,
   env,
   idOf,
+  landVideo,
   link,
   me,
   midnightCron,
@@ -48,9 +49,7 @@ async function send(cookie: string, setId: string, take = 0, type = 'mp4') {
   const answer = await askUpload(cookie, setId, take, type);
   expect(answer.status).toBe(200);
   const { url } = await answer.json<{ url: string }>();
-  const key = decodeURIComponent(new URL(url).pathname).replace(`/${env.VIDEOS_BUCKET_NAME}/`, '');
-  await env.VIDEOS.put(key, new Uint8Array(1024));
-  return key;
+  return landVideo(url, 1024);
 }
 
 async function upload(cookie: string, setId: string, take = 0, type = 'mp4') {
@@ -85,22 +84,6 @@ function afterRemoving(key: string, hook: () => Promise<void>) {
     },
   });
 }
-
-const unread = {
-  ...env,
-  DB: new Proxy(env.DB, {
-    get: (real, name) => {
-      if (name === 'prepare') {
-        return (query: string) => {
-          if (query.startsWith('select "seq"')) throw new Error('D1 is down');
-          return real.prepare(query);
-        };
-      }
-      const value = Reflect.get(real, name);
-      return typeof value === 'function' ? value.bind(real) : value;
-    },
-  }),
-};
 
 function beforeFirst(query: string, hook: () => Promise<void>) {
   let fired = false;
@@ -168,15 +151,15 @@ describe('videos: Pro backs up a set', () => {
     const { url } = await answer.json<{ url: string }>();
     const signed = new URL(url);
     expect(signed.origin).toBe(env.R2_ENDPOINT);
-    expect(signed.pathname).toBe(`/${env.VIDEOS_BUCKET_NAME}/videos/${you}/vs1-2.mp4`);
+    expect(signed.pathname.startsWith(`/${env.VIDEOS_BUCKET_NAME}/videos/${you}/`)).toBe(true);
     expect(signed.searchParams.get('X-Amz-Expires')).toBe('3600');
     expect(signed.searchParams.get('X-Amz-Signature')).toMatch(/^[0-9a-f]{64}$/);
     expect(signed.searchParams.get('X-Amz-SignedHeaders')).toBe('content-length;host');
 
     expect((await confirm(phone, 'vs1', 2)).status).toBe(409);
-    await upload(phone, 'vs1', 2);
-    await upload(phone, 'vs2', 0, 'mov');
-    expect(await keysOf(you)).toEqual([`videos/${you}/vs1-2.mp4`, `videos/${you}/vs2-0.mov`]);
+    const first = await upload(phone, 'vs1', 2);
+    const second = await upload(phone, 'vs2', 0, 'mov');
+    expect(await keysOf(you)).toEqual([first, second].sort());
     expect(await pulled(phone)).toEqual([
       { id: 'vs1:2', setId: 'vs1', take: 2, type: 'mp4' },
       { id: 'vs2:0', setId: 'vs2', take: 0, type: 'mov' },
@@ -220,9 +203,9 @@ describe('videos: Pro backs up a set', () => {
     const { cookie: phone, id: you } = await someone();
     await push(phone, [backUp(true), done('vw9', null, ['vs11'])]);
     await upload(phone, 'vs11');
-    await upload(phone, 'vs11', 0, 'mov');
+    const latest = await upload(phone, 'vs11', 0, 'mov');
 
-    expect(await keysOf(you)).toEqual([`videos/${you}/vs11-0.mov`]);
+    expect(await keysOf(you)).toEqual([latest]);
     expect(await pulled(phone)).toEqual([{ id: 'vs11:0', setId: 'vs11', take: 0, type: 'mov' }]);
     expect((await askPlay(phone, 'vs11', 0, 'mov')).headers.get('content-type')).toBe(
       'video/quicktime',
@@ -232,13 +215,13 @@ describe('videos: Pro backs up a set', () => {
   it('refuses a take confirmed while backup is off, and keeps a take already backed up', async () => {
     const { cookie: phone, id: you } = await someone();
     await push(phone, [backUp(true), done('vw10', null, ['vs12', 'vs13'])]);
-    await upload(phone, 'vs12');
+    const kept = await upload(phone, 'vs12');
     await send(phone, 'vs13');
 
     await push(phone, [backUp(false)]);
     expect(await (await confirm(phone, 'vs13')).json()).toEqual({ error: 'video backup is off' });
     expect((await confirm(phone, 'vs12')).status).toBe(403);
-    expect(await keysOf(you)).toEqual([`videos/${you}/vs12-0.mp4`]);
+    expect(await keysOf(you)).toEqual([kept]);
     expect((await askPlay(phone, 'vs12')).status).toBe(200);
     expect(await pulled(phone)).toEqual([{ id: 'vs12:0', setId: 'vs12', take: 0, type: 'mp4' }]);
   });
@@ -329,11 +312,7 @@ describe('videos: Pro backs up a set', () => {
 
     expect((await dropAll(phone)).status).toBe(204);
     expect(await keysOf(you)).toEqual([]);
-    const key = decodeURIComponent(new URL(late).pathname).replace(
-      `/${env.VIDEOS_BUCKET_NAME}/`,
-      '',
-    );
-    await env.VIDEOS.put(key, new Uint8Array(1024));
+    await landVideo(late, 1024);
     expect((await confirm(phone, 'vs15')).status).toBe(403);
     expect(await keysOf(you)).toEqual([]);
     expect(await pulled(phone)).toEqual([]);
@@ -348,7 +327,7 @@ describe('videos: Pro backs up a set', () => {
       expect(await pulled(phone, 'video_backup')).toEqual([{ id: 'mine', on: true }]);
       expect(await pulled(phone)).toEqual([{ id: 'vs34:0', setId: 'vs34', take: 0, type: 'mp4' }]);
       expect(await me(phone)).toMatchObject({ cloudVideos: 1 });
-      expect(await keysOf(you)).toEqual([kept, sent]);
+      expect(await keysOf(you)).toEqual([kept, sent].sort());
       expect(await queuedUnder(you)).toEqual([]);
     };
     const cannotList = withBucket({
@@ -446,18 +425,77 @@ describe('videos: Pro backs up a set', () => {
     expect(await queuedUnder(you)).toEqual([]);
   });
 
-  it('keeps a file whose take is sent again before a failed delete is finished', async () => {
-    const { cookie: phone } = await someone();
-    await push(phone, [backUp(true), done('vw24', null, ['vs29'])]);
-    const key = await upload(phone, 'vs29');
+  it.each(['before', 'during'] as const)(
+    'keeps a new backup when the old cleanup runs %s confirmation',
+    async (when) => {
+      const { cookie: phone } = await someone();
+      await push(phone, [backUp(true), done('vw24', null, ['vs29'])]);
+      const old = await upload(phone, 'vs29');
+      expect((await dropAll(phone, r2Down)).status).toBe(204);
+      await push(phone, [backUp(true)]);
+      const fresh = await send(phone, 'vs29');
 
-    expect((await dropAll(phone, r2Down)).status).toBe(204);
-    expect(await queued()).toContain(key);
-    await push(phone, [backUp(true)]);
-    expect(await upload(phone, 'vs29')).toBe(key);
+      if (when === 'before') await midnightCron();
+      const racing = withBucket({
+        async head(key) {
+          const object = await env.VIDEOS.head(key);
+          if (when === 'during' && key === fresh) await midnightCron();
+          return object;
+        },
+      });
+      const confirmation = await call(
+        '/videos/vs29/0.mp4',
+        { method: 'PUT', headers: { cookie: phone } },
+        racing,
+      );
+
+      expect(confirmation.status).toBe(204);
+      expect((await askPlay(phone, 'vs29')).status).toBe(200);
+      expect(await pulled(phone)).toEqual([{ id: 'vs29:0', setId: 'vs29', take: 0, type: 'mp4' }]);
+      expect(await env.VIDEOS.head(old)).toBeNull();
+    },
+  );
+
+  it('refuses a confirmation after its upload was revoked, even if backup is on again', async () => {
+    const { cookie: phone } = await someone();
+    await push(phone, [backUp(true), done('vw34', null, ['vs39'])]);
+    const uploaded = await send(phone, 'vs39');
+    const racing = withBucket({
+      async head(key) {
+        const object = await env.VIDEOS.head(key);
+        if (key === uploaded) {
+          expect((await dropAll(phone)).status).toBe(204);
+          await push(phone, [backUp(true)]);
+        }
+        return object;
+      },
+    });
+
+    const answer = await call(
+      '/videos/vs39/0.mp4',
+      { method: 'PUT', headers: { cookie: phone } },
+      racing,
+    );
+    expect(answer.status).toBe(503);
+    expect(await pulled(phone)).toEqual([]);
+    expect((await askPlay(phone, 'vs39')).status).toBe(404);
+    await upload(phone, 'vs39');
+    expect((await askPlay(phone, 'vs39')).status).toBe(200);
+  });
+
+  it('cleans up an expired link that uploads after deletion and never confirms', async () => {
+    const { cookie: phone, id: you } = await someone();
+    await push(phone, [backUp(true), done('vw36', null, ['vs41'])]);
+    const key = await send(phone, 'vs41');
+    expect((await dropAll(phone)).status).toBe(204);
+    await env.VIDEOS.put(key, new Uint8Array(1024));
+    await env.DB.prepare('update video_uploads set expires_at = 0 where user_id = ?')
+      .bind(you)
+      .run();
+
     await midnightCron();
-    expect((await askPlay(phone, 'vs29')).status).toBe(200);
-    expect(await queued()).not.toContain(key);
+
+    expect(await env.VIDEOS.head(key)).toBeNull();
   });
 
   it('deletes a take confirmed while the delete lists the folder, and phones hear it is gone', async () => {
@@ -855,48 +893,30 @@ describe('videos: the account goes', () => {
     expect(await queued()).not.toContain(moved);
   });
 
-  it('deletes a take sent again under a key a paused drain already deleted, when that drain acknowledges late', async () => {
-    const { cookie: phone } = await someone();
-    await push(phone, [backUp(true), done('vw33', null, ['vs38'])]);
-    const key = await upload(phone, 'vs38');
-    expect((await dropAll(phone, r2Down)).status).toBe(204);
-    let again = 0;
-    const paused = afterRemoving(key, async () => {
+  it.each(['queued', 'acknowledged'] as const)(
+    'deletes a replacement backup after a paused drain left the old entry %s',
+    async (oldEntry) => {
+      const { cookie: phone } = await someone();
+      await push(phone, [backUp(true), done('vw33', null, ['vs38'])]);
+      const old = await upload(phone, 'vs38');
+      expect((await dropAll(phone, r2Down)).status).toBe(204);
+      const paused = afterRemoving(old, async () => {
+        if (oldEntry === 'acknowledged') await midnightCron();
+        await push(phone, [backUp(true)]);
+        const fresh = await send(phone, 'vs38');
+        expect(
+          (await call('/videos/vs38/0.mp4', { method: 'PUT', headers: { cookie: phone } }, r2Down))
+            .status,
+        ).toBe(204);
+        expect((await dropAll(phone, r2Down)).status).toBe(204);
+        expect(await env.VIDEOS.head(fresh)).not.toBeNull();
+      });
+
+      await midnightCron(paused);
       await midnightCron();
-      await push(phone, [backUp(true)]);
-      expect(await upload(phone, 'vs38')).toBe(key);
-      again = (await dropAll(phone, r2Down)).status;
-    });
-
-    await midnightCron(paused);
-    expect(again).toBe(204);
-    expect(await env.VIDEOS.head(key)).not.toBeNull();
-    await midnightCron();
-    expect(await env.VIDEOS.head(key)).toBeNull();
-  });
-
-  it('deletes a take backed up and deleted again while a paused drain that deleted its key still holds the old entry', async () => {
-    const { cookie: phone } = await someone();
-    await push(phone, [backUp(true), done('vw34', null, ['vs39'])]);
-    const key = await upload(phone, 'vs39');
-    expect((await dropAll(phone, r2Down)).status).toBe(204);
-    let again = 0;
-    const paused = afterRemoving(key, async () => {
-      await push(phone, [backUp(true)]);
-      expect(await send(phone, 'vs39')).toBe(key);
-      expect(
-        (await call('/videos/vs39/0.mp4', { method: 'PUT', headers: { cookie: phone } }, unread))
-          .status,
-      ).toBe(204);
-      again = (await dropAll(phone, r2Down)).status;
-    });
-
-    await midnightCron(paused);
-    expect(again).toBe(204);
-    expect(await env.VIDEOS.head(key)).not.toBeNull();
-    await midnightCron();
-    expect(await env.VIDEOS.head(key)).toBeNull();
-  });
+      expect(await keysOf(await idOf(phone))).toEqual([]);
+    },
+  );
 
   it('deletes a refused take that lands under a key a paused drain already deleted, when that drain acknowledges late', async () => {
     const { cookie: phone } = await someone();
