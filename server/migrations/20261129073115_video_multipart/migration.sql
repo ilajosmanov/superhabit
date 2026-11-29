@@ -8,7 +8,7 @@ CREATE TABLE `video_sweep` (
 );
 --> statement-breakpoint
 INSERT INTO `video_sweep` (`id`) VALUES (
-	CASE WHEN EXISTS (SELECT 1 FROM `videos` WHERE `key` GLOB 'videos/*' AND `key` NOT GLOB 'videos/*/*') THEN 0 ELSE 1 END
+	CASE WHEN EXISTS (SELECT 1 FROM `videos` WHERE `key` NOT GLOB 'videos/*/*/*/*/*') THEN 0 ELSE 1 END
 );
 --> statement-breakpoint
 ALTER TABLE `video_backups` ADD `generation` text DEFAULT '' NOT NULL;
