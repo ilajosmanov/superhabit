@@ -30,6 +30,7 @@ Init ==
 Issue(k) ==
   /\ owner = "original" /\ enabled
   /\ k > cutoff /\ upload[k] = "unused"
+  /\ \A already \in Attempts : upload[already] = "unused" \/ already < k
   /\ upload' = [upload EXCEPT ![k] = "issued"]
   /\ issuedGeneration' = [issuedGeneration EXCEPT ![k] = generation]
   /\ UNCHANGED <<owner, enabled, generation, files, observed, cutoff, kept, job,
@@ -156,8 +157,8 @@ Spec == Init /\ [][Next]_vars
 FairSpec ==
   /\ Spec
   /\ WF_vars(AdvanceCutoff)
-  /\ \A k \in Keys : SF_vars(InspectObject(k)) /\ SF_vars(DeleteObject(k))
-  /\ \A k \in Attempts : SF_vars(InspectUpload(k)) /\ SF_vars(AbortUpload(k))
+  /\ SF_vars((\E k \in Keys : InspectObject(k)) \/ (\E k \in Attempts : InspectUpload(k)))
+  /\ SF_vars((\E k \in Keys : DeleteObject(k)) \/ (\E k \in Attempts : AbortUpload(k)))
 
 PublishedExists == kept = 0 \/ kept \in files
 NoStaleGeneration == ~staleGeneration

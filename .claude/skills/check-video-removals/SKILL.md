@@ -13,18 +13,18 @@ objects, including legacy PUTs that land after an earlier sweep.
 Run `.claude/skills/check-video-removals/check.sh` with Java 17+. CI uses the same pinned TLC
 runner.
 
-| Configuration | Required result |
-| --- | --- |
-| `HistoricalRowsFirst` | `Recoverable` fails at `LegacyDeleteFails` in the original queue model. |
-| `AckByKey` | `Recoverable` fails at `AcknowledgeRemoval` in the original queue model. |
-| `VideoRemovals` | The pre-multipart sequence-based queue satisfies its historical `Recoverable` property. |
-| `WithoutCutoff` | `PublishedExists` fails after a stale `Publish` and a sweep's R2 deletion. |
-| `WithoutGeneration` | `NoStaleGeneration` fails when a paused confirmation publishes after deletion and re-enable. |
-| `MultipartVideos` | `PublishedExists`, `NoStaleGeneration`, and `EventuallyReclaimed` hold. |
+| Configuration         | Required result                                                                              |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| `HistoricalRowsFirst` | `Recoverable` fails at `LegacyDeleteFails` in the original queue model.                      |
+| `AckByKey`            | `Recoverable` fails at `AcknowledgeRemoval` in the original queue model.                     |
+| `VideoRemovals`       | The pre-multipart sequence-based queue satisfies its historical `Recoverable` property.      |
+| `WithoutCutoff`       | `PublishedExists` fails after a stale `Publish` and a sweep's R2 deletion.                   |
+| `WithoutGeneration`   | `NoStaleGeneration` fails when a paused confirmation publishes after deletion and re-enable. |
+| `MultipartVideos`     | `PublishedExists`, `NoStaleGeneration`, and `EventuallyReclaimed` hold.                      |
 
 ## Model and Worker
 
-The multipart model describes product commit `4736e70349d60aed7423bbbee16b98a334b012a0`.
+The multipart model describes product commit `5e6d48949f6ce060c363d4958f6eac1904ecb0d4`.
 The original queue model records the implementation at `d88db26862813e28870429ca945f7aaf7039ef4c`
 and is kept for its historical counterexamples.
 
@@ -33,8 +33,9 @@ and is kept for its historical counterexamples.
   request can remain in flight after deletion or advancement of the cutoff.
 - `ReadForConfirm` captures the object observed by `landedVideo` in `server/src/videos/store.ts`.
   `Publish` is the D1 batch in `keepVideo`. The current generation and cutoff are checked in
-  the same write as the row and its sync change. The higher ordered key represents a newer
-  replacement for the same take.
+  the same write as the row and its sync change. D1 assigns increasing key order at issuance,
+  including when two links are issued at the same clock time. The higher ordered key represents
+  a newer replacement for the same take.
 - `DropVideos` removes the rows and changes the generation atomically. `EnableBackup` represents
   the sync update that enables backups without changing the generation. `MergeAccount` moves
   the reference without changing the key. `DeleteAccount` removes the reference and its owner.
@@ -46,7 +47,8 @@ and is kept for its historical counterexamples.
 The model allows two multipart attempts for one take, one backup generation change, one account
 merge or deletion, one late legacy PUT, and one interrupted R2 operation at a time. It assumes the
 sweep can eventually advance the cutoff, revisit every key and finish its operations. It abstracts
-page sizes and checkpoints, entitlement checks, legacy copying and R2 signing/ETags. The old
+page sizes and checkpoints, entitlement checks, legacy copying and R2 signing/ETags. It assumes
+legacy references are already protected by the rollout lock or sealed at their new keys. The old
 queue's `Recoverable` property permits the queue to represent remaining work. The multipart model
 checks eventual physical reclamation under fair reconciliation because the new sweep derives the
 work from storage.
