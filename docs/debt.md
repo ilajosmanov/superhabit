@@ -41,10 +41,6 @@ those flows.
 
 ## Server limits the phone meets badly
 
-- **Daily sync budget.** Past 10 MB in a UTC day, `POST /sync` answers 429 and the phone backs off and
-  retries every 5 minutes until midnight, uploading up to 1 MB each time (up to about 288 MB), and a Pro
-  phone stops pulling too, since the pull waits for the send. To do: answer with `Retry-After` set to the
-  next UTC midnight; the phone skips sending until then and still pulls.
 - **Long holds.** A trace is capped at 8 MB, and a 60 s plank made 715 KB, so a hold past about 11 minutes
   is refused with 413 and its trace is never shared (the workout still syncs). To do: lower the frame
   rate a long hold records at, or raise the cap for holds.
