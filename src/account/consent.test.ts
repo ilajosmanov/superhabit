@@ -4,7 +4,14 @@ import { beforeEach, expect, it, vi } from 'vite-plus/test';
 import { adsOnWhereNotAsked, setAds } from './ads';
 import { askConsent } from './ask-consent';
 import { hearAnswer, setSharing } from './consent';
-import { ADS_POLICY_VERSION, adsAnswered, adsGiven, forgetAccount, forgetAds } from './store';
+import {
+  ADS_POLICY_VERSION,
+  adsAnswered,
+  adsGiven,
+  forgetAccount,
+  forgetAds,
+  markSignedOut,
+} from './store';
 import { send } from './sync';
 import { migrateDatabase } from '@/storage/__fixtures__/database';
 import { account, LOCAL, writeAccount } from '@/storage/account';
@@ -255,4 +262,23 @@ it('an acknowledgement drops only the decision it sent', async () => {
   await sending;
   expect(sent()).toEqual([choice('traces', true), choice('traces', false)]);
   expect(answerNow()).toBe(false);
+});
+
+it('keeps an ads withdrawal queued if the account signs out during trace withdrawal', async () => {
+  await setAds(true);
+  await send();
+  await setSharing(false);
+  await setAds(false);
+  fake.fetch.mockClear();
+  fake.fetch.mockImplementationOnce(async () => {
+    markSignedOut();
+    return { data: null, error: null };
+  });
+
+  await send();
+  expect(sent()).toEqual([choice('traces', false)]);
+
+  transact((tx) => writeAccount(tx, ann));
+  await send();
+  expect(sent()).toEqual([choice('traces', false), choice('ads', false)]);
 });

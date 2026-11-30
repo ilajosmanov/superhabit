@@ -94,7 +94,7 @@ export function ProfileScreen({
         label={'TRAINING'}
         footer={
           state.matches('idle') && error ? (
-            <Problem text={FAILURE_TEXT[error]} />
+            <Problem text="Couldn't save your choice. Try again." />
           ) : sharing ? (
             'The points of your reps help it see form better.'
           ) : (
