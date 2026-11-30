@@ -23,7 +23,7 @@ import { everyMinute } from '@/components/today';
 import { startOver } from './start-over';
 import { account, LOCAL_ID } from '@/storage/account';
 import { roomToFilm, writingVideo } from '@/storage/set-files';
-import { today } from '@/lib/day';
+import { today, utcDay } from '@/lib/day';
 import { deleteOldVideos, findOpenWorkout, freeUpSpace, setIsSynced } from '@/workout/store';
 import { warn } from '@/lib/log';
 
@@ -52,10 +52,12 @@ const listen = fromCallback(({ sendBack }) => {
     was = who();
     sendBack({ type: 'kick', pull: true });
   });
-  let day = today();
-  const ticking = everyMinute(() => {
-    if (today() === day) return;
-    day = today();
+  let days = `${today()}:${utcDay()}`;
+  const ticking = everyMinute((at) => {
+    const now = new Date(at);
+    const next = `${today(now)}:${utcDay(now)}`;
+    if (next === days) return;
+    days = next;
     sendBack({ type: 'kick', pull: true });
   });
   return () => {

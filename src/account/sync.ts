@@ -1,8 +1,17 @@
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { z } from 'zod';
 
 import { call, Refused } from './call';
 import { hearAnswer, tellWithdrawal } from './consent';
-import { isPaid, sessionNow, writePulledBackup, writeVideoCacheStale } from './store';
+import {
+  isPaid,
+  keepUploadLimit,
+  sessionNow,
+  uploadRetryAt,
+  writePulledBackup,
+  writeVideoCacheStale,
+} from './store';
+import { isTimestamp } from '@/lib/day';
 import { oneAtATime } from '@/lib/one-at-a-time';
 import { account, LOCAL_ID } from '@/storage/account';
 import { transact } from '@/storage/changes';
@@ -45,11 +54,17 @@ const cursorNow = () =>
   db().select().from(syncCursors).where(eq(syncCursors.stream, CURSOR)).get()?.cursor ?? '0';
 
 const waiting = and(isNull(outbox.lastError), ne(outbox.entity, 'consent'));
+const dailyUploadLimit = z.object({ retryAt: z.int().positive().refine(isTimestamp) });
+
+class UploadBudgetReached extends Error {
+  override name = 'UploadBudgetReached';
+}
 
 async function sendAll() {
   const owner = account()?.id;
   if (!owner || owner === LOCAL_ID) return;
   await tellWithdrawal();
+  const retryAt = uploadRetryAt(owner);
   let batch = BATCH;
   for (;;) {
     const rows = db()
@@ -60,6 +75,8 @@ async function sendAll() {
       .limit(batch)
       .all();
     if (rows.length === 0) return;
+    if (retryAt > Date.now())
+      return new UploadBudgetReached('the daily sync upload limit has been reached');
     const answer = await call<{ results: Result[] }>('/sync', {
       method: 'POST',
       body: {
@@ -71,11 +88,16 @@ async function sendAll() {
         })),
       },
     }).catch((error: unknown) => {
-      if (error instanceof Refused && error.status === 413) return 'over 1 MB' as const;
-      throw error;
+      if (!(error instanceof Refused)) throw error;
+      if (error.status === 413) return 'over 1 MB' as const;
+      const limit = error.status === 429 && dailyUploadLimit.safeParse(error.body);
+      if (!limit || !limit.success) throw error;
+      if (account()?.id === owner) keepUploadLimit(owner, limit.data.retryAt);
+      return new UploadBudgetReached(error.message);
     });
     if (answer === null) throw new Error('/sync: no answer');
     if (account()?.id !== owner) return;
+    if (answer instanceof UploadBudgetReached) return answer;
     if (answer === 'over 1 MB' && rows.length > 1) {
       batch = 1;
       continue;
@@ -190,7 +212,11 @@ async function pullAll() {
 
 export const syncTurn = oneAtATime();
 
-export const send = () => syncTurn(sendAll);
+export const send = () =>
+  syncTurn(async () => {
+    const blocked = await sendAll();
+    if (blocked) throw blocked;
+  });
 
 export const syncRound = (pull: boolean) =>
   syncTurn(async () => {

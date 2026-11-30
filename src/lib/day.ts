@@ -19,6 +19,8 @@ export function clockAt(at: number, tzOffsetMin: number) {
 export const today = (now = new Date()): Day =>
   `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
+export const utcDay = (now = new Date()): Day => now.toISOString().slice(0, 10);
+
 export const addDays = (day: Day, n: number) => dayAt(dayNumber(day) + n);
 export const daysBetween = (from: Day, to: Day) => dayNumber(to) - dayNumber(from);
 export const mondayOf = (day: Day) =>

@@ -21,6 +21,8 @@ import { cloudVideos, outbox, settings } from '@/storage/schema';
 import { warn } from '@/lib/log';
 
 const PAID = 'paid';
+const SYNC_UPLOAD_LIMIT = 'syncUploadLimit';
+const savedUploadLimit = z.object({ owner: z.string(), retryAt: z.int().positive() });
 
 export type Plan = {
   id: 'yearly' | 'monthly';
@@ -67,6 +69,14 @@ function writeSetting(tx: Transaction, key: string, value: object | number | nul
 
 const keepSetting = (key: string, value: object | number | null) =>
   transact((tx) => writeSetting(tx, key, value));
+
+export function uploadRetryAt(owner: string): number {
+  const limit = savedUploadLimit.safeParse(setting(SYNC_UPLOAD_LIMIT)?.value);
+  return limit.success && limit.data.owner === owner ? limit.data.retryAt : 0;
+}
+
+export const keepUploadLimit = (owner: string, retryAt: number) =>
+  keepSetting(SYNC_UPLOAD_LIMIT, { owner, retryAt });
 
 export function pro(): Pro | null {
   const row = setting(PAID);

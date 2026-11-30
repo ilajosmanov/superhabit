@@ -30,12 +30,15 @@ export const syncRoutes = new Hono<SignedInRoute>()
     ),
     async (c) => {
       const checked = c.req.valid('json').changes.map((raw) => change.safeParse(raw));
-      const taken = await applyChanges(
+      const retryAt = await applyChanges(
         c.var.db,
         c.var.userId,
         checked.flatMap((result) => (result.success ? [result.data] : [])),
       );
-      if (!taken) return c.json({ error: 'this account has sent all it may today' }, 429);
+      if (retryAt !== null) {
+        c.header('Retry-After', new Date(retryAt).toUTCString());
+        return c.json({ error: 'this account has sent all it may today', retryAt }, 429);
+      }
       return c.json({
         results: checked.map((result) =>
           result.success ? { ok: true } : { ok: false, reason: z.prettifyError(result.error) },

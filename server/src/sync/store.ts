@@ -2,7 +2,7 @@ import * as Sentry from '@sentry/cloudflare';
 import { and, asc, eq, exists, gt, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 
-import { addDays, type Day } from '@/lib/day';
+import { addDays, utcDay, type Day } from '@/lib/day';
 
 import type { Db } from '../db/db';
 import {
@@ -54,15 +54,14 @@ export function proofUntil(day: Day, zone: string, tzOffsetMin: number) {
 }
 
 const DAILY_BUDGET = 10 * 1024 * 1024;
-const today = () => new Date().toISOString().slice(0, 10);
 
 export const accountsAtBudget = async (db: Db) =>
-  db.$count(syncUsage, and(eq(syncUsage.day, today()), gte(syncUsage.bytes, DAILY_BUDGET)));
+  db.$count(syncUsage, and(eq(syncUsage.day, utcDay()), gte(syncUsage.bytes, DAILY_BUDGET)));
 
 // shortcut: trusts the phone to make a fresh uuid per row and never change a sent one; a client that reuses ids
 // can only muddle its own account's rows. Check stored ownership per row if a shared (group) table ever relies on it.
 export async function applyChanges(db: Db, userId: string, list: Change[]) {
-  const day = today();
+  const day = utcDay();
   const bytes = list.reduce((sum, c) => sum + JSON.stringify(c).length, 0);
   // shortcut: the budget is read before the write, not with it, so each send that passes may take the account
   // past it by one request (1 MB), parallel sends included. Check and add in one statement if overshoot matters.
@@ -70,7 +69,7 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
     .select({ bytes: syncUsage.bytes })
     .from(syncUsage)
     .where(and(eq(syncUsage.userId, userId), eq(syncUsage.day, day)));
-  if ((used?.bytes ?? 0) >= DAILY_BUDGET) return false;
+  if ((used?.bytes ?? 0) >= DAILY_BUDGET) return Date.parse(`${addDays(day, 1)}T00:00:00Z`);
   const receivedAt = Date.now();
   const logged = (entity: Entity, entityId: string) => logChange(db, userId, entity, entityId);
   const keepVersion = (version: Extract<Change, { op: 'edit' }>['payload']['version']) => [
@@ -221,7 +220,7 @@ export async function applyChanges(db: Db, userId: string, list: Change[]) {
         }),
     ]);
   }
-  return true;
+  return null;
 }
 
 const SERVER_ONLY = new Set(['userId', 'receivedAt', 'proofUntil']);

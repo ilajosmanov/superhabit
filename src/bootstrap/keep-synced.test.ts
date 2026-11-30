@@ -140,6 +140,21 @@ function start(...outcomes: ('ok' | 'offline' | 'held' | 'heldOffline')[]) {
 }
 
 describe('keeping the account synced', () => {
+  it('starts a full round at UTC midnight even when the local date has stayed the same', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-28T23:59:30Z'));
+    const actor = createActor(keepSynced).start();
+    onTestFinished(() => {
+      actor.stop();
+      vi.useRealTimers();
+    });
+
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(stages.syncRound.mock.calls).toEqual([[true]]);
+    await vi.advanceTimersByTimeAsync(1_001);
+    expect(stages.syncRound.mock.calls).toEqual([[true], [true]]);
+  });
+
   it('offline, tries again slower each time, and at once when you do something', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { rounds, wait, kick } = start('offline', 'offline', 'ok');
