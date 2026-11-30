@@ -53,7 +53,7 @@ export async function changeConsent(
       await dropTraces(db, bucket, userId);
   }
   const applied = await setConsent(db, userId, change);
-  if (kind === 'traces' && !granted && !(await sharesTraces(db, userId)))
+  if (kind === 'traces' && !granted && (applied || !(await sharesTraces(db, userId))))
     await dropTraces(db, bucket, userId);
   return applied;
 }
