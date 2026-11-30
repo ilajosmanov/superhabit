@@ -4,7 +4,7 @@ import { authClient } from './auth-client';
 import { sessionEnded } from './call';
 import { hearAnswer, sharingNow } from './consent';
 import { SERVER_URL } from './server';
-import { sessionNow } from './store';
+import { consentQueued, cookieCrossed, sessionNow } from './store';
 import { syncTurn } from './sync';
 import { account } from '@/storage/account';
 import { makeFolder, sentFolder, traceFolder, unreadFolder } from '@/storage/set-files';
@@ -26,7 +26,14 @@ export async function shareTraces(synced: (setId: string) => boolean) {
     if (!name.endsWith('.sht')) continue;
     const stop = await syncTurn(async () => {
       const cookie = await authClient.getCookie();
-      if (!sharingNow() || account()?.id !== owner || account()?.signedOut) return true;
+      if (
+        cookieCrossed() ||
+        consentQueued('traces') ||
+        !sharingNow() ||
+        account()?.id !== owner ||
+        account()?.signedOut
+      )
+        return true;
       const setId = name.slice(0, -'.sht'.length);
       if (!synced(setId)) return false;
       const file = new File(pending, name);

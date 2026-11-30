@@ -4,14 +4,12 @@ import { createActor } from 'xstate';
 
 import {
   accountSnapshot,
-  ADS_POLICY_VERSION,
   forgetAccount,
   keepAccount,
-  keepGrant,
+  keepConsentAnswers,
   keepPro,
   keepSharing,
   keepSignIn,
-  keepWithdrawal,
   markSignedOut,
   videoCacheStale,
 } from './store';
@@ -20,6 +18,7 @@ import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { installId, keepInstallId } from '@/storage/install';
 import { subscribeVideos } from '@/storage/set-files';
 import { clearDatabase } from '@/storage/clear';
+import { POLICY_VERSION } from '@/storage/consent';
 import { transact } from '@/storage/changes';
 import * as schema from '@/storage/schema';
 
@@ -179,14 +178,14 @@ it('shows the screens each change to the account, the sharing answer and paid by
 
   keepSharing({ traces: true, policyVersion: 'p1' });
   expect(kept()?.sharing).toEqual({ traces: true, policyVersion: 'p1' });
-  keepWithdrawal('traces', 'p1');
+  keepConsentAnswers({ traces: false });
   expect(kept()?.sharing?.traces).toBe(false);
-  keepGrant('traces', 'p2');
-  expect(kept()?.sharing).toEqual({ traces: true, policyVersion: 'p2' });
+  keepConsentAnswers({ traces: true });
+  expect(kept()?.sharing).toEqual({ traces: true, policyVersion: POLICY_VERSION });
   expect(kept()?.ads).toBe(false);
-  keepGrant('ads', ADS_POLICY_VERSION);
+  keepConsentAnswers({ ads: true });
   expect(kept()).toMatchObject({ ads: true, sharing: { traces: true } });
-  keepWithdrawal('ads', ADS_POLICY_VERSION);
+  keepConsentAnswers({ ads: false });
   expect(kept()?.ads).toBe(false);
 
   expect(kept()?.paid).toBe(false);

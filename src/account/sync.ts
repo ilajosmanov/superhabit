@@ -1,12 +1,22 @@
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 
+import { cookieTurn } from './auth-client';
 import { call, Refused } from './call';
-import { hearAnswer, tellWithdrawal } from './consent';
-import { isPaid, sessionNow, writePulledBackup, writeVideoCacheStale } from './store';
+import { hearAnswer } from './consent';
+import {
+  acknowledgeConsent,
+  cookieCrossed,
+  isPaid,
+  nextConsent,
+  sessionNow,
+  writePulledBackup,
+  writeVideoCacheStale,
+} from './store';
 import { oneAtATime } from '@/lib/one-at-a-time';
 import { account, LOCAL_ID } from '@/storage/account';
 import { transact } from '@/storage/changes';
 import { db } from '@/storage/database';
+import { installId } from '@/storage/install';
 import {
   challengeVersions,
   challenges,
@@ -46,10 +56,43 @@ const cursorNow = () =>
 
 const waiting = and(isNull(outbox.lastError), ne(outbox.entity, 'consent'));
 
+async function sendConsents() {
+  if (!nextConsent()) return;
+  await cookieTurn(async () => {
+    const kept = account();
+    if (!kept || kept.id === LOCAL_ID || kept.signedOut || cookieCrossed()) return;
+    const session = sessionNow();
+    const stillSignedIn = () => sessionNow() === session && !account()?.signedOut;
+    const id = installId();
+    if (!id) throw new Error('No install id yet');
+
+    for (let row = nextConsent(); row && stillSignedIn(); row = nextConsent()) {
+      const { id: sequence, kind, policyVersion, granted } = row;
+      const install =
+        kind === 'ads' && granted ? await (await import('./install-facts')).installFacts() : null;
+      if (nextConsent()?.id !== sequence) continue;
+      if (!stillSignedIn()) return;
+      await call('/consent', {
+        method: 'PUT',
+        body: {
+          kind,
+          policyVersion,
+          granted,
+          delivery: { installId: id, sequence },
+          ...(install && { install }),
+        },
+      });
+      acknowledgeConsent(sequence);
+    }
+  });
+}
+
 async function sendAll() {
-  const owner = account()?.id;
-  if (!owner || owner === LOCAL_ID) return;
-  await tellWithdrawal();
+  const kept = account();
+  if (!kept || kept.id === LOCAL_ID || kept.signedOut || cookieCrossed()) return;
+  const owner = kept.id;
+  await sendConsents();
+  if (account()?.id !== owner || account()?.signedOut) return;
   let batch = BATCH;
   for (;;) {
     const rows = db()
@@ -195,7 +238,8 @@ export const send = () => syncTurn(sendAll);
 export const syncRound = (pull: boolean) =>
   syncTurn(async () => {
     const kept = account();
-    if (!kept || kept.id === LOCAL_ID || kept.signedOut) return { refusedIn: null, pulled: false };
+    if (!kept || kept.id === LOCAL_ID || kept.signedOut || cookieCrossed())
+      return { refusedIn: null, pulled: false };
     await sendAll();
     if (!pull) return { refusedIn: null, pulled: false };
     let refusedIn: string | null = null;

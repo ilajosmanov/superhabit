@@ -129,17 +129,12 @@ export const me = setup<
         input: ({ context }) => context.change,
         onDone: 'idle',
         onError: {
-          target: 'sharingFailed',
-          actions: ({ event }) => warn('consent', 'sharing not changed', event.error),
+          target: 'idle',
+          actions: [
+            assign({ error: 'failed' }),
+            ({ event }) => warn('consent', 'sharing choice not kept', event.error),
+          ],
         },
-      },
-    },
-    sharingFailed: {
-      invoke: {
-        src: 'whyCallFailed',
-        input: thrown,
-        onDone: { target: 'idle', actions: assign({ error: ({ event }) => event.output }) },
-        onError: { target: 'idle', actions: assign({ error: 'failed' }) },
       },
     },
     deleting: {

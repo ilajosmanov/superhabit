@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { adopt } from './adopt';
@@ -13,7 +13,7 @@ import {
 import { deleteAccountFiles } from '@/storage/set-files';
 import { live, transact } from '@/storage/changes';
 import { clearDatabase } from '@/storage/clear';
-import { sharing, writeSharing, type Sharing } from '@/storage/consent';
+import { POLICY_VERSION, sharing, writeSharing, type Sharing } from '@/storage/consent';
 import { db, type Transaction } from '@/storage/database';
 import { installId, writeInstallId } from '@/storage/install';
 import { enqueue } from '@/storage/outbox';
@@ -265,43 +265,65 @@ export const forgetAccount = () =>
     clear(null);
   });
 
-const queuedWithdrawal = (kind: ConsentKind) =>
-  and(eq(outbox.entity, 'consent'), eq(outbox.entityId, kind));
+const consentKind = z.enum(['traces', 'ads']);
+const consentRows = eq(outbox.entity, 'consent');
+const rowsFor = (kind: ConsentKind) => and(consentRows, eq(outbox.entityId, kind));
 
-export function keepSharing(answer: Sharing) {
-  transact((tx) => writeSharing(tx, answer));
-}
-
-function writeAnswer(tx: Transaction, kind: ConsentKind, granted: boolean, policyVersion: string) {
-  if (kind === 'traces') writeSharing(tx, { traces: granted, policyVersion });
-  else writeSetting(tx, ADS, { granted, policyVersion });
-}
-
-export function keepGrant(kind: ConsentKind, policyVersion: string) {
-  transact((tx) => {
-    writeAnswer(tx, kind, true, policyVersion);
-    tx.delete(outbox).where(queuedWithdrawal(kind)).run();
-  });
-}
-
-const withdrawal = (tx: Transaction, kind: ConsentKind, policyVersion: string) =>
-  enqueue(tx, { entity: 'consent', entityId: kind, op: 'withdraw', data: { policyVersion } });
-
-export function keepWithdrawal(kind: ConsentKind, policyVersion: string) {
-  transact((tx) => {
-    writeAnswer(tx, kind, false, policyVersion);
-    withdrawal(tx, kind, policyVersion);
-  });
-}
-
-export const keepDecline = (kind: ConsentKind, policyVersion: string) =>
-  transact((tx) => writeAnswer(tx, kind, false, policyVersion));
-
-export const queueWithdrawal = (kind: ConsentKind, policyVersion: string) =>
-  transact((tx) => withdrawal(tx, kind, policyVersion));
+export const consentQueued = (kind: ConsentKind) =>
+  db().select({ id: outbox.id }).from(outbox).where(rowsFor(kind)).get() !== undefined;
 
 export const withdrawalQueued = (kind: ConsentKind) =>
-  db().select({ id: outbox.id }).from(outbox).where(queuedWithdrawal(kind)).get() !== undefined;
+  db()
+    .select({ id: outbox.id })
+    .from(outbox)
+    .where(and(rowsFor(kind), eq(outbox.op, 'withdraw')))
+    .get() !== undefined;
 
-export const dropWithdrawal = (kind: ConsentKind) =>
-  transact((tx) => tx.delete(outbox).where(queuedWithdrawal(kind)).run());
+export function nextConsent() {
+  const row = db().select().from(outbox).where(consentRows).orderBy(asc(outbox.id)).get();
+  if (!row) return null;
+  const { policyVersion } = z.object({ policyVersion: z.string() }).parse(row.payload);
+  return {
+    id: row.id,
+    kind: consentKind.parse(row.entityId),
+    policyVersion,
+    granted: z.enum(['grant', 'withdraw']).parse(row.op) === 'grant',
+  };
+}
+
+export const acknowledgeConsent = (id: number) =>
+  transact((tx) =>
+    tx
+      .delete(outbox)
+      .where(and(consentRows, eq(outbox.id, id)))
+      .run(),
+  );
+
+export const keepSharing = (answer: Sharing) => transact((tx) => writeSharing(tx, answer));
+
+export type ConsentAnswers = Partial<Record<ConsentKind, boolean>>;
+
+export function keepConsentAnswers({ traces, ads }: ConsentAnswers) {
+  const withdrawAds = ads === false && adsAnswer()?.granted === true;
+  transact((tx) => {
+    const queue = (kind: ConsentKind, policyVersion: string, granted: boolean) => {
+      tx.delete(outbox)
+        .where(and(rowsFor(kind), granted ? eq(outbox.op, 'grant') : undefined))
+        .run();
+      enqueue(tx, {
+        entity: 'consent',
+        entityId: kind,
+        op: granted ? 'grant' : 'withdraw',
+        data: { policyVersion },
+      });
+    };
+    if (traces !== undefined) {
+      writeSharing(tx, { traces, policyVersion: POLICY_VERSION });
+      queue('traces', POLICY_VERSION, traces);
+    }
+    if (ads !== undefined) {
+      writeSetting(tx, ADS, { granted: ads, policyVersion: ADS_POLICY_VERSION });
+      if (ads || withdrawAds) queue('ads', ADS_POLICY_VERSION, ads);
+    }
+  });
+}

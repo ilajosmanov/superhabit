@@ -104,6 +104,9 @@ The counters are tested against real recorded sets in `src/exercises/__fixtures_
 
 Both share the `reprepgo://` link scheme, so open a deep link with `adb shell am start -p app.reprepgo.dev ...`.
 
+Deploy the matching Worker before testing an app build that queues consent offline. See
+[the server deployment steps](server/README.md#deploy).
+
 ## The server, accounts and keys
 
 The app picks its Worker by variant (`src/account/server.ts`): the store app production, the dev app staging, whose data can be wiped. A production build needs nothing extra: `eas build --platform android --profile production` sets `APP_VARIANT=production`, and that build talks to `https://reprepgo.app`. `EXPO_PUBLIC_SERVER_URL` overrides the choice, read when Metro starts or a release is built: `EXPO_PUBLIC_SERVER_URL=http://localhost:8787 vp run start` for your own Worker, `EXPO_PUBLIC_SERVER_URL=https://reprepgo.app vp run android:preprod` for a local release build against production. A dev app moved to another server keeps the old one's session and data: clear its app data first.

@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { hearAnswer } from './consent';
 import { cookieTurn } from './auth-client';
 import { me, sharingShown } from './me';
+import { send } from './sync';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { transact } from '@/storage/changes';
 import { consentsGiven, POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
 import { account, LOCAL, writeAccount } from '@/storage/account';
 import { enqueue } from '@/storage/outbox';
+import { writeInstallId } from '@/storage/install';
 import { today } from '@/lib/day';
 import { outbox, settings } from '@/storage/schema';
 
@@ -56,52 +58,30 @@ describe('the profile page', () => {
     await migrateDatabase();
     db().delete(settings).run();
     db().delete(outbox).run();
-    transact((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
+    transact((tx) => {
+      writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null });
+      writeInstallId(tx, crypto.randomUUID());
+    });
     fake.fetch.mockReset();
     fake.reachable.mockReturnValue(true);
     fake.session.mockResolvedValue({ data: null, error: null });
   });
 
-  it('turns sharing off on the server; turning it on goes back when the server says no', async () => {
-    answer(true);
+  it('requires confirmation to turn on sharing and follows a later withdrawal from another phone', async () => {
     server();
     const actor = createActor(me).start();
-    expect(shown(actor)).toBe(true);
-    actor.send({ type: 'share', kind: 'traces', on: false });
-    await waitFor(actor, (s) => s.matches('idle'));
-    expect(sent().at(-1)?.[1]).toMatchObject({ method: 'PUT', body: { granted: false } });
-    expect(consentsGiven()).toEqual([]);
-    expect(db().select().from(outbox).all()).toEqual([]);
-
     actor.send({ type: 'share', kind: 'traces', on: true });
     actor.send({ type: 'cancel' });
-    expect(actor.getSnapshot().value).toBe('idle');
     expect(shown(actor)).toBe(false);
-    expect(sent()).toHaveLength(1);
+    await send();
+    expect(sent()).toEqual([]);
 
-    fake.fetch.mockResolvedValue({ data: null, error: { status: 500, message: 'down' } });
     actor.send({ type: 'share', kind: 'traces', on: true });
     actor.send({ type: 'agree' });
-    const after = await waitFor(actor, (s) => s.matches('idle'));
-    expect(after.context.error).toBe('failed');
-    expect(shown(actor)).toBe(false);
-    expect(consentsGiven()).toEqual([]);
-  });
-
-  it('shows the new place while the call runs, then what this phone keeps, sharing turned off elsewhere too', async () => {
-    let answerShare: (answer: unknown) => void = () => {};
-    fake.fetch.mockImplementation(() => new Promise((resolve) => (answerShare = resolve)));
-    const actor = createActor(me).start();
-    actor.send({ type: 'share', kind: 'traces', on: true });
-    actor.send({ type: 'agree' });
-    expect(shown(actor)).toBe(true);
-    expect(consentsGiven()).toEqual([]);
-    await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
-    answerShare({ data: null, error: null });
     await waitFor(actor, (s) => s.matches('idle'));
     expect(shown(actor)).toBe(true);
+    await send();
 
-    server();
     await hearAnswer();
     expect(shown(actor)).toBe(false);
   });
@@ -124,7 +104,17 @@ describe('the profile page', () => {
     actor.send({ type: 'agree' });
     await waitFor(actor, (s) => s.matches('idle'));
     expect(consentsGiven()).toEqual([`traces@${POLICY_VERSION}`]);
-    expect(db().select().from(outbox).all()).toEqual([]);
+    await send();
+    expect(sent()).toEqual([
+      [
+        expect.stringMatching(/\/consent$/),
+        expect.objectContaining({ body: expect.objectContaining({ granted: false }) }),
+      ],
+      [
+        expect.stringMatching(/\/consent$/),
+        expect.objectContaining({ body: expect.objectContaining({ granted: true }) }),
+      ],
+    ]);
   });
 
   it('hands over to startup only once the server deleted the account, sent with the phone’s date', async () => {
@@ -370,7 +360,7 @@ describe('the profile page', () => {
     expect(actor.getSnapshot().context.unsentNo).toBe(true);
   });
 
-  it("turning sharing on while signed out says so and sends nothing: a cookie here may be another account's", async () => {
+  it('turning sharing on while signed out stays local until sign-in', async () => {
     transact((tx) =>
       writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null, signedOut: true }),
     );
@@ -378,18 +368,9 @@ describe('the profile page', () => {
     const actor = createActor(me).start();
     actor.send({ type: 'share', kind: 'traces', on: true });
     actor.send({ type: 'agree' });
-    await waitFor(actor, (s) => s.matches('idle') && s.context.error === 'signedOut');
+    await waitFor(actor, (s) => s.matches('idle'));
+    await send();
+    expect(shown(actor)).toBe(true);
     expect(sent()).toEqual([]);
-    expect(shown(actor)).toBe(false);
-  });
-
-  it('turning sharing on when the session is gone says so instead of "try again"', async () => {
-    transact((tx) => writeAccount(tx, { id: 'ann', name: 'Ann Lee', image: null }));
-    fake.fetch.mockResolvedValue({ data: null, error: { status: 401, message: 'Unauthorized' } });
-    const actor = createActor(me).start();
-    actor.send({ type: 'share', kind: 'traces', on: true });
-    actor.send({ type: 'agree' });
-    await waitFor(actor, (s) => s.matches('idle') && s.context.error === 'signedOut');
-    expect(shown(actor)).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import { readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createActor, waitFor } from 'xstate';
 
@@ -8,7 +8,7 @@ import { asksAfterSave, setSharing, sharingNow } from './consent';
 import { SessionGone } from './server';
 import { shareTraces } from './share-traces';
 import { withdrawalQueued } from './store';
-import { syncTurn } from './sync';
+import { send, syncTurn } from './sync';
 import { db, migrateDatabase } from '@/storage/__fixtures__/database';
 import { account, inAccountFolder, writeAccount } from '@/storage/account';
 import { transact } from '@/storage/changes';
@@ -16,6 +16,7 @@ import { clearDatabase } from '@/storage/clear';
 import { settleUnasked } from '@/storage/set-files';
 import { POLICY_VERSION, sharing, writeSharing } from '@/storage/consent';
 import * as schema from '@/storage/schema';
+import { writeInstallId } from '@/storage/install';
 
 const fake = vi.hoisted(() => ({
   upload: vi.fn<(url: string) => Promise<{ status: number; body: string }>>(),
@@ -25,11 +26,12 @@ const fake = vi.hoisted(() => ({
     error: null,
   })),
   move: vi.fn(),
-  anonymous: vi.fn(async () => {}),
 }));
 vi.mock('expo-constants', () => ({ default: {} }));
-vi.mock('./auth-client', () => ({ authClient: { getCookie: fake.cookie, $fetch: fake.fetch } }));
-vi.mock('./anonymous', () => ({ becomeAnonymous: fake.anonymous }));
+vi.mock('./auth-client', async () => ({
+  authClient: { getCookie: fake.cookie, $fetch: fake.fetch },
+  cookieTurn: (await import('@/lib/one-at-a-time')).oneAtATime(),
+}));
 vi.mock('./install-facts', () => ({ adsAsked: false }));
 vi.mock('expo-network', () => ({
   getNetworkStateAsync: async () => ({ isInternetReachable: true }),
@@ -99,7 +101,7 @@ beforeEach(async () => {
   fake.move.mockReset();
   fake.fetch.mockReset().mockImplementation(async () => ({ data: { consents: [] }, error: null }));
   onServer.clear();
-  for (const owner of ['local', 'anon'])
+  for (const owner of ['local', 'local-user'])
     rmSync(new Directory(Paths.document, owner).uri, { recursive: true, force: true });
 });
 
@@ -236,38 +238,28 @@ describe('sharing traces', () => {
 
 describe('the traces recorded before the question', () => {
   beforeEach(() => {
-    fake.anonymous.mockImplementation(async () => {
-      if (account()?.id !== 'local') return;
-      renameSync(
-        new Directory(Paths.document, 'local').uri,
-        new Directory(Paths.document, 'anon').uri,
-      );
-      transact((tx) => writeAccount(tx, { id: 'anon', name: '', image: null, anonymous: true }));
-    });
     record('unasked', 'u1', 'u2');
     record('private', 'p1');
   });
 
-  it("Share from this phone's own account makes it anonymous, and once the server has the yes the backlog is shared; private stays", async () => {
-    const atTheServer: { who?: string; unasked: string[] }[] = [];
-    fake.fetch.mockImplementation(async (url) => {
-      if (url.endsWith('/consent'))
-        atTheServer.push({ who: account()?.id, unasked: files('unasked') });
-      return { data: { consents: [] }, error: null };
+  it('keeps unasked traces queued on the phone until the server has the grant', async () => {
+    transact((tx) => {
+      writeAccount(tx, { id: 'local-user', name: '', image: null, anonymous: true });
+      writeInstallId(tx, crypto.randomUUID());
     });
+    record('unasked', 'u1', 'u2');
+    record('private', 'p1');
+    onServer.add('u1').add('u2');
+    fake.upload.mockResolvedValue({ status: 204, body: '' });
     await setSharing(true);
-    expect(atTheServer).toEqual([{ who: 'anon', unasked: ['u1.sht', 'u2.sht'] }]);
     expect(files('pending')).toEqual(['u1.sht', 'u2.sht']);
-    expect(files('unasked')).toEqual([]);
-    expect(files('private')).toEqual(['p1.sht']);
-  });
+    await shareTraces(synced);
+    expect(uploaded()).toEqual([]);
 
-  it('a Share the server never got leaves them unasked', async () => {
-    fake.fetch.mockRejectedValue(new Error('fetch failed: Unable to resolve host'));
-    await expect(setSharing(true)).rejects.toThrow('Unable to resolve host');
-    expect(sharingNow()).toBe(false);
-    expect(files('unasked')).toEqual(['u1.sht', 'u2.sht']);
-    expect(files('pending')).toEqual([]);
+    await send();
+    await shareTraces(synced);
+    expect(files('sent')).toEqual(['u1.sht', 'u2.sht']);
+    expect(files('private')).toEqual(['p1.sht']);
   });
 
   it('a saved no keeps them on this phone for good, and tells nobody', async () => {
@@ -277,7 +269,6 @@ describe('the traces recorded before the question', () => {
     expect(files('private')).toEqual(['p1.sht', 'u1.sht', 'u2.sht']);
     expect(files('unasked')).toEqual([]);
     expect(fake.fetch).not.toHaveBeenCalled();
-    expect(fake.anonymous).not.toHaveBeenCalled();
 
     await setSharing(true);
     expect(files('pending')).toEqual([]);
@@ -319,44 +310,6 @@ describe('the traces recorded before the question', () => {
     expect(asksAfterSave()).toBe(false);
   });
 
-  it('a no saved on the next sheet wins over a yes still on its way: the server withdraws it, nothing is shared', async () => {
-    let answer = () => {};
-    fake.fetch.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => (answer = () => resolve({ data: { consents: [] }, error: null }))),
-    );
-    const first = await asked();
-    first.send({ type: 'toggle', kind: 'traces', on: true });
-    first.send({ type: 'save' });
-    first.send({ type: 'dismiss' });
-    await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
-    const next = await asked();
-    next.send({ type: 'save' });
-    answer();
-    await waitFor(next, (s) => s.status === 'done');
-    expect(sharing()).toEqual({ traces: false, policyVersion: POLICY_VERSION });
-    expect(fake.fetch.mock.calls.map(([, init]) => init?.body?.granted)).toEqual([true, false]);
-    expect(files('private')).toEqual(['p1.sht', 'u1.sht', 'u2.sht']);
-    expect(files('pending')).toEqual([]);
-  });
-
-  it('two Shares on their way at once share the traces recorded before the question', async () => {
-    let answer = () => {};
-    fake.fetch.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => (answer = () => resolve({ data: { consents: [] }, error: null }))),
-    );
-    const first = setSharing(true);
-    await vi.waitFor(() => expect(fake.fetch).toHaveBeenCalled());
-    const second = setSharing(true);
-    answer();
-    await Promise.all([first, second]);
-    expect(sharingNow()).toBe(true);
-    expect(withdrawalQueued('traces')).toBe(false);
-    expect(files('pending')).toEqual(['u1.sht', 'u2.sht']);
-    expect(files('private')).toEqual(['p1.sht']);
-  });
-
   it('a saved no waits for a trace still being written, so it lands private too, out of a later yes', async () => {
     let land = () => {};
     const writing = inAccountFolder(
@@ -390,7 +343,7 @@ describe('the traces recorded before the question', () => {
     land();
     await Promise.all([writing, sharingOn, sharingOff]);
     expect(sharing()).toEqual({ traces: false, policyVersion: POLICY_VERSION });
-    expect(fake.fetch.mock.calls.map(([, init]) => init?.body?.granted)).toEqual([true, false]);
+    expect(fake.fetch).not.toHaveBeenCalled();
     expect(files('private')).toEqual(['p1.sht', 'u1.sht', 'u2.sht']);
     expect(files('pending')).toEqual([]);
   });

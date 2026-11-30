@@ -5,6 +5,9 @@ description: Model-check (TLA+, TLC) that the RepRepGo phone app never sends one
 
 # Check: no cross-account writes
 
+The consent actions here reproduce the direct-write path before the outbox. For current consent
+changes, run [check-consent-outbox](../check-consent-outbox/SKILL.md).
+
 **Property.** Every request that writes to the server (`/sync` POST, `/consent` PUT, `/traces` PUT, `/videos` DELETE) or pulls rows into the phone (`keepPage`, `/me` in `hearVideosDeleteOn`, the local forget after `/videos` DELETE, the arena runs kept after `/arenas` and `/arenas/:id`) carries the session cookie of the account whose data it is, or of the account that data was merged into (anonymous → Google), or no session at all.
 
 **Harm if broken.** One person's workouts, challenges or trace-sharing consent land in another person's server account, or one person's "Delete backed-up videos" deletes another person's cloud videos (two Google accounts on one phone, or a signed-out account whose session expired while someone else signs in).
@@ -28,9 +31,9 @@ Read a violation with the pstack `/statechart` skill (it turns the TLC trace int
 
 ## Known findings
 
-### `grant` (open, reported 2026-11-19)
+### `grant` (historical, reported 2026-11-19)
 
-`grant()` in `src/account/consent.ts` checks `account()?.signedOut` before `await settle()` and sends `tell(true)` after it. In that gap: the server ends A's session, then someone signs in with Google as B and reaches the "Sign in as B?" dialog (the cookie is now B's). `tell(true)` then sends A's "yes, share my traces" under B's session, so B's account records a consent B never gave. The gap only exists when the previous answer was No (`answerNow() === false`), and the sign-in has to finish within a file move, so it is very unlikely in practice. The fix the model was checked with: repeat the signed-out check (or compare the cookie's user to `owner`) right before `tell(true)`. Once the code is fixed, make the `GrantTell` guard unconditional and delete `GrantRechecks` from the model and both configs.
+`grant()` in `src/account/consent.ts` checks `account()?.signedOut` before `await settle()` and sends `tell(true)` after it. In that gap: the server ends A's session, then someone signs in with Google as B and reaches the "Sign in as B?" dialog (the cookie is now B's). `tell(true)` then sends A's "yes, share my traces" under B's session, so B's account records a consent B never gave. The gap only exists when the previous answer was No (`answerNow() === false`), and the sign-in has to finish within a file move, so it is very unlikely in practice. The fix the model was checked with: repeat the signed-out check (or compare the cookie's user to `owner`) right before `tell(true)`. The outbox replaces that path. The historical configurations retain it for replay.
 
 ### `keepArenaRuns` (fixed 2026-11-25)
 
