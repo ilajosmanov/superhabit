@@ -84,6 +84,8 @@ Styles use NativeWind v5 RC and Tailwind v4, configured in `metro.config.js`, `p
 
 Logic tests sit beside their source as `src/**/*.test.ts` and import from `vite-plus/test`. They cover plain TypeScript; native UI and camera behaviour need testing on a device.
 
+CI model-checks workout save and discard. Run `.claude/skills/check-workout-decision/check.sh` with Java 17+ to replay the workout save and discard checks locally.
+
 ### Recorded traces for the counter tests
 
 The counters are tested against real recorded sets in `src/exercises/__fixtures__/traces/`. That folder is git-ignored (the clips' licences vary), and without it those tests skip and the suite still shows green. Ask the owner for it before trusting a green run of a counter change.
