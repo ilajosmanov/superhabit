@@ -39,3 +39,4 @@ jobs:
           java-version: '17'
       - run: .claude/skills/check-video-removals/check.sh
       - run: .claude/skills/check-arena-publish/check.sh
+      - run: .claude/skills/check-workout-decision/check.sh

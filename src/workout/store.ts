@@ -58,7 +58,6 @@ export function logSet(workout: ReturnType<typeof workoutStart>, set: StepResult
           endedAt: set.endedAt,
           counterVersion: set.counterVersion,
           attempts: set.attempts,
-          // shortcut: the set's stats are a display string for now; store their numbers when history needs them.
           metrics: null,
         })
         .run();
