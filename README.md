@@ -60,7 +60,7 @@ Expo and Metro run the app; Vite+ handles packages, checks, and logic tests:
 
 ```bash
 vp run start           # development server
-vp run verify          # everything CI checks (below); the pre-push hook runs it too
+vp run verify          # local checks and logic tests (also run by the pre-push hook)
 vp check               # formatting, lint, and type checks
 vp check --fix         # apply formatting and safe lint fixes
 vp run typecheck       # TypeScript: the app as Android and as iOS resolves it (`.ios.tsx` twins), and the server
@@ -69,7 +69,7 @@ vp exec expo export --dev --platform android --output-dir /tmp/bundle   # fails 
 vp test run            # logic tests (vp test watch to watch)
 ```
 
-`vp run verify` runs the typecheck, `vp check`, ktlint, a dev bundle and the tests, in that order. CI (`.github/workflows/ci.yml`) runs it on pushes and pull requests.
+`vp run verify` runs the typecheck, `vp check`, ktlint and the tests. CI runs it on pushes to main and pull requests, and exports the Android dev bundle to catch React Compiler failures.
 
 Screens live in `src/app/`. Rebuild with `vp run android` after changing native dependencies or native module code. After changing `app.json`, `app.config.ts` or `plugins/` (a permission, a font, the backup rules), regenerate the native project first: `vp run android` only generates `android/` when it is missing.
 
