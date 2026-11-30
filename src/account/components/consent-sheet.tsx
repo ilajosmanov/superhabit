@@ -7,7 +7,6 @@ import {
   SHARING_FACTS,
   SharingFact,
 } from '@/account/components/sharing-facts';
-import { FAILURE_TEXT } from '@/account/call';
 import { askConsent } from '@/account/ask-consent';
 import { Icon } from '@/components/icon';
 import { PrimaryButton } from '@/components/primary-button';
@@ -20,29 +19,22 @@ import { useColors } from '@/components/colors';
 export function ConsentSheet({ reps, onClose }: { reps: number; onClose: () => void }) {
   const colors = useColors();
   const actor = useActorRef(askConsent, undefined, { complete: onClose });
-  const checking = useSelector(actor, (s) => s.matches('checking'));
-  const saving = useSelector(actor, (s) => s.matches('saving') || s.matches('failing'));
+  const saving = useSelector(actor, (s) => s.matches('saving'));
   const error = useSelector(actor, (s) => s.context.error);
   const traces = useSelector(actor, (s) => s.context.traces);
   const ads = useSelector(actor, (s) => s.context.ads);
   const asksAds = useSelector(actor, (s) => s.context.asksAds);
   return (
     <Sheet
-      open={!checking}
+      open
       onDismiss={() => actor.send({ type: 'dismiss' })}
       footer={
         <View className="gap-4">
           {error && (
             <View accessibilityLiveRegion="polite" className="flex-row items-center gap-2.5">
-              <Icon
-                name={error === 'offline' ? 'wifi_off' : 'error'}
-                size={20}
-                color={colors.warn}
-              />
+              <Icon name="error" size={20} color={colors.warn} />
               <Text className="flex-1 font-sans text-sm text-chalk">
-                {error === 'offline'
-                  ? 'Saving your choices needs the internet. Your videos and the points of your reps stay on this phone until you choose.'
-                  : FAILURE_TEXT[error]}
+                Couldn't save your choices. Try again.
               </Text>
             </View>
           )}

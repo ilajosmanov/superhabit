@@ -48,3 +48,4 @@ jobs:
       - run: .claude/skills/check-arena-publish/check.sh
       - run: .claude/skills/check-workout-decision/check.sh
       - run: .claude/skills/check-consent-retries/check.sh
+      - run: .claude/skills/check-consent-outbox/check.sh

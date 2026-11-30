@@ -19,6 +19,7 @@ import { account, LOCAL, writeAccount } from '@/storage/account';
 import { answerNow, POLICY_VERSION, writeSharing } from '@/storage/consent';
 import { clearDatabase } from '@/storage/clear';
 import { enqueue } from '@/storage/outbox';
+import { writeInstallId } from '@/storage/install';
 import * as schema from '@/storage/schema';
 
 type Init = {
@@ -27,7 +28,10 @@ type Init = {
 };
 const fake = vi.hoisted(() => ({ fetch: vi.fn<(url: string, init?: Init) => Promise<unknown>>() }));
 vi.mock('expo-constants', () => ({ default: {} }));
-vi.mock('./auth-client', () => ({ authClient: { $fetch: fake.fetch } }));
+vi.mock('./auth-client', async () => ({
+  authClient: { $fetch: fake.fetch },
+  cookieTurn: (await import('@/lib/one-at-a-time')).oneAtATime(),
+}));
 vi.mock('expo-file-system', () => ({
   Paths: { document: 'documents' },
   Directory: class {
@@ -122,6 +126,7 @@ describe('sync: the outbox goes up, the account comes down', () => {
     transact((tx) => {
       clearDatabase(tx);
       writeAccount(tx, me);
+      writeInstallId(tx, crypto.randomUUID());
     });
     keepPro(yearly);
     fake.fetch.mockReset();

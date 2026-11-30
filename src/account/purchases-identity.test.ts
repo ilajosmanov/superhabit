@@ -17,15 +17,13 @@ import {
 } from '@/account/__fixtures__/purchases';
 import {
   accountSnapshot,
-  ADS_POLICY_VERSION,
   isPaid,
   keepAccount,
-  keepGrant,
+  keepConsentAnswers,
   keepPro,
   keepSignIn,
   markSignedOut,
   pro,
-  keepWithdrawal,
   replaceAccount,
 } from './store';
 import { LOCAL } from '@/storage/account';
@@ -73,11 +71,11 @@ describe('RevenueCat identity and listener updates', () => {
     await vi.waitFor(() => expect(store.user).toBe('ann'));
     await settled();
     expect(store.metaAnonIds.get('ann')).toBe('install-2');
-    keepGrant('ads', ADS_POLICY_VERSION);
+    keepConsentAnswers({ ads: true });
     await vi.waitFor(() => expect(store.metaAnonIds.get('ann')).toBe('install-1'));
     keepAccount({ id: 'bob', name: 'Bob', image: null });
     await vi.waitFor(() => expect(store.metaAnonIds.get('bob')).toBe('install-1'));
-    keepWithdrawal('ads', ADS_POLICY_VERSION);
+    keepConsentAnswers({ ads: false });
     await vi.waitFor(() => expect(store.metaAnonIds.get('bob')).toBeNull());
   });
 
