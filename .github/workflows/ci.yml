@@ -26,6 +26,11 @@ jobs:
           run-install: false
       - run: vp install --frozen-lockfile
       - run: vp exec expo customize tsconfig.json
+      - name: Check Android store manifest
+        shell: bash
+        env:
+          APP_VARIANT: production
+        run: vp exec expo config --type introspect --json | node scripts/check-android-manifest.mjs
       - run: vp run verify
       - name: Check the Android development bundle
         run: vp exec expo export --dev --platform android --output-dir "$RUNNER_TEMP/reprepgo-dev-bundle"

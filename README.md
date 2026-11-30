@@ -118,6 +118,12 @@ Expo loads `.env` automatically but inlines only `EXPO_PUBLIC_` variables into t
 
 ## Publishing to Google Play
 
+CI checks the Expo-generated store manifest for the two declarations that keep portrait and Wi-Fi hardware optional. To run the same check from a fresh checkout with dependencies installed:
+
+```bash
+APP_VARIANT=production vp exec expo config --type introspect --json | node scripts/check-android-manifest.mjs
+```
+
 The EAS CLI is not installed in the project (`expo doctor` refuses that): run it at the version the store script pins, `vp dlx eas-cli@27.9.0`. Once per machine, sign in to the Expo account that owns the project: it keeps the upload key and the current `versionCode` (`"appVersionSource": "remote"` in `eas.json`).
 
 ```bash
