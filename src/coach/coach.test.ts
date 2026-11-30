@@ -262,10 +262,10 @@ describe('coach', () => {
   });
 
   it('shows the review the server already has for this month instead of writing one on the card tap', async () => {
-    server({ read: () => ok(MINIMAL), review: () => ok(REVIEW_ONLY) });
+    server({ read: () => ok(MINIMAL), review: () => ok(REVIEW_ONLY), month: () => ok(MONTH) });
     const done = await settled(open(true));
     expect(done.value).toEqual({ open: 'shown' });
-    expect(calls()).toEqual([GET_REVIEW]);
+    expect(asked()).toEqual([]);
     expect(kept()?.report).toEqual(MINIMAL);
   });
 
