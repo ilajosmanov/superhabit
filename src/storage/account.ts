@@ -8,6 +8,7 @@ export type Account = {
   id: string;
   name: string;
   image: string | null;
+  email?: string;
   signedOut?: boolean;
   anonymous?: boolean;
 };
@@ -28,7 +29,8 @@ export function readAccount(value: unknown): Account {
   if (image !== null && typeof image !== 'string') throw fail();
   const signedOut = 'signedOut' in value && value.signedOut === true;
   const anonymous = 'anonymous' in value && value.anonymous === true;
-  return { id, name, image, signedOut, anonymous };
+  const email = 'email' in value && typeof value.email === 'string' ? value.email : undefined;
+  return { id, name, image, ...(email ? { email } : {}), signedOut, anonymous };
 }
 
 export function account(): Account | null {

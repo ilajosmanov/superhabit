@@ -38,5 +38,7 @@ Sentry.setAttribute('robot', testLab);
 
 Sentry.getClient()?.on('beforeSendFeedback', (feedback) => {
   const kept = account();
-  if (kept && !kept.anonymous) feedback.contexts.feedback.name = kept.name;
+  if (!kept || kept.anonymous) return;
+  feedback.contexts.feedback.name = kept.name;
+  feedback.contexts.feedback.contact_email = kept.email;
 });
