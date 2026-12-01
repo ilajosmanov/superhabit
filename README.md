@@ -60,7 +60,7 @@ Expo and Metro run the app; Vite+ handles packages, checks, and logic tests:
 
 ```bash
 vp run start           # development server
-vp run verify          # everything CI checks (below); the pre-push hook runs it too
+vp run verify          # local checks and logic tests (also run by the pre-push hook)
 vp check               # formatting, lint, and type checks
 vp check --fix         # apply formatting and safe lint fixes
 vp run typecheck       # TypeScript: the app as Android and as iOS resolves it (`.ios.tsx` twins), and the server
@@ -69,7 +69,7 @@ vp exec expo export --dev --platform android --output-dir /tmp/bundle   # fails 
 vp test run            # logic tests (vp test watch to watch)
 ```
 
-`vp run verify` runs the typecheck, `vp check`, ktlint, a dev bundle and the tests, in that order. CI (`.github/workflows/ci.yml`) runs it on pushes and pull requests.
+`vp run verify` runs the typecheck, `vp check`, ktlint and the tests. CI runs it on pushes to main and pull requests, and exports the Android dev bundle to catch React Compiler failures.
 
 Screens live in `src/app/`. Rebuild with `vp run android` after changing native dependencies or native module code. After changing `app.json`, `app.config.ts` or `plugins/` (a permission, a font, the backup rules), regenerate the native project first: `vp run android` only generates `android/` when it is missing.
 
@@ -83,6 +83,8 @@ vp run android
 Styles use NativeWind v5 RC and Tailwind v4, configured in `metro.config.js`, `postcss.config.mjs`, and `src/global.css`. Keep the pinned NativeWind and `react-native-css` RC versions paired when upgrading.
 
 Logic tests sit beside their source as `src/**/*.test.ts` and import from `vite-plus/test`. They cover plain TypeScript; native UI and camera behaviour need testing on a device.
+
+CI model-checks workout save and discard. Run `.claude/skills/check-workout-decision/check.sh` with Java 17+ to replay the workout save and discard checks locally.
 
 ### Recorded traces for the counter tests
 
@@ -117,6 +119,12 @@ One git-ignored `.env` in the repo root holds local credentials. Ask the owner f
 Expo loads `.env` automatically but inlines only `EXPO_PUBLIC_` variables into the app, so never give a credential that prefix. Production Worker secrets live in Cloudflare (`wrangler secret put`): changing `.env` does not update them.
 
 ## Publishing to Google Play
+
+CI checks the Expo-generated store manifest for the two declarations that keep portrait and Wi-Fi hardware optional. To run the same check from a fresh checkout with dependencies installed:
+
+```bash
+APP_VARIANT=production vp exec expo config --type introspect --json | node scripts/check-android-manifest.mjs
+```
 
 The EAS CLI is not installed in the project (`expo doctor` refuses that): run it at the version the store script pins, `vp dlx eas-cli@27.9.0`. Once per machine, sign in to the Expo account that owns the project: it keeps the upload key and the current `versionCode` (`"appVersionSource": "remote"` in `eas.json`).
 
