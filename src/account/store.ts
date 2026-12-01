@@ -197,11 +197,13 @@ export const accountOf = (user: {
   id: string;
   name: string;
   image?: string | null;
+  email?: string | null;
   isAnonymous?: boolean | null;
 }): Account => ({
   id: user.id,
   name: user.name,
   image: user.image ?? null,
+  ...(user.email ? { email: user.email } : {}),
   anonymous: user.isAnonymous === true,
 });
 
