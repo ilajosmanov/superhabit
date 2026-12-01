@@ -59,6 +59,52 @@ async function trained(who: Trainer, arenaId: string, startsOn: string, day: str
   ).toMatchObject({ results: [{ ok: true }, { ok: true }] });
 }
 
+const BERLIN = { tz: 'Europe/Berlin', tzOffsetMin: 60 };
+const TALLINN = { tz: 'Europe/Tallinn', tzOffsetMin: 120 };
+const PUSHUPS = [
+  { steps: [{ exercise: 'pushup', goal: { type: 'reps', n: 10, last: 40 } }], rounds: 1 },
+];
+
+async function pushupArena(org: Trainer, member: Trainer, more: object = {}) {
+  at('2026-11-27T12:00:00Z');
+  const arena = await read(
+    detail,
+    publish(org.cookie, { startsOn: '2026-11-29', days: 30, plan: PUSHUPS, ...more }),
+  );
+  await read(detail, joinBy(member, arena.code));
+  return arena;
+}
+
+async function pushedUps(
+  who: Trainer,
+  arena: { id: string; startsOn: string },
+  day: string,
+  zone: typeof BERLIN,
+  { sentAt = `${day}T20:00:00Z`, startedAt = `${day}T08:00:00Z` } = {},
+) {
+  at(sentAt);
+  expect(
+    await push(await signIn(who.who), [
+      arenaRun(arena.id, arena.startsOn),
+      squats(arena.id, day, { ...zone, exercise: 'pushup', reps: 40, at: Date.parse(startedAt) }),
+    ]),
+  ).toMatchObject({ results: [{ ok: true }, { ok: true }] });
+}
+
+const standing = async (who: Trainer, arenaId: string) =>
+  (await get(detail, who, `/arenas/${arenaId}`)).people.map((p) => [p.name, p.status, p.outDay]);
+
+const storedOutDays = async (arenaId: string, people: Trainer[]) =>
+  Promise.all(
+    people.map(async (who) =>
+      row(
+        'select out_day from arena_people where arena_id = ? and user_id = ?',
+        arenaId,
+        await idOf(who.cookie),
+      ),
+    ),
+  );
+
 describe('arena settlement', () => {
   afterEach(() => void vi.useRealTimers());
 
@@ -661,5 +707,101 @@ describe('arena settlement', () => {
         'ann-broken-plan',
       ),
     ).toEqual({ gone: 1, inBrokenArena: 1 });
+  });
+  it('puts a member out as soon as their own proof deadline for a missed day passes, by Cron or by a read', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-11-27T12:00:00Z');
+    const [ann, sam] = await Promise.all(['ota', 'otb'].map((x) => trainer(x)));
+    const byCron = await pushupArena(ann, sam);
+    const byRead = await pushupArena(ann, sam);
+    for (const arena of [byCron, byRead]) {
+      await pushedUps(ann, arena, '2026-11-29', TALLINN);
+      await pushedUps(sam, arena, '2026-11-29', BERLIN);
+      await pushedUps(ann, arena, '2026-11-30', TALLINN);
+    }
+
+    await cron('2026-12-01T10:59:00Z');
+    expect(await storedOutDays(byCron.id, [ann, sam])).toEqual([
+      { out_day: null },
+      { out_day: null },
+    ]);
+    expect(await standing(ann, byRead.id)).toEqual([
+      [ann.nickname, 'in', null],
+      [sam.nickname, 'in', null],
+    ]);
+
+    at('2026-12-01T11:05:00Z');
+    expect(await standing(ann, byRead.id)).toEqual([
+      [ann.nickname, 'in', null],
+      [sam.nickname, 'out', 2],
+    ]);
+    await cron('2026-12-01T11:05:00Z');
+    expect(await storedOutDays(byCron.id, [ann, sam])).toEqual([{ out_day: null }, { out_day: 2 }]);
+  });
+
+  it('keeps in a member whose workout for the day arrives late but before their own deadline', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-11-27T12:00:00Z');
+    const [ann, sam] = await Promise.all(['oua', 'oub'].map((x) => trainer(x)));
+    const arena = await pushupArena(ann, sam);
+    await pushedUps(ann, arena, '2026-11-29', TALLINN);
+    await pushedUps(sam, arena, '2026-11-29', BERLIN);
+    await pushedUps(ann, arena, '2026-11-30', TALLINN);
+    await pushedUps(sam, arena, '2026-11-30', BERLIN, {
+      startedAt: '2026-11-30T18:00:00Z',
+      sentAt: '2026-12-01T10:50:00Z',
+    });
+
+    at('2026-12-01T11:05:00Z');
+    expect(await standing(ann, arena.id)).toEqual([
+      [ann.nickname, 'in', null],
+      [sam.nickname, 'in', null],
+    ]);
+  });
+
+  it('splits an endless pot between the last two once both missed the same day, each out at their own deadline', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-11-27T12:00:00Z');
+    const [ann, sam] = await Promise.all(['ova', 'ovb'].map((x) => trainer(x)));
+    const arena = await pushupArena(ann, sam, { endless: true, stake: 5 });
+    await pushedUps(ann, arena, '2026-11-29', TALLINN);
+    await pushedUps(sam, arena, '2026-11-29', BERLIN);
+
+    at('2026-12-01T10:05:00Z');
+    expect(await standing(ann, arena.id)).toEqual([
+      [ann.nickname, 'out', 2],
+      [sam.nickname, 'in', null],
+    ]);
+    at('2026-12-01T11:05:00Z');
+    const bothOut = await get(detail, ann, `/arenas/${arena.id}`);
+    expect(bothOut.people.map((p) => p.outDay)).toEqual([2, 2]);
+    expect(bothOut.result).toBeNull();
+
+    await cron('2026-12-02T01:00:00Z');
+    expect((await get(detail, sam, `/arenas/${arena.id}`)).result).toMatchObject({
+      endedOn: '2026-11-30',
+      winners: 2,
+      payout: 5,
+      pot: 10,
+    });
+  });
+
+  it('judges a member the server knows no time zone for when the day settles everywhere', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at('2026-11-27T12:00:00Z');
+    const [ann, cy] = await Promise.all(['owa', 'owb'].map((x) => trainer(x)));
+    const arena = await pushupArena(ann, cy, { startsOn: '2026-11-30' });
+    await pushedUps(ann, arena, '2026-11-30', BERLIN);
+
+    at('2026-12-02T00:59:00Z');
+    expect(await standing(ann, arena.id)).toEqual([
+      [ann.nickname, 'in', null],
+      [cy.nickname, 'in', null],
+    ]);
+    at('2026-12-02T01:01:00Z');
+    expect(await standing(ann, arena.id)).toEqual([
+      [ann.nickname, 'in', null],
+      [cy.nickname, 'out', 1],
+    ]);
   });
 });
