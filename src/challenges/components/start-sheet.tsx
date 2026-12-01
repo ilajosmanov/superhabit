@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 
 import { moveStart, type Draft } from '@/challenges/builder';
+import { askToNotify } from '@/challenges/notifications';
 import { PrimaryButton } from '@/components/primary-button';
 import { Sheet } from '@/components/sheet';
 import { useToday } from '@/components/today';
@@ -43,9 +44,11 @@ export function StartSheet({
       footer={
         <PrimaryButton
           label="Start"
-          onPress={() =>
-            start < today ? onStart(moveStart(draft, start, today), today) : onStart(draft, start)
-          }
+          onPress={() => {
+            askToNotify();
+            if (start < today) onStart(moveStart(draft, start, today), today);
+            else onStart(draft, start);
+          }}
         />
       }
     >

@@ -17,6 +17,7 @@ import { StartWhen } from '@/challenges/components/start-when';
 import { applyRests } from '@/challenges/library';
 import { useLibrary, useYourRuns } from '@/challenges/library-live';
 import { ownChallenges, readyMade } from '@/challenges/library-view';
+import { askToNotify } from '@/challenges/notifications';
 import { saveFailed } from '@/components/save-failed';
 import { Screen } from '@/components/screen';
 import { useToday } from '@/components/today';
@@ -88,6 +89,7 @@ function NewArena() {
         if (isOwn(arena.challengeId) && !applyRests(arena.challengeId, schedule)) {
           return saveFailed();
         }
+        askToNotify();
         send({ type: 'act', command: arena });
       }}
       onBuild={() => router.push({ pathname: '/create', params: { arena: 'new' } })}
