@@ -61,6 +61,7 @@ export const squats = (
   day: string,
   {
     reps = 10,
+    exercise = 'squat',
     tzOffsetMin = 0,
     tz = '',
     logged = true,
@@ -89,7 +90,7 @@ export const squats = (
                 id: `${id}-set`,
                 workoutId: id,
                 planStep: 0,
-                exercise: 'squat',
+                exercise,
                 goal: { type: 'reps', n: 10 },
                 reps,
                 noReps: 0,

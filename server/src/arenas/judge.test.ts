@@ -27,11 +27,12 @@ const fixed: Arena = {
 const lastOne: Arena = { ...fixed, endless: true };
 const at = (iso: string) => Date.parse(iso);
 
-const member = (userId: string, stake = 50, outDay: number | null = null): Member => ({
-  userId,
-  stake,
-  outDay,
-});
+const member = (
+  userId: string,
+  stake = 50,
+  outDay: number | null = null,
+  zone: Member['zone'] = null,
+): Member => ({ userId, stake, outDay, zone });
 
 let proofs: Proof[] = [];
 let sets = new Map<string, LoggedSet[]>();
@@ -263,6 +264,19 @@ describe('judge', () => {
       ]),
     });
     expect(Object.fromEntries(verdict.outDays)).toEqual({ ann: null, bob: 3, cat: 2 });
+  });
+
+  it('puts someone out on the first day they missed once their own deadline passed, before the day settles everywhere', () => {
+    reset();
+    for (const who of ['kir', 'ber', 'far']) trained(who, '2026-12-01');
+    const people = [
+      member('kir', 50, null, { tz: 'Pacific/Kiritimati', offsetMin: 840 }),
+      member('ber', 50, null, { tz: 'Europe/Berlin', offsetMin: 60 }),
+      member('far'),
+    ];
+    const verdict = judgeAll(fixed, people, at('2026-12-02T22:05Z'));
+    expect(verdict.judgedThrough).toBe(0);
+    expect(Object.fromEntries(verdict.outDays)).toEqual({ kir: 2, ber: null, far: null });
   });
 
   it('splits last one standing among the last people when they all miss the same day', () => {

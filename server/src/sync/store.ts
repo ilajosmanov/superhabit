@@ -1,8 +1,5 @@
-import * as Sentry from '@sentry/cloudflare';
 import { and, asc, eq, exists, gt, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-
-import { addDays, type Day } from '@/lib/day';
 
 import type { Db } from '../db/db';
 import {
@@ -18,6 +15,7 @@ import {
   workouts,
 } from '../db/schema';
 import type { Change } from './changes';
+import { proofUntil } from './proof-until';
 
 type Entity = (typeof changes.$inferInsert)['entity'];
 
@@ -30,28 +28,6 @@ export const logChange = (db: Db, userId: string, entity: Entity, entityId: stri
       ),
     db.insert(changes).values({ userId, entity, entityId }),
   ] as const;
-
-const minutesAhead = (zone: string, at: number) => {
-  const name = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' })
-    .formatToParts(at)
-    .find((part) => part.type === 'timeZoneName')?.value;
-  const [, sign = '+', hours = '0', minutes = '0'] =
-    /^GMT([+-])(\d\d):(\d\d)$/.exec(name ?? '') ?? [];
-  return (sign === '-' ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
-};
-
-export function proofUntil(day: Day, zone: string, tzOffsetMin: number) {
-  const noon = Date.parse(`${addDays(day, 1)}T12:00:00Z`);
-  try {
-    return noon - minutesAhead(zone, noon - tzOffsetMin * 60_000) * 60_000;
-  } catch {
-    Sentry.captureMessage('a workout came with a time zone the server cannot read', {
-      level: 'warning',
-      extra: { zone },
-    });
-    return noon - tzOffsetMin * 60_000;
-  }
-}
 
 const DAILY_BUDGET = 10 * 1024 * 1024;
 const today = () => new Date().toISOString().slice(0, 10);
