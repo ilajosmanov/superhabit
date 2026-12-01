@@ -38,7 +38,7 @@ const goalWords = (goal: Goal) =>
           : `${mss(goal.n)} hold`
       : 'Max';
 
-function taskOf(session: Session): string {
+export function taskOf(session: Session): string {
   const sets = expand(session).filter((step) => step.exercise !== 'rest');
   const [first] = sets;
   if (!first) return '';
