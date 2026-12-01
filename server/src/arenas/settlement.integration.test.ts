@@ -20,7 +20,7 @@ import {
   type Trainer,
 } from '../__fixtures__/arenas';
 import { push } from '../__fixtures__/outbox';
-import { proofUntil } from '../sync/store';
+import { proofUntil } from '../sync/proof-until';
 import { call, cronAt, env, idOf, signIn } from '../__fixtures__/worker';
 import { detail as detailOf, join, leave, publish as publishAs, settleArenas } from './store';
 
@@ -555,11 +555,11 @@ describe('arena settlement', () => {
     expect((await publish(kim.cookie, { startsOn: '2026-12-05' })).status).toBe(401);
   });
 
-  it('loads no arena in a Cron run that has no day and no cancel due', async () => {
+  it('loads no arena in a Cron run that has no day, no own-deadline out and no cancel due', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at('2026-12-01T13:00:00Z');
     const arenas = [
-      ...Array.from({ length: 60 }, (_, i) => ({ id: `idle-${i}`, judged: 10, people: 2 })),
+      ...Array.from({ length: 60 }, (_, i) => ({ id: `idle-${i}`, judged: 11, people: 2 })),
       { id: 'due-day', judged: 9, people: 2 },
       { id: 'due-cancel', judged: 10, people: 1 },
     ];
