@@ -2,6 +2,8 @@ import * as Sentry from '@sentry/react-native';
 import Constants from 'expo-constants';
 import { testLab } from 'reprepgo-test-lab';
 
+import { account } from '@/storage/account';
+
 const production = Constants.expoConfig?.extra?.production === true;
 
 Sentry.init({
@@ -33,3 +35,8 @@ Sentry.init({
 
 Sentry.setTag('robot', testLab);
 Sentry.setAttribute('robot', testLab);
+
+Sentry.getClient()?.on('beforeSendFeedback', (feedback) => {
+  const kept = account();
+  if (kept && !kept.anonymous) feedback.contexts.feedback.name = kept.name;
+});
