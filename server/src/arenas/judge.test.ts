@@ -176,6 +176,33 @@ describe('judge', () => {
     expect(Object.fromEntries(verdict.outDays)).toEqual({ ann: null, bob: 3, cat: 1 });
   });
 
+  it('ends at once when one is left who proved every day the others were in, without waiting for the day to settle', () => {
+    reset();
+    for (const day of days(1, 3)) trained('ann', day);
+    const people = [member('ann'), member('bob', 50, 3), member('cat', 50, 1)];
+    const now = at('2026-12-03T00:00Z');
+    expect(judge(fixed, people, proofs, sets, now)?.end).toEqual({
+      endedOn: '2026-12-03',
+      cancelled: false,
+      winners: 1,
+      payouts: new Map([
+        ['ann', 150],
+        ['bob', 0],
+        ['cat', 0],
+      ]),
+    });
+    expect(judge(lastOne, people, proofs, sets, now)?.end?.winners).toBe(1);
+  });
+
+  it('waits for the clock while the last one in has not proved the day the last other went out', () => {
+    reset();
+    for (const day of days(1, 2)) trained('ann', day);
+    const people = [member('ann'), member('bob', 50, 3), member('cat', 50, 1)];
+    expect(
+      judge({ ...fixed, judgedThrough: 2 }, people, proofs, sets, at('2026-12-04T00:00Z')),
+    ).toBeNull();
+  });
+
   it('ends a fixed arena paying nobody when the last ones miss the same day', () => {
     reset();
     for (const who of ['ann', 'bob']) trained(who, '2026-12-01');

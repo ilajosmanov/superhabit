@@ -279,14 +279,15 @@ async function settledOne(db: Db, judged: Judged, now: number, days = Infinity):
   const last = lastClosed(arena, now);
   if (days < 1) return judged;
   const first = arena.judgedThrough + 1;
+  const through = Math.max(last ?? 0, ...members.map((m) => m.outDay ?? 0));
   const evidence =
-    last === null
+    through < first
       ? NO_EVIDENCE
       : await evidenceOf(
           db,
           arena.id,
           addDays(arena.startsOn, first - 1),
-          addDays(arena.startsOn, last - 1),
+          addDays(arena.startsOn, through - 1),
           members.filter((m) => inOn(m, first)).map((m) => m.userId),
         );
   const verdict = judge(arena, members, evidence.proofs, evidence.sets, now);
@@ -315,7 +316,7 @@ export async function settleArenas(db: Db, now: number) {
       and(
         isNull(arenas.endedOn),
         lte(arenas.startsOn, firstToday(now)),
-        sql`(date(${arenas.startsOn}, '+' || ${arenas.judgedThrough} || ' days') <= ${closedSomewhereBy(now)} or (select count(*) from ${arenaPeople} p where p.arena_id = ${arenas.id}) < 2 or (${arenas.endless} = 0 and not exists (select 1 from ${arenaPeople} p where p.arena_id = ${arenas.id} and p.out_day is null)))`,
+        sql`(date(${arenas.startsOn}, '+' || ${arenas.judgedThrough} || ' days') <= ${closedSomewhereBy(now)} or (select count(*) from ${arenaPeople} p where p.arena_id = ${arenas.id}) < 2 or (${arenas.endless} = 0 and not exists (select 1 from ${arenaPeople} p where p.arena_id = ${arenas.id} and p.out_day is null)) or (select count(*) from ${arenaPeople} p where p.arena_id = ${arenas.id} and p.out_day is null) = 1)`,
       ),
     )
     .orderBy(sql`random()`)

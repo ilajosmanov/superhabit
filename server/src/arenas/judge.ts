@@ -174,6 +174,25 @@ function ownDeadlineOuts(
   return outs;
 }
 
+function lastOneIn(
+  arena: Arena,
+  members: readonly Member[],
+  proofs: readonly Proof[],
+  sets: ReadonlyMap<string, readonly LoggedSet[]>,
+) {
+  const stillIn = members.filter((m) => m.outDay === null);
+  const [winner] = stillIn;
+  if (stillIn.length !== 1 || !winner) return null;
+  const through = Math.max(...members.map((m) => m.outDay ?? 0));
+  const version = versionOf(arena);
+  if (!version) throw new Error('an arena holds a plan its days cannot run');
+  const own = proofs.filter((p) => p.userId === winner.userId);
+  for (let day = arena.judgedThrough + 1; day <= through; day++) {
+    if (!passed(arena, version, own, sets, day)) return null;
+  }
+  return { winner: winner.userId, endedOn: addDays(arena.startsOn, through - 1) };
+}
+
 export function judge(
   arena: Arena,
   members: readonly Member[],
@@ -197,6 +216,20 @@ export function judge(
   const outs = members.map((m) => m.outDay);
   if (!arena.endless && !outs.includes(null)) {
     return ending(addDays(arena.startsOn, Math.max(...outs.map(Number)) - 1), false);
+  }
+  const alone = lastOneIn(arena, members, proofs, sets);
+  if (alone) {
+    const pot = members.reduce((sum, m) => sum + m.stake, 0);
+    return {
+      judgedThrough: arena.judgedThrough,
+      outDays,
+      end: {
+        endedOn: alone.endedOn,
+        cancelled: false,
+        winners: 1,
+        payouts: new Map(members.map((m) => [m.userId, m.userId === alone.winner ? pot : 0])),
+      },
+    };
   }
   const last = lastClosed(arena, now);
   if (last === null) return null;
