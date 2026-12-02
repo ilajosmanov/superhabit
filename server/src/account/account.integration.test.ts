@@ -48,7 +48,16 @@ describe('account', () => {
     const phone = await signIn(carl);
     const tablet = await signIn(carl);
     const deleted = await idOf(phone);
-    await consent(phone, { kind: 'traces', policyVersion: '2026-02-01', granted: true });
+    expect(
+      (
+        await consent(phone, {
+          kind: 'traces',
+          policyVersion: '2026-02-01',
+          granted: true,
+          delivery: { installId: crypto.randomUUID(), sequence: 1 },
+        })
+      ).status,
+    ).toBe(204);
     await push(phone, [
       create('c1', 'c1-v1'),
       join('r1', 'c1'),
@@ -106,7 +115,9 @@ describe('account', () => {
     expect(await nameCheck.json()).toMatchObject({ free: true });
     expect((await nickname(back, 'carl.deleted')).status).toBe(204);
 
-    expect((await rowsOf(deleted)).consents).toBe(1);
+    const remaining = await rowsOf(deleted);
+    expect(remaining.consents).toBe(1);
+    expect(remaining.consent_deliveries).toBe(0);
     expect((await rowsOf(deleted)).videos).toBe(0);
     expect(await env.VIDEOS.head(videoKey(url))).not.toBeNull();
     await midnightCron();

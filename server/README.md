@@ -63,6 +63,8 @@ bash -ac '. ../.env && vp run deploy'                          # production (upl
   needs the `coach_jobs` migration first, like any schema change.
 - Schema change: `vp exec drizzle-kit generate`, then `bash -ac '. ../.env && vp exec drizzle-kit migrate'`,
   staging first. Migrate before deploying the Worker that reads the new columns.
+- Apply the `consent_deliveries` migration and deploy the Worker before distributing a phone build that
+  queues consent decisions. Those builds retry `PUT /consent` with the same installation ID and sequence.
 - Deploy the Worker before the app that sends something new. An older Worker refuses a change it does not
   know (the `effort` op on a workout), and the phone parks a refused row for good; it also drops fields it does
   not know (`effort` on a workout, `leaveReason` on a run, `origin` on a challenge the coach made) and answers

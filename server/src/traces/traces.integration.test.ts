@@ -214,36 +214,45 @@ describe('traces: the phone shares a set', () => {
     expect(await rows(you)).toEqual([]);
   });
 
-  it('finishes a deletion that failed: the hourly sweep, or before sharing is given again', async () => {
-    const { cookie: phone, id: you } = await someone();
-    await share(phone, true);
-    await push(phone, [done('w5', null, ['s8'])]);
-    await upload(phone, 's8', trace('s8'));
-    const failing = {
-      ...env,
-      TRACES: {
-        ...env.TRACES,
-        delete: async () => {
-          throw new Error('R2 is down');
+  it.each(['retry', 'sweep', 'another grant'] as const)(
+    'finishes a failed withdrawal with %s',
+    async (recovery) => {
+      const { cookie: phone, id: you } = await someone();
+      await share(phone, true);
+      await push(phone, [done('w5', null, ['s8'])]);
+      await upload(phone, 's8', trace('s8'));
+      const failing = {
+        ...env,
+        TRACES: {
+          ...env.TRACES,
+          delete: async () => {
+            throw new Error('R2 is down');
+          },
         },
-      },
-    };
-    const withdraw = { kind: 'traces', policyVersion: '2026-02-01', granted: false };
-    const body = { method: 'PUT', headers: { cookie: phone, 'content-type': 'application/json' } };
-    const withdrawFailing = () =>
-      call('/consent', { ...body, body: JSON.stringify(withdraw) }, failing);
-    expect((await withdrawFailing()).status).toBe(500);
-    expect(await stored('s8')).toHaveLength(1);
-    await cron();
-    expect(await stored('s8')).toEqual([]);
+      };
+      const withdraw = {
+        kind: 'traces',
+        policyVersion: '2026-02-01',
+        granted: false,
+        delivery: { installId: crypto.randomUUID(), sequence: 1 },
+      };
+      const headers = { cookie: phone, 'content-type': 'application/json' };
+      const failed = await call(
+        '/consent',
+        { method: 'PUT', headers, body: JSON.stringify(withdraw) },
+        failing,
+      );
+      expect(failed.status).toBe(500);
+      expect(await stored('s8')).toHaveLength(1);
+      expect((await upload(phone, 's8', trace('s8'))).status).toBe(403);
 
-    await share(phone, true);
-    await upload(phone, 's8', trace('s8'));
-    expect((await withdrawFailing()).status).toBe(500);
-    await share(phone, true);
-    expect(await stored('s8')).toEqual([]);
-    expect(await rows(you)).toEqual([]);
-  });
+      if (recovery === 'retry') expect((await consent(phone, withdraw)).status).toBe(204);
+      else if (recovery === 'sweep') await cron();
+      else expect((await share(phone, true)).status).toBe(204);
+      expect(await stored('s8')).toEqual([]);
+      expect(await rows(you)).toEqual([]);
+    },
+  );
 
   it('clears many accounts with a few traces each in one run', async () => {
     const gone = Array.from({ length: 40 }, (_, n) => `sweep-few-${n}`);

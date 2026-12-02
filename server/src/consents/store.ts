@@ -1,7 +1,7 @@
-import { and, eq, isNull, lt, notExists, sql } from 'drizzle-orm';
+import { and, eq, gte, isNull, lt, notExists, sql } from 'drizzle-orm';
 
 import type { Db } from '../db/db';
-import { consents, user } from '../db/schema';
+import { consentDeliveries, consents, user } from '../db/schema';
 import { dropTraces, sharesTraces } from '../traces/store';
 
 export type ConsentKind = (typeof consents.$inferSelect)['kind'];
@@ -16,7 +16,30 @@ export const consentsInForce = (db: Db, userId: string) =>
     .from(consents)
     .where(and(eq(consents.userId, userId), isNull(consents.withdrawnAt)));
 
-type ConsentChange = { kind: ConsentKind; policyVersion: string; granted: boolean };
+type ConsentChange = {
+  kind: ConsentKind;
+  policyVersion: string;
+  granted: boolean;
+  delivery?: { installId: string; sequence: number };
+};
+
+const delivered = (
+  db: Db,
+  userId: string,
+  kind: ConsentKind,
+  { installId, sequence }: NonNullable<ConsentChange['delivery']>,
+) =>
+  db
+    .select({ sequence: consentDeliveries.sequence })
+    .from(consentDeliveries)
+    .where(
+      and(
+        eq(consentDeliveries.userId, userId),
+        eq(consentDeliveries.installId, installId),
+        eq(consentDeliveries.kind, kind),
+        gte(consentDeliveries.sequence, sequence),
+      ),
+    );
 
 export async function changeConsent(
   db: Db,
@@ -24,15 +47,24 @@ export async function changeConsent(
   userId: string,
   change: ConsentChange,
 ) {
-  if (change.kind === 'traces' && change.granted && !(await sharesTraces(db, userId))) {
-    await dropTraces(db, bucket, userId);
+  const { kind, granted, delivery } = change;
+  if (kind === 'traces' && granted && !(await sharesTraces(db, userId))) {
+    if (!delivery || (await delivered(db, userId, kind, delivery)).length === 0)
+      await dropTraces(db, bucket, userId);
   }
-  await setConsent(db, userId, change);
-  if (change.kind === 'traces' && !change.granted) await dropTraces(db, bucket, userId);
+  const applied = await setConsent(db, userId, change);
+  if (kind === 'traces' && !granted && (applied || !(await sharesTraces(db, userId))))
+    await dropTraces(db, bucket, userId);
+  return applied;
 }
 
-async function setConsent(db: Db, userId: string, { kind, policyVersion, granted }: ConsentChange) {
+async function setConsent(
+  db: Db,
+  userId: string,
+  { kind, policyVersion, granted, delivery }: ConsentChange,
+) {
   const now = Date.now();
+  const unapplied = delivery ? notExists(delivered(db, userId, kind, delivery)) : undefined;
   const inForce = and(
     eq(consents.userId, userId),
     eq(consents.kind, kind),
@@ -41,8 +73,9 @@ async function setConsent(db: Db, userId: string, { kind, policyVersion, granted
   const withdraw = db
     .update(consents)
     .set({ withdrawnAt: now })
-    .where(granted ? and(inForce, lt(consents.policyVersion, policyVersion)) : inForce);
-  if (!granted) return withdraw;
+    .where(
+      and(inForce, unapplied, granted ? lt(consents.policyVersion, policyVersion) : undefined),
+    );
   const grant = db.insert(consents).select(
     db
       .select({
@@ -54,7 +87,35 @@ async function setConsent(db: Db, userId: string, { kind, policyVersion, granted
         withdrawnAt: sql<null>`null`.as('withdrawn_at'),
       })
       .from(user)
-      .where(and(eq(user.id, userId), notExists(db.select().from(consents).where(inForce)))),
+      .where(
+        and(eq(user.id, userId), unapplied, notExists(db.select().from(consents).where(inForce))),
+      ),
   );
-  return db.batch([withdraw, grant]);
+  if (!delivery) {
+    if (granted) await db.batch([withdraw, grant]);
+    else await withdraw;
+    return true;
+  }
+  const remember = db
+    .insert(consentDeliveries)
+    .select(
+      db
+        .select({
+          userId: user.id,
+          installId: sql<string>`${delivery.installId}`.as('install_id'),
+          kind: sql<ConsentKind>`${kind}`.as('kind'),
+          sequence: sql<number>`${delivery.sequence}`.as('sequence'),
+        })
+        .from(user)
+        .where(and(eq(user.id, userId), unapplied)),
+    )
+    .onConflictDoUpdate({
+      target: [consentDeliveries.userId, consentDeliveries.installId, consentDeliveries.kind],
+      set: { sequence: delivery.sequence },
+    })
+    .returning();
+  const saved = granted
+    ? (await db.batch([withdraw, grant, remember]))[2]
+    : (await db.batch([withdraw, remember]))[1];
+  return saved.length > 0;
 }

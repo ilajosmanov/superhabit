@@ -12,6 +12,8 @@ import {
 import { LEAVE_REASONS } from '@/challenges/leave-reason';
 import { EFFORTS } from '@/workout/effort';
 
+import { user } from './auth-schema';
+
 export * from './auth-schema';
 
 export const consents = sqliteTable(
@@ -31,6 +33,19 @@ export const consents = sqliteTable(
       .where(sql`${t.withdrawnAt} is null`),
     check('consents_kind', inArray(t.kind, t.kind.enumValues).inlineParams()),
   ],
+);
+
+export const consentDeliveries = sqliteTable(
+  'consent_deliveries',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    installId: text('install_id').notNull(),
+    kind: text('kind', { enum: consents.kind.enumValues }).notNull(),
+    sequence: integer('sequence').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.installId, t.kind] })],
 );
 
 export const deletions = sqliteTable(

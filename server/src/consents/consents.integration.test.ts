@@ -62,6 +62,29 @@ describe('consents', () => {
     expect(rows.results).toHaveLength(1);
   });
 
+  it('an old delivery cannot undo a later answer, but a fresh answer still works', async () => {
+    const { cookie } = await someone();
+    const installId = crypto.randomUUID();
+    const traces = (sequence: number, granted: boolean) =>
+      consent(cookie, {
+        kind: 'traces',
+        policyVersion: '2026-02-01',
+        granted,
+        delivery: { installId, sequence },
+      });
+
+    expect((await traces(1, true)).status).toBe(204);
+    expect((await traces(3, false)).status).toBe(204);
+    expect((await traces(1, true)).status).toBe(204);
+    expect(await me(cookie)).toMatchObject({ consents: [] });
+    expect((await traces(2, true)).status).toBe(204);
+    expect(await me(cookie)).toMatchObject({ consents: [] });
+
+    expect((await traces(4, true)).status).toBe(204);
+    expect((await traces(3, false)).status).toBe(204);
+    expect(await me(cookie)).toMatchObject({ consents: [{ kind: 'traces' }] });
+  });
+
   it('refuses a consent body over 4 KB', async () => {
     const { cookie } = await someone();
     const padded = {
