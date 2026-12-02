@@ -6,7 +6,7 @@ import { inviteView } from './invite-view';
 describe('arena link page', () => {
   it('says when the pot splits and why you cannot join', () => {
     expect(inviteView(invite()).rules[1].text).toBe(
-      'Everyone still in on 28 December splits the pot. If nobody drops, everyone keeps their 50.',
+      'Once everyone else is out, the last one in takes the pot. Everyone still in on 28 December splits it; if nobody drops, everyone keeps their 50.',
     );
     expect(inviteView(invite({ days: 7, endless: true })).rules[1].text).toBe(
       'The 7-day challenge repeats until one is still in, 90 days at most (until 7 March). The last one standing takes the pot; if more are left, they split it.',

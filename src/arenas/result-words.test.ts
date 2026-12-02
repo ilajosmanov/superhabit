@@ -46,6 +46,14 @@ describe('results', () => {
     });
   });
 
+  it('names a fixed arena won before its last day a last-one-standing win', () => {
+    const early = result({ endedOn: '2026-12-03', winners: 1, payout: 400 });
+    expect(resultWords(early)).toMatchObject({
+      title: 'You are the last one standing',
+      text: '8 started and you outlasted them all. The pot of 400 is yours.',
+    });
+  });
+
   it('tells you what you lost when you were out', () => {
     expect(resultWords(result({ outDay: 3, payout: 0 }))).toMatchObject({
       title: 'It ended without you',

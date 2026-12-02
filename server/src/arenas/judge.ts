@@ -219,7 +219,7 @@ export function judge(
   }
   const judged = members.map((m) => ({ ...m, outDay: outDays.get(m.userId) ?? null }));
   const left = judged.filter((m) => inOn(m, day)).length;
-  const decided = left <= (arena.endless ? 1 : 0);
+  const decided = left <= 1;
   if (!decided && day < lengthOf(arena)) return { judgedThrough: day, outDays, end: null };
   for (const [userId, at] of outDays) if (at !== null && at > day) outDays.set(userId, null);
   const winners = winnersOf(

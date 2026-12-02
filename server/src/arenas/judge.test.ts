@@ -79,23 +79,25 @@ const days = (from: number, to: number) =>
 describe('judge', () => {
   it('keeps people in who trained, and puts out on day 2 who missed it once it settled', () => {
     reset();
-    for (const day of days(1, 2)) trained('ann', day);
+    for (const who of ['ann', 'cat']) for (const day of days(1, 2)) trained(who, day);
     trained('bob', '2026-12-01');
-    const verdict = judgeAll(fixed, [member('ann'), member('bob')], at('2026-12-04T01:00Z'));
-    expect(Object.fromEntries(verdict.outDays)).toEqual({ ann: null, bob: 2 });
+    const people = [member('ann'), member('bob'), member('cat')];
+    const verdict = judgeAll(fixed, people, at('2026-12-04T01:00Z'));
+    expect(Object.fromEntries(verdict.outDays)).toEqual({ ann: null, bob: 2, cat: null });
     expect(verdict.end).toBeNull();
   });
 
   it('judges each day once, the day after the last judged one, whatever proof of earlier days is left', () => {
     reset();
-    trained('ann', '2026-12-02');
-    const people = [member('ann'), member('bob')];
+    for (const who of ['ann', 'cat']) trained(who, '2026-12-02');
+    const people = [member('ann'), member('bob'), member('cat')];
     const now = at('2026-12-04T01:00Z');
     expect(judge({ ...fixed, judgedThrough: 1 }, people, proofs, sets, now)).toEqual({
       judgedThrough: 2,
       outDays: new Map([
         ['ann', null],
         ['bob', 2],
+        ['cat', null],
       ]),
       end: null,
     });
@@ -155,22 +157,32 @@ describe('judge', () => {
     });
   });
 
-  it('ends a fixed arena on the first day nobody is left in, paying nobody', () => {
+  it('ends a fixed arena early when one is left, the pot to them', () => {
     reset();
-    trained('ann', '2026-12-01');
-    const people = [member('ann'), member('bob', 50, 1), member('cat', 50, 3)];
+    for (const day of days(1, 3)) trained('ann', day);
+    for (const day of days(1, 2)) trained('bob', day);
+    const people = [member('ann'), member('bob'), member('cat', 50, 1)];
     const verdict = judgeAll(fixed, people, at('2026-12-20T01:00Z'));
     expect(verdict.end).toEqual({
-      endedOn: '2026-12-02',
+      endedOn: '2026-12-03',
       cancelled: false,
-      winners: 0,
+      winners: 1,
       payouts: new Map([
-        ['ann', 0],
+        ['ann', 150],
         ['bob', 0],
         ['cat', 0],
       ]),
     });
-    expect(Object.fromEntries(verdict.outDays)).toEqual({ ann: 2, bob: 1, cat: 1 });
+    expect(Object.fromEntries(verdict.outDays)).toEqual({ ann: null, bob: 3, cat: 1 });
+  });
+
+  it('ends a fixed arena paying nobody when the last ones miss the same day', () => {
+    reset();
+    for (const who of ['ann', 'bob']) trained(who, '2026-12-01');
+    const verdict = judgeAll(fixed, [member('ann'), member('bob')], at('2026-12-20T01:00Z'));
+    expect(verdict.end?.endedOn).toBe('2026-12-02');
+    expect(verdict.end?.winners).toBe(0);
+    expect(Object.fromEntries(verdict.outDays)).toEqual({ ann: 2, bob: 2 });
   });
 
   it('runs ∞ across the month turn to day 90 at most, then splits the whole pot among those still in', () => {

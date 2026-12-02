@@ -338,21 +338,35 @@ describe('arena settlement', () => {
             "insert into arena_people (arena_id, user_id, joined_at, joined_on, alias, stake) values (?, ?, 1, '2026-11-01', 0, 0)",
           ).bind(id, `${who}-${id}`),
         ),
-        env.DB.prepare(
-          "insert into runs (user_id, id, challenge_id, group_challenge_id, started_on, received_at) values (?, 'run', 'challenge', ?, ?, 1)",
-        ).bind(`ann-${id}`, id, startsOn),
-        ...Array.from({ length: 30 }, (_, d) => {
-          const day = addDays(startsOn, d);
-          const started = Date.parse(`${day}T08:00:00Z`);
-          return [
-            env.DB.prepare(
-              "insert into workouts (user_id, id, run_id, day, started_at, ended_at, tz_offset_min, tz, proof_until, app_version, received_at) values (?, ?, 'run', ?, ?, ?, 0, 'UTC', ?, '1.0.0', ?)",
-            ).bind(`ann-${id}`, day, day, started, started, proofUntil(day, 'UTC', 0), started),
-            env.DB.prepare(
-              `insert into sets (user_id, id, workout_id, plan_step, exercise, goal, reps, no_reps, held_ms, started_at, ended_at, counter_version, attempts, received_at) values (?, ?, ?, 0, 'squat', '{"type":"reps","n":10}', 10, 0, 0, ?, ?, '1.1.0', '[]', ?)`,
-            ).bind(`ann-${id}`, `${day}-set`, day, started, started, started),
-          ];
-        }).flat(),
+        ...['ann', 'bob'].map((who) =>
+          env.DB.prepare(
+            "insert into runs (user_id, id, challenge_id, group_challenge_id, started_on, received_at) values (?, 'run', 'challenge', ?, ?, 1)",
+          ).bind(`${who}-${id}`, id, startsOn),
+        ),
+        ...['ann', 'bob']
+          .flatMap((who) =>
+            Array.from({ length: 30 }, (_, d) => {
+              const day = addDays(startsOn, d);
+              const started = Date.parse(`${day}T08:00:00Z`);
+              return [
+                env.DB.prepare(
+                  "insert into workouts (user_id, id, run_id, day, started_at, ended_at, tz_offset_min, tz, proof_until, app_version, received_at) values (?, ?, 'run', ?, ?, ?, 0, 'UTC', ?, '1.0.0', ?)",
+                ).bind(
+                  `${who}-${id}`,
+                  day,
+                  day,
+                  started,
+                  started,
+                  proofUntil(day, 'UTC', 0),
+                  started,
+                ),
+                env.DB.prepare(
+                  `insert into sets (user_id, id, workout_id, plan_step, exercise, goal, reps, no_reps, held_ms, started_at, ended_at, counter_version, attempts, received_at) values (?, ?, ?, 0, 'squat', '{"type":"reps","n":10}', 10, 0, 0, ?, ?, '1.1.0', '[]', ?)`,
+                ).bind(`${who}-${id}`, `${day}-set`, day, started, started, started),
+              ];
+            }),
+          )
+          .flat(),
       ]),
     );
     const judged = async () =>

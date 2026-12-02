@@ -190,6 +190,9 @@ describe('arena page', () => {
     expect(potWords(detail({ you: { status: 'out', today: null }, stillIn: 5 }))).toBe(
       '8 people put in 50 each. The 5 still in split it at the end: 80 each if nobody else drops.',
     );
+    expect(potWords(detail({ stillIn: 1, pot: 400 }))).toBe(
+      '8 people put in 50 each. Everyone else is out, so the last one in takes all 400.',
+    );
     expect(potWords(detail({ state: 'waiting', joined: 3, pot: 150 }))).toBe(
       '3 people have put in 50 each so far. Everyone who joins adds 50.',
     );
