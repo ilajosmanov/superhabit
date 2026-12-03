@@ -1,7 +1,8 @@
-import type { Unavailable, Yours } from './library-view';
+import { dayNumber, playing, roundsOn, SETTLED, type Planned, type Running } from './arena-rounds';
+import { runsOn, type Library } from './library-view';
 import { todayState } from './run-view';
-import { taskOf } from './today-plan';
-import { today } from '@/lib/day';
+import { listed, taskOf } from './today-plan';
+import { today, type Day } from '@/lib/day';
 import { sessionOn } from '@/workout/plan/plan';
 import { isRestDay } from '@/workout/plan/schedule';
 
@@ -19,40 +20,15 @@ const LAST_CALL = 21;
 const AHEAD = 7;
 const AWAY = [3, 7];
 
-type Running = Exclude<Yours, Unavailable>;
-
 const urlOf = ({ arenaId, challengeId, runId }: Running) =>
   arenaId ? `/arena/${arenaId}` : `/challenge/${challengeId}?run=${runId}`;
 
-const listed = (names: readonly string[]) =>
-  names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-
-function dayNumber({ run }: Running, ahead: number) {
-  return run.day > 0 ? run.day + ahead : ahead - (run.startsIn ?? 0) + 1;
-}
-
-function due(entry: Running, ahead: number) {
-  const number = dayNumber(entry, ahead);
-  if (number < 1 || number > entry.run.days || isRestDay(entry.challenge, number)) return false;
-  if (ahead > 0) return true;
-  const state = todayState(entry.run);
-  return state === 'due' || state === 'started';
-}
-
 const endsOnMiss = ({ arenaId, challenge }: Running) => arenaId !== null || challenge.restartOnMiss;
 
-const missedArena = ({ arenaId, run }: Running) =>
-  arenaId !== null &&
-  run.progress.slice(0, run.day - 1).some((share, i) => share < 1 && !run.restDays?.includes(i));
+const byRun = (entries: readonly Running[]) =>
+  new Map(entries.map((entry) => [entry.runId, entry]));
 
-function trains(entry: Running, ahead: number) {
-  if (!due(entry, ahead)) return false;
-  if (!endsOnMiss(entry)) return true;
-  for (let before = 0; before < ahead; before++) if (due(entry, before)) return false;
-  return true;
-}
-
-function morning(training: readonly Running[], ahead: number, at: number, day: string): Reminder {
+function morning(training: readonly Planned[], ahead: number, day: Day, at: number): Reminder {
   const base = { id: `morning-${day}`, at, channel: 'reminders' as const };
   if (training.length > 1)
     return {
@@ -71,45 +47,84 @@ function morning(training: readonly Running[], ahead: number, at: number, day: s
   };
 }
 
-export function remindersOf(running: readonly Yours[], now: Date): Reminder[] {
-  const runs = running.filter(
-    (entry): entry is Running => entry.challenge !== null && !missedArena(entry),
-  );
+const lastCall = (arenaId: string, name: string, day: Day, at: number): Reminder => ({
+  id: `last-call-${arenaId}-${day}`,
+  at,
+  channel: 'arenas',
+  title: name,
+  body: "Today's workout isn't done yet. Miss it and you're out.",
+  url: `/arena/${arenaId}`,
+});
+
+const away = (ahead: number, day: Day, at: number, waiting: boolean): Reminder => ({
+  id: `away-${day}`,
+  at,
+  channel: 'reminders',
+  title: ahead === 7 ? "It's been a week" : "It's been a few days",
+  body: waiting ? 'Your challenges are waiting.' : 'Pick a new challenge and start today.',
+  url: '/',
+});
+
+export function remindersOf(
+  library: Library,
+  now: Date,
+  arenaEnds: ReadonlyMap<string, Day> = new Map(),
+): Reminder[] {
   // shortcut: instants are fixed in the zone the app last opened in, so after travel they fire at
   // the old zone's hours until the next open; upgrade if travelling users report wrong times.
   const at = (ahead: number, hour: number) =>
     new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead, hour).getTime();
   const dayOf = (ahead: number) => today(new Date(at(ahead, 12)));
+  const runs = roundsOn(library, dayOf(0), arenaEnds);
+  const live = runs.filter(({ shift }) => shift === 0);
+  const ids = new Set(live.map(({ runId }) => runId));
+  const views = new Map<number, ReadonlyMap<string, Running>>([[0, byRun(live)]]);
+
+  function viewOn(ahead: number) {
+    const kept = views.get(ahead);
+    if (kept) return kept;
+    const view = byRun(playing(runsOn(library, dayOf(ahead), ids)));
+    views.set(ahead, view);
+    return view;
+  }
+
+  const goesOn = (entry: Planned, ahead: number) =>
+    entry.until === null ? viewOn(ahead).has(entry.runId) : dayOf(ahead) <= entry.until;
+
+  function due(entry: Planned, ahead: number) {
+    const number = dayNumber(entry, ahead);
+    if (number < 1 || !goesOn(entry, ahead)) return false;
+    const seen = viewOn(ahead).get(entry.runId);
+    return seen ? !SETTLED.has(todayState(seen.run)) : !isRestDay(entry.challenge, number);
+  }
+
+  const dueBefore = (entry: Planned, ahead: number) =>
+    Array.from({ length: ahead }, (_, before) => before).some((before) => due(entry, before));
+
+  const sameArena = (entry: Planned) =>
+    entry.arenaId === null ? [entry] : runs.filter(({ arenaId }) => arenaId === entry.arenaId);
+
+  const trains = (entry: Planned, ahead: number) =>
+    due(entry, ahead) &&
+    !(endsOnMiss(entry) && sameArena(entry).some((round) => dueBefore(round, ahead)));
+
   const reminders: Reminder[] = [];
   for (let ahead = 0; ahead < AHEAD; ahead++) {
-    const day = dayOf(ahead);
     const training = runs.filter((entry) => trains(entry, ahead));
     if (training.length > 0 && at(ahead, MORNING) > now.getTime())
-      reminders.push(morning(training, ahead, at(ahead, MORNING), day));
+      reminders.push(morning(training, ahead, dayOf(ahead), at(ahead, MORNING)));
     if (at(ahead, LAST_CALL) <= now.getTime()) continue;
-    for (const entry of training)
-      if (entry.arenaId)
-        reminders.push({
-          id: `last-call-${entry.arenaId}-${day}`,
-          at: at(ahead, LAST_CALL),
-          channel: 'arenas',
-          title: entry.challenge.name,
-          body: "Today's workout isn't done yet. Miss it and you're out.",
-          url: `/arena/${entry.arenaId}`,
-        });
+    for (const { arenaId, challenge } of training)
+      if (arenaId)
+        reminders.push(lastCall(arenaId, challenge.name, dayOf(ahead), at(ahead, LAST_CALL)));
   }
-  for (const ahead of AWAY)
-    if (!runs.some((entry) => trains(entry, ahead)))
-      reminders.push({
-        id: `away-${dayOf(ahead)}`,
-        at: at(ahead, MORNING),
-        channel: 'reminders',
-        title: ahead === 7 ? "It's been a week" : "It's been a few days",
-        body:
-          runs.length > 0
-            ? 'Your challenges are waiting.'
-            : 'Pick a new challenge and start today.',
-        url: '/',
-      });
+  for (const ahead of AWAY) {
+    if (runs.some((entry) => trains(entry, ahead))) continue;
+    const waiting = runs.some(
+      (entry) => goesOn(entry, ahead) && !(entry.arenaId !== null && dueBefore(entry, ahead)),
+    );
+    if (waiting && !runs.some((entry) => dueBefore(entry, ahead))) continue;
+    reminders.push(away(ahead, dayOf(ahead), at(ahead, MORNING), waiting));
+  }
   return reminders.sort((a, b) => a.at - b.at);
 }

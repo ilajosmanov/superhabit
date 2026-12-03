@@ -197,11 +197,16 @@ const order = (entry: Yours) =>
 
 let last: readonly Yours[] = [];
 
-export function yourRuns(library: Library, today: Day) {
+export function runsOn(library: Library, day: Day, only?: ReadonlySet<string>) {
   const stored = read(library);
+  return library.runs.flatMap((run) =>
+    only && !only.has(run.id) ? [] : (yours(stored, run, day) ?? []),
+  );
+}
+
+export function yourRuns(library: Library, today: Day) {
   const was = new Map(last.map((entry) => [entry.runId, entry]));
-  last = library.runs
-    .flatMap((run) => yours(stored, run, today) ?? [])
+  last = runsOn(library, today)
     .map((entry) => {
       const kept = was.get(entry.runId);
       return kept && equal(kept, entry) ? kept : entry;

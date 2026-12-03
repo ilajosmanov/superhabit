@@ -27,6 +27,9 @@ export const rowHref = ({ arenaId, challengeId, runId }: TodayRow) =>
     ? ({ pathname: '/arena/[id]', params: { id: arenaId } } as const)
     : ({ pathname: '/challenge/[id]', params: { id: challengeId, run: runId } } as const);
 
+export const listed = (names: readonly string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
 const goalWords = (goal: Goal) =>
   goal.type === 'reps'
     ? `${goal.n} ${goal.n === 1 ? 'rep' : 'reps'}`

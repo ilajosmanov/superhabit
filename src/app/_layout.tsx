@@ -27,6 +27,7 @@ import { VideosProvider } from '@/challenges/videos-live';
 import { LibraryProvider } from '@/challenges/library-live';
 import { AccountProvider } from '@/account/account-live';
 import { ArenasProvider } from '@/arenas/arenas-live';
+import { arenaEnds } from '@/arenas/server';
 import { CoachProvider } from '@/coach/coach-live';
 import { DroppedBarScene } from '@/components/illustrations';
 import { SnackbarProvider } from '@/components/snackbar';
@@ -67,7 +68,10 @@ function RootLayout() {
                 <AccountProvider onError={(error) => send({ type: 'dataReady', error })}>
                   <CoachProvider>
                     <ArenasProvider onError={(error) => send({ type: 'dataReady', error })}>
-                      <LibraryProvider onRead={(error) => send({ type: 'dataReady', error })}>
+                      <LibraryProvider
+                        arenaEnds={arenaEnds}
+                        onRead={(error) => send({ type: 'dataReady', error })}
+                      >
                         <StreakProvider>
                           <VideosProvider>
                             <DrizzleStudio />

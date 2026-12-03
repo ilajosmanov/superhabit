@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react-native';
 import { useMachine } from '@xstate/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Share, Text, View } from 'react-native';
 
 import { FAILURE_TEXT } from '@/account/call';
@@ -38,6 +38,7 @@ export function ProfileScreen({
   videos,
   leave,
   onTheme,
+  reminders,
 }: {
   account: Account;
   sharing: Sharing | null;
@@ -46,6 +47,7 @@ export function ProfileScreen({
   videos: CloudVideos;
   leave: { deleted: () => void; replace: (next: Account) => void };
   onTheme: (choice: ThemeChoice) => void;
+  reminders: ReactNode;
 }) {
   const [state, send] = useMachine(me.provide({ actions: { deleted: leave.deleted } }));
   const { error, unsentNo } = state.context;
@@ -135,6 +137,7 @@ export function ProfileScreen({
         )}
       </SettingsGroup>
       <SettingsGroup label={'APP'}>
+        {reminders}
         <SettingsRow
           icon="contrast"
           label={'Theme'}

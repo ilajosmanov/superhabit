@@ -13,6 +13,9 @@ type Response = { notification: { date: number; request: Request } };
 const phone = vi.hoisted(
   (): {
     granted: boolean;
+    kept: Map<string, string>;
+    canAskAgain: boolean;
+    settingsOpened: number;
     pending: Map<string, unknown>;
     failing: Set<string>;
     keepsFailed: boolean;
@@ -22,6 +25,9 @@ const phone = vi.hoisted(
     foreground: Set<(state: string) => void>;
   } => ({
     granted: false,
+    kept: new Map(),
+    canAskAgain: true,
+    settingsOpened: 0,
     pending: new Map(),
     failing: new Set(),
     keepsFailed: false,
@@ -36,7 +42,11 @@ vi.mock('expo-notifications', () => ({
   AndroidImportance: { DEFAULT: 3, HIGH: 4 },
   SchedulableTriggerInputTypes: { DATE: 'date' },
   setNotificationChannelAsync: async () => null,
-  getPermissionsAsync: async () => ({ granted: phone.granted, canAskAgain: true }),
+  getPermissionsAsync: async () => ({
+    granted: phone.granted,
+    status: phone.granted ? 'granted' : 'denied',
+    canAskAgain: phone.canAskAgain,
+  }),
   requestPermissionsAsync: async () => {
     phone.granted = true;
     return { granted: true, canAskAgain: true };
@@ -66,20 +76,22 @@ vi.mock('expo-notifications', () => ({
     phone.last = null;
   },
 }));
-vi.mock('expo-sqlite/kv-store', () => {
-  const kept = new Map<string, string>();
-  return {
-    default: {
-      getItemSync: (key: string) => kept.get(key) ?? null,
-      setItemSync: (key: string, value: string) => kept.set(key, value),
-    },
-  };
-});
+vi.mock('expo-sqlite/kv-store', () => ({
+  default: {
+    getItemSync: (key: string) => phone.kept.get(key) ?? null,
+    setItemSync: (key: string, value: string) => phone.kept.set(key, value),
+  },
+}));
 vi.mock('react-native', () => ({
   AppState: {
     addEventListener: (_: string, listener: (state: string) => void) => {
       phone.foreground.add(listener);
       return { remove: () => phone.foreground.delete(listener) };
+    },
+  },
+  Linking: {
+    openSettings: async () => {
+      phone.settingsOpened += 1;
     },
   },
 }));
@@ -98,8 +110,9 @@ vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.0.0' } }
 const { create, keepArenaRuns, leaveArena } = await import('./library');
 const { transact } = await import('@/storage/changes');
 const { librarySnapshot } = await import('./library-snapshot');
-const { askToNotify } = await import('./notifications');
+const { askToNotify, changeReminders } = await import('./notifications');
 const { keepReminders } = await import('./reminders-live');
+const { replanReminders } = await import('./replans');
 const { logSet, saveWorkout, workoutStart } = await import('@/workout/store');
 
 const challenge = (name: string, days: number) =>
@@ -113,13 +126,15 @@ const challenge = (name: string, days: number) =>
 
 const pending = () => [...phone.pending.keys()].sort();
 
+const ends = new Map<string, string>();
+
 function keep() {
   const snapshot = createActor(librarySnapshot).start();
   const router = { navigate: vi.fn(), dismissTo: vi.fn(), canDismiss: () => false };
   const screen = { name: '(tabs)' };
   const navigation = { getCurrentRoute: () => screen };
   const reminders = createActor(keepReminders, {
-    input: { snapshot, router, navigation },
+    input: { snapshot, arenaEnds: () => ends, router, navigation },
   }).start();
   onTestFinished(() => {
     reminders.stop();
@@ -184,8 +199,17 @@ beforeEach(() => {
     schema.outbox,
   ])
     db().delete(table).run();
-  Object.assign(phone, { granted: true, keepsFailed: false, slowList: 0, last: null });
+  Object.assign(phone, {
+    granted: true,
+    canAskAgain: true,
+    settingsOpened: 0,
+    keepsFailed: false,
+    slowList: 0,
+    last: null,
+  });
   phone.pending.clear();
+  phone.kept.clear();
+  ends.clear();
   phone.failing.clear();
 });
 afterEach(() => vi.useRealTimers());
@@ -205,6 +229,19 @@ it('schedules the plan as soon as Start gets a yes, with no trip to the backgrou
       'morning-2026-11-12',
     ]),
   );
+});
+
+it('asks from Profile on a fresh Android install, which reports denied, and opens settings once asked', async () => {
+  phone.granted = false;
+  keep();
+  create(challenge('Squats', 2));
+  await vi.advanceTimersByTimeAsync(1_000);
+  changeReminders();
+  await vi.waitFor(() => expect(pending()).toContain('morning-2026-11-12'));
+  expect(phone.settingsOpened).toBe(0);
+  phone.granted = false;
+  changeReminders();
+  await vi.waitFor(() => expect(phone.settingsOpened).toBe(1));
 });
 
 it.each([
@@ -248,6 +285,17 @@ it('opens a launch tap once, though it comes both cached and through the listene
   second.reminders.send({ type: 'ready' });
   tap(launch);
   expect(second.router.navigate).not.toHaveBeenCalled();
+});
+
+it("plans an endless arena's next round as soon as the arena list says it goes on", async () => {
+  keepArenaRuns([{ arenaId: 'a', startsOn: today(), challenge: challenge('Arena squats', 1) }]);
+  saveWorkout(train(arenaChallenge('a'), 3));
+  keep();
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(pending()).not.toContain('last-call-a-2026-11-12');
+  ends.set('a', '2026-12-08');
+  replanReminders();
+  await vi.waitFor(() => expect(pending()).toContain('last-call-a-2026-11-12'));
 });
 
 it('drops the last call of an arena the refresh removes you from while you train', async () => {

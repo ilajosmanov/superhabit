@@ -14,11 +14,12 @@ import type { Href, ImperativeRouter } from 'expo-router';
 import { fromCallback, type ActorRefFrom } from 'xstate';
 
 import type { librarySnapshot } from './library-snapshot';
-import { yourRuns, type Library } from './library-view';
+import type { Library } from './library-view';
 import { makeChannels, mayNotify, onAnswered } from './notifications';
 import { remindersOf, type Reminder } from './reminders';
+import { onReplan } from './replans';
 import { everyMinute } from '@/components/today';
-import { today } from '@/lib/day';
+import { today, type Day } from '@/lib/day';
 import { warn } from '@/lib/log';
 import { oneAtATime } from '@/lib/one-at-a-time';
 
@@ -88,10 +89,11 @@ export const keepReminders = fromCallback<
   { type: 'ready' },
   {
     snapshot: ActorRefFrom<typeof librarySnapshot>;
+    arenaEnds: () => ReadonlyMap<string, Day>;
     router: Pick<ImperativeRouter, 'navigate' | 'dismissTo' | 'canDismiss'>;
     navigation: { getCurrentRoute: () => { name: string } | undefined };
   }
->(({ input: { snapshot, router, navigation }, receive }) => {
+>(({ input: { snapshot, arenaEnds, router, navigation }, receive }) => {
   setNotificationHandler({ handleNotification: async () => HIDDEN });
   let stopped = false;
   let ready = false;
@@ -100,7 +102,7 @@ export const keepReminders = fromCallback<
   const replan = () =>
     void turn(async () => {
       if (stopped || !library) return;
-      const wanted = remindersOf(yourRuns(library, today()), new Date());
+      const wanted = remindersOf(library, new Date(), arenaEnds());
       if (!(await mayNotify()) || stopped) return;
       await makeChannels();
       await reconcile(wanted, () => stopped);
@@ -135,6 +137,7 @@ export const keepReminders = fromCallback<
     if (ready) open(response);
   });
   const answered = onAnswered(replan);
+  const arenasRead = onReplan(replan);
   const watched = snapshot.subscribe(({ context }) => read(context.value));
   read(snapshot.getSnapshot().context.value);
   let day = today();
@@ -147,6 +150,7 @@ export const keepReminders = fromCallback<
     stopped = true;
     tapped.remove();
     answered();
+    arenasRead();
     watched.unsubscribe();
     ticking();
     setNotificationHandler(null);
