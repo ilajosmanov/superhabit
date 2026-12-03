@@ -37,7 +37,7 @@ describe('new arena', () => {
 
   it('says how the picked ending pays out', () => {
     expect(endingNote(false, { days: 14, on: '2026-12-12' })).toBe(
-      'Ends after 14 days. Everyone still in on Saturday 12 December splits the pot.',
+      'Ends after 14 days, or sooner once one is left, who takes the pot. Everyone still in on Saturday 12 December splits it.',
     );
     expect(endingNote(true, { days: 14, on: '2027-02-25' })).toBe(
       'The challenge repeats until one is left, 90 days at most. The last one takes the pot.',

@@ -1,5 +1,5 @@
 import { kindWord, monthOf, signed } from './arena-view';
-import type { Result } from './contract';
+import { lastDay, type Result } from './contract';
 import { shortDate, type Day } from '@/lib/day';
 
 const WAYS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -53,8 +53,9 @@ function lostWords({ stake, pot, size, endless, winners, outDay, left }: Result)
   return { title: 'It ended without you', text: `You missed day ${day}. ${rest}.` };
 }
 
-function wonText({ pot, size, days, endless, winners, outDay }: Result) {
-  if (endless) {
+function wonText(result: Result) {
+  const { pot, size, days, endless, winners, outDay } = result;
+  if (endless || (winners === 1 && result.endedOn < lastDay(result))) {
     if (winners === 1) {
       return {
         title: 'You are the last one standing',

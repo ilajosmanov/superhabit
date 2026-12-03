@@ -33,8 +33,8 @@ export const endingNote = (endless: boolean, end: { days: number; on: Day } | nu
   endless
     ? `The challenge repeats until one is left, ${ENDLESS_DAYS} days at most. The last one takes the pot.`
     : end
-      ? `Ends after ${end.days === 1 ? '1 day' : `${end.days} days`}. Everyone still in on ${longDate(end.on)} splits the pot.`
-      : 'Everyone still in on the last day splits the pot.';
+      ? `Ends after ${end.days === 1 ? '1 day' : `${end.days} days`}, or sooner once one is left, who takes the pot. Everyone still in on ${longDate(end.on)} splits it.`
+      : 'Ends sooner once one is left, who takes the pot. Everyone still in on the last day splits it.';
 
 export const AUDIENCES = ['Anyone', 'Link only'] as const;
 

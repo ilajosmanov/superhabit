@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/cloudflare';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
-import { proofUntil } from './store';
+import { proofUntil } from './proof-until';
 
 vi.mock('@sentry/cloudflare', async (original) => ({
   ...(await original<typeof Sentry>()),

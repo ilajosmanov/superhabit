@@ -22,7 +22,7 @@ export function inviteView(invite: Invite, refused: Refusal | null = null) {
         }
       : {
           icon: 'payments',
-          text: `Everyone still in on ${until} splits the pot. If nobody drops, everyone keeps their ${stake}.`,
+          text: `Once everyone else is out, the last one in takes the pot. Everyone still in on ${until} splits it; if nobody drops, everyone keeps their ${stake}.`,
         },
   ];
   const notes: Record<NonNullable<Invite['problem']>, string> = {

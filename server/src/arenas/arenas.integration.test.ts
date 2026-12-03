@@ -571,7 +571,9 @@ describe('arenas', () => {
 
     at('2026-12-05T00:00:00Z');
     const early = await get(detail, ann, `/arenas/${arena.id}`);
-    expect(early.people.filter((p) => p.outDay !== null)).toEqual([]);
+    expect(early.people.filter((p) => p.outDay !== null).map((p) => p.name)).toEqual(
+      [bob, dee, eve, fay, gus].map((who) => who.nickname),
+    );
     await sync(
       ivy,
       '2026-12-05T00:00:00Z',

@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/cloudflare';
-import { and, eq, exists, getColumns, gte, isNull, lte, sql, type SQL } from 'drizzle-orm';
+import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
+import { and, between, eq, exists, getColumns, gte, isNull, lte, sql, type SQL } from 'drizzle-orm';
 
 import {
   FACES,
@@ -26,14 +27,15 @@ import {
   joiningClosedEverywhere,
   joinOpen,
   judge,
-  nextDay,
+  lastClosed,
   passed,
   phase,
   restOn,
-  settledBy,
+  closedSomewhereBy,
   startedEverywhere,
   startedSomewhere,
   versionOf,
+  type Member,
   type Proof,
   type Verdict,
 } from './judge';
@@ -48,7 +50,7 @@ const CLOCK_SKEW_MS = 10 * 60_000;
 
 type ArenaRow = typeof arenas.$inferSelect;
 type PersonRow = typeof arenaPeople.$inferSelect;
-type Judged = { arena: ArenaRow; members: PersonRow[] };
+type Judged = { arena: ArenaRow; members: (PersonRow & Pick<Member, 'zone'>)[] };
 type Evidence = {
   proofs: (Proof & { arenaId: string | null })[];
   sets: ReadonlyMap<string, readonly LoggedSet[]>;
@@ -150,7 +152,8 @@ const NO_EVIDENCE: Evidence = { proofs: [], sets: new Map() };
 async function evidenceOn(
   db: Db,
   arenaIds: readonly string[],
-  day: Day,
+  from: Day,
+  to: Day,
   people: SQL | undefined,
 ): Promise<Evidence> {
   if (arenaIds.length === 0) return NO_EVIDENCE;
@@ -176,7 +179,7 @@ async function evidenceOn(
       .from(workouts)
       .innerJoin(runs, inArena)
       .innerJoin(arenaPeople, member)
-      .where(eq(workouts.day, day)),
+      .where(between(workouts.day, from, to)),
     db
       .select({
         userId: sets.userId,
@@ -194,7 +197,7 @@ async function evidenceOn(
       .innerJoin(workouts, and(eq(workouts.userId, sets.userId), eq(workouts.id, sets.workoutId)))
       .innerJoin(runs, inArena)
       .innerJoin(arenaPeople, member)
-      .where(and(eq(workouts.day, day), onTime)),
+      .where(and(between(workouts.day, from, to), onTime)),
   ]);
   return {
     proofs: proofs.map((p) => ({ ...p, id: `${p.userId}/${p.id}` })),
@@ -202,16 +205,31 @@ async function evidenceOn(
   };
 }
 
-const evidenceOf = (db: Db, arenaId: string, day: Day, userIds: readonly string[]) =>
-  evidenceOn(db, [arenaId], day, inList(arenaPeople.userId, userIds));
+const evidenceOf = (db: Db, arenaId: string, from: Day, to: Day, userIds: readonly string[]) =>
+  evidenceOn(db, [arenaId], from, to, inList(arenaPeople.userId, userIds));
+
+const latestWorkout = <T>(column: SQLiteColumn) =>
+  sql<T | null>`(select ${column} from ${workouts} where ${workouts.userId} = ${arenaPeople.userId} order by ${workouts.startedAt} desc limit 1)`;
 
 async function judgedOf(db: Db, arenaIds: readonly string[]): Promise<Judged[]> {
   if (arenaIds.length === 0) return [];
   const [rows, people] = await db.batch([
     db.select().from(arenas).where(inList(arenas.id, arenaIds)),
-    db.select().from(arenaPeople).where(inList(arenaPeople.arenaId, arenaIds)),
+    db
+      .select({
+        ...getColumns(arenaPeople),
+        tz: latestWorkout<string>(workouts.tz),
+        tzOffsetMin: latestWorkout<number>(workouts.tzOffsetMin),
+      })
+      .from(arenaPeople)
+      .where(inList(arenaPeople.arenaId, arenaIds)),
   ]);
-  return rows.map((arena) => ({ arena, members: people.filter((p) => p.arenaId === arena.id) }));
+  // shortcut: a member's zone is the one their latest workout came from, so a trip west without a new workout can put them out before their real local noon; have the phone send its zone with each request if that bites.
+  const members = people.map(({ tz, tzOffsetMin, ...person }) => ({
+    ...person,
+    zone: tz === null || tzOffsetMin === null ? null : { tz, offsetMin: tzOffsetMin },
+  }));
+  return rows.map((arena) => ({ arena, members: members.filter((p) => p.arenaId === arena.id) }));
 }
 
 function applied({ arena, members }: Judged, verdict: Verdict): Judged {
@@ -258,16 +276,19 @@ async function committed(db: Db, before: Judged, after: Judged) {
 
 async function settledOne(db: Db, judged: Judged, now: number, days = Infinity): Promise<Judged> {
   const { arena, members } = judged;
-  const day = nextDay(arena, now);
+  const last = lastClosed(arena, now);
   if (days < 1) return judged;
+  const first = arena.judgedThrough + 1;
+  const through = Math.max(last ?? 0, ...members.map((m) => m.outDay ?? 0));
   const evidence =
-    day === null
+    through < first
       ? NO_EVIDENCE
       : await evidenceOf(
           db,
           arena.id,
-          addDays(arena.startsOn, day - 1),
-          members.filter((m) => inOn(m, day)).map((m) => m.userId),
+          addDays(arena.startsOn, first - 1),
+          addDays(arena.startsOn, through - 1),
+          members.filter((m) => inOn(m, first)).map((m) => m.userId),
         );
   const verdict = judge(arena, members, evidence.proofs, evidence.sets, now);
   if (!verdict) return judged;
@@ -287,7 +308,7 @@ const settle = async (db: Db, arenaIds: readonly string[], now: number) =>
   Promise.all((await judgedOf(db, arenaIds)).map((judged) => settledOrStored(db, judged, now)));
 
 export async function settleArenas(db: Db, now: number) {
-  // shortcut: judges at most SETTLE_PAGE random arenas with a day or cancel due and ARENA_DAYS_PER_RUN arena-days an hour (reads judge their own); keep a settled-at cursor once open arenas outgrow a few pages.
+  // shortcut: judges at most SETTLE_PAGE random arenas with a day, an own-deadline out or a cancel due and ARENA_DAYS_PER_RUN arena-days an hour (reads judge their own); keep a settled-at cursor once open arenas outgrow a few pages.
   const due = await db
     .select({ id: arenas.id })
     .from(arenas)
@@ -295,7 +316,7 @@ export async function settleArenas(db: Db, now: number) {
       and(
         isNull(arenas.endedOn),
         lte(arenas.startsOn, firstToday(now)),
-        sql`(date(${arenas.startsOn}, '+' || ${arenas.judgedThrough} || ' days') <= ${settledBy(now)} or (select count(*) from ${arenaPeople} p where p.arena_id = ${arenas.id}) < 2 or (${arenas.endless} = 0 and not exists (select 1 from ${arenaPeople} p where p.arena_id = ${arenas.id} and p.out_day is null)))`,
+        sql`(date(${arenas.startsOn}, '+' || ${arenas.judgedThrough} || ' days') <= ${closedSomewhereBy(now)} or (select count(*) from ${arenaPeople} p where p.arena_id = ${arenas.id}) < 2 or (${arenas.endless} = 0 and not exists (select 1 from ${arenaPeople} p where p.arena_id = ${arenas.id} and p.out_day is null)) or (select count(*) from ${arenaPeople} p where p.arena_id = ${arenas.id} and p.out_day is null) = 1)`,
       ),
     )
     .orderBy(sql`random()`)
@@ -503,7 +524,7 @@ export async function overview(db: Db, reader: Reader, today: Day, now: number) 
       open.flatMap((e) => e.members.map((m) => m.userId)),
       reader,
     ),
-    evidenceOn(db, running, today, eq(arenaPeople.userId, userId)),
+    evidenceOn(db, running, today, today, eq(arenaPeople.userId, userId)),
     listed(db, userId, today),
   ]);
   const you = karma.get(userId) ?? { free: 0, reserved: 0, tier: 'bronze', droppedFrom: null };
@@ -550,7 +571,7 @@ async function peopleOf(
   const [nicknames, karma, evidence] = await Promise.all([
     nicknamesFor(db, ids, reader),
     karmaOf(db, ids, today),
-    evidenceOf(db, arena.id, today, runningDay(arena, today) === null ? [] : stillIn),
+    evidenceOf(db, arena.id, today, today, runningDay(arena, today) === null ? [] : stillIn),
   ]);
   const people = members.map((m) => ({
     ...named(nicknames, arena.id, m),
@@ -873,7 +894,8 @@ async function firstMissed(db: Db, arena: ArenaRow, userId: string, today: Day) 
   if (!version) return null;
   const last = Math.min(dayIn(arena, today) - 1, lengthOf(arena));
   for (let day = arena.judgedThrough + 1; day <= last; day++) {
-    const evidence = await evidenceOf(db, arena.id, addDays(arena.startsOn, day - 1), [userId]);
+    const date = addDays(arena.startsOn, day - 1);
+    const evidence = await evidenceOf(db, arena.id, date, date, [userId]);
     if (!passed(arena, version, evidence.proofs, evidence.sets, day)) return day;
   }
   return null;

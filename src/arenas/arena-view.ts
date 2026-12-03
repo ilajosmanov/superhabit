@@ -337,6 +337,7 @@ export function potWords(detail: Detail) {
   if (detail.endless) {
     return `${put} The last one still in takes all ${pot}. If more are still in after ${longDate(lastDay(detail))}, they split it.`;
   }
+  if (stillIn === 1) return `${put} Everyone else is out, so the last one in takes all ${pot}.`;
   const each = stillIn > 0 ? Math.floor(pot / stillIn) : 0;
   if (detail.you.status === 'out' || detail.state === 'judging') {
     return `${put} The ${stillIn} still in split it at the end: ${each} each if nobody else drops.`;

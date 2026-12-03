@@ -32,6 +32,7 @@ Preconditions:
 - **Anonymous.** On a phone signed in anonymously, open `reprepgo://arena/join/<code>`: members show as aliases, the footer shows the sign-in card. Proof: `phone.sh ui` holds no nickname of the members.
 - **Saved answer.** Open the tab, leave it, turn Wi-Fi off, open `reprepgo://arena/new`: the form shows at once with the connection message and `Publish` disabled.
 - **Leave.** On the second phone, tap `Leave the arena`, then `Leave`. Before the start the stake comes back.
+- **Days and judging.** Rules that need days to pass (outs, payouts, the month turn) run without a phone: `python3 arena-flows.py [scenario ...]` plays them against staging with throwaway accounts, moves arenas into the past with SQL and deletes what it made. `own_deadline` proves a member who missed yesterday is out once their own noon passed (run it 12:00–22:00 UTC). The phone then only has to show it: `OUT ON DAY <n>` under `PEOPLE`, `You missed day <n>` on their own page. To see it on the phone: a throwaway organizer from `arena-flows.py` publishes a 3-day arena whose day 1 is rest (`schedule: ["rest", "training", "training"]`), the phone joins by `arena/join/<code>`, the organizer trains, `rewind` 1 day, trains again, `rewind` 1 more. The phone's account needs a known zone (a workout on staging); give a fresh account one old workout row and delete it after. Being out turns the phone's arena run into a solo challenge on Home; Leave it after.
 - **Proof.** `phone.sh shot arenas-tab`, `arenas-new`, `arenas-page`, `arenas-join`.
 
 ## Gotchas

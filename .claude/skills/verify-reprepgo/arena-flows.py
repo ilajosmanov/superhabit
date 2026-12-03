@@ -17,6 +17,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from zoneinfo import ZoneInfo
 
 BASE = "https://staging.reprepgo.app"
 DATABASE = "reprepgo-staging"
@@ -136,7 +137,8 @@ def join(who, arena):
     check(f"{who['label']} joins", status, 200, answer)
 
 
-def train(who, arena):
+def train(who, arena, tz="UTC"):
+    offset = int(dt.datetime.now(ZoneInfo(tz)).utcoffset().total_seconds() // 60)
     now = int(time.time() * 1000)
     day, run, workout = today().isoformat(), f"flow-run-{arena['id']}", str(uuid.uuid4())
     changes = [
@@ -145,7 +147,7 @@ def train(who, arena):
             "groupChallengeId": arena["id"], "startedOn": day, "endedOn": None, "endReason": None}},
         {"entity": "workout", "entityId": workout, "op": "done", "payload": {"workout": {
             "id": workout, "runId": run, "versionId": None, "day": day,
-            "startedAt": now - 240_000, "endedAt": now - 60_000, "tzOffsetMin": 0, "tz": "UTC",
+            "startedAt": now - 240_000, "endedAt": now - 60_000, "tzOffsetMin": offset, "tz": tz,
             "appVersion": "1.0.0", "sets": [{
                 "id": str(uuid.uuid4()), "workoutId": workout, "planStep": 0, "exercise": "squat",
                 "goal": {"type": "reps", "n": 10}, "reps": 10, "noReps": 0, "heldMs": 0,
@@ -195,6 +197,8 @@ def one_trains(a, b, c):
     rewind(arena, 3)
     outcome(a, arena, 2 * STAKE, None)
     outcome(b, arena, 0, 1)
+    if (today() - dt.timedelta(days=3)).month != today().month:
+        return print("  skip karma: the rewound result landed last month, before this month's reset")
     after_a, after_b = overview(a), overview(b)
     check("the winner's karma grew by at least the stake", after_a["free"] >= before_a + STAKE, True, after_a["free"])
     check("the loser lost the stake, never below 10", after_b["free"], max(10, before_b - STAKE))
@@ -326,6 +330,28 @@ def reset_keeps_reserved_stake(a, b, c):
     check("the refund lands on top of the reset karma at once", (got["free"], got["reserved"]), (100 + STAKE, 0), got)
 
 
+def own_deadline(a, b, c):
+    if not 12 <= dt.datetime.now(dt.timezone.utc).hour < 22:
+        return print("  skip: runs from 12:00 to 22:00 UTC, after Berlin's noon and before its midnight")
+    _, arena = publish(a, days=3)
+    join(b, arena)
+    train(a, arena)
+    train(b, arena, "Europe/Berlin")
+    rewind(arena, 1)
+    train(a, arena)
+    rewind(arena, 1)
+    status, body, _ = http(a, "GET", f"/arenas/{arena['id']}")
+    people = {p["name"]: (p["status"], p["outDay"]) for p in body.get("people", [])}
+    check("b in Berlin missed yesterday and is out since Berlin's noon, before the day settles everywhere",
+          people.get(b["nickname"]), ("out", 2), body)
+    check("a, who trained every day, is still in", people.get(a["nickname"]), ("in", None), body)
+    _, mine, _ = http(b, "GET", f"/arenas/{arena['id']}")
+    check("b's own page says out", mine.get("you", {}).get("status"), "out", mine)
+    rewind(arena, 3)
+    outcome(a, arena, 0, 3)
+    outcome(b, arena, 0, 2)
+
+
 def public_list(a, b, c):
     _, shown = publish(a, start=today() + dt.timedelta(days=2))
     _, hidden = publish(b, start=today() + dt.timedelta(days=2), public=False)
@@ -425,7 +451,7 @@ def old_build(a, b, c):
 
 
 SCENARIOS = [one_trains, all_train, nobody_trains, leave_before_start, leave_after_start,
-             last_one_standing, rest_day, endless_month_turn, reset_keeps_reserved_stake,
+             last_one_standing, rest_day, own_deadline, endless_month_turn, reset_keeps_reserved_stake,
              public_list, anonymous_aliases, result_after_month_turn, refusals, old_build]
 
 

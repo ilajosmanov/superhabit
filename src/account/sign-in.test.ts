@@ -63,7 +63,7 @@ vi.mock('expo-file-system', () => ({
 
 const picked = { type: 'success', data: { idToken: 'google-id-token' } };
 const none = { type: 'noSavedCredentialFound', data: null };
-const ann = { id: 'ann', name: 'Ann Lee', image: 'https://photo/ann' };
+const ann = { id: 'ann', name: 'Ann Lee', image: 'https://photo/ann', email: 'ann@example.com' };
 const accepted = { data: { redirect: false, token: 't', user: ann }, error: null };
 
 function tap() {
