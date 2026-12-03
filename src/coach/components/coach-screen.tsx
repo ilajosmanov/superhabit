@@ -15,6 +15,7 @@ import {
 import { NotEnough } from './empty-coach';
 import { Building, buildingText, Plan, Written, type PlanActions } from './plan';
 import { problemText, Questions, SLOW_TEXT } from './questions';
+import { askToNotify } from '@/challenges/notifications';
 import { addPicked, coach, FIRST_ANSWERS, type Notice, type Problem } from '@/coach/coach';
 import { useEntryFor, useFollowers, useKeptReport } from '@/coach/coach-live';
 import { look, pastReview, thisMonth } from '@/coach/look';
@@ -306,6 +307,7 @@ function ProCoach({ write, nav }: { write: boolean; nav: CoachNav }) {
                     onFlip: (i) => setUnticked((was) => flipIn(was, kept.report, i)),
                     onAsk: () => send({ type: 'ask' }),
                     onAdd: (picked) => {
+                      askToNotify();
                       const { added, failed } = addPicked(kept.report, picked, today);
                       if (added > 0) snackbar?.(addedText(added));
                       if (failed) saveFailed();

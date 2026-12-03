@@ -49,6 +49,7 @@ const SF: Partial<Record<AndroidSymbol, SFSymbol>> = {
   login: 'rectangle.portrait.and.arrow.right',
   logout: 'rectangle.portrait.and.arrow.right',
   model_training: 'brain',
+  notifications: 'bell',
   open_in_full: 'arrow.up.left.and.arrow.down.right',
   open_in_new: 'arrow.up.right.square',
   pause: 'pause',

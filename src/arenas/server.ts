@@ -4,12 +4,14 @@ import { call, Refused } from '@/account/call';
 import { SessionGone } from '@/account/server';
 import { cookieCrossed, sessionNow } from '@/account/store';
 import { keepArenaRuns, leaveArena, type ArenaRun } from '@/challenges/library';
+import { replanReminders } from '@/challenges/replans';
 import { account } from '@/storage/account';
 import { arenaChallenge, cycleStart } from './arena-view';
 import {
   detail,
   history,
   invite,
+  lastDay,
   nicknameCheck,
   overview,
   publicList,
@@ -38,13 +40,27 @@ function kept<T>(schema: z.ZodType<T>, screen: string, members = false) {
   };
 }
 
-const overviewKept = kept(overview, 'overview');
+const overviewSaved = kept(overview, 'overview');
+const overviewKept = {
+  read: overviewSaved.read,
+  write: (value: Overview | null) => {
+    overviewSaved.write(value);
+    replanReminders();
+  },
+};
 const historyKept = kept(history, 'history', true);
 const detailKept = (id: string) => kept(detail, `detail:${id}`, true);
 const inviteKept = (code: string) => kept(invite, `invite:${code}`);
 const publicKept = kept(publicList, 'public');
 
 export const organizesKept = () => overviewKept.read()?.organizing === true;
+
+export const arenaEnds = () =>
+  new Map(
+    (overviewKept.read()?.mine ?? [])
+      .filter(({ state, you }) => state !== 'judging' && you.status === 'in')
+      .map((card) => [card.id, lastDay(card)]),
+  );
 
 function sessionGone() {
   if (account()?.signedOut) throw new SessionGone('signed out');

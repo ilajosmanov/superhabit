@@ -5,7 +5,7 @@ import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { ExerciseStack } from './exercise-stack';
 import { UnavailableCard } from './unavailable-card';
 import { useNight, useNow } from '@/components/today';
-import { rowHref, type TodayPlan, type TodayRow } from '@/challenges/today-plan';
+import { listed, rowHref, type TodayPlan, type TodayRow } from '@/challenges/today-plan';
 import { useColors } from '@/components/colors';
 import { ReadyScene, RestingScene } from '@/components/illustrations';
 import { Icon } from '@/components/icon';
@@ -15,9 +15,6 @@ import { EXERCISES } from '@/exercises/registry';
 import { minutesToMidnight } from '@/lib/day';
 
 const LATE = 180;
-
-const listed = (names: readonly string[]) =>
-  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 export function TodayList({ plan }: { plan: TodayPlan }) {
   const offline = useNetworkState().isInternetReachable === false;

@@ -116,6 +116,14 @@
       ],
       "expo-sqlite",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#f2b544",
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
         "expo-secure-store",
         {
           "configureAndroidBackup": false

@@ -3,6 +3,7 @@ import { ProfileScreen } from '@/account/components/profile-screen';
 import { chooseTheme } from '@/bootstrap/appearance';
 import { useLeave } from '@/bootstrap/leave';
 import { useAccount } from '@/account/account-live';
+import { RemindersRow } from '@/challenges/components/reminders-row';
 import { Later } from '@/components/later';
 
 function Me() {
@@ -16,6 +17,7 @@ function Me() {
       videos={videos}
       leave={useLeave()}
       onTheme={chooseTheme}
+      reminders={<RemindersRow />}
     />
   );
 }

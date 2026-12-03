@@ -13,6 +13,7 @@ import { useLeave } from '@/bootstrap/leave';
 import { playedOn, soloRun, trainedOn } from '@/challenges/arena-match';
 import { ChallengePreview } from '@/challenges/components/challenge-preview';
 import { useLibrary, useYourRuns } from '@/challenges/library-live';
+import { askToNotify } from '@/challenges/notifications';
 import { useToday } from '@/components/today';
 
 const GONE = 'This arena link no longer works.';
@@ -67,7 +68,10 @@ function JoinArena({ signIn }: { signIn: ReactNode }) {
         refresh={{ refreshing: pulled, onRefresh: () => send({ type: 'retry' }) }}
         signIn={signIn}
         takeover={takeover}
-        onJoin={() => send({ type: 'act', command: 'join' })}
+        onJoin={() => {
+          askToNotify();
+          send({ type: 'act', command: 'join' });
+        }}
         onNickname={() => setNaming(true)}
       >
         {challenge && <ChallengePreview challenge={challenge} />}
