@@ -1,15 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeOut } from 'react-native-reanimated';
+import { Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Carousel, type Slide } from '@/components/carousel';
 import { useColors } from '@/components/colors';
 import { CameraScene, KarmaScene, TrackedFigure } from '@/components/illustrations';
 import { GUTTER } from '@/components/screen';
 import { introSeen, keepIntroSeen } from '@/storage/intro-seen';
-
-const FADE_OUT = FadeOut.duration(300);
 
 const WEEKS = 5;
 const TRAINED_FROM = 3;
@@ -103,13 +100,19 @@ export function Welcome() {
   const router = useRouter();
   const slides = useSlides();
   const [shown, setShown] = useState(() => !introSeen('welcome'));
-  if (!shown) return null;
   const close = () => {
     keepIntroSeen('welcome');
     setShown(false);
   };
   return (
-    <Animated.View style={StyleSheet.absoluteFill} exiting={FADE_OUT}>
+    <Modal
+      visible={shown}
+      animationType="fade"
+      presentationStyle="fullScreen"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={close}
+    >
       <Carousel
         label="REPREPGO"
         slides={slides}
@@ -122,6 +125,6 @@ export function Welcome() {
           },
         }}
       />
-    </Animated.View>
+    </Modal>
   );
 }
