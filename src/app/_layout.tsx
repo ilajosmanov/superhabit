@@ -22,6 +22,7 @@ import { startup } from '@/bootstrap/startup';
 import { LeftOpen } from '@/bootstrap/left-open';
 import { Leave } from '@/bootstrap/leave';
 import { Today } from '@/components/today';
+import { Welcome } from '@/bootstrap/components/welcome';
 import { StreakProvider } from '@/streak/streak-live';
 import { VideosProvider } from '@/challenges/videos-live';
 import { LibraryProvider } from '@/challenges/library-live';
@@ -87,6 +88,7 @@ function RootLayout() {
                                 <Stack.Screen name="create" options={pushed} />
                                 <Stack.Screen name="profile/videos" options={pushed} />
                                 <Stack.Screen name="coach" options={pushed} />
+                                <Stack.Screen name="first-set" options={pushed} />
                                 <Stack.Screen
                                   name="pro"
                                   options={{
@@ -119,6 +121,7 @@ function RootLayout() {
               <Waiting exercise="squat" text="Warming up" />
             </Animated.View>
           )}
+        {state.matches('ready') && <Welcome />}
         {state.context.error !== '' && !state.matches('ready') && !recovery ? (
           <View style={StyleSheet.absoluteFill}>
             <Screen
