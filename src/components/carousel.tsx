@@ -1,13 +1,14 @@
-import { useRef, useState, type ReactNode } from 'react';
-import {
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  interpolateColor,
+  useAnimatedRef,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useColors } from './colors';
@@ -22,9 +23,24 @@ type Action = { label: string; onPress: () => void };
 
 const VISUAL_HEIGHT = 300;
 
+const DOT = 7;
+const DOT_WIDE = 22;
+
+function Dot({ at, offset, width }: { at: number; offset: SharedValue<number>; width: number }) {
+  const colors = useColors();
+  const stretched = useAnimatedStyle(() => {
+    const near = Math.max(0, 1 - Math.abs(offset.get() / width - at));
+    return {
+      width: DOT + (DOT_WIDE - DOT) * near,
+      backgroundColor: interpolateColor(near, [0, 1], [colors.edge, colors.accent]),
+    };
+  });
+  return <Animated.View style={[styles.dot, stretched]} />;
+}
+
 const styles = StyleSheet.create({
   dots: { flexDirection: 'row', gap: 7, paddingHorizontal: GUTTER },
-  dot: { height: 7, borderRadius: 4 },
+  dot: { height: DOT, borderRadius: DOT / 2 },
   visual: { height: VISUAL_HEIGHT, alignItems: 'center', justifyContent: 'center' },
 });
 
@@ -43,42 +59,39 @@ export function Carousel({
   finish: Action;
   second?: Action;
 }) {
-  const colors = useColors();
   const { width } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
-  const scroll = useRef<ScrollViewInstance>(null);
+  const scroll = useAnimatedRef<Animated.ScrollView>();
+  const offset = useSharedValue(0);
   const [page, setPage] = useState(0);
   const below = inTab && Platform.OS !== 'ios' ? 0 : bottom;
   const last = page === slides.length - 1;
+  const count = slides.length;
   const show = (next: number) => {
-    if (next === page) return;
     haptic('select');
     setPage(next);
   };
-  const next = () => {
-    scroll.current?.scrollTo({ x: (page + 1) * width, animated: true });
-    show(page + 1);
-  };
+  const onScroll = useAnimatedScrollHandler<{ page?: number }>((event, context) => {
+    offset.set(event.contentOffset.x);
+    const at = Math.min(count - 1, Math.max(0, Math.round(event.contentOffset.x / width)));
+    if (at === (context.page ?? 0)) return;
+    context.page = at;
+    scheduleOnRN(show, at);
+  });
+  const next = () => scroll.current?.scrollTo({ x: (page + 1) * width, animated: true });
   return (
     <View className="flex-1 bg-ground" style={{ paddingTop: top + 20 }}>
       <View className="h-11 flex-row items-center justify-between px-6">
         <Text className="font-label text-xs tracking-widest text-muted">{label}</Text>
         {!last && <TextButton label={skip.label} onPress={skip.onPress} edge />}
       </View>
-      <ScrollView
+      <Animated.ScrollView
         ref={scroll}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
-        onScroll={(event) =>
-          show(
-            Math.min(
-              slides.length - 1,
-              Math.max(0, Math.round(event.nativeEvent.contentOffset.x / width)),
-            ),
-          )
-        }
+        onScroll={onScroll}
         className="flex-1"
       >
         {slides.map((slide, at) => (
@@ -105,19 +118,10 @@ export function Carousel({
             </View>
           </View>
         ))}
-      </ScrollView>
+      </Animated.ScrollView>
       <View style={styles.dots} importantForAccessibility="no-hide-descendants">
         {slides.map((slide, at) => (
-          <View
-            key={slide.title}
-            style={[
-              styles.dot,
-              {
-                width: at === page ? 22 : 7,
-                backgroundColor: at === page ? colors.accent : colors.edge,
-              },
-            ]}
-          />
+          <Dot key={slide.title} at={at} offset={offset} width={width} />
         ))}
       </View>
       <View className="gap-1 px-6 pt-5" style={{ paddingBottom: below + 16 }}>
