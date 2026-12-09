@@ -102,7 +102,6 @@ function RootLayout() {
                                 />
                               </Stack>
                             </ThemeProvider>
-                            <Welcome />
                           </VideosProvider>
                         </StreakProvider>
                       </LibraryProvider>
@@ -121,6 +120,7 @@ function RootLayout() {
               <Waiting exercise="squat" text="Warming up" />
             </Animated.View>
           )}
+        {state.matches('ready') && <Welcome />}
         {state.context.error !== '' && !state.matches('ready') && !recovery ? (
           <View style={StyleSheet.absoluteFill}>
             <Screen

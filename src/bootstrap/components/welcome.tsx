@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeOut } from 'react-native-reanimated';
 
-import { useLibrary } from '@/challenges/library-live';
 import { Carousel, type Slide } from '@/components/carousel';
 import { useColors } from '@/components/colors';
 import { CameraScene, KarmaScene, TrackedFigure } from '@/components/illustrations';
@@ -112,10 +111,7 @@ function WelcomeCarousel({ onDone }: { onDone: () => void }) {
 }
 
 export function Welcome() {
-  const { runs, workouts } = useLibrary();
-  const [shown, setShown] = useState(
-    () => !introSeen('welcome') && runs.length === 0 && workouts.length === 0,
-  );
+  const [shown, setShown] = useState(() => !introSeen('welcome'));
   if (!shown) return null;
   return (
     <Animated.View style={StyleSheet.absoluteFill} exiting={FADE_OUT}>
