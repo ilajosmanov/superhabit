@@ -52,7 +52,7 @@ export default function HomeScreen() {
       {shows === 'done' ? (
         <AllDone plan={plan} intro={intro} />
       ) : shows === 'nothing' ? (
-        <NothingPlanned />
+        <NothingPlanned untrained={!streak.trained} />
       ) : shows === 'tomorrow' ? (
         <Tomorrow plan={plan} />
       ) : (

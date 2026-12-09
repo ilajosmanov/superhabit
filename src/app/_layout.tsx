@@ -88,6 +88,7 @@ function RootLayout() {
                                 <Stack.Screen name="create" options={pushed} />
                                 <Stack.Screen name="profile/videos" options={pushed} />
                                 <Stack.Screen name="coach" options={pushed} />
+                                <Stack.Screen name="first-set" options={pushed} />
                                 <Stack.Screen
                                   name="pro"
                                   options={{

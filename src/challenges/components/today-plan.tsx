@@ -9,6 +9,7 @@ import { rowHref, type TodayPlan, type TodayRow } from '@/challenges/today-plan'
 import { useColors } from '@/components/colors';
 import { ReadyScene, RestingScene } from '@/components/illustrations';
 import { Icon } from '@/components/icon';
+import { PrimaryButton } from '@/components/primary-button';
 import { GUTTER } from '@/components/screen';
 import { TextButton } from '@/components/text-button';
 import { EXERCISES } from '@/exercises/registry';
@@ -205,7 +206,7 @@ export function Tomorrow({ plan: { tomorrow } }: { plan: TodayPlan }) {
   );
 }
 
-export function NothingPlanned() {
+export function NothingPlanned({ untrained = false }: { untrained?: boolean }) {
   const router = useRouter();
   const colors = useColors();
   const { width } = useWindowDimensions();
@@ -222,9 +223,13 @@ export function NothingPlanned() {
           Nothing planned
         </Text>
         <Text className="font-sans text-base leading-normal text-soft">
-          Join a challenge and each of its days shows up here: what&apos;s left, and the time to do
-          it.
+          {untrained
+            ? 'Start with one set: pick an exercise and the camera counts your reps. Join a challenge to plan your days.'
+            : "Join a challenge and each of its days shows up here: what's left, and the time to do it."}
         </Text>
+        {untrained && (
+          <PrimaryButton label="Do your first set" onPress={() => router.push('/first-set')} />
+        )}
         <TextButton
           start
           label="Find a challenge"

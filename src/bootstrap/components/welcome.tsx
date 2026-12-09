@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeOut } from 'react-native-reanimated';
@@ -98,27 +99,27 @@ function useSlides(): Slide[] {
   ];
 }
 
-function WelcomeCarousel({ onDone }: { onDone: () => void }) {
-  const done = { label: 'Skip', onPress: onDone };
-  return (
-    <Carousel
-      label="REPREPGO"
-      slides={useSlides()}
-      skip={done}
-      finish={{ label: 'Start training', onPress: onDone }}
-    />
-  );
-}
-
 export function Welcome() {
+  const router = useRouter();
+  const slides = useSlides();
   const [shown, setShown] = useState(() => !introSeen('welcome'));
   if (!shown) return null;
+  const close = () => {
+    keepIntroSeen('welcome');
+    setShown(false);
+  };
   return (
     <Animated.View style={StyleSheet.absoluteFill} exiting={FADE_OUT}>
-      <WelcomeCarousel
-        onDone={() => {
-          keepIntroSeen('welcome');
-          setShown(false);
+      <Carousel
+        label="REPREPGO"
+        slides={slides}
+        skip={{ label: 'Skip', onPress: close }}
+        finish={{
+          label: 'Start training',
+          onPress: () => {
+            close();
+            router.push('/first-set');
+          },
         }}
       />
     </Animated.View>
