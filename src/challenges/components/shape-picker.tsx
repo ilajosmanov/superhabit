@@ -34,7 +34,7 @@ function Bar({
   );
 }
 
-const PLOTS: Record<string, ReactNode> = {
+export const PLOTS: Record<string, ReactNode> = {
   one: <Bar width={18} height={44} />,
   sets: (
     <View className="flex-row items-end" style={{ gap: 9 }}>
@@ -75,7 +75,7 @@ const PLOTS: Record<string, ReactNode> = {
   ),
 };
 
-const SHAPES: readonly { key: Shape; name: string; line: string }[] = [
+export const SHAPES: readonly { key: Shape; name: string; line: string }[] = [
   { key: 'one', name: 'One exercise', line: 'ONE SET A DAY' },
   { key: 'sets', name: 'Sets', line: '5 × 20 · REST BETWEEN' },
   { key: 'circuit', name: 'Circuit', line: 'A → B → C, ROUNDS' },

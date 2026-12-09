@@ -22,6 +22,7 @@ import { startup } from '@/bootstrap/startup';
 import { LeftOpen } from '@/bootstrap/left-open';
 import { Leave } from '@/bootstrap/leave';
 import { Today } from '@/components/today';
+import { Welcome } from '@/bootstrap/components/welcome';
 import { StreakProvider } from '@/streak/streak-live';
 import { VideosProvider } from '@/challenges/videos-live';
 import { LibraryProvider } from '@/challenges/library-live';
@@ -101,6 +102,7 @@ function RootLayout() {
                                 />
                               </Stack>
                             </ThemeProvider>
+                            <Welcome />
                           </VideosProvider>
                         </StreakProvider>
                       </LibraryProvider>
